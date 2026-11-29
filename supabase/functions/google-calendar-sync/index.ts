@@ -141,19 +141,49 @@ async function callAppsScript(appsScriptUrl: string, payload: Record<string, unk
       parsed = null;
     }
 
-    const isOldSheetsOnly =
-      typeof parsed?.message === 'string' &&
-      parsed.message.toLowerCase().includes('base de datos sincronizada');
+    const rawMsg = String(parsed?.error || parsed?.message || '').trim();
+    const lowMsg = rawMsg.toLowerCase();
 
-    if (isOldSheetsOnly || !parsed) {
+    const isOutdatedScript =
+      !parsed ||
+      lowMsg.includes('base de datos sincronizada') ||
+      lowMsg.includes('getsheetbyname') ||
+      lowMsg.includes('getactivespreadsheet');
+
+    if (isOutdatedScript) {
       return {
         success: false,
         needsAppsScriptUpdate: true,
         error: raw.includes('<html') || raw.includes('<!DOCTYPE')
-          ? 'Google Apps Script devolvió HTML (verifica acceso "Cualquiera" y autoriza permisos de Calendario).'
-          : 'Tu Google Apps Script publicado aún tiene la versión anterior sin el módulo de Calendario. Copia el código nuevo y publica una Nueva versión.',
+          ? 'Google Apps Script devolvió una página HTML en vez de JSON. Verifica que la implementación tenga acceso "Cualquiera" y autoriza los permisos de Calendario.'
+          : 'Tu Google Apps Script publicado todavía está en la versión anterior (v3.1 sin módulo de Calendario). Pega el código v4.0 actualizado en script.google.com, ejecuta "autorizarPermisosCalendario" y publica una Nueva versión en "Administrar implementaciones" (o pega aquí la nueva URL /exec si creaste una nueva implementación).',
       };
     }
+
+    const isPermissionError =
+      lowMsg.includes('permission') ||
+      lowMsg.includes('permiso') ||
+      lowMsg.includes('not authorized') ||
+      lowMsg.includes('access not granted') ||
+      lowMsg.includes('authorization is required') ||
+      lowMsg.includes('calendarapp');
+
+    if (parsed?.success !== true && isPermissionError) {
+      return {
+        success: false,
+        needsCalendarAuth: true,
+        error: 'Falta autorizar los permisos de Google Calendar en Apps Script. En script.google.com selecciona la función "autorizarPermisosCalendario", haz clic en ▶ Ejecutar, acepta los permisos y luego publica una Nueva versión.',
+      };
+    }
+
+    if (parsed?.success !== true) {
+      return {
+        ...parsed,
+        success: false,
+        error: rawMsg || 'Google Apps Script devolvió un error al validar Calendario.',
+      };
+    }
+
     return parsed;
   } catch (err: any) {
     return {
@@ -586,7 +616,8 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({
           success: false,
           needsAppsScriptUpdate: Boolean(gasRes?.needsAppsScriptUpdate),
-          error: gasRes?.error || 'No se pudo validar el puente de Calendario en Apps Script.',
+          needsCalendarAuth: Boolean(gasRes?.needsCalendarAuth),
+          error: gasRes?.error || gasRes?.message || 'No se pudo validar el puente de Calendario en Apps Script.',
         });
       }
 

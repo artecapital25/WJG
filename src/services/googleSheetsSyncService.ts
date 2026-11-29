@@ -350,8 +350,10 @@ function doGet(e) {
   return ContentService.createTextOutput(JSON.stringify({
     status: "ok",
     app: "WJGEEKS 3D PRO Sync API",
-    version: "3.1",
-    message: "Google Apps Script activo y listo para respaldos y sincronizaciones."
+    version: "4.0",
+    calendarEnabled: true,
+    advancedCalendarEnabled: hasAdvancedCalendarService(),
+    message: "Google Apps Script v4.0 activo: Drive, Correo, Google Calendar y Meet."
   })).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -454,8 +456,12 @@ function doPost(e) {
     })).setMimeType(ContentService.MimeType.JSON);
 
   } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.toString() }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({
+      success: false,
+      status: "error",
+      error: err.toString(),
+      message: err.toString()
+    })).setMimeType(ContentService.MimeType.JSON);
   }
 }
 
@@ -712,6 +718,19 @@ function configurarTriggerBackupNocturno() {
 var WJG_SHARED_CAL_NAME = "WJGEEKS 3D • Calendario Operativo";
 var WJG_TZ = "America/Bogota";
 
+function autorizarPermisosCalendario() {
+  var calInfo = findOrCreateSharedCalViaGas(true);
+  var result = {
+    success: true,
+    google_email: getEffectiveGoogleEmail(),
+    calendar_id: calInfo.id,
+    calendar_summary: calInfo.summary,
+    advancedCalendarEnabled: hasAdvancedCalendarService()
+  };
+  Logger.log("WJGEEKS Calendar autorizado correctamente: " + JSON.stringify(result));
+  return result;
+}
+
 function hasAdvancedCalendarService() {
   try {
     return typeof Calendar !== "undefined" && Calendar && Calendar.Events && Calendar.Calendars;
@@ -730,6 +749,7 @@ function getEffectiveGoogleEmail() {
 
 function findOrCreateSharedCalViaGas(useShared) {
   var adv = hasAdvancedCalendarService();
+  var lastErr = null;
   if (adv) {
     try {
       var list = Calendar.CalendarList.list();
@@ -751,7 +771,9 @@ function findOrCreateSharedCalViaGas(useShared) {
           return { id: created.id, summary: created.summary || WJG_SHARED_CAL_NAME, isShared: true };
         }
       }
-    } catch (_) {}
+    } catch (eAdv) {
+      lastErr = eAdv;
+    }
   }
 
   try {
@@ -767,10 +789,21 @@ function findOrCreateSharedCalViaGas(useShared) {
       var newCal = CalendarApp.createCalendar(WJG_SHARED_CAL_NAME, { timeZone: WJG_TZ });
       return { id: newCal.getId(), summary: newCal.getName(), isShared: true };
     }
-  } catch (_) {}
+  } catch (eBasic) {
+    lastErr = lastErr || eBasic;
+  }
 
-  var defCal = CalendarApp.getDefaultCalendar();
-  return { id: defCal ? defCal.getId() : "primary", summary: defCal ? defCal.getName() : "Calendario Principal", isShared: false };
+  try {
+    var defCal = CalendarApp.getDefaultCalendar();
+    if (defCal) {
+      return { id: defCal.getId(), summary: defCal.getName() || "Calendario Principal", isShared: false };
+    }
+  } catch (eDef) {
+    lastErr = lastErr || eDef;
+  }
+
+  if (lastErr) throw lastErr;
+  return { id: "primary", summary: "Calendario Principal", isShared: false };
 }
 
 function applyGasTeamAcl(calendarId, emails, ownerEmail) {

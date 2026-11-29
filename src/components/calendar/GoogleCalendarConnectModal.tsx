@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Calendar,
   Check,
   CheckCircle2,
@@ -59,6 +60,7 @@ export const GoogleCalendarConnectModal: React.FC<GoogleCalendarConnectModalProp
   const [gasUrlInput, setGasUrlInput] = useState<string>(defaultGasUrl);
   const [copiedScript, setCopiedScript] = useState(false);
   const [needsScriptUpdateHint, setNeedsScriptUpdateHint] = useState(false);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
   const [showAdvancedOAuth, setShowAdvancedOAuth] = useState(false);
 
   const redirectUri = typeof window !== 'undefined' ? `${window.location.origin}/` : '';
@@ -73,6 +75,7 @@ export const GoogleCalendarConnectModal: React.FC<GoogleCalendarConnectModalProp
         OFFICIAL_APPS_SCRIPT_URL
     );
     setNeedsScriptUpdateHint(false);
+    setConnectionError(null);
     if (status?.connected) {
       GoogleCalendarService.listCalendars().then(res => {
         if (res.success) setCalendars(res.calendars);
@@ -88,6 +91,7 @@ export const GoogleCalendarConnectModal: React.FC<GoogleCalendarConnectModalProp
     }
     setLoadingAction('gas');
     setNeedsScriptUpdateHint(false);
+    setConnectionError(null);
     try {
       GoogleSheetsSyncService.saveConfig({ webAppUrl: cleanUrl });
       const res = await GoogleCalendarService.connectAppsScript(
@@ -96,14 +100,17 @@ export const GoogleCalendarConnectModal: React.FC<GoogleCalendarConnectModalProp
         teamEmails
       );
       if (res.success) {
+        setConnectionError(null);
         toast.success(`¡Google Calendar conectado gratis ($0) en ${res.google_email}!`);
         await onRefreshStatus();
         await onPullGoogleEvents();
       } else {
-        if ((res as any).needsAppsScriptUpdate) {
+        if ((res as any).needsAppsScriptUpdate || (res as any).needsCalendarAuth) {
           setNeedsScriptUpdateHint(true);
         }
-        toast.error(res.error || 'No se pudo conectar con Google Apps Script.');
+        const errMsg = res.error || 'No se pudo conectar con Google Apps Script.';
+        setConnectionError(errMsg);
+        toast.error(errMsg);
       }
     } finally {
       setLoadingAction(null);
@@ -313,9 +320,20 @@ export const GoogleCalendarConnectModal: React.FC<GoogleCalendarConnectModalProp
                 leftIcon={copiedScript ? <Check size={14} color="#34d399" /> : <Code2 size={14} />}
                 onClick={handleCopyAppsScript}
               >
-                {copiedScript ? '¡Código Copiado!' : 'Copiar Código Apps Script Actualizado'}
+                {copiedScript ? '¡Código v4.0 Copiado!' : 'Copiar Código Apps Script Actualizado (v4.0)'}
               </WjgButton>
             </div>
+
+            {connectionError && (
+              <WjgAlertBanner
+                tone="danger"
+                compact
+                icon={<AlertTriangle size={16} />}
+                title="Diagnóstico del puente Apps Script"
+              >
+                {connectionError}
+              </WjgAlertBanner>
+            )}
 
             {(needsScriptUpdateHint || !status?.connected) && (
               <div
@@ -331,9 +349,10 @@ export const GoogleCalendarConnectModal: React.FC<GoogleCalendarConnectModalProp
               >
                 <strong>Único paso en Google (2 min, una sola vez):</strong>
                 <ol style={{ margin: '4px 0 0', paddingLeft: '18px' }}>
-                  <li>Haz clic en <strong>Copiar Código Apps Script Actualizado</strong> y pégalo en tu script en <code>script.google.com</code> (reemplazando todo).</li>
+                  <li>Haz clic en <strong>Copiar Código Apps Script Actualizado (v4.0)</strong>, pégalo en <code>script.google.com</code> reemplazando todo y guarda (<code>Ctrl+S</code>).</li>
                   <li>En el menú izquierdo de Apps Script: <strong>Servicios (+) → Google Calendar API → Añadir</strong> (habilita Google Meet y aceptación automática).</li>
-                  <li>Haz clic en <strong>Implementar → Administrar implementaciones → Editar (✏️) → Versión: Nueva versión → Implementar</strong>, acepta permisos y luego pulsa <strong>Probar y Conectar Gratis ($0)</strong> aquí.</li>
+                  <li>En la barra superior del editor elige la función <code>autorizarPermisosCalendario</code> → clic en <strong>▶ Ejecutar</strong> → acepta los permisos de Google.</li>
+                  <li>Haz clic en <strong>Implementar → Administrar implementaciones → Editar (✏️) → Versión: Nueva versión → Implementar</strong> (si creas una <em>Nueva implementación</em>, copia su nueva URL <code>/exec</code> y pégala arriba) → pulsa <strong>Probar y Conectar Gratis ($0)</strong> aquí.</li>
                 </ol>
               </div>
             )}
