@@ -17,6 +17,7 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { 
+  CalendarEvent,
   CuentaCobro, 
   ConfiguracionTaller, 
   VentaExpress, 
@@ -24,6 +25,9 @@ import {
   Cliente, 
   DatosPagoRegistro 
 } from '../../types';
+import { UsuarioTaller } from '../../types/usuarios.types';
+import { ModuleAlertBar } from '../alerts/ModuleAlertBar';
+import { evaluateFinanzasCuentasAlerts } from '../../services/operationalAlertsService';
 import { generarPDFCuentaCobro, obtenerBlobURLCuentaCobro } from '../../services/pdfService';
 import { generateCuentaCobroWhatsAppText, openWhatsApp, formatWhatsAppPhone } from '../../services/whatsappService';
 import { calcularAlertaCobro, generarTextoRecordatorioCobro } from '../../services/posService';
@@ -84,6 +88,12 @@ interface CuentasCobroListProps {
   onCrearCuentaCobro?: (nuevaCC: CuentaCobro) => void;
   onRegistrarPagoConsolidado?: (item: ItemDeudaConsolidado, datos: DatosPagoRegistro) => void;
   onNavigateTab?: (tab: any) => void;
+  usuarios?: UsuarioTaller[];
+  calendarEvents?: CalendarEvent[];
+  googleCalendarConnected?: boolean;
+  activeOperator?: string;
+  activeOperatorId?: string;
+  onAlertEventSaved?: (event: CalendarEvent) => void;
 }
 
 export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
@@ -99,8 +109,15 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
   onActualizarOT,
   onCrearCuentaCobro,
   onRegistrarPagoConsolidado,
-  onNavigateTab
+  onNavigateTab,
+  usuarios = [],
+  calendarEvents = [],
+  googleCalendarConnected = false,
+  activeOperator,
+  activeOperatorId,
+  onAlertEventSaved
 }) => {
+  const cuentasPendientesAlerts = useMemo(() => evaluateFinanzasCuentasAlerts(cuentas), [cuentas]);
   const [subTab, setSubTab] = useState<'deudores' | 'ordenes' | 'pos' | 'cuentas'>('deudores');
   const [searchDeudor, setSearchDeudor] = useState<string>('');
   const [showModalNuevaDeuda, setShowModalNuevaDeuda] = useState(false);
@@ -707,6 +724,18 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
           {notifCartera}
         </WjgAlertBanner>
       )}
+
+      <ModuleAlertBar
+        moduloLabel="Cuentas de Cobro pendientes / vencidas"
+        candidates={cuentasPendientesAlerts}
+        existingEvents={calendarEvents}
+        usuarios={usuarios}
+        config={config}
+        googleConnected={googleCalendarConnected}
+        activeOperator={activeOperator}
+        activeOperatorId={activeOperatorId}
+        onAlertEventSaved={onAlertEventSaved}
+      />
 
       {/* Selector de Pestañas Internas en Cuadrícula Ordenada */}
       <div className="subtabs-grid-mobile" style={{ marginBottom: '20px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>

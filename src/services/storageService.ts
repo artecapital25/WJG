@@ -19,7 +19,9 @@ import {
   Filamento,
   RegistroProduccionInterna,
   ConsumoRealProduccion,
-  ItemBacklogEmpresa
+  ItemBacklogEmpresa,
+  CalendarEvent,
+  GoogleCalendarAlertSettings
 } from '../types';
 import {
   RESINAS_INICIALES,
@@ -71,7 +73,9 @@ const STORAGE_KEYS = {
   EDITING_COTIZACION: 'wjg_editing_cotizacion',
   RECENT_MUTATIONS: 'wjg_recent_mutations',
   BACKLOG_EMPRESA: 'wjg_company_backlog',
-  CONSUMOS_REALES: 'wjg_consumos_reales_produccion'
+  CONSUMOS_REALES: 'wjg_consumos_reales_produccion',
+  CALENDAR_EVENTS: 'wjg_calendar_events',
+  GOOGLE_CALENDAR_SETTINGS: 'wjg_google_calendar_settings'
 };
 
 export const BACKLOG_EMPRESA_INICIAL: ItemBacklogEmpresa[] = [
@@ -984,6 +988,53 @@ export const StorageService = {
     } catch (e) {
       console.error('Error importing backup:', e);
       return { success: false, stats: {} };
+    }
+  },
+
+  // Calendario Operativo y Eventos Google Meet
+  getCalendarEvents: (): CalendarEvent[] => {
+    try {
+      if (typeof localStorage === 'undefined') return [];
+      const data = localStorage.getItem(STORAGE_KEYS.CALENDAR_EVENTS);
+      return data ? JSON.parse(data) : [];
+    } catch (e) {
+      console.warn('Error reading calendar events from localStorage:', e);
+      return [];
+    }
+  },
+  saveCalendarEvents: (events: CalendarEvent[]) => {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(STORAGE_KEYS.CALENDAR_EVENTS, JSON.stringify(events));
+    } catch (e) {
+      console.warn('Error saving calendar events to localStorage:', e);
+    }
+  },
+  getGoogleCalendarSettings: (): GoogleCalendarAlertSettings => {
+    const defaults: GoogleCalendarAlertSettings = {
+      enabled: true,
+      cotizacion_dias_sin_produccion: 2,
+      hora_alerta_am: '09:00',
+      recordatorio_dia_antes_min: 1440,
+      recordatorio_mismo_dia_min: 30,
+      dispatch_whatsapp: true,
+      dispatch_email: true,
+      auto_close_resolved: true
+    };
+    try {
+      if (typeof localStorage === 'undefined') return defaults;
+      const raw = localStorage.getItem(STORAGE_KEYS.GOOGLE_CALENDAR_SETTINGS);
+      return raw ? { ...defaults, ...JSON.parse(raw) } : defaults;
+    } catch {
+      return defaults;
+    }
+  },
+  saveGoogleCalendarSettings: (settings: GoogleCalendarAlertSettings) => {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(STORAGE_KEYS.GOOGLE_CALENDAR_SETTINGS, JSON.stringify(settings));
+    } catch (e) {
+      console.warn('Error saving google calendar settings:', e);
     }
   }
 };

@@ -25,7 +25,10 @@ import {
 import confetti from 'canvas-confetti';
 import { WjgButton, WjgProgressBar, WjgSearchInput, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
 import { VentaExpress, EstadoPagoExpress, EstadoDisenoPOS } from '../../types/pos';
-import { Cliente, ConfiguracionTaller, OrdenTrabajo, TabType, ProductoStock, Cotizacion } from '../../types';
+import { CalendarEvent, Cliente, ConfiguracionTaller, OrdenTrabajo, TabType, ProductoStock, Cotizacion } from '../../types';
+import { UsuarioTaller } from '../../types/usuarios.types';
+import { ModuleAlertBar } from '../alerts/ModuleAlertBar';
+import { evaluateVentasPosAlerts } from '../../services/operationalAlertsService';
 import { processAndOptimizeImage } from '../../services/imageService';
 import { 
   calcularAlertaCobro, 
@@ -64,6 +67,12 @@ interface POSExpressViewProps {
   onEliminarVenta?: (ventaId: string) => void;
   onCrearCliente?: (cliente: Cliente, opciones?: { allowShorterName?: boolean }) => Cliente | void;
   onNavigateTab?: (tab: TabType) => void;
+  usuarios?: UsuarioTaller[];
+  calendarEvents?: CalendarEvent[];
+  googleCalendarConnected?: boolean;
+  activeOperator?: string;
+  activeOperatorId?: string;
+  onAlertEventSaved?: (event: CalendarEvent) => void;
 }
 
 const PRECIOS_RAPIDOS = [50000, 60000, 70000, 80000, 100000, 120000];
@@ -86,8 +95,15 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
   onActualizarVenta,
   onEliminarVenta,
   onCrearCliente,
-  onNavigateTab
+  onNavigateTab,
+  usuarios = [],
+  calendarEvents = [],
+  googleCalendarConnected = false,
+  activeOperator,
+  activeOperatorId,
+  onAlertEventSaved
 }) => {
+  const posSinPagarAlerts = useMemo(() => evaluateVentasPosAlerts(ventas), [ventas]);
   // Form State
   const [fotoUrl, setFotoUrl] = useState<string>('');
   const [isProcessingImg, setIsProcessingImg] = useState<boolean>(false);
@@ -604,6 +620,18 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
           )}
         </div>
       </div>
+
+      <ModuleAlertBar
+        moduloLabel="Ventas POS sin pagar / saldo pendiente"
+        candidates={posSinPagarAlerts}
+        existingEvents={calendarEvents}
+        usuarios={usuarios}
+        config={config}
+        googleConnected={googleCalendarConnected}
+        activeOperator={activeOperator}
+        activeOperatorId={activeOperatorId}
+        onAlertEventSaved={onAlertEventSaved}
+      />
 
       <div className="pos-layout-grid">
         {/* COLUMNA IZQUIERDA: FORMULARIO DE REGISTRO RÁPIDO */}

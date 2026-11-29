@@ -36,7 +36,8 @@ import {
   ModoMargen,
   EgresoTaller,
   CategoriaEgresoTaller,
-  HerramientaLink
+  HerramientaLink,
+  CalendarEvent
 } from '../types';
 import {
   normalizarNitCc,
@@ -3467,7 +3468,8 @@ export const CloudSyncService = {
     onClientesChange?: () => void,
     onBacklogChange?: () => void,
     onConsumosRealesChange?: () => void,
-    onHerramientasChange?: () => void
+    onHerramientasChange?: () => void,
+    onCalendarEventsChange?: () => void
   ) {
     if (!this.isAvailable()) return null;
 
@@ -3513,6 +3515,7 @@ export const CloudSyncService = {
           triggerDebounced('catalogo', onCatalogChange);
         } else if (entity === 'consumo_real') triggerDebounced('consumo_real', onConsumosRealesChange);
         else if (entity === 'herramienta') triggerDebounced('herramienta', onHerramientasChange);
+        else if (entity === 'calendar_event') triggerDebounced('calendar_event', onCalendarEventsChange);
         else if (entity === 'tarea') triggerDebounced('tarea', onTareaChange);
         else if (entity === 'solicitud') triggerDebounced('solicitud', onSolicitudChange);
         else if (entity === 'personal' || entity === 'catalogo' || entity === 'maquina' || entity === 'insumo' || entity === 'resina' || entity === 'filamento' || entity === 'configuracion') {
@@ -3587,6 +3590,9 @@ export const CloudSyncService = {
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'herramientas_links' }, () => {
         triggerDebounced('herramienta', onHerramientasChange);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_events' }, () => {
+        triggerDebounced('calendar_event', onCalendarEventsChange);
       });
 
     let reconnectAttempt = 0;
@@ -4026,6 +4032,161 @@ export const CloudSyncService = {
       return !error;
     } catch (e) {
       console.warn('Exception in deleteHerramienta:', e);
+      return false;
+    }
+  },
+
+  // 28. Eventos de Calendario y Google Calendar (Sincronización bidireccional Supabase)
+  async fetchCalendarEvents(): Promise<CalendarEvent[] | null> {
+    if (!this.isAvailable()) return null;
+    try {
+      const { data, error } = await supabase!
+        .from('calendar_events')
+        .select('*')
+        .order('fecha_inicio', { ascending: true });
+
+      if (error) {
+        console.warn('Error fetching calendar_events:', error.message);
+        return null;
+      }
+
+      return (data || []).map((row: any): CalendarEvent => {
+        const startStr = row.fecha_inicio ? String(row.fecha_inicio) : new Date().toISOString();
+        const isAllDay = Boolean(row.todo_el_dia);
+        const horaExtracted = !isAllDay && startStr.includes('T') ? startStr.slice(11, 16) : undefined;
+        return {
+          id: row.id,
+          titulo: row.titulo,
+          descripcion: row.descripcion || undefined,
+          fecha_inicio: startStr,
+          fecha_fin: row.fecha_fin || undefined,
+          hora: horaExtracted || (isAllDay ? 'Todo el día' : undefined),
+          todo_el_dia: isAllDay,
+          tipo_evento: (row.tipo_evento as any) || 'evento_manual',
+          color: row.color || '#38bdf8',
+          responsable: row.responsable || 'Todos',
+          responsable_avatar_url: row.responsable_avatar_url || undefined,
+          es_recurrente: Boolean(row.es_recurrente),
+          regla_recurrencia: (row.regla_recurrencia as any) || undefined,
+          estado: (row.estado as any) || 'pendiente',
+          entidad_origen_tipo: (row.entidad_origen_tipo as any) || 'evento_manual',
+          entidad_origen_id: row.entidad_origen_id || undefined,
+          modulo_origen: (row.modulo_origen as any) || 'calendario',
+          ubicacion: row.ubicacion || undefined,
+          meet_link: row.meet_link || undefined,
+          generar_meet: Boolean(row.meet_link),
+          google_event_id: row.google_event_id || undefined,
+          google_calendar_id: row.google_calendar_id || undefined,
+          google_html_link: row.google_html_link || undefined,
+          invitados: Array.isArray(row.invitados) ? row.invitados : [],
+          recordatorios_min: Array.isArray(row.recordatorios_min) ? row.recordatorios_min : [1440, 30],
+          creado_por_id: row.creado_por_id || (row.creado_por ? String(row.creado_por) : undefined),
+          creado_por_nombre: row.creado_por_nombre || undefined,
+          sync_status: (row.sync_status as any) || 'local',
+          sync_error: row.sync_error || undefined,
+          last_synced_at: row.last_synced_at || undefined,
+          alert_key: row.alert_key || undefined,
+          notificado_whatsapp_at: row.notificado_whatsapp_at || undefined,
+          notificado_email_at: row.notificado_email_at || undefined,
+          resuelto_at: row.resuelto_at || undefined,
+          es_evento_google: Boolean(row.google_event_id),
+          created_at: row.created_at || undefined,
+          updated_at: row.updated_at || undefined,
+        };
+      });
+    } catch (e) {
+      console.warn('Exception in fetchCalendarEvents:', e);
+      return null;
+    }
+  },
+
+  async saveCalendarEvent(ev: CalendarEvent): Promise<boolean> {
+    if (!this.isAvailable()) return false;
+    try {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ev.id || '');
+      const eventId = isUuid
+        ? ev.id
+        : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : ev.id);
+
+      const basePayload: Record<string, any> = {
+        id: eventId,
+        titulo: ev.titulo,
+        descripcion: ev.descripcion || null,
+        fecha_inicio: ev.fecha_inicio,
+        fecha_fin: ev.fecha_fin || null,
+        todo_el_dia: Boolean(ev.todo_el_dia),
+        tipo_evento: ev.tipo_evento || 'evento_manual',
+        color: ev.color || '#38bdf8',
+        responsable: ev.responsable || 'Todos',
+        responsable_avatar_url: ev.responsable_avatar_url || null,
+        es_recurrente: Boolean(ev.es_recurrente),
+        regla_recurrencia: ev.regla_recurrencia || null,
+        estado: ev.estado || 'pendiente',
+        entidad_origen_tipo: ev.entidad_origen_tipo || 'evento_manual',
+        entidad_origen_id: ev.entidad_origen_id || null,
+        updated_at: new Date().toISOString(),
+      };
+
+      const extendedPayload: Record<string, any> = {
+        ...basePayload,
+        modulo_origen: ev.modulo_origen || 'calendario',
+        ubicacion: ev.ubicacion || null,
+        meet_link: ev.meet_link || null,
+        google_event_id: ev.google_event_id || null,
+        google_calendar_id: ev.google_calendar_id || null,
+        google_html_link: ev.google_html_link || null,
+        invitados: Array.isArray(ev.invitados) ? ev.invitados : [],
+        recordatorios_min: Array.isArray(ev.recordatorios_min) ? ev.recordatorios_min : [1440, 30],
+        creado_por_id: ev.creado_por_id || null,
+        creado_por_nombre: ev.creado_por_nombre || null,
+        sync_status: ev.sync_status || 'local',
+        sync_error: ev.sync_error || null,
+        last_synced_at: ev.last_synced_at || null,
+        alert_key: ev.alert_key || null,
+        notificado_whatsapp_at: ev.notificado_whatsapp_at || null,
+        notificado_email_at: ev.notificado_email_at || null,
+        resuelto_at: ev.resuelto_at || null,
+      };
+
+      const onConflictCol = ev.alert_key && !isUuid ? 'alert_key' : 'id';
+      let { error } = await supabase!
+        .from('calendar_events')
+        .upsert(extendedPayload, { onConflict: onConflictCol });
+
+      if (error && (error.code === 'PGRST204' || error.code === '42703' || /column/i.test(error.message || ''))) {
+        const retry = await supabase!
+          .from('calendar_events')
+          .upsert(basePayload, { onConflict: 'id' });
+        error = retry.error;
+      }
+
+      if (error) {
+        console.warn('Error saving calendar_event in Supabase:', error.message);
+        return false;
+      }
+      this.broadcastChange('calendar_event', 'upsert');
+      return true;
+    } catch (e) {
+      console.warn('Exception in saveCalendarEvent:', e);
+      return false;
+    }
+  },
+
+  async deleteCalendarEvent(id: string): Promise<boolean> {
+    if (!this.isAvailable() || !id) return false;
+    try {
+      const { error } = await supabase!
+        .from('calendar_events')
+        .delete()
+        .eq('id', id);
+      if (error) {
+        console.warn('Error deleting calendar_event in Supabase:', error.message);
+        return false;
+      }
+      this.broadcastChange('calendar_event', 'delete');
+      return true;
+    } catch (e) {
+      console.warn('Exception in deleteCalendarEvent:', e);
       return false;
     }
   }

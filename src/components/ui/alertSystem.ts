@@ -525,9 +525,30 @@ export function resolveCalendarEventAlert(params: {
   const vencido = Boolean(fecha && fecha < hoy);
   const esHoy = Boolean(fecha && fecha === hoy);
 
-  if (params.tipo_evento === 'vencimiento_cobro' || vencido) {
-    return buildResolvedState('danger', vencido ? 'Vencido' : 'Cobro Pendiente', {
-      shortLabel: vencido ? 'Vencido' : 'Cobro',
+  if (
+    params.tipo_evento === 'vencimiento_cobro' ||
+    params.tipo_evento === 'alerta_pos' ||
+    params.tipo_evento === 'alerta_stock' ||
+    vencido
+  ) {
+    const labelDefault =
+      params.tipo_evento === 'alerta_pos'
+        ? 'POS Sin Pagar'
+        : params.tipo_evento === 'alerta_stock'
+          ? 'Stock Crítico'
+          : 'Cobro Pendiente';
+    return buildResolvedState('danger', vencido ? 'Vencido' : labelDefault, {
+      shortLabel: vencido ? 'Vencido' : params.tipo_evento === 'alerta_pos' ? 'POS' : params.tipo_evento === 'alerta_stock' ? 'Stock' : 'Cobro',
+    });
+  }
+
+  if (params.tipo_evento === 'vencimiento_cotizacion') {
+    return buildResolvedState('warning', 'Cotización Pendiente', { shortLabel: 'Cotización' });
+  }
+
+  if (params.tipo_evento === 'reunion_equipo' || params.tipo_evento === 'reunion_cliente') {
+    return buildResolvedState('info', params.tipo_evento === 'reunion_cliente' ? 'Reunión Cliente' : 'Reunión Equipo', {
+      shortLabel: 'Meet / Reunión',
     });
   }
 

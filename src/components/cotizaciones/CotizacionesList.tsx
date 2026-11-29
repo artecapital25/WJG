@@ -19,11 +19,19 @@ import {
   Check,
   CreditCard,
   Trash2,
-  Lock
+  Lock,
+  BellRing
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { Cotizacion, EstadoCotizacion, ConfiguracionTaller, OrdenTrabajo, DatosPagoRegistro, ModoMargen } from '../../types';
-import { WjgAlertBanner, WjgButton, WjgProgressBar, WjgSearchInput, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert } from '../ui';
+import { CalendarEvent, Cotizacion, EstadoCotizacion, ConfiguracionTaller, OrdenTrabajo, DatosPagoRegistro, ModoMargen } from '../../types';
+import { UsuarioTaller } from '../../types/usuarios.types';
+import { WjgAlertBanner, WjgButton, WjgProgressBar, WjgSearchInput, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
+import { ModuleAlertBar } from '../alerts/ModuleAlertBar';
+import {
+  buildCotizacionAlertCandidate,
+  dispatchOperationalAlert,
+  evaluateVentasCotizacionAlerts
+} from '../../services/operationalAlertsService';
 import { VentaExpress } from '../../types/pos';
 import { generarPDFCotizacion, compartirPDFWhatsApp } from '../../services/pdfService';
 import { generateCotizacionWhatsAppText } from '../../services/whatsappService';
@@ -47,6 +55,12 @@ interface CotizacionesListProps {
   onEliminarCotizacion?: (cotId: string, numeroCot?: string) => void;
   onToggleModoMargenCotizacion?: (cot: Cotizacion, nuevoModo: ModoMargen) => void;
   onNuevaCotizacion: () => void;
+  usuarios?: UsuarioTaller[];
+  calendarEvents?: CalendarEvent[];
+  googleCalendarConnected?: boolean;
+  activeOperator?: string;
+  activeOperatorId?: string;
+  onAlertEventSaved?: (event: CalendarEvent) => void;
 }
 
 export type TipoOrden = 'reciente' | 'antigua' | 'cliente_az' | 'cliente_za' | 'monto_desc' | 'monto_asc';
@@ -63,9 +77,16 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
   onActualizarPagoCotizacion,
   onEliminarCotizacion,
   onToggleModoMargenCotizacion,
-  onNuevaCotizacion
+  onNuevaCotizacion,
+  usuarios = [],
+  calendarEvents = [],
+  googleCalendarConnected = false,
+  activeOperator,
+  activeOperatorId,
+  onAlertEventSaved
 }) => {
   const [syncingLocals, setSyncingLocals] = useState(false);
+  const [sendingAlertCotId, setSendingAlertCotId] = useState<string | null>(null);
   const [cotParaNotificar, setCotParaNotificar] = useState<Cotizacion | null>(null);
   const [filtroEstado, setFiltroEstado] = useState<string>('todos');
   const [filtroPago, setFiltroPago] = useState<'todos' | 'pendiente' | 'abono' | 'pagado'>('todos');
@@ -76,6 +97,11 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
   const [previewModalImg, setPreviewModalImg] = useState<{ url: string; title: string } | null>(null);
   const [cotParaGestionarPago, setCotParaGestionarPago] = useState<{ cot: Cotizacion; esAprobacion: boolean } | null>(null);
   const [cotParaEliminar, setCotParaEliminar] = useState<Cotizacion | null>(null);
+
+  const cotizacionesSinProduccionAlerts = useMemo(
+    () => evaluateVentasCotizacionAlerts(cotizaciones, ordenes),
+    [cotizaciones, ordenes]
+  );
 
   // Catálogo consolidado de clientes y métricas de transacciones
   const clientesStats = useMemo(() => {
@@ -282,6 +308,18 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
           Hay {pendingSyncCount} cotización(es) guardada(s) solo en este dispositivo sin subir a Supabase.
         </WjgAlertBanner>
       )}
+
+      <ModuleAlertBar
+        moduloLabel="Cotizaciones sin pasar a producción"
+        candidates={cotizacionesSinProduccionAlerts}
+        existingEvents={calendarEvents}
+        usuarios={usuarios}
+        config={config}
+        googleConnected={googleCalendarConnected}
+        activeOperator={activeOperator}
+        activeOperatorId={activeOperatorId}
+        onAlertEventSaved={onAlertEventSaved}
+      />
 
       {/* Barra de Búsqueda, Filtro por Cliente y Ordenamiento */}
       <div className="glass-card" style={{ padding: '16px', marginBottom: '16px' }}>
@@ -780,6 +818,38 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
                   <Send size={14} />
                   <span>Notificar</span>
                 </button>
+
+                {(cot.estado === 'Borrador' || cot.estado === 'Enviada') &&
+                  !ordenes.some(o => o.cotizacion_id === cot.id || o.cotizacion_id === cot.numero_cot) && (
+                  <WjgButton
+                    variant="warning"
+                    size="sm"
+                    loading={sendingAlertCotId === cot.id}
+                    leftIcon={<BellRing size={14} />}
+                    onClick={async () => {
+                      setSendingAlertCotId(cot.id);
+                      try {
+                        const cand = buildCotizacionAlertCandidate(cot);
+                        const res = await dispatchOperationalAlert(cand, {
+                          existingEvents: calendarEvents,
+                          usuarios,
+                          config,
+                          activeOperator,
+                          activeOperatorId,
+                          googleConnected: googleCalendarConnected,
+                          forceNotify: true
+                        });
+                        if (onAlertEventSaved) onAlertEventSaved(res.event);
+                        toast.success(`Alerta programada para ${cot.numero_cot} (Google Calendar + WA/Correo)`);
+                      } finally {
+                        setSendingAlertCotId(null);
+                      }
+                    }}
+                    title="Alertar al equipo por esta cotización sin producción"
+                  >
+                    Alertar
+                  </WjgButton>
+                )}
 
                 <button 
                   className="btn btn-cyan btn-sm"

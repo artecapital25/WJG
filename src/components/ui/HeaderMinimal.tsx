@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Sun, ShieldCheck, KeyRound, LogOut, Database, MessageSquare, ChevronDown, RefreshCw } from 'lucide-react';
+import { Sun, ShieldCheck, KeyRound, LogOut, Database, MessageSquare, ChevronDown, RefreshCw, Calendar } from 'lucide-react';
 import { WhatsAppGatewayService } from '../../services/whatsappGatewayService';
 
 interface HeaderMinimalProps {
@@ -11,6 +11,8 @@ interface HeaderMinimalProps {
   onOpenDailyBriefing?: () => void;
   onOpenBackup?: () => void;
   onOpenWhatsAppConnect?: () => void;
+  onOpenGoogleCalendar?: () => void;
+  googleCalendarConnected?: boolean;
   onOpenChangePin?: () => void;
   onLogout?: () => void;
   dailyAlertsCount?: number;
@@ -24,6 +26,8 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
   onOpenDailyBriefing,
   onOpenBackup,
   onOpenWhatsAppConnect,
+  onOpenGoogleCalendar,
+  googleCalendarConnected = false,
   onOpenChangePin,
   onLogout,
   dailyAlertsCount = 0,
@@ -219,6 +223,29 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
                     {waConnected ? 'QR OK' : 'Vincular QR'}
                   </span>
                 )}
+              </button>
+            )}
+
+            {onOpenGoogleCalendar && (
+              <button
+                type="button"
+                role="menuitem"
+                className="header-operator-menu-item"
+                onClick={() => handleAction(onOpenGoogleCalendar)}
+              >
+                <Calendar size={15} color={googleCalendarConnected ? '#4ade80' : '#38bdf8'} />
+                <span>Google Calendar & Meet</span>
+                <span style={{
+                  marginLeft: 'auto',
+                  fontSize: '0.66rem',
+                  fontWeight: 800,
+                  padding: '2px 6px',
+                  borderRadius: '9999px',
+                  backgroundColor: googleCalendarConnected ? 'rgba(34, 197, 94, 0.15)' : 'rgba(245, 158, 11, 0.2)',
+                  color: googleCalendarConnected ? '#4ade80' : '#fbbf24'
+                }}>
+                  {googleCalendarConnected ? 'Conectado' : 'Vincular'}
+                </span>
               </button>
             )}
 

@@ -19,7 +19,19 @@ import {
   AlertTriangle,
   RefreshCw
 } from 'lucide-react';
-import { ProductoStock, PiezaCotizada } from '../../types';
+import {
+  CalendarEvent,
+  ConfiguracionTaller,
+  Filamento,
+  Insumo,
+  ProductoStock,
+  PiezaCotizada,
+  Resina,
+  SolicitudInsumo
+} from '../../types';
+import { UsuarioTaller } from '../../types/usuarios.types';
+import { ModuleAlertBar } from '../alerts/ModuleAlertBar';
+import { evaluateBodegaStockAlerts } from '../../services/operationalAlertsService';
 import { ImageUploadField } from '../common/ImageUploadField';
 import {
   WjgButton,
@@ -41,6 +53,17 @@ interface ProductosStockViewProps {
   onNavigateToCotizador?: () => void;
   onRefreshStock?: () => Promise<ProductoStock[] | null>;
   onOpenProduccionInterna?: () => void;
+  resinas?: Resina[];
+  filamentos?: Filamento[];
+  insumos?: Insumo[];
+  solicitudesInsumos?: SolicitudInsumo[];
+  config?: ConfiguracionTaller;
+  usuarios?: UsuarioTaller[];
+  calendarEvents?: CalendarEvent[];
+  googleCalendarConnected?: boolean;
+  activeOperator?: string;
+  activeOperatorId?: string;
+  onAlertEventSaved?: (event: CalendarEvent) => void;
 }
 
 const CATEGORIAS_PREDEFINIDAS = [
@@ -57,8 +80,23 @@ export const ProductosStockView: React.FC<ProductosStockViewProps> = ({
   onAgregarACotizacion,
   onNavigateToCotizador,
   onRefreshStock,
-  onOpenProduccionInterna
+  onOpenProduccionInterna,
+  resinas = [],
+  filamentos = [],
+  insumos = [],
+  solicitudesInsumos = [],
+  config,
+  usuarios = [],
+  calendarEvents = [],
+  googleCalendarConnected = false,
+  activeOperator,
+  activeOperatorId,
+  onAlertEventSaved
 }) => {
+  const bodegaAlerts = useMemo(
+    () => evaluateBodegaStockAlerts(productos, resinas, filamentos, insumos, solicitudesInsumos),
+    [productos, resinas, filamentos, insumos, solicitudesInsumos]
+  );
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategoria, setSelectedCategoria] = useState<string>('Todos');
   const [soloDisponibles, setSoloDisponibles] = useState<boolean>(false);
@@ -397,6 +435,18 @@ ${itemsText}
           </button>
         </div>
       </div>
+
+      <ModuleAlertBar
+        moduloLabel="Stock & Bodega Crítica"
+        candidates={bodegaAlerts}
+        existingEvents={calendarEvents}
+        usuarios={usuarios}
+        config={config}
+        googleConnected={googleCalendarConnected}
+        activeOperator={activeOperator}
+        activeOperatorId={activeOperatorId}
+        onAlertEventSaved={onAlertEventSaved}
+      />
 
       {/* ALERTA DE PRODUCTO AGREGADO A COTIZACIÓN */}
       {addedPieceName && (

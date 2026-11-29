@@ -25,6 +25,7 @@ const MarketingHubView = React.lazy(() => import('./components/marketing/Marketi
 const ToolsHubView = React.lazy(() => import('./components/tools/ToolsHubView').then(m => ({ default: m.ToolsHubView })));
 const BackupDriveModal = React.lazy(() => import('./components/backup/BackupDriveModal').then(m => ({ default: m.BackupDriveModal })));
 const CalendarOperationalView = React.lazy(() => import('./components/calendar/CalendarOperationalView').then(m => ({ default: m.CalendarOperationalView })));
+const GoogleCalendarConnectModal = React.lazy(() => import('./components/calendar/GoogleCalendarConnectModal').then(m => ({ default: m.GoogleCalendarConnectModal })));
 const UsuariosManagerView = React.lazy(() => import('./components/admin/UsuariosManagerView').then(m => ({ default: m.UsuariosManagerView })));
 const DailyBriefingModal = React.lazy(() => import('./components/admin/DailyBriefingModal').then(m => ({ default: m.DailyBriefingModal })));
 const WhatsAppConnectModal = React.lazy(() => import('./components/whatsapp/WhatsAppConnectModal').then(m => ({ default: m.WhatsAppConnectModal })));
@@ -63,7 +64,9 @@ import {
   ConsumoRealProduccion,
   ModoMargen,
   TratamientoAbonoOT,
-  HerramientaLink
+  HerramientaLink,
+  CalendarEvent,
+  GoogleCalendarStatus
 } from './types';
 import {
   type ItemDeudaConsolidado,
@@ -75,6 +78,12 @@ import { StorageService } from './services/storageService';
 import { CloudSyncService } from './services/cloudSyncService';
 import { WhatsAppGatewayService } from './services/whatsappGatewayService';
 import { MessagingHubService } from './services/messaging';
+import {
+  GoogleCalendarService,
+  buildMeetingNotificationPayload,
+  canUserCancelOrDeleteEvent
+} from './services/googleCalendarService';
+import { reconcileResolvedOperationalAlerts } from './services/operationalAlertsService';
 import { mergeRemoteWithLocalEntities } from './utils/realtimeMerge';
 import {
   detectarYCrearSolicitudesStockBajo,
@@ -166,6 +175,7 @@ export const App: React.FC = () => {
   const [showBackupModal, setShowBackupModal] = useState(false);
   const [showDailyBriefingModal, setShowDailyBriefingModal] = useState(false);
   const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
+  const [showGoogleCalendarModal, setShowGoogleCalendarModal] = useState(false);
   const [showModalProduccionInterna, setShowModalProduccionInterna] = useState(false);
   const [whatsappHealthStatus, setWhatsappHealthStatus] = useState<'operativo' | 'alerta_critica' | 'desconocido'>('operativo');
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
@@ -392,6 +402,8 @@ export const App: React.FC = () => {
   const [solicitudesInsumos, setSolicitudesInsumos] = useState<SolicitudInsumo[]>(() => StorageService.getSolicitudesInsumos());
   const [consumosReales, setConsumosReales] = useState<ConsumoRealProduccion[]>(() => StorageService.getConsumosReales());
   const [herramientas, setHerramientas] = useState<HerramientaLink[]>(() => StorageService.getHerramientas());
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(() => StorageService.getCalendarEvents());
+  const [googleCalendarStatus, setGoogleCalendarStatus] = useState<GoogleCalendarStatus | null>(null);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'connected' | 'syncing' | 'offline'>('syncing');
   const lastLocalMutationRef = React.useRef<number>(0);
   const markLocalMutation = () => {
@@ -419,6 +431,7 @@ export const App: React.FC = () => {
     setTareas(StorageService.getTareas());
     setSolicitudesInsumos(StorageService.getSolicitudesInsumos());
     setConsumosReales(StorageService.getConsumosReales());
+    setCalendarEvents(StorageService.getCalendarEvents());
 
     if (!CloudSyncService.isAvailable()) {
       setCloudSyncStatus('offline');
@@ -456,7 +469,9 @@ export const App: React.FC = () => {
           cloudProveedores,
           cloudTarifasTamanos,
           cloudConsumosReales,
-          cloudHerramientas
+          cloudHerramientas,
+          cloudCalendarEvents,
+          gcalStatus
         ] = await Promise.all([
           CloudSyncService.fetchCotizaciones(),
           CloudSyncService.fetchClientes(),
@@ -477,7 +492,9 @@ export const App: React.FC = () => {
           CloudSyncService.fetchProveedores(),
           CloudSyncService.fetchTarifasTamanos(),
           CloudSyncService.fetchConsumosReales(),
-          CloudSyncService.fetchHerramientas()
+          CloudSyncService.fetchHerramientas(),
+          CloudSyncService.fetchCalendarEvents(),
+          GoogleCalendarService.getStatus()
         ]);
 
         const pagosLedger = cloudPayments || [];
@@ -759,6 +776,15 @@ export const App: React.FC = () => {
           StorageService.saveHerramientas(cloudHerramientas);
         }
 
+        if (cloudCalendarEvents !== null) {
+          setCalendarEvents(cloudCalendarEvents);
+          StorageService.saveCalendarEvents(cloudCalendarEvents);
+        }
+
+        if (gcalStatus) {
+          setGoogleCalendarStatus(gcalStatus);
+        }
+
         setCloudSyncStatus('connected');
         setLastSyncAt(
           new Date().toLocaleTimeString('es-CO', {
@@ -1011,6 +1037,14 @@ export const App: React.FC = () => {
         if (freshHerramientas !== null) {
           setHerramientas(freshHerramientas);
           StorageService.saveHerramientas(freshHerramientas);
+          touchSyncTime();
+        }
+      },
+      async () => {
+        const freshCalEvents = await CloudSyncService.fetchCalendarEvents();
+        if (freshCalEvents !== null) {
+          setCalendarEvents(freshCalEvents);
+          StorageService.saveCalendarEvents(freshCalEvents);
           touchSyncTime();
         }
       }
@@ -1944,6 +1978,12 @@ export const App: React.FC = () => {
     await CloudSyncService.saveCotizacion(cotActualizada);
     markLocalMutation();
 
+    runAlertAutoCloseReconciliation({
+      cotizaciones: updatedCots,
+      ordenes: updatedOTs,
+      cuentas: updatedCuentas
+    });
+
     // 7. Redirigir a vista de taller si corresponde
     if (redirigirTaller) {
       setActiveTab('workflow');
@@ -2241,6 +2281,7 @@ export const App: React.FC = () => {
       CloudSyncService.saveOrdenTrabajo(updatedTargetOT).then(() => markLocalMutation());
       if (nuevoEstado === 'Entregado') {
         toast.success(`🎉 Orden ${updatedTargetOT.numero_ot} entregada y archivada en el historial.`);
+        runAlertAutoCloseReconciliation({ ordenes: updated });
       }
     }
   };
@@ -2652,6 +2693,7 @@ export const App: React.FC = () => {
       } else {
         CloudSyncService.saveCuentaCobro(targetCC).then(() => markLocalMutation());
       }
+      runAlertAutoCloseReconciliation({ cuentas: updated });
     }
   };
 
@@ -2800,6 +2842,7 @@ export const App: React.FC = () => {
     StorageService.saveProductosStock(items);
     // Sincronizar en Supabase
     items.forEach(prod => CloudSyncService.saveProductoStock(prod));
+    runAlertAutoCloseReconciliation({ productosStock: items });
   };
 
   const handleGuardarVentaExpress = async (nuevaVenta: VentaExpress) => {
@@ -3090,6 +3133,7 @@ export const App: React.FC = () => {
     } else {
       toast.success(`Venta ${ventaFinal.numero_venta} actualizada y sincronizada.`);
     }
+    runAlertAutoCloseReconciliation({ ventasExpress: updated });
   };
 
   const handleEliminarVentaExpress = (ventaId: string) => {
@@ -3507,6 +3551,7 @@ export const App: React.FC = () => {
     }
 
     markLocalMutation();
+    runAlertAutoCloseReconciliation();
     toast.success(`Pago actualizado ($${abonoFinal.toLocaleString('es-CO')} COP abonados${deltaAbono > 0 ? ` • +$${deltaAbono.toLocaleString('es-CO')}` : ''}) correctamente.`);
   };
 
@@ -3817,6 +3862,192 @@ export const App: React.FC = () => {
     );
   };
 
+  // Integración Google Calendar OAuth Return (?code=...&state=wjg_gcal_oauth)
+  const refreshGoogleCalendarStatus = async () => {
+    const st = await GoogleCalendarService.getStatus();
+    if (st) setGoogleCalendarStatus(st);
+  };
+
+  const handleSyncGoogleCalendar = async () => {
+    const res = await GoogleCalendarService.pullEvents();
+    if (!res.success) {
+      toast.error(res.error || 'No se pudo sincronizar con Google Calendar.');
+      return;
+    }
+    const freshEvents = await CloudSyncService.fetchCalendarEvents();
+    if (freshEvents !== null) {
+      setCalendarEvents(freshEvents);
+      StorageService.saveCalendarEvents(freshEvents);
+    }
+    await refreshGoogleCalendarStatus();
+    toast.success(`Google Calendar sincronizado (${res.synced_count ?? 0} eventos actualizados).`);
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isStaffAuthenticated) return;
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code');
+    const state = params.get('state');
+    if (!code || state !== 'wjg_gcal_oauth') return;
+
+    const redirectUri = `${window.location.origin}/`;
+    const teamEmails = usuariosTaller
+      .filter(u => u.activo !== false && u.email)
+      .map(u => u.email!);
+
+    params.delete('code');
+    params.delete('state');
+    params.delete('scope');
+    const nextQ = params.toString();
+    window.history.replaceState({}, '', `${window.location.pathname}${nextQ ? `?${nextQ}` : ''}${window.location.hash || ''}`);
+
+    GoogleCalendarService.exchangeCode(code, redirectUri, activeOperator, teamEmails)
+      .then(async res => {
+        if (res.success) {
+          toast.success(`Google Calendar conectado (${res.google_email}). Calendario compartido listo para el equipo.`);
+          setActiveHub('taller');
+          setActiveTab('calendario');
+          await refreshGoogleCalendarStatus();
+          await handleSyncGoogleCalendar();
+        } else {
+          toast.error(res.error || 'No se pudo completar la vinculación con Google Calendar.');
+        }
+      })
+      .catch(() => {
+        toast.error('Error conectando con Google Calendar.');
+      });
+  }, [isStaffAuthenticated]);
+
+  const handleSaveCalendarEvent = async (
+    event: CalendarEvent,
+    options: { notifyTeam: boolean; syncGoogle: boolean }
+  ) => {
+    markLocalMutation();
+    const exists = calendarEvents.some(e => e.id === event.id);
+    let savedEvent: CalendarEvent = {
+      ...event,
+      sync_status: options.syncGoogle && googleCalendarStatus?.connected ? 'pending' : event.sync_status || 'local',
+    };
+
+    // 1. Optimista local + Supabase
+    setCalendarEvents(prev => {
+      const next = exists ? prev.map(e => (e.id === savedEvent.id ? savedEvent : e)) : [savedEvent, ...prev];
+      StorageService.saveCalendarEvents(next);
+      return next;
+    });
+    await CloudSyncService.saveCalendarEvent(savedEvent);
+
+    // 2. Sincronización con Google Calendar + Google Meet
+    if (options.syncGoogle && googleCalendarStatus?.connected) {
+      const gRes = savedEvent.google_event_id
+        ? await GoogleCalendarService.updateEvent(savedEvent.google_event_id, savedEvent, { localEventId: savedEvent.id })
+        : await GoogleCalendarService.createEvent(savedEvent, savedEvent.id);
+
+      if (gRes.success) {
+        savedEvent = {
+          ...savedEvent,
+          google_event_id: gRes.google_event_id || savedEvent.google_event_id,
+          google_calendar_id: gRes.google_calendar_id || savedEvent.google_calendar_id,
+          google_html_link: gRes.google_html_link || savedEvent.google_html_link,
+          meet_link: gRes.meet_link || savedEvent.meet_link,
+          sync_status: 'synced',
+          sync_error: undefined,
+          last_synced_at: gRes.last_synced_at || new Date().toISOString(),
+          es_evento_google: true,
+        };
+        setCalendarEvents(prev => {
+          const next = prev.map(e => (e.id === savedEvent.id ? savedEvent : e));
+          StorageService.saveCalendarEvents(next);
+          return next;
+        });
+        await CloudSyncService.saveCalendarEvent(savedEvent);
+      } else {
+        toast.warning(`Evento guardado en la app, pero Google Calendar reportó: ${gRes.error}`);
+      }
+    }
+
+    // 3. Notificación multicanal WhatsApp + Correo si aplica
+    if (options.notifyTeam) {
+      const req = buildMeetingNotificationPayload(
+        savedEvent,
+        exists ? 'updated' : 'created',
+        usuariosTaller,
+        config
+      );
+      MessagingHubService.dispatch(req).then(summary => {
+        if (summary.success) {
+          toast.success(`Evento guardado y notificado (${summary.summaryText})`);
+        } else {
+          toast.info(`Evento guardado. ${savedEvent.meet_link ? 'Meet listo.' : ''}`);
+        }
+      });
+    } else {
+      toast.success(exists ? 'Evento actualizado correctamente.' : 'Evento creado en la agenda.');
+    }
+  };
+
+  const handleDeleteCalendarEvent = async (event: CalendarEvent) => {
+    if (!canUserCancelOrDeleteEvent(event, currentUser)) {
+      toast.error('Solo el creador o un Administrador puede cancelar o eliminar esta reunión.');
+      return;
+    }
+    markLocalMutation();
+
+    // 1. Eliminar estado local + StorageService + Supabase
+    setCalendarEvents(prev => {
+      const next = prev.filter(e => e.id !== event.id);
+      StorageService.saveCalendarEvents(next);
+      return next;
+    });
+    await CloudSyncService.deleteCalendarEvent(event.id);
+
+    // 2. Cancelar en espejo en Google Calendar
+    if (event.google_event_id && googleCalendarStatus?.connected) {
+      const delRes = await GoogleCalendarService.deleteEvent(event.google_event_id, event.google_calendar_id);
+      if (!delRes.success) {
+        toast.warning(`Eliminado localmente, pero Google Calendar reportó: ${delRes.error}`);
+      }
+    }
+
+    // 3. Notificar cancelación si tenía invitados / Meet
+    if ((event.invitados && event.invitados.length > 0) || event.meet_link) {
+      const req = buildMeetingNotificationPayload(event, 'cancelled', usuariosTaller, config);
+      MessagingHubService.dispatch(req).catch(() => {});
+    }
+
+    toast.success(`Evento "${event.titulo}" cancelado y eliminado.`);
+  };
+
+  const runAlertAutoCloseReconciliation = React.useCallback(
+    async (overrides?: {
+      cotizaciones?: Cotizacion[];
+      ventasExpress?: VentaExpress[];
+      cuentas?: CuentaCobro[];
+      ordenes?: OrdenTrabajo[];
+      productosStock?: ProductoStock[];
+    }) => {
+      try {
+        const updated = await reconcileResolvedOperationalAlerts({
+          existingEvents: StorageService.getCalendarEvents(),
+          cotizaciones: overrides?.cotizaciones ?? cotizaciones,
+          ventasExpress: overrides?.ventasExpress ?? ventasExpress,
+          cuentas: overrides?.cuentas ?? cuentas,
+          ordenes: overrides?.ordenes ?? ordenes,
+          productosStock: overrides?.productosStock ?? productosStock,
+          resinas,
+          filamentos,
+          insumos,
+          solicitudesInsumos,
+          googleConnected: Boolean(googleCalendarStatus?.connected),
+        });
+        setCalendarEvents(updated);
+      } catch {
+        // Silencioso para no interrumpir flujos principales
+      }
+    },
+    [cotizaciones, ventasExpress, cuentas, ordenes, productosStock, resinas, filamentos, insumos, solicitudesInsumos, googleCalendarStatus?.connected]
+  );
+
   const pendingOTs = ordenes.filter(o => o.estado !== 'Listo para Entrega').length;
 
   // Si estamos en Modo Portal de Cliente Aislado, NO mostrar barra de navegación ni opciones administrativas
@@ -3855,6 +4086,8 @@ export const App: React.FC = () => {
         onOpenDailyBriefing={() => setShowDailyBriefingModal(true)}
         onOpenBackup={() => setShowBackupModal(true)}
         onOpenWhatsAppConnect={() => setShowWhatsAppModal(true)}
+        onOpenGoogleCalendar={() => setShowGoogleCalendarModal(true)}
+        googleCalendarConnected={Boolean(googleCalendarStatus?.connected)}
         onOpenChangePin={() => setShowChangePinModal(true)}
         onLogout={handleStaffLogout}
         dailyAlertsCount={pendingOTs}
@@ -3991,6 +4224,18 @@ export const App: React.FC = () => {
                   onEliminarCotizacion={handleEliminarCotizacion}
                   onToggleModoMargenCotizacion={handleToggleModoMargenCotizacion}
                   onNuevaCotizacion={handleNuevaCotizacion}
+                  usuarios={usuariosTaller}
+                  calendarEvents={calendarEvents}
+                  googleCalendarConnected={Boolean(googleCalendarStatus?.connected)}
+                  activeOperator={activeOperator}
+                  activeOperatorId={currentUser?.id}
+                  onAlertEventSaved={(ev) => {
+                    setCalendarEvents(prev => {
+                      const next = prev.some(e => e.id === ev.id) ? prev.map(e => (e.id === ev.id ? ev : e)) : [ev, ...prev];
+                      StorageService.saveCalendarEvents(next);
+                      return next;
+                    });
+                  }}
                 />
               )}
 
@@ -4007,6 +4252,18 @@ export const App: React.FC = () => {
                   onEliminarVenta={handleEliminarVentaExpress}
                   onCrearCliente={handleAddCliente}
                   onNavigateTab={setActiveTab}
+                  usuarios={usuariosTaller}
+                  calendarEvents={calendarEvents}
+                  googleCalendarConnected={Boolean(googleCalendarStatus?.connected)}
+                  activeOperator={activeOperator}
+                  activeOperatorId={currentUser?.id}
+                  onAlertEventSaved={(ev) => {
+                    setCalendarEvents(prev => {
+                      const next = prev.some(e => e.id === ev.id) ? prev.map(e => (e.id === ev.id ? ev : e)) : [ev, ...prev];
+                      StorageService.saveCalendarEvents(next);
+                      return next;
+                    });
+                  }}
                 />
               )}
 
@@ -4025,6 +4282,18 @@ export const App: React.FC = () => {
                   onCrearCuentaCobro={handleCrearCuentaCobro}
                   onRegistrarPagoConsolidado={handleRegistrarPagoConsolidado}
                   onNavigateTab={setActiveTab}
+                  usuarios={usuariosTaller}
+                  calendarEvents={calendarEvents}
+                  googleCalendarConnected={Boolean(googleCalendarStatus?.connected)}
+                  activeOperator={activeOperator}
+                  activeOperatorId={currentUser?.id}
+                  onAlertEventSaved={(ev) => {
+                    setCalendarEvents(prev => {
+                      const next = prev.some(e => e.id === ev.id) ? prev.map(e => (e.id === ev.id ? ev : e)) : [ev, ...prev];
+                      StorageService.saveCalendarEvents(next);
+                      return next;
+                    });
+                  }}
                 />
               )}
 
@@ -4152,6 +4421,23 @@ export const App: React.FC = () => {
                     return freshStock;
                   }}
                   onOpenProduccionInterna={() => setShowModalProduccionInterna(true)}
+                  resinas={resinas}
+                  filamentos={filamentos}
+                  insumos={insumos}
+                  solicitudesInsumos={solicitudesInsumos}
+                  config={config}
+                  usuarios={usuariosTaller}
+                  calendarEvents={calendarEvents}
+                  googleCalendarConnected={Boolean(googleCalendarStatus?.connected)}
+                  activeOperator={activeOperator}
+                  activeOperatorId={currentUser?.id}
+                  onAlertEventSaved={(ev) => {
+                    setCalendarEvents(prev => {
+                      const next = prev.some(e => e.id === ev.id) ? prev.map(e => (e.id === ev.id ? ev : e)) : [ev, ...prev];
+                      StorageService.saveCalendarEvents(next);
+                      return next;
+                    });
+                  }}
                 />
               )}
 
@@ -4238,10 +4524,21 @@ export const App: React.FC = () => {
                   tareas={tareas}
                   solicitudesInsumos={solicitudesInsumos}
                   config={config}
+                  ventasExpress={ventasExpress}
+                  usuarios={usuariosTaller}
+                  clientes={clientes}
+                  eventosCalendario={calendarEvents}
+                  currentUser={currentUser}
+                  activeOperator={activeOperator}
+                  googleStatus={googleCalendarStatus}
                   onActualizarOT={handleActualizarOT}
                   onActualizarCuenta={handleUpdatePago ? (cuenta) => handleUpdatePago(cuenta.id, cuenta.abono) : undefined}
                   onActualizarTarea={handleActualizarTarea}
                   onNavigateTab={setActiveTab}
+                  onSaveCalendarEvent={handleSaveCalendarEvent}
+                  onDeleteCalendarEvent={handleDeleteCalendarEvent}
+                  onSyncGoogleCalendar={handleSyncGoogleCalendar}
+                  onRefreshGoogleStatus={refreshGoogleCalendarStatus}
                 />
               )}
 
@@ -4335,6 +4632,18 @@ export const App: React.FC = () => {
         onGuardarProduccion={handleGuardarProduccionInterna}
         onEliminarProduccion={handleEliminarProduccionInterna}
       />
+
+      {/* Modal de Conexión Google Calendar & Meet */}
+      <React.Suspense fallback={null}>
+        <GoogleCalendarConnectModal
+          isOpen={showGoogleCalendarModal}
+          onClose={() => setShowGoogleCalendarModal(false)}
+          status={googleCalendarStatus}
+          usuarios={usuariosTaller}
+          onRefreshStatus={refreshGoogleCalendarStatus}
+          onPullGoogleEvents={handleSyncGoogleCalendar}
+        />
+      </React.Suspense>
 
       {/* Modal de Cambio de PIN de Operador */}
       <CambiarPinModal

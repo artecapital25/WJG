@@ -38,18 +38,26 @@ export const MobileWeekStrip: React.FC<MobileWeekStripProps> = ({
 
   const getDotColor = (type: TipoEventoCalendario): string => {
     switch (type) {
+      case 'reunion_equipo':
+      case 'reunion_cliente':
+      case 'evento_manual':
+        return '#38bdf8';
       case 'vencimiento_cobro':
-        return '#ef4444'; // Rojo intenso para cobros
+      case 'alerta_pos':
+        return '#ef4444';
+      case 'alerta_stock':
+      case 'vencimiento_cotizacion':
+        return '#f59e0b';
       case 'entrega_pedido':
-        return '#38bdf8'; // Azul cian para OTs y entregas
+        return '#38bdf8';
       case 'llegada_insumo':
-        return '#ec4899'; // Rosa para insumos
+        return '#ec4899';
       case 'tarea_grupal':
-        return '#c084fc'; // Púrpura para tareas grupales
+        return '#c084fc';
       case 'rutina_diaria':
-        return '#10b981'; // Esmeralda para rutinas
+        return '#10b981';
       default:
-        return '#f59e0b'; // Ámbar para tareas personales
+        return '#f59e0b';
     }
   };
 
