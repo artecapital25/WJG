@@ -182,6 +182,9 @@ export const GoogleCalendarService = {
     const res = await invokeSync({ action: 'status' });
     if (!res.success && !('connected' in res)) return null;
     return {
+      provider_mode: res.provider_mode || 'apps_script',
+      apps_script_url: res.apps_script_url || null,
+      advanced_calendar_enabled: Boolean(res.advanced_calendar_enabled),
       hasGoogleSecrets: Boolean(res.hasGoogleSecrets),
       missingSecrets: Array.isArray(res.missingSecrets) ? res.missingSecrets : [],
       connected: Boolean(res.connected),
@@ -204,6 +207,19 @@ export const GoogleCalendarService = {
         auto_close_resolved: true,
       },
     };
+  },
+
+  async connectAppsScript(
+    appsScriptUrl: string,
+    connectedBy?: string,
+    teamEmails?: string[]
+  ): Promise<GoogleCalendarActionResult> {
+    return invokeSync({
+      action: 'connect_apps_script',
+      apps_script_url: appsScriptUrl,
+      connected_by: connectedBy,
+      team_emails: teamEmails,
+    });
   },
 
   async getAuthUrl(redirectUri: string): Promise<GoogleCalendarActionResult> {

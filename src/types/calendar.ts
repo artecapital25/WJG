@@ -35,6 +35,9 @@ export interface GoogleCalendarAlertSettings {
 }
 
 export interface GoogleCalendarStatus {
+  provider_mode?: 'apps_script' | 'oauth';
+  apps_script_url?: string | null;
+  advanced_calendar_enabled?: boolean;
   hasGoogleSecrets: boolean;
   missingSecrets: string[];
   connected: boolean;

@@ -412,6 +412,13 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    // Enrutador Google Calendar + Google Meet (WJGEEKS 3D PRO - $0)
+    if (data.action && String(data.action).indexOf("calendar_") === 0) {
+      var calResult = handleCalendarAction(data);
+      return ContentService.createTextOutput(JSON.stringify(calResult))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var tz = Session.getScriptTimeZone() || "GMT-5";
     var fecha = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd HH:mm:ss");
@@ -697,6 +704,403 @@ function configurarTriggerBackupNocturno() {
     message: "Disparador nocturno configurado para las 3:00 AM todos los días.",
     triggerId: newTrigger.getUniqueId()
   };
+}
+
+// -------------------------------------------------------------
+// 10. PUENTE GRATUITO GOOGLE CALENDAR + GOOGLE MEET ($0)
+// -------------------------------------------------------------
+var WJG_SHARED_CAL_NAME = "WJGEEKS 3D • Calendario Operativo";
+var WJG_TZ = "America/Bogota";
+
+function hasAdvancedCalendarService() {
+  try {
+    return typeof Calendar !== "undefined" && Calendar && Calendar.Events && Calendar.Calendars;
+  } catch (_) {
+    return false;
+  }
+}
+
+function getEffectiveGoogleEmail() {
+  try {
+    var e = Session.getActiveUser().getEmail() || Session.getEffectiveUser().getEmail();
+    if (e && e.indexOf("@") !== -1) return e;
+  } catch (_) {}
+  return "wjgeeks3d@gmail.com";
+}
+
+function findOrCreateSharedCalViaGas(useShared) {
+  var adv = hasAdvancedCalendarService();
+  if (adv) {
+    try {
+      var list = Calendar.CalendarList.list();
+      var items = (list && list.items) ? list.items : [];
+      for (var i = 0; i < items.length; i++) {
+        var c = items[i];
+        var sum = String(c.summary || "").toLowerCase();
+        if (sum === WJG_SHARED_CAL_NAME.toLowerCase() || sum.indexOf("wjgeeks 3d") !== -1) {
+          return { id: c.id, summary: c.summary || WJG_SHARED_CAL_NAME, isShared: !c.primary };
+        }
+      }
+      if (useShared !== false) {
+        var created = Calendar.Calendars.insert({
+          summary: WJG_SHARED_CAL_NAME,
+          description: "Calendario maestro operativo de WJGEEKS 3D PRO (reuniones Meet y alertas automáticas).",
+          timeZone: WJG_TZ
+        });
+        if (created && created.id) {
+          return { id: created.id, summary: created.summary || WJG_SHARED_CAL_NAME, isShared: true };
+        }
+      }
+    } catch (_) {}
+  }
+
+  try {
+    var owned = CalendarApp.getAllOwnedCalendars();
+    for (var j = 0; j < owned.length; j++) {
+      var oc = owned[j];
+      var name = String(oc.getName() || "").toLowerCase();
+      if (name === WJG_SHARED_CAL_NAME.toLowerCase() || name.indexOf("wjgeeks 3d") !== -1) {
+        return { id: oc.getId(), summary: oc.getName(), isShared: true };
+      }
+    }
+    if (useShared !== false) {
+      var newCal = CalendarApp.createCalendar(WJG_SHARED_CAL_NAME, { timeZone: WJG_TZ });
+      return { id: newCal.getId(), summary: newCal.getName(), isShared: true };
+    }
+  } catch (_) {}
+
+  var defCal = CalendarApp.getDefaultCalendar();
+  return { id: defCal ? defCal.getId() : "primary", summary: defCal ? defCal.getName() : "Calendario Principal", isShared: false };
+}
+
+function applyGasTeamAcl(calendarId, emails, ownerEmail) {
+  var applied = [];
+  if (!emails || !emails.length) return applied;
+  var adv = hasAdvancedCalendarService();
+  for (var i = 0; i < emails.length; i++) {
+    var email = String(emails[i] || "").trim().toLowerCase();
+    if (!email || email.indexOf("@") === -1) continue;
+    if (ownerEmail && email === String(ownerEmail).toLowerCase()) {
+      applied.push(email);
+      continue;
+    }
+    if (adv && Calendar.Acl) {
+      try {
+        Calendar.Acl.insert({
+          role: "writer",
+          scope: { type: "user", value: email }
+        }, calendarId, { sendNotifications: false });
+        applied.push(email);
+      } catch (aclErr) {
+        if (String(aclErr).indexOf("409") !== -1 || String(aclErr).toLowerCase().indexOf("already") !== -1) {
+          applied.push(email);
+        }
+      }
+    }
+  }
+  return applied;
+}
+
+function addDaysYmdGas(ymd, days) {
+  var parts = String(ymd).slice(0, 10).split("-");
+  var dt = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+  dt.setUTCDate(dt.getUTCDate() + days);
+  return dt.toISOString().slice(0, 10);
+}
+
+function buildGasStartEnd(ev) {
+  var rawStart = String(ev.fecha_inicio || "");
+  var isAllDay = Boolean(ev.todo_el_dia) || (/^\\d{4}-\\d{2}-\\d{2}$/.test(rawStart) && !ev.hora);
+  if (isAllDay) {
+    var sYmd = rawStart.slice(0, 10) || Utilities.formatDate(new Date(), WJG_TZ, "yyyy-MM-dd");
+    var eYmdRaw = ev.fecha_fin ? String(ev.fecha_fin).slice(0, 10) : sYmd;
+    var eYmd = eYmdRaw <= sYmd ? addDaysYmdGas(sYmd, 1) : addDaysYmdGas(eYmdRaw, 1);
+    return { isAllDay: true, start: { date: sYmd }, end: { date: eYmd } };
+  }
+  var startDt = rawStart;
+  if (/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(startDt)) startDt += ":00-05:00";
+  else if (/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$/.test(startDt)) startDt += "-05:00";
+  var endDt = ev.fecha_fin ? String(ev.fecha_fin) : "";
+  if (endDt) {
+    if (/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(endDt)) endDt += ":00-05:00";
+    else if (/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$/.test(endDt)) endDt += "-05:00";
+  } else {
+    var ms = new Date(startDt).getTime();
+    endDt = new Date((isNaN(ms) ? Date.now() : ms) + 30 * 60000).toISOString();
+  }
+  return { isAllDay: false, start: { dateTime: startDt, timeZone: WJG_TZ }, end: { dateTime: endDt, timeZone: WJG_TZ } };
+}
+
+function extractMeetUriGas(gEv) {
+  if (gEv && gEv.hangoutLink) return gEv.hangoutLink;
+  var eps = gEv && gEv.conferenceData && gEv.conferenceData.entryPoints ? gEv.conferenceData.entryPoints : [];
+  for (var i = 0; i < eps.length; i++) {
+    if (eps[i] && eps[i].entryPointType === "video" && eps[i].uri) return eps[i].uri;
+  }
+  return null;
+}
+
+function handleCalendarAction(data) {
+  var action = String(data.action || "");
+  var ownerEmail = getEffectiveGoogleEmail();
+  var adv = hasAdvancedCalendarService();
+  var teamEmails = Array.isArray(data.team_emails) ? data.team_emails : [];
+  var calendarId = data.calendar_id ? String(data.calendar_id) : "";
+
+  if (action === "calendar_connect" || action === "calendar_status") {
+    var calInfo = findOrCreateSharedCalViaGas(true);
+    var acl = applyGasTeamAcl(calInfo.id, teamEmails, ownerEmail);
+    return {
+      success: true,
+      calendarEnabled: true,
+      advancedCalendarEnabled: adv,
+      google_email: ownerEmail,
+      calendar_id: calInfo.id,
+      calendar_summary: calInfo.summary,
+      is_shared_team_calendar: calInfo.isShared,
+      auto_accept_acl_emails: acl
+    };
+  }
+
+  if (action === "calendar_list_calendars") {
+    var out = [];
+    if (adv) {
+      var list = Calendar.CalendarList.list();
+      var items = (list && list.items) ? list.items : [];
+      for (var i = 0; i < items.length; i++) {
+        var c = items[i];
+        if (c.accessRole === "owner" || c.accessRole === "writer") {
+          out.push({ id: c.id, summary: c.summary, primary: Boolean(c.primary), accessRole: c.accessRole });
+        }
+      }
+    } else {
+      var allCals = CalendarApp.getAllOwnedCalendars();
+      for (var j = 0; j < allCals.length; j++) {
+        out.push({ id: allCals[j].getId(), summary: allCals[j].getName(), primary: allCals[j].isMyPrimaryCalendar(), accessRole: "owner" });
+      }
+    }
+    return { success: true, calendars: out, advancedCalendarEnabled: adv };
+  }
+
+  if (action === "calendar_select_calendar") {
+    var chosen = data.create_shared_team_calendar
+      ? findOrCreateSharedCalViaGas(true)
+      : { id: calendarId || "primary", summary: data.calendar_summary || calendarId || "Calendario", isShared: Boolean(data.is_shared_team_calendar) };
+    var aclEmails = applyGasTeamAcl(chosen.id, teamEmails, ownerEmail);
+    return {
+      success: true,
+      calendar_id: chosen.id,
+      calendar_summary: chosen.summary,
+      is_shared_team_calendar: chosen.isShared,
+      advancedCalendarEnabled: adv,
+      auto_accept_acl_emails: aclEmails
+    };
+  }
+
+  if (action === "calendar_sync_acl") {
+    var targetCalId = calendarId || findOrCreateSharedCalViaGas(true).id;
+    var syncedAcl = applyGasTeamAcl(targetCalId, teamEmails, ownerEmail);
+    return { success: true, advancedCalendarEnabled: adv, auto_accept_acl_emails: syncedAcl };
+  }
+
+  if (!calendarId) {
+    calendarId = findOrCreateSharedCalViaGas(true).id;
+  }
+
+  if (action === "calendar_create_event" || action === "calendar_update_event") {
+    var ev = data.event || {};
+    var resolve = Boolean(data.resolve);
+    var se = buildGasStartEnd(ev);
+    var summary = String(ev.titulo || "Compromiso WJGEEKS 3D");
+    if (resolve && summary.indexOf("[RESUELTO") !== 0) {
+      summary = "[RESUELTO ✅] " + summary;
+    }
+
+    if (adv) {
+      var attendees = [];
+      if (Array.isArray(ev.invitados)) {
+        for (var k = 0; k < ev.invitados.length; k++) {
+          var inv = ev.invitados[k];
+          if (inv && inv.email && String(inv.email).indexOf("@") !== -1) {
+            attendees.push({ email: String(inv.email).trim(), displayName: inv.nombre || undefined });
+          }
+        }
+      }
+      var overrides = [];
+      if (!resolve) {
+        var mins = Array.isArray(ev.recordatorios_min) && ev.recordatorios_min.length ? ev.recordatorios_min : [1440, 30];
+        for (var r = 0; r < mins.length; r++) {
+          var mVal = Number(mins[r]);
+          if (isNaN(mVal) || mVal < 0) continue;
+          if (overrides.length < 5) overrides.push({ method: "popup", minutes: mVal });
+          if (overrides.length < 5 && mVal >= 30) overrides.push({ method: "email", minutes: mVal });
+        }
+      }
+      var resource = {
+        summary: summary,
+        description: ev.descripcion || "",
+        location: ev.ubicacion || undefined,
+        start: se.start,
+        end: se.end,
+        attendees: attendees.length ? attendees : undefined,
+        reminders: { useDefault: false, overrides: overrides },
+        guestsCanModify: true,
+        guestsCanInviteOthers: true
+      };
+      if (resolve) {
+        resource.colorId = "10";
+        resource.transparency = "transparent";
+      } else if (ev.tipo_evento === "vencimiento_cobro" || ev.tipo_evento === "alerta_pos" || ev.tipo_evento === "alerta_stock") {
+        resource.colorId = "11";
+      } else if (ev.tipo_evento === "vencimiento_cotizacion") {
+        resource.colorId = "5";
+      } else if (ev.tipo_evento === "reunion_equipo" || ev.tipo_evento === "reunion_cliente") {
+        resource.colorId = "9";
+      }
+      if (ev.es_recurrente && ev.regla_recurrencia) {
+        var rMap = { diaria: "RRULE:FREQ=DAILY", semanal: "RRULE:FREQ=WEEKLY", quincenal: "RRULE:FREQ=WEEKLY;INTERVAL=2", mensual: "RRULE:FREQ=MONTHLY" };
+        if (rMap[ev.regla_recurrencia]) resource.recurrence = [rMap[ev.regla_recurrencia]];
+      }
+      if (ev.generar_meet && !ev.meet_link && !resolve) {
+        resource.conferenceData = {
+          createRequest: {
+            requestId: "wjg-meet-" + Date.now() + "-" + Math.floor(Math.random() * 10000),
+            conferenceSolutionKey: { type: "hangoutsMeet" }
+          }
+        };
+      }
+
+      var savedG = (action === "calendar_update_event" && data.google_event_id)
+        ? Calendar.Events.patch(resource, calendarId, String(data.google_event_id), { conferenceDataVersion: 1, sendUpdates: "all" })
+        : Calendar.Events.insert(resource, calendarId, { conferenceDataVersion: 1, sendUpdates: "all" });
+
+      return {
+        success: true,
+        google_event_id: savedG.id,
+        google_calendar_id: calendarId,
+        google_html_link: savedG.htmlLink || null,
+        meet_link: extractMeetUriGas(savedG),
+        advancedCalendarEnabled: true
+      };
+    }
+
+    // Fallback CalendarApp básico si aún no activaron el servicio avanzado Calendar
+    var calObj = CalendarApp.getCalendarById(calendarId) || CalendarApp.getDefaultCalendar();
+    var guestsCsv = Array.isArray(ev.invitados)
+      ? ev.invitados.map(function(i) { return i.email; }).filter(Boolean).join(",")
+      : "";
+    var createdBasic;
+    if (action === "calendar_update_event" && data.google_event_id) {
+      createdBasic = calObj.getEventById(String(data.google_event_id));
+      if (createdBasic) {
+        createdBasic.setTitle(summary);
+        createdBasic.setDescription(ev.descripcion || "");
+        if (resolve) createdBasic.removeAllReminders();
+      }
+    }
+    if (!createdBasic) {
+      if (se.isAllDay) {
+        createdBasic = calObj.createAllDayEvent(summary, new Date(se.start.date + "T00:00:00-05:00"), {
+          description: ev.descripcion || "",
+          location: ev.ubicacion || "",
+          guests: guestsCsv,
+          sendInvites: true
+        });
+      } else {
+        createdBasic = calObj.createEvent(summary, new Date(se.start.dateTime), new Date(se.end.dateTime), {
+          description: ev.descripcion || "",
+          location: ev.ubicacion || "",
+          guests: guestsCsv,
+          sendInvites: true
+        });
+      }
+      if (!resolve) {
+        createdBasic.addPopupReminder(1440);
+        createdBasic.addPopupReminder(30);
+      }
+    }
+    return {
+      success: true,
+      google_event_id: createdBasic.getId(),
+      google_calendar_id: calObj.getId(),
+      google_html_link: null,
+      meet_link: null,
+      advancedCalendarEnabled: false
+    };
+  }
+
+  if (action === "calendar_delete_event") {
+    var gId = String(data.google_event_id || "");
+    if (!gId) return { success: true, deleted: true };
+    if (adv) {
+      try {
+        Calendar.Events.remove(calendarId, gId, { sendUpdates: "all" });
+      } catch (_) {}
+      return { success: true, deleted: true };
+    }
+    try {
+      var calDel = CalendarApp.getCalendarById(calendarId) || CalendarApp.getDefaultCalendar();
+      var evDel = calDel.getEventById(gId);
+      if (evDel) evDel.deleteEvent();
+    } catch (_) {}
+    return { success: true, deleted: true };
+  }
+
+  if (action === "calendar_pull_events") {
+    var timeMin = data.time_min || new Date(Date.now() - 30 * 86400000).toISOString();
+    var timeMax = data.time_max || new Date(Date.now() + 90 * 86400000).toISOString();
+    var pulled = [];
+    if (adv) {
+      var resList = Calendar.Events.list(calendarId, {
+        timeMin: timeMin,
+        timeMax: timeMax,
+        singleEvents: true,
+        orderBy: "startTime",
+        maxResults: 250
+      });
+      var rawItems = (resList && resList.items) ? resList.items : [];
+      for (var m = 0; m < rawItems.length; m++) {
+        var g = rawItems[m];
+        if (!g || g.status === "cancelled") continue;
+        pulled.push({
+          id: g.id,
+          summary: g.summary || "Evento Google Calendar",
+          description: g.description || null,
+          start: g.start,
+          end: g.end,
+          location: g.location || null,
+          hangoutLink: extractMeetUriGas(g),
+          htmlLink: g.htmlLink || null,
+          attendees: g.attendees || [],
+          creator: g.creator || null,
+          status: g.status
+        });
+      }
+    } else {
+      var calPull = CalendarApp.getCalendarById(calendarId) || CalendarApp.getDefaultCalendar();
+      var basicEvs = calPull.getEvents(new Date(timeMin), new Date(timeMax));
+      for (var n = 0; n < basicEvs.length; n++) {
+        var be = basicEvs[n];
+        var isAll = be.isAllDayEvent();
+        pulled.push({
+          id: be.getId(),
+          summary: be.getTitle(),
+          description: be.getDescription() || null,
+          start: isAll ? { date: Utilities.formatDate(be.getAllDayStartDate(), WJG_TZ, "yyyy-MM-dd") } : { dateTime: be.getStartTime().toISOString() },
+          end: isAll ? { date: Utilities.formatDate(be.getAllDayEndDate(), WJG_TZ, "yyyy-MM-dd") } : { dateTime: be.getEndTime().toISOString() },
+          location: be.getLocation() || null,
+          hangoutLink: null,
+          htmlLink: null,
+          attendees: be.getGuestList().map(function(gl) { return { email: gl.getEmail(), displayName: gl.getName(), responseStatus: "accepted" }; }),
+          creator: { email: ownerEmail },
+          status: "confirmed"
+        });
+      }
+    }
+    return { success: true, items: pulled, advancedCalendarEnabled: adv };
+  }
+
+  return { success: false, error: "Acción de calendario no soportada: " + action };
 }`;
   }
 };

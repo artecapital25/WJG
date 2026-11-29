@@ -1,8 +1,8 @@
 // @ts-nocheck
 /// <reference path="../deno.d.ts" />
 // ==============================================================================
-// Supabase Edge Function: google-calendar-sync
-// Integración Oficial Google Calendar API v3 + Google Meet + Auto-Accept ACL
+// Supabase Edge Function: google-calendar-sync (v2)
+// Soporta Modo Gratuito Google Apps Script ($0, sin Google Cloud) y OAuth 2.0
 // WJGEEKS 3D PRO
 // ==============================================================================
 
@@ -106,6 +106,7 @@ async function upsertMasterConnection(patch: Record<string, unknown>) {
       headers: { Prefer: 'return=representation' },
       body: {
         scope_key: SCOPE_KEY,
+        provider_mode: 'apps_script',
         calendar_id: 'primary',
         alert_settings: DEFAULT_ALERT_SETTINGS,
         ...patch,
@@ -114,6 +115,51 @@ async function upsertMasterConnection(patch: Record<string, unknown>) {
       },
     });
     return Array.isArray(rows) ? rows[0] : null;
+  }
+}
+
+async function callAppsScript(appsScriptUrl: string, payload: Record<string, unknown>) {
+  const url = String(appsScriptUrl || '').trim();
+  if (!url.startsWith('https://script.google.com/macros/s/')) {
+    return {
+      success: false,
+      error: 'URL de Google Apps Script inválida. Debe comenzar con https://script.google.com/macros/s/',
+    };
+  }
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+    });
+    const raw = await res.text();
+    let parsed: any = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = null;
+    }
+
+    const isOldSheetsOnly =
+      typeof parsed?.message === 'string' &&
+      parsed.message.toLowerCase().includes('base de datos sincronizada');
+
+    if (isOldSheetsOnly || !parsed) {
+      return {
+        success: false,
+        needsAppsScriptUpdate: true,
+        error: raw.includes('<html') || raw.includes('<!DOCTYPE')
+          ? 'Google Apps Script devolvió HTML (verifica acceso "Cualquiera" y autoriza permisos de Calendario).'
+          : 'Tu Google Apps Script publicado aún tiene la versión anterior sin el módulo de Calendario. Copia el código nuevo y publica una Nueva versión.',
+      };
+    }
+    return parsed;
+  } catch (err: any) {
+    return {
+      success: false,
+      error: err?.message || 'Error conectando con Google Apps Script.',
+    };
   }
 }
 
@@ -191,7 +237,7 @@ async function getTeamEmailsFromDb(explicitEmails?: string[]): Promise<string[]>
       }
     }
   } catch {
-    // ignorar si falla lectura secundaria
+    // ignorar
   }
   return Array.from(emails);
 }
@@ -202,10 +248,6 @@ async function applyTeamAcl(
   emails: string[],
   ownerEmail?: string | null
 ): Promise<string[]> {
-  if (!calendarId || calendarId === 'primary') {
-    // En el calendario primario personal de Google a veces no conviene abrir ACL escritor a todos
-    // salvo explícito; aun así intentamos agregar si no es el dueño.
-  }
   const applied: string[] = [];
   for (const email of emails) {
     if (ownerEmail && email.toLowerCase() === ownerEmail.toLowerCase()) {
@@ -367,11 +409,11 @@ function buildGoogleEventPayload(ev: any, options: { resolve?: boolean } = {}) {
     payload.colorId = '10';
     payload.transparency = 'transparent';
   } else if (ev.tipo_evento === 'vencimiento_cobro' || ev.tipo_evento === 'alerta_pos' || ev.tipo_evento === 'alerta_stock') {
-    payload.colorId = '11'; // Tomato
+    payload.colorId = '11';
   } else if (ev.tipo_evento === 'vencimiento_cotizacion') {
-    payload.colorId = '5'; // Banana
+    payload.colorId = '5';
   } else if (ev.tipo_evento === 'reunion_equipo' || ev.tipo_evento === 'reunion_cliente') {
-    payload.colorId = '9'; // Blueberry
+    payload.colorId = '9';
   }
 
   if (ev.generar_meet && !ev.meet_link && !options.resolve) {
@@ -406,6 +448,96 @@ function mapGoogleEventToLocalType(gEv: any): string {
   return 'evento_manual';
 }
 
+async function upsertPulledGoogleItems(items: any[], activeCalendarId: string): Promise<number> {
+  const existingRows = await sbRest(
+    `calendar_events?google_event_id=not.is.null&select=id,google_event_id,alert_key,modulo_origen,entidad_origen_tipo,entidad_origen_id,creado_por_id,creado_por_nombre,tipo_evento,estado`
+  ).catch(() => []);
+
+  const existingMap = new Map<string, any>();
+  if (Array.isArray(existingRows)) {
+    for (const r of existingRows) {
+      if (r.google_event_id) existingMap.set(r.google_event_id, r);
+    }
+  }
+
+  let syncedCount = 0;
+  const nowIso = new Date().toISOString();
+
+  for (const gEv of items) {
+    if (!gEv?.id || gEv.status === 'cancelled') continue;
+    const startRaw = gEv.start?.dateTime || gEv.start?.date;
+    if (!startRaw) continue;
+    const endRaw = gEv.end?.dateTime || gEv.end?.date || null;
+    const isAllDay = Boolean(gEv.start?.date && !gEv.start?.dateTime);
+    const existing = existingMap.get(gEv.id);
+    const meetLink = extractMeetLink(gEv);
+
+    const invitados = Array.isArray(gEv.attendees)
+      ? gEv.attendees.map((a: any) => ({
+          email: a.email,
+          nombre: a.displayName || a.email,
+          responseStatus: a.responseStatus || 'accepted',
+        }))
+      : [];
+
+    const isResolved = String(gEv.summary || '').startsWith('[RESUELTO');
+
+    if (existing) {
+      await sbRest(`calendar_events?id=eq.${encodeURIComponent(existing.id)}`, {
+        method: 'PATCH',
+        body: {
+          titulo: gEv.summary || 'Evento Google Calendar',
+          descripcion: gEv.description || null,
+          fecha_inicio: startRaw,
+          fecha_fin: endRaw,
+          todo_el_dia: isAllDay,
+          ubicacion: gEv.location || null,
+          meet_link: meetLink,
+          google_html_link: gEv.htmlLink || null,
+          google_calendar_id: activeCalendarId,
+          invitados,
+          estado: isResolved ? 'completado' : existing.estado || 'pendiente',
+          sync_status: 'synced',
+          last_synced_at: nowIso,
+          updated_at: nowIso,
+        },
+      }).catch(() => null);
+    } else {
+      await sbRest('calendar_events', {
+        method: 'POST',
+        body: {
+          titulo: gEv.summary || 'Evento Google Calendar',
+          descripcion: gEv.description || null,
+          fecha_inicio: startRaw,
+          fecha_fin: endRaw,
+          todo_el_dia: isAllDay,
+          tipo_evento: mapGoogleEventToLocalType(gEv),
+          color: '#38bdf8',
+          responsable: 'Todos',
+          estado: isResolved ? 'completado' : 'pendiente',
+          entidad_origen_tipo: 'evento_manual',
+          modulo_origen: 'calendario',
+          ubicacion: gEv.location || null,
+          meet_link: meetLink,
+          google_event_id: gEv.id,
+          google_calendar_id: activeCalendarId,
+          google_html_link: gEv.htmlLink || null,
+          invitados,
+          creado_por_nombre: gEv.creator?.displayName || gEv.creator?.email || 'Google Calendar',
+          sync_status: 'synced',
+          last_synced_at: nowIso,
+          created_at: nowIso,
+          updated_at: nowIso,
+        },
+      }).catch(() => null);
+    }
+    syncedCount += 1;
+  }
+
+  await upsertMasterConnection({ last_sync_at: nowIso });
+  return syncedCount;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders, status: 200 });
@@ -418,14 +550,19 @@ Deno.serve(async (req: Request) => {
 
     if (action === 'status') {
       const conn = await getMasterConnection().catch(() => null);
+      const isAppsScript = conn?.provider_mode === 'apps_script' && Boolean(conn?.apps_script_url);
+      const isOauth = Boolean(conn?.refresh_token && conn?.google_email);
       return jsonResponse({
         success: true,
+        provider_mode: conn?.provider_mode || 'apps_script',
+        apps_script_url: conn?.apps_script_url || null,
+        advanced_calendar_enabled: Boolean(conn?.advanced_calendar_enabled),
         hasGoogleSecrets: envCfg.hasGoogleSecrets,
         missingSecrets: [
           ...(!envCfg.googleClientId ? ['GOOGLE_OAUTH_CLIENT_ID'] : []),
           ...(!envCfg.googleClientSecret ? ['GOOGLE_OAUTH_CLIENT_SECRET'] : []),
         ],
-        connected: Boolean(conn?.refresh_token && conn?.google_email),
+        connected: isAppsScript || isOauth,
         google_email: conn?.google_email || null,
         calendar_id: conn?.calendar_id || 'primary',
         calendar_summary: conn?.calendar_summary || null,
@@ -435,6 +572,48 @@ Deno.serve(async (req: Request) => {
         last_sync_at: conn?.last_sync_at || null,
         auto_accept_acl_emails: Array.isArray(conn?.auto_accept_acl_emails) ? conn.auto_accept_acl_emails : [],
         alert_settings: conn?.alert_settings || DEFAULT_ALERT_SETTINGS,
+      });
+    }
+
+    if (action === 'connect_apps_script') {
+      const appsScriptUrl = String(body.apps_script_url || '').trim();
+      const teamEmails = await getTeamEmailsFromDb(body.team_emails);
+      const gasRes = await callAppsScript(appsScriptUrl, {
+        action: 'calendar_connect',
+        team_emails: teamEmails,
+      });
+      if (!gasRes?.success) {
+        return jsonResponse({
+          success: false,
+          needsAppsScriptUpdate: Boolean(gasRes?.needsAppsScriptUpdate),
+          error: gasRes?.error || 'No se pudo validar el puente de Calendario en Apps Script.',
+        });
+      }
+
+      const saved = await upsertMasterConnection({
+        provider_mode: 'apps_script',
+        apps_script_url: appsScriptUrl,
+        google_email: gasRes.google_email || 'wjgeeks3d@gmail.com',
+        calendar_id: gasRes.calendar_id || 'primary',
+        calendar_summary: gasRes.calendar_summary || SHARED_CALENDAR_SUMMARY,
+        is_shared_team_calendar: Boolean(gasRes.is_shared_team_calendar),
+        advanced_calendar_enabled: Boolean(gasRes.advancedCalendarEnabled),
+        connected_by: body.connected_by || gasRes.google_email || 'Equipo WJGEEKS',
+        connected_at: new Date().toISOString(),
+        auto_accept_acl_emails: Array.isArray(gasRes.auto_accept_acl_emails) ? gasRes.auto_accept_acl_emails : [],
+      });
+
+      return jsonResponse({
+        success: true,
+        connected: true,
+        provider_mode: 'apps_script',
+        apps_script_url: appsScriptUrl,
+        google_email: saved?.google_email || gasRes.google_email,
+        calendar_id: saved?.calendar_id || gasRes.calendar_id,
+        calendar_summary: saved?.calendar_summary || gasRes.calendar_summary,
+        is_shared_team_calendar: Boolean(gasRes.is_shared_team_calendar),
+        advanced_calendar_enabled: Boolean(gasRes.advancedCalendarEnabled),
+        auto_accept_acl_emails: saved?.auto_accept_acl_emails || [],
       });
     }
 
@@ -510,7 +689,6 @@ Deno.serve(async (req: Request) => {
       const userRes = await googleFetch(tokenData.access_token, 'https://www.googleapis.com/oauth2/v2/userinfo');
       const googleEmail = userRes.data?.email || null;
 
-      // Buscar o crear calendario compartido maestro del taller para aceptación automática del equipo
       const sharedCal = await findOrCreateSharedWorkshopCalendar(tokenData.access_token);
       const teamEmails = await getTeamEmailsFromDb(body.team_emails);
       const aclEmails = await applyTeamAcl(tokenData.access_token, sharedCal.id, teamEmails, googleEmail);
@@ -518,10 +696,12 @@ Deno.serve(async (req: Request) => {
       const existing = await getMasterConnection().catch(() => null);
       const expiresAt = new Date(Date.now() + (Number(tokenData.expires_in) || 3600) * 1000).toISOString();
       const saved = await upsertMasterConnection({
+        provider_mode: 'oauth',
         google_email: googleEmail,
         calendar_id: sharedCal.id,
         calendar_summary: sharedCal.summary,
         is_shared_team_calendar: sharedCal.id !== 'primary',
+        advanced_calendar_enabled: true,
         access_token: tokenData.access_token,
         refresh_token: tokenData.refresh_token || existing?.refresh_token || null,
         token_expires_at: expiresAt,
@@ -533,6 +713,7 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({
         success: true,
         connected: true,
+        provider_mode: 'oauth',
         google_email: saved?.google_email || googleEmail,
         calendar_id: saved?.calendar_id || sharedCal.id,
         calendar_summary: saved?.calendar_summary || sharedCal.summary,
@@ -550,6 +731,8 @@ Deno.serve(async (req: Request) => {
     if (action === 'disconnect') {
       await upsertMasterConnection({
         google_email: null,
+        apps_script_url: null,
+        advanced_calendar_enabled: false,
         access_token: null,
         refresh_token: null,
         token_expires_at: null,
@@ -559,9 +742,11 @@ Deno.serve(async (req: Request) => {
       return jsonResponse({ success: true, connected: false });
     }
 
-    // Acciones que requieren conexión OAuth activa
     const conn = await getMasterConnection();
-    if (!conn?.refresh_token && !conn?.access_token) {
+    const isAppsScriptMode = conn?.provider_mode === 'apps_script' && Boolean(conn?.apps_script_url);
+    const isOauthMode = Boolean(conn?.refresh_token || conn?.access_token);
+
+    if (!isAppsScriptMode && !isOauthMode) {
       return jsonResponse({
         success: false,
         connected: false,
@@ -569,8 +754,136 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const accessToken = await ensureValidAccessToken(conn);
     const activeCalendarId = String(body.calendar_id || conn.calendar_id || 'primary');
+
+    // =========================================================================
+    // RAMA A: MODO GRATUITO GOOGLE APPS SCRIPT ($0, SIN GOOGLE CLOUD)
+    // =========================================================================
+    if (isAppsScriptMode) {
+      const gasUrl = String(conn.apps_script_url);
+
+      if (action === 'list_calendars') {
+        const res = await callAppsScript(gasUrl, { action: 'calendar_list_calendars' });
+        if (!res.success) return jsonResponse(res);
+        await upsertMasterConnection({ advanced_calendar_enabled: Boolean(res.advancedCalendarEnabled) });
+        return jsonResponse({ success: true, calendars: res.calendars || [], active_calendar_id: conn.calendar_id });
+      }
+
+      if (action === 'select_calendar') {
+        const teamEmails = await getTeamEmailsFromDb(body.team_emails);
+        const res = await callAppsScript(gasUrl, {
+          action: 'calendar_select_calendar',
+          calendar_id: body.calendar_id,
+          calendar_summary: body.calendar_summary,
+          is_shared_team_calendar: body.is_shared_team_calendar,
+          create_shared_team_calendar: body.create_shared_team_calendar,
+          team_emails: teamEmails,
+        });
+        if (!res.success) return jsonResponse(res);
+        await upsertMasterConnection({
+          calendar_id: res.calendar_id,
+          calendar_summary: res.calendar_summary,
+          is_shared_team_calendar: Boolean(res.is_shared_team_calendar),
+          advanced_calendar_enabled: Boolean(res.advancedCalendarEnabled),
+          auto_accept_acl_emails: res.auto_accept_acl_emails || [],
+        });
+        return jsonResponse(res);
+      }
+
+      if (action === 'sync_team_acl') {
+        const teamEmails = await getTeamEmailsFromDb(body.team_emails);
+        const res = await callAppsScript(gasUrl, {
+          action: 'calendar_sync_acl',
+          calendar_id: activeCalendarId,
+          team_emails: teamEmails,
+        });
+        if (!res.success) return jsonResponse(res);
+        await upsertMasterConnection({
+          advanced_calendar_enabled: Boolean(res.advancedCalendarEnabled),
+          auto_accept_acl_emails: res.auto_accept_acl_emails || [],
+        });
+        return jsonResponse(res);
+      }
+
+      if (action === 'create_event' || action === 'update_event') {
+        const resolve = Boolean(body.resolve);
+        const res = await callAppsScript(gasUrl, {
+          action: action === 'update_event' ? 'calendar_update_event' : 'calendar_create_event',
+          calendar_id: activeCalendarId,
+          google_event_id: body.google_event_id,
+          event: body.event || {},
+          resolve,
+        });
+        if (!res.success) return jsonResponse(res);
+
+        const nowIso = new Date().toISOString();
+        if (typeof res.advancedCalendarEnabled === 'boolean') {
+          await upsertMasterConnection({ advanced_calendar_enabled: res.advancedCalendarEnabled }).catch(() => null);
+        }
+
+        if (body.local_event_id) {
+          await sbRest(`calendar_events?id=eq.${encodeURIComponent(String(body.local_event_id))}`, {
+            method: 'PATCH',
+            body: {
+              google_event_id: res.google_event_id || body.google_event_id || null,
+              google_calendar_id: res.google_calendar_id || activeCalendarId,
+              google_html_link: res.google_html_link || null,
+              meet_link: res.meet_link || body.event?.meet_link || null,
+              sync_status: 'synced',
+              sync_error: null,
+              last_synced_at: nowIso,
+              ...(resolve ? { estado: 'completado', resuelto_at: nowIso } : {}),
+              updated_at: nowIso,
+            },
+          }).catch(() => null);
+        }
+
+        return jsonResponse({
+          success: true,
+          google_event_id: res.google_event_id,
+          google_calendar_id: res.google_calendar_id || activeCalendarId,
+          google_html_link: res.google_html_link || null,
+          meet_link: res.meet_link || null,
+          last_synced_at: nowIso,
+        });
+      }
+
+      if (action === 'delete_event') {
+        const res = await callAppsScript(gasUrl, {
+          action: 'calendar_delete_event',
+          calendar_id: activeCalendarId,
+          google_event_id: body.google_event_id,
+        });
+        return jsonResponse(res);
+      }
+
+      if (action === 'pull_events') {
+        const now = Date.now();
+        const timeMin = body.time_min || new Date(now - 30 * 86_400_000).toISOString();
+        const timeMax = body.time_max || new Date(now + 90 * 86_400_000).toISOString();
+        const res = await callAppsScript(gasUrl, {
+          action: 'calendar_pull_events',
+          calendar_id: activeCalendarId,
+          time_min: timeMin,
+          time_max: timeMax,
+        });
+        if (!res.success) return jsonResponse(res);
+
+        const syncedCount = await upsertPulledGoogleItems(Array.isArray(res.items) ? res.items : [], activeCalendarId);
+        return jsonResponse({
+          success: true,
+          synced_count: syncedCount,
+          last_sync_at: new Date().toISOString(),
+        });
+      }
+
+      return jsonResponse({ success: false, error: `Acción no soportada: ${action}` }, 400);
+    }
+
+    // =========================================================================
+    // RAMA B: MODO OAUTH 2.0 (GOOGLE CLOUD)
+    // =========================================================================
+    const accessToken = await ensureValidAccessToken(conn);
 
     if (action === 'list_calendars') {
       const listRes = await googleFetch(accessToken, 'https://www.googleapis.com/calendar/v3/users/me/calendarList');
@@ -757,96 +1070,11 @@ Deno.serve(async (req: Request) => {
       }
 
       const items = Array.isArray(gRes.data?.items) ? gRes.data.items : [];
-      const existingRows = await sbRest(
-        `calendar_events?google_event_id=not.is.null&select=id,google_event_id,alert_key,modulo_origen,entidad_origen_tipo,entidad_origen_id,creado_por_id,creado_por_nombre,tipo_evento,estado`
-      ).catch(() => []);
-
-      const existingMap = new Map<string, any>();
-      if (Array.isArray(existingRows)) {
-        for (const r of existingRows) {
-          if (r.google_event_id) existingMap.set(r.google_event_id, r);
-        }
-      }
-
-      let syncedCount = 0;
-      const nowIso = new Date().toISOString();
-
-      for (const gEv of items) {
-        if (!gEv?.id || gEv.status === 'cancelled') continue;
-        const startRaw = gEv.start?.dateTime || gEv.start?.date;
-        if (!startRaw) continue;
-        const endRaw = gEv.end?.dateTime || gEv.end?.date || null;
-        const isAllDay = Boolean(gEv.start?.date && !gEv.start?.dateTime);
-        const existing = existingMap.get(gEv.id);
-        const meetLink = extractMeetLink(gEv);
-
-        const invitados = Array.isArray(gEv.attendees)
-          ? gEv.attendees.map((a: any) => ({
-              email: a.email,
-              nombre: a.displayName || a.email,
-              responseStatus: a.responseStatus || 'accepted',
-            }))
-          : [];
-
-        const isResolved = String(gEv.summary || '').startsWith('[RESUELTO');
-
-        if (existing) {
-          await sbRest(`calendar_events?id=eq.${encodeURIComponent(existing.id)}`, {
-            method: 'PATCH',
-            body: {
-              titulo: gEv.summary || 'Evento Google Calendar',
-              descripcion: gEv.description || null,
-              fecha_inicio: startRaw,
-              fecha_fin: endRaw,
-              todo_el_dia: isAllDay,
-              ubicacion: gEv.location || null,
-              meet_link: meetLink,
-              google_html_link: gEv.htmlLink || null,
-              google_calendar_id: activeCalendarId,
-              invitados,
-              estado: isResolved ? 'completado' : existing.estado || 'pendiente',
-              sync_status: 'synced',
-              last_synced_at: nowIso,
-              updated_at: nowIso,
-            },
-          }).catch(() => null);
-        } else {
-          await sbRest('calendar_events', {
-            method: 'POST',
-            body: {
-              titulo: gEv.summary || 'Evento Google Calendar',
-              descripcion: gEv.description || null,
-              fecha_inicio: startRaw,
-              fecha_fin: endRaw,
-              todo_el_dia: isAllDay,
-              tipo_evento: mapGoogleEventToLocalType(gEv),
-              color: '#38bdf8',
-              responsable: 'Todos',
-              estado: isResolved ? 'completado' : 'pendiente',
-              entidad_origen_tipo: 'evento_manual',
-              modulo_origen: 'calendario',
-              ubicacion: gEv.location || null,
-              meet_link: meetLink,
-              google_event_id: gEv.id,
-              google_calendar_id: activeCalendarId,
-              google_html_link: gEv.htmlLink || null,
-              invitados,
-              creado_por_nombre: gEv.creator?.displayName || gEv.creator?.email || 'Google Calendar',
-              sync_status: 'synced',
-              last_synced_at: nowIso,
-              created_at: nowIso,
-              updated_at: nowIso,
-            },
-          }).catch(() => null);
-        }
-        syncedCount += 1;
-      }
-
-      await upsertMasterConnection({ last_sync_at: nowIso });
+      const syncedCount = await upsertPulledGoogleItems(items, activeCalendarId);
       return jsonResponse({
         success: true,
         synced_count: syncedCount,
-        last_sync_at: nowIso,
+        last_sync_at: new Date().toISOString(),
       });
     }
 
