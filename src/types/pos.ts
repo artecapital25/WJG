@@ -1,12 +1,18 @@
+import type { EstadoRevisionDocumento } from '../features/tarifario/types/tarifario.types';
+
 export type EstadoPagoExpress = 'Pagado Total' | 'Abono Parcial' | 'Pendiente';
 
 export type EstadoDisenoPOS = 'ya_realizado' | 'requiere_nuevo';
+
+export type ModoDescuentoStockPOS = 'ninguno' | 'inmediato' | 'parcial_al_liquidar';
 
 export interface VentaExpress {
   id: string;
   numero_venta: string; // ej: POS-001
   foto_url?: string;
   nombre_producto: string;
+  tematica_ocasion?: string;
+  tarifa_id?: string;
   cliente_id?: string;
   cliente_nombre: string;
   cliente_telefono: string;
@@ -31,10 +37,17 @@ export interface VentaExpress {
   enlace_diseno?: string;
   notas_diseno?: string;
 
-  // Vinculación y Conciliación Inmediata con Stock Físico
+  // Vinculación y Conciliación Inmediata o a Crédito con Stock Físico
   producto_stock_id?: string;
   descontar_stock?: boolean;
+  modo_descuento_stock?: ModoDescuentoStockPOS;
+  stock_descontado_definitivo?: boolean;
   cantidad_vendida?: number;
+
+  // Flujo de Revisión Interna antes de Enviar al Cliente
+  estado_revision?: EstadoRevisionDocumento;
+  revisado_por?: string;
+  revisado_at?: string;
 
   // Desglose Fiscal Obligatorio (IVA)
   subtotal?: number;

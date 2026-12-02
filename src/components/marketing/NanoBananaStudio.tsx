@@ -84,10 +84,10 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
 
     if (id.startsWith('tarifa-')) {
       const altCm = Number(id.replace('tarifa-', ''));
-      const tarifa = tarifasTamanos.find(t => t.altura_cm === altCm);
+      const tarifa = tarifasTamanos.find(t => t.altura_cm === altCm && (t.precio_sugerido ?? 0) > 0);
       if (tarifa) {
-        setNombreFigura(`Figura Coleccionable Personalizada ${altCm}cm`);
-        setPrecioCOP(tarifa.precio_sugerido);
+        setNombreFigura(tarifa.nombre || `Figura Coleccionable Personalizada ${altCm}cm`);
+        setPrecioCOP(Number(tarifa.precio_sugerido) || 0);
         setMedidaCm(`${altCm} cm`);
       }
     } else {
@@ -341,12 +341,14 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
                       subtitle: `$${p.precio_unitario.toLocaleString('es-CO')} COP • ${p.stock_actual} disp.`,
                       group: '📦 Figuras en Stock (POS Express)',
                     })),
-                    ...tarifasTamanos.map(t => ({
-                      value: `tarifa-${t.altura_cm}`,
-                      label: `Figura ${t.altura_cm} cm`,
-                      subtitle: `$${t.precio_sugerido.toLocaleString('es-CO')} COP • ${t.tiempo_estimado}`,
-                      group: '📏 Tarifario Estándar ($10.000/cm)',
-                    })),
+                    ...tarifasTamanos
+                      .filter(t => t.activo !== false && (t.precio_sugerido ?? 0) > 0)
+                      .map(t => ({
+                        value: `tarifa-${t.altura_cm ?? 0}`,
+                        label: t.nombre || `Figura ${t.altura_cm ?? ''} cm`,
+                        subtitle: `$${Number(t.precio_sugerido || 0).toLocaleString('es-CO')} COP • ${t.tiempo_estimado || '(3) Días hábiles'}`,
+                        group: '📏 Tarifario Oficial',
+                      })),
                   ]}
                 />
               </div>

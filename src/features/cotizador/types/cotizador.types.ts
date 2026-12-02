@@ -7,6 +7,7 @@ import {
   ConfiguracionTaller, 
   PiezaCotizada,
   TarifaTamano,
+  TarifarioCategoria,
   EstadoCotizacion,
   ConsumoRealProduccion,
   ModoMargen
@@ -55,6 +56,7 @@ export interface CotizadorFormProps {
   personal: Personal[];
   config: ConfiguracionTaller;
   tarifasTamanos?: TarifaTamano[];
+  tarifarioCategorias?: TarifarioCategoria[];
   onAgregarPieza: (pieza: PiezaCotizada) => void;
   onOpenSTLViewer?: () => void;
   onNavigateToCatalogos?: () => void;

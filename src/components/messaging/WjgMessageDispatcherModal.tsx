@@ -10,7 +10,9 @@ import {
   Check,
   ExternalLink,
   RefreshCw,
-  Settings2
+  Settings2,
+  FileText,
+  Image as ImageIcon
 } from 'lucide-react';
 import { CanalGrupoWhatsApp, ConfiguracionTaller } from '../../types';
 import { UsuarioTaller } from '../../types/usuarios.types';
@@ -63,6 +65,10 @@ export interface WjgMessageDispatcherModalProps {
   entidadId?: string;
   usuarios?: UsuarioTaller[];
   config?: ConfiguracionTaller | null;
+  pdfAttachmentBuilder?: () => Promise<{ filename: string; base64: string; caption?: string } | null>;
+  imageAttachment?: { imageBase64: string; caption?: string; mimetype?: string } | null;
+  defaultAttachPdf?: boolean;
+  defaultAttachImage?: boolean;
   onDispatched?: (summary: DispatchSummary) => void;
 }
 
@@ -90,6 +96,10 @@ export const WjgMessageDispatcherModal: React.FC<WjgMessageDispatcherModalProps>
   entidadId,
   usuarios,
   config,
+  pdfAttachmentBuilder,
+  imageAttachment,
+  defaultAttachPdf = false,
+  defaultAttachImage = false,
   onDispatched
 }) => {
   const contacts = useMemo(() => getTeamContacts(usuarios), [usuarios]);
@@ -101,6 +111,8 @@ export const WjgMessageDispatcherModal: React.FC<WjgMessageDispatcherModalProps>
   const [externalEmail, setExternalEmail] = useState<string>(externalRecipient?.correo || '');
   const [whatsappEnabled, setWhatsappEnabled] = useState<boolean>(true);
   const [emailEnabled, setEmailEnabled] = useState<boolean>(true);
+  const [attachPdf, setAttachPdf] = useState<boolean>(Boolean(defaultAttachPdf && pdfAttachmentBuilder));
+  const [attachImage, setAttachImage] = useState<boolean>(Boolean(defaultAttachImage && imageAttachment?.imageBase64));
   const [whatsappText, setWhatsappText] = useState<string>(initialWhatsAppText);
   const [emailSubject, setEmailSubject] = useState<string>(initialEmailSubject);
   const [isSending, setIsSending] = useState<boolean>(false);
@@ -112,6 +124,8 @@ export const WjgMessageDispatcherModal: React.FC<WjgMessageDispatcherModalProps>
     setWhatsappText(initialWhatsAppText);
     setEmailSubject(initialEmailSubject);
     setGroupChannel(defaultGroupChannel);
+    setAttachPdf(Boolean(defaultAttachPdf && pdfAttachmentBuilder));
+    setAttachImage(Boolean(defaultAttachImage && imageAttachment?.imageBase64));
     setSummary(null);
 
     const isClientMode =
@@ -328,11 +342,29 @@ export const WjgMessageDispatcherModal: React.FC<WjgMessageDispatcherModalProps>
 
     setIsSending(true);
     try {
+      const waActive = retryFrom ? whatsappTargets.length > 0 : whatsappEnabled;
+      let builtPdf: { filename: string; base64: string; caption?: string } | undefined;
+      if (waActive && attachPdf && pdfAttachmentBuilder) {
+        try {
+          const generated = await pdfAttachmentBuilder();
+          if (generated?.base64) {
+            builtPdf = generated;
+          }
+        } catch (pdfErr: any) {
+          toast.warning(`No se pudo generar el PDF adjunto: ${pdfErr?.message || 'error interno'}`);
+        }
+      }
+
+      const builtImage =
+        waActive && attachImage && imageAttachment?.imageBase64
+          ? imageAttachment
+          : undefined;
+
       const res = await MessagingHubService.dispatch({
         context,
         entidadTipo,
         entidadId,
-        whatsappEnabled: retryFrom ? whatsappTargets.length > 0 : whatsappEnabled,
+        whatsappEnabled: waActive,
         emailEnabled: retryFrom ? emailTargets.length > 0 : emailEnabled,
         whatsappTargets,
         emailTargets,
@@ -343,11 +375,17 @@ export const WjgMessageDispatcherModal: React.FC<WjgMessageDispatcherModalProps>
         trackingUrl,
         tallerConfig: config,
         usuarios,
-        allowWakeUpRetry: true
+        allowWakeUpRetry: true,
+        pdfAttachment: builtPdf,
+        imageAttachment: builtImage
       });
 
       setSummary(res);
       onDispatched?.(res);
+
+      if (res.attachmentWarnings && res.attachmentWarnings.length > 0) {
+        toast.info(res.attachmentWarnings[0]);
+      }
 
       if (res.whatsappFailCount === 0 && res.emailFailCount === 0 && res.results.length > 0) {
         toast.success(`Notificación enviada: ${res.summaryText}`);
@@ -653,6 +691,40 @@ export const WjgMessageDispatcherModal: React.FC<WjgMessageDispatcherModalProps>
             }
           />
         </div>
+
+        {/* Adjuntos Multimedia WhatsApp (PDF oficial + Foto) */}
+        {whatsappEnabled && (pdfAttachmentBuilder || imageAttachment?.imageBase64) && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px' }}>
+            {pdfAttachmentBuilder && (
+              <WjgSwitch
+                checked={attachPdf}
+                onChange={setAttachPdf}
+                accentColor="#38bdf8"
+                label={
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <FileText size={14} color="#38bdf8" />
+                    Adjuntar PDF Oficial (con foto)
+                  </span>
+                }
+                description="Envía el comprobante / cotización en PDF vía WhatsApp"
+              />
+            )}
+            {imageAttachment?.imageBase64 && (
+              <WjgSwitch
+                checked={attachImage}
+                onChange={setAttachImage}
+                accentColor="#a855f7"
+                label={
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <ImageIcon size={14} color="#c084fc" />
+                    Adjuntar Foto Directa
+                  </span>
+                }
+                description="Envía la imagen de referencia por WhatsApp"
+              />
+            )}
+          </div>
+        )}
 
         {/* Asunto de Correo */}
         {emailEnabled && (

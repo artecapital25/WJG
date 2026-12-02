@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { AlertTriangle, Box, RotateCcw, Sparkles, Sliders, Upload, Zap } from 'lucide-react';
-import { PiezaCotizada, TecnologiaFabricacion } from '../../../types';
+import { PiezaCotizada, TEMATICAS_SUGERIDAS, TecnologiaFabricacion } from '../../../types';
 import { SlicerParsedResult } from '../../../services/slicerParserService';
 import { WjgBadge, WjgButton } from '../../../components/ui';
 
@@ -9,6 +9,8 @@ interface CotizadorFormHeaderProps {
   onCancelarEdicionPieza?: () => void;
   nombreItem: string;
   setNombreItem: (val: string) => void;
+  tematicaOcasion?: string;
+  setTematicaOcasion?: (val: string) => void;
   cantidad: number;
   setCantidad: (val: number) => void;
   esParcial: boolean;
@@ -30,6 +32,8 @@ export const CotizadorFormHeader: React.FC<CotizadorFormHeaderProps> = ({
   onCancelarEdicionPieza,
   nombreItem,
   setNombreItem,
+  tematicaOcasion = '',
+  setTematicaOcasion,
   cantidad,
   setCantidad,
   esParcial,
@@ -181,6 +185,72 @@ export const CotizadorFormHeader: React.FC<CotizadorFormHeaderProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Temática u Ocasión Opcional */}
+      {setTematicaOcasion && (
+        <div
+          style={{
+            marginBottom: '12px',
+            padding: '10px 12px',
+            borderRadius: '10px',
+            background: 'rgba(15, 23, 42, 0.45)',
+            border: '1px solid rgba(255, 255, 255, 0.08)'
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+            <label className="form-label" style={{ margin: 0, fontSize: '0.74rem' }}>
+              Temática / Ocasión <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(opcional para kits, figuras de acción o regalos)</span>
+            </label>
+            {tematicaOcasion && (
+              <button
+                type="button"
+                onClick={() => setTematicaOcasion('')}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#94a3b8',
+                  fontSize: '0.7rem',
+                  cursor: 'pointer'
+                }}
+              >
+                Limpiar
+              </button>
+            )}
+          </div>
+          <input
+            type="text"
+            className="form-input"
+            value={tematicaOcasion}
+            onChange={e => setTematicaOcasion(e.target.value)}
+            placeholder="Ej: Navidad, Halloween, Aniversario, Anime..."
+            style={{ marginBottom: '6px' }}
+          />
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+            {TEMATICAS_SUGERIDAS.slice(0, 8).map(tema => {
+              const active = tematicaOcasion.trim().toLowerCase() === tema.toLowerCase();
+              return (
+                <button
+                  key={tema}
+                  type="button"
+                  onClick={() => setTematicaOcasion(active ? '' : tema)}
+                  style={{
+                    padding: '3px 8px',
+                    borderRadius: '999px',
+                    fontSize: '0.7rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    border: active ? '1px solid rgba(56, 189, 248, 0.6)' : '1px solid rgba(255, 255, 255, 0.1)',
+                    background: active ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255, 255, 255, 0.04)',
+                    color: active ? '#38bdf8' : 'var(--text-muted)'
+                  }}
+                >
+                  {tema}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Lector Universal de Archivos Slicer (FDM .3mf/.gcode y Resina .ctb/.goo/.pwmb) */}
       {onImportSlicerFile && (

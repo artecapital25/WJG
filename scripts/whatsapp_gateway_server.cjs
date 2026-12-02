@@ -575,6 +575,67 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === 'POST' && url.pathname === '/send-image') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', async () => {
+      try {
+        const payload = JSON.parse(body || '{}');
+        const target = payload.to || payload.number || payload.phone;
+        const rawBase64 = payload.imageBase64 || payload.base64;
+        const caption = payload.caption || '';
+        const mimetype = payload.mimetype || 'image/jpeg';
+
+        if (!target || !rawBase64) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Faltan parámetros: to/number e imageBase64 requeridos' }));
+          return;
+        }
+
+        if (!sessionState.connected || !sock) {
+          res.writeHead(503, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({
+            success: false,
+            error: 'WhatsApp Gateway no está vinculado. Escanea el código QR en la aplicación.'
+          }));
+          return;
+        }
+
+        const cleanBase64 = String(rawBase64).replace(/^data:[^;]+;base64,/, '');
+        const buffer = Buffer.from(cleanBase64, 'base64');
+        const targetJid = formatToJid(target);
+
+        const result = await sock.sendMessage(targetJid, {
+          image: buffer,
+          mimetype,
+          caption
+        });
+        const messageId = result?.key?.id || `wjg-img-${Date.now()}`;
+
+        sessionState.totalSent++;
+        sessionState.history.unshift({
+          id: messageId,
+          target,
+          text: `[IMG] ${caption.substring(0, 80)}`,
+          timestamp: new Date().toISOString()
+        });
+        if (sessionState.history.length > 50) sessionState.history.pop();
+
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          success: true,
+          id: messageId,
+          message: `Imagen enviada por ${sessionState.phone}`
+        }));
+      } catch (err) {
+        console.error('[WA-REAL SEND-IMAGE ERROR]', err);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: err.message }));
+      }
+    });
+    return;
+  }
+
   if (req.method === 'POST' && url.pathname === '/send') {
     let body = '';
     req.on('data', chunk => { body += chunk; });

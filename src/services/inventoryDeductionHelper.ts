@@ -1,4 +1,4 @@
-import type { EgresoTaller, PaymentRecord, VentaExpress } from '../types';
+import type { EgresoTaller, PaymentRecord, VentaExpress, ModoDescuentoStockPOS } from '../types';
 
 export interface MetodoCajaResumen {
   metodo: 'BRE_B' | 'NEQUI' | 'EFECTIVO' | 'OTROS';
@@ -179,15 +179,69 @@ export function calcularFlujoCajaResumen(params: {
 }
 
 /**
+ * Resuelve la modalidad efectiva de descuento de stock para una venta POS,
+ * manteniendo retrocompatibilidad con registros legados que solo tenían `descontar_stock`.
+ */
+export function resolveModoDescuentoStockPOS(venta?: Partial<VentaExpress>): ModoDescuentoStockPOS {
+  if (!venta || !venta.producto_stock_id) return 'ninguno';
+  if (venta.modo_descuento_stock) return venta.modo_descuento_stock;
+  return venta.descontar_stock ? 'inmediato' : 'ninguno';
+}
+
+/**
+ * Determina si una venta POS tiene su stock físicamente descontado en `productos_stock`
+ * en su estado actual (inmediato o parcial ya liquidado al 100%).
+ */
+export function ventaTieneStockDescontado(venta?: Partial<VentaExpress>): boolean {
+  if (!venta || !venta.producto_stock_id) return false;
+  const modo = resolveModoDescuentoStockPOS(venta);
+  if (modo === 'ninguno') return false;
+  if (modo === 'inmediato') return true;
+  if (typeof venta.stock_descontado_definitivo === 'boolean') {
+    return venta.stock_descontado_definitivo;
+  }
+  return Number(venta.saldo_pendiente ?? 0) <= 0;
+}
+
+/**
+ * Determina si el próximo estado de una venta POS debe tener su stock descontado en `productos_stock`.
+ */
+export function debeDescontarStockDefinitivo(venta: Partial<VentaExpress>): boolean {
+  if (!venta.producto_stock_id) return false;
+  const modo = resolveModoDescuentoStockPOS(venta);
+  if (modo === 'ninguno') return false;
+  if (modo === 'inmediato') return true;
+  // Modo 'parcial_al_liquidar': solo descuenta definitivamente cuando el saldo llega a $0
+  return Number(venta.saldo_pendiente ?? 0) <= 0;
+}
+
+/**
+ * Calcula las unidades entregadas a crédito (`parcial_al_liquidar`) pendientes de liquidar al 100%,
+ * agrupadas por `producto_stock_id`, para mostrar reserva/compromiso en Bodega y POS.
+ */
+export function calcularUnidadesComprometidasCredito(ventas: VentaExpress[]): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const v of ventas) {
+    if (!v.producto_stock_id) continue;
+    const modo = resolveModoDescuentoStockPOS(v);
+    if (modo === 'parcial_al_liquidar' && Number(v.saldo_pendiente ?? 0) > 0 && !v.stock_descontado_definitivo) {
+      const qty = Math.max(1, Number(v.cantidad_vendida) || 1);
+      map.set(v.producto_stock_id, (map.get(v.producto_stock_id) || 0) + qty);
+    }
+  }
+  return map;
+}
+
+/**
  * Calcula los ajustes de stock físico (`deltaStock`: positivo suma/repone, negativo descuenta)
- * al editar una venta POS Express vinculada o desvinculada de `productos_stock`.
+ * al crear, abonar o editar una venta POS Express vinculada o desvinculada de `productos_stock`.
  */
 export function calcularAjusteStockEdicionPOS(
   prevVenta: Partial<VentaExpress> | undefined,
   nuevaVenta: Partial<VentaExpress>
 ): Array<{ productoId: string; deltaStock: number }> {
-  const prevActive = Boolean(prevVenta?.descontar_stock && prevVenta?.producto_stock_id);
-  const newActive = Boolean(nuevaVenta?.descontar_stock && nuevaVenta?.producto_stock_id);
+  const prevActive = ventaTieneStockDescontado(prevVenta);
+  const newActive = debeDescontarStockDefinitivo(nuevaVenta);
   const prevQty = Math.max(1, Number(prevVenta?.cantidad_vendida) || 1);
   const newQty = Math.max(1, Number(nuevaVenta?.cantidad_vendida) || 1);
   const prevId = prevVenta?.producto_stock_id || '';

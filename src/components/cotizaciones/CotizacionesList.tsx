@@ -23,7 +23,7 @@ import {
   BellRing
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { CalendarEvent, Cotizacion, EstadoCotizacion, ConfiguracionTaller, OrdenTrabajo, DatosPagoRegistro, ModoMargen } from '../../types';
+import { CalendarEvent, Cotizacion, EstadoCotizacion, EstadoRevisionDocumento, ConfiguracionTaller, OrdenTrabajo, DatosPagoRegistro, ModoMargen } from '../../types';
 import { UsuarioTaller } from '../../types/usuarios.types';
 import { WjgAlertBanner, WjgButton, WjgProgressBar, WjgSearchInput, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
 import { ModuleAlertBar } from '../alerts/ModuleAlertBar';
@@ -33,9 +33,10 @@ import {
   evaluateVentasCotizacionAlerts
 } from '../../services/operationalAlertsService';
 import { VentaExpress } from '../../types/pos';
-import { generarPDFCotizacion, compartirPDFWhatsApp } from '../../services/pdfService';
+import { generarPDFCotizacion, generarPDFCotizacionBase64, compartirPDFWhatsApp } from '../../services/pdfService';
 import { generateCotizacionWhatsAppText } from '../../services/whatsappService';
 import { WjgMessageDispatcherModal } from '../messaging/WjgMessageDispatcherModal';
+import { DocumentDispatchActions } from '../messaging/DocumentDispatchActions';
 import { detect3DPlatform, formatExternalUrl } from '../../services/platformUtils';
 import { ModalRegistrarPago } from '../common/ModalRegistrarPago';
 import { StorageService } from '../../services/storageService';
@@ -54,6 +55,10 @@ interface CotizacionesListProps {
   onActualizarPagoCotizacion?: (cotId: string, datosPago: DatosPagoRegistro) => void;
   onEliminarCotizacion?: (cotId: string, numeroCot?: string) => void;
   onToggleModoMargenCotizacion?: (cot: Cotizacion, nuevoModo: ModoMargen) => void;
+  onActualizarRevisionCotizacion?: (
+    cotId: string,
+    patch: { estado_revision: EstadoRevisionDocumento; revisado_por?: string; revisado_at?: string }
+  ) => void;
   onNuevaCotizacion: () => void;
   usuarios?: UsuarioTaller[];
   calendarEvents?: CalendarEvent[];
@@ -77,6 +82,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
   onActualizarPagoCotizacion,
   onEliminarCotizacion,
   onToggleModoMargenCotizacion,
+  onActualizarRevisionCotizacion,
   onNuevaCotizacion,
   usuarios = [],
   calendarEvents = [],
@@ -87,7 +93,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
 }) => {
   const [syncingLocals, setSyncingLocals] = useState(false);
   const [sendingAlertCotId, setSendingAlertCotId] = useState<string | null>(null);
-  const [cotParaNotificar, setCotParaNotificar] = useState<Cotizacion | null>(null);
+  const [cotParaNotificar, setCotParaNotificar] = useState<{ cot: Cotizacion; destino: 'revision' | 'cliente' } | null>(null);
   const [filtroEstado, setFiltroEstado] = useState<string>('todos');
   const [filtroPago, setFiltroPago] = useState<'todos' | 'pendiente' | 'abono' | 'pagado'>('todos');
   const [filtroTipoCliente, setFiltroTipoCliente] = useState<FiltroTipoCliente>('todos');
@@ -810,14 +816,24 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
 
               {/* Botones de Acción */}
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <button 
-                  className="btn btn-whatsapp btn-sm"
-                  onClick={() => setCotParaNotificar(cot)}
-                  title="Enviar cotización por WhatsApp y/o Correo"
-                >
-                  <Send size={14} />
-                  <span>Notificar</span>
-                </button>
+                <DocumentDispatchActions
+                  documentType="cotizacion"
+                  documentNumber={cot.numero_cot}
+                  estadoRevision={cot.estado_revision}
+                  revisadoPor={cot.revisado_por}
+                  revisadoAt={cot.revisado_at}
+                  clientActionLabel="Enviar al Cliente"
+                  onSendToReview={() => setCotParaNotificar({ cot, destino: 'revision' })}
+                  onApproveReview={() => {
+                    onActualizarRevisionCotizacion?.(cot.id, {
+                      estado_revision: 'aprobada',
+                      revisado_por: activeOperator || 'Equipo WJGEEKS',
+                      revisado_at: new Date().toISOString()
+                    });
+                    toast.success(`Cotización ${cot.numero_cot} aprobada para envío al cliente.`);
+                  }}
+                  onSendToClient={() => setCotParaNotificar({ cot, destino: 'cliente' })}
+                />
 
                 {(cot.estado === 'Borrador' || cot.estado === 'Enviada') &&
                   !ordenes.some(o => o.cotizacion_id === cot.id || o.cotizacion_id === cot.numero_cot) && (
@@ -1184,44 +1200,85 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
         </div>
       )}
 
-      {cotParaNotificar && (
-        <WjgMessageDispatcherModal
-          isOpen={Boolean(cotParaNotificar)}
-          onClose={() => setCotParaNotificar(null)}
-          title={`Notificar Cotización N° ${cotParaNotificar.numero_cot}`}
-          subtitle="Envía la cotización oficial por WhatsApp y/o Correo electrónico verificado"
-          context="cotizacion"
-          defaultTargetMode="cliente"
-          hideModeSelector={true}
-          externalRecipient={{
-            nombre: cotParaNotificar.cliente.nombre,
-            telefono: cotParaNotificar.cliente.telefono,
-            correo: cotParaNotificar.cliente.correo
-          }}
-          initialWhatsAppText={generateCotizacionWhatsAppText(cotParaNotificar, config)}
-          initialEmailSubject={`📄 Cotización N° ${cotParaNotificar.numero_cot} — WJGEEKS 3D`}
-          emailType="cotizacion"
-          emailData={{
-            numero_doc: cotParaNotificar.numero_cot,
-            total: cotParaNotificar.total,
-            abono: cotParaNotificar.abono || 0,
-            saldo_pendiente: cotParaNotificar.saldo_pendiente || 0,
-            tiempo_entrega: cotParaNotificar.tiempo_entrega_estimado,
-            fecha: cotParaNotificar.fecha
-          }}
-          resumenDetalle={[
-            { etiqueta: 'Cliente', valor: cotParaNotificar.cliente.nombre },
-            { etiqueta: 'Piezas', valor: `${cotParaNotificar.items.length} pieza(s)` },
-            { etiqueta: 'Total', valor: `$${cotParaNotificar.total.toLocaleString('es-CO')} COP`, destacado: true },
-            { etiqueta: 'Abono', valor: `$${(cotParaNotificar.abono || 0).toLocaleString('es-CO')} COP` },
-            { etiqueta: 'Saldo Pendiente', valor: `$${(cotParaNotificar.saldo_pendiente || 0).toLocaleString('es-CO')} COP` },
-            { etiqueta: 'Entrega Estimada', valor: cotParaNotificar.tiempo_entrega_estimado }
-          ]}
-          entidadTipo="cotizacion"
-          entidadId={cotParaNotificar.id}
-          config={config}
-        />
-      )}
+      {cotParaNotificar && (() => {
+        const cotObj = cotParaNotificar.cot;
+        const esRevision = cotParaNotificar.destino === 'revision';
+        const primeraFoto = cotObj.items.find(it => Boolean(it.imagen_url))?.imagen_url;
+        const textoBase = generateCotizacionWhatsAppText(cotObj, config);
+
+        return (
+          <WjgMessageDispatcherModal
+            isOpen={Boolean(cotParaNotificar)}
+            onClose={() => setCotParaNotificar(null)}
+            title={
+              esRevision
+                ? `🔎 Enviar Cotización ${cotObj.numero_cot} a Revisión`
+                : `Enviar Cotización N° ${cotObj.numero_cot} al Cliente`
+            }
+            subtitle={
+              esRevision
+                ? 'Envía al Grupo Revisión Cotizaciones y POS con PDF y foto para visto bueno del equipo'
+                : 'Envía la cotización oficial por WhatsApp y/o Correo electrónico verificado'
+            }
+            context="cotizacion"
+            defaultTargetMode={esRevision ? 'grupo' : 'cliente'}
+            defaultGroupChannel={esRevision ? 'cotizaciones' : 'general'}
+            hideModeSelector={!esRevision}
+            externalRecipient={{
+              nombre: cotObj.cliente.nombre,
+              telefono: cotObj.cliente.telefono,
+              correo: cotObj.cliente.correo
+            }}
+            initialWhatsAppText={
+              esRevision
+                ? `🔎 *REVISIÓN INTERNA — COTIZACIÓN ${cotObj.numero_cot}*\n_Por favor validar precios, medidas y tiempos antes de enviar al cliente._\n\n${textoBase}`
+                : textoBase
+            }
+            initialEmailSubject={
+              esRevision
+                ? `🔎 Revisión Interna Cotización N° ${cotObj.numero_cot} — WJGEEKS 3D`
+                : `📄 Cotización N° ${cotObj.numero_cot} — WJGEEKS 3D`
+            }
+            emailType="cotizacion"
+            emailData={{
+              numero_doc: cotObj.numero_cot,
+              total: cotObj.total,
+              abono: cotObj.abono || 0,
+              saldo_pendiente: cotObj.saldo_pendiente || 0,
+              tiempo_entrega: cotObj.tiempo_entrega_estimado,
+              fecha: cotObj.fecha
+            }}
+            resumenDetalle={[
+              { etiqueta: 'Cliente', valor: cotObj.cliente.nombre },
+              { etiqueta: 'Piezas', valor: `${cotObj.items.length} pieza(s)` },
+              { etiqueta: 'Total', valor: `$${cotObj.total.toLocaleString('es-CO')} COP`, destacado: true },
+              { etiqueta: 'Abono', valor: `$${(cotObj.abono || 0).toLocaleString('es-CO')} COP` },
+              { etiqueta: 'Saldo Pendiente', valor: `$${(cotObj.saldo_pendiente || 0).toLocaleString('es-CO')} COP` },
+              { etiqueta: 'Entrega Estimada', valor: cotObj.tiempo_entrega_estimado }
+            ]}
+            entidadTipo="cotizacion"
+            entidadId={cotObj.id}
+            usuarios={usuarios}
+            config={config}
+            pdfAttachmentBuilder={() => generarPDFCotizacionBase64(cotObj, config)}
+            defaultAttachPdf={true}
+            imageAttachment={
+              primeraFoto
+                ? {
+                    imageBase64: primeraFoto,
+                    caption: `${cotObj.numero_cot} — ${cotObj.cliente.nombre}`
+                  }
+                : null
+            }
+            defaultAttachImage={false}
+            onDispatched={summary => {
+              if (esRevision && summary.success) {
+                onActualizarRevisionCotizacion?.(cotObj.id, { estado_revision: 'en_revision' });
+              }
+            }}
+          />
+        );
+      })()}
     </div>
   );
 };

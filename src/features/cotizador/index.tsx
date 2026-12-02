@@ -34,6 +34,8 @@ export const CotizadorForm: React.FC<CotizadorFormProps> = (props) => {
               onCancelarEdicionPieza={props.onCancelarEdicionPieza}
               nombreItem={form.nombreItem}
               setNombreItem={form.setNombreItem}
+              tematicaOcasion={form.tematicaOcasion}
+              setTematicaOcasion={form.setTematicaOcasion}
               cantidad={form.cantidad}
               setCantidad={form.setCantidad}
               esParcial={form.esParcial}
@@ -311,6 +313,10 @@ export const CotizadorForm: React.FC<CotizadorFormProps> = (props) => {
         isOpen={form.showTarifarioModal}
         onClose={() => form.setShowTarifarioModal(false)}
         tarifas={props.tarifasTamanos || []}
+        categorias={props.tarifarioCategorias || []}
+        insumos={props.insumos}
+        config={props.config}
+        initialTematica={form.tematicaOcasion}
         onSelectTarifa={form.handleAplicarTarifa}
         onNavigateToCatalogos={props.onNavigateToCatalogos}
       />

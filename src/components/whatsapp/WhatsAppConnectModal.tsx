@@ -1326,6 +1326,20 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                   </div>
                 </div>
 
+                <div
+                  style={{
+                    padding: '0.65rem 0.75rem',
+                    borderRadius: '8px',
+                    backgroundColor: 'rgba(56, 189, 248, 0.08)',
+                    border: '1px solid rgba(56, 189, 248, 0.25)',
+                    fontSize: '0.73rem',
+                    color: '#cbd5e1',
+                    lineHeight: 1.45
+                  }}
+                >
+                  <strong style={{ color: '#38bdf8' }}>🔎 Grupo Revisión Cotizaciones y POS:</strong> este canal recibe las cotizaciones y recibos POS con foto desde el botón <strong>"Revisar (Grupo)"</strong> antes de aprobarlos para el cliente. Haz clic en <strong>Cargar Grupos</strong> para vincular el grupo desde WhatsApp.
+                </div>
+
                 {showBroadcastGuide && (
                   <div style={{
                     padding: '0.75rem',

@@ -10,6 +10,7 @@ import {
   OrdenTrabajo,
   CuentaCobro,
   TarifaTamano,
+  TarifarioCategoria,
   ProductoStock,
   VentaExpress,
   TareaEquipo,
@@ -31,6 +32,7 @@ import {
   PERSONAL_INICIAL,
   CLIENTES_INICIALES,
   CONFIGURACION_INICIAL,
+  TARIFARIO_CATEGORIAS_INICIALES,
   TARIFAS_TAMANOS_INICIALES,
   PRODUCTOS_STOCK_INICIALES
 } from '../data/initialData';
@@ -61,6 +63,7 @@ const STORAGE_KEYS = {
   COTIZACIONES: 'wjg_cotizaciones',
   ORDENES: 'wjg_ordenes_trabajo',
   CUENTAS: 'wjg_cuentas_cobro',
+  TARIFARIO_CATEGORIAS: 'wjg_tarifario_categorias',
   TARIFAS_TAMANOS: 'wjg_tarifas_tamanos',
   PRODUCTOS_STOCK: 'wjg_productos_stock',
   VENTAS_EXPRESS: 'wjg_ventas_express',
@@ -540,14 +543,29 @@ export const StorageService = {
   getCuentas: (): CuentaCobro[] => loadItem(STORAGE_KEYS.CUENTAS, []),
   saveCuentas: (items: CuentaCobro[]) => saveItem(STORAGE_KEYS.CUENTAS, items),
 
+  getTarifarioCategorias: (): TarifarioCategoria[] => {
+    const loaded = loadItem<TarifarioCategoria[]>(STORAGE_KEYS.TARIFARIO_CATEGORIAS, TARIFARIO_CATEGORIAS_INICIALES);
+    const list = Array.isArray(loaded) && loaded.length > 0 ? loaded : TARIFARIO_CATEGORIAS_INICIALES;
+    return [...list].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
+  },
+  saveTarifarioCategorias: (items: TarifarioCategoria[]) => {
+    const sorted = [...items].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
+    saveItem(STORAGE_KEYS.TARIFARIO_CATEGORIAS, sorted);
+  },
+
   getTarifasTamanos: (): TarifaTamano[] => {
     const loaded = loadItem<TarifaTamano[]>(STORAGE_KEYS.TARIFAS_TAMANOS, TARIFAS_TAMANOS_INICIALES);
-    const item5 = loaded.find(t => t.altura_cm === 5);
-    if (item5 && item5.precio_sugerido === 45000) {
+    if (!Array.isArray(loaded) || loaded.length === 0) {
       saveItem(STORAGE_KEYS.TARIFAS_TAMANOS, TARIFAS_TAMANOS_INICIALES);
       return TARIFAS_TAMANOS_INICIALES;
     }
-    return loaded;
+    return loaded.map(t => ({
+      ...t,
+      categoria_id: t.categoria_id || 'cat-figuras-personalizadas',
+      categoria_slug: t.categoria_slug || 'figuras_personalizadas',
+      variante: t.variante || 'personalizada',
+      activo: t.activo !== false
+    }));
   },
   saveTarifasTamanos: (items: TarifaTamano[]) => saveItem(STORAGE_KEYS.TARIFAS_TAMANOS, items),
 

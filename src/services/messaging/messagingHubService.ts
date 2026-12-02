@@ -30,6 +30,7 @@ import {
 } from './messageTemplates';
 import { sendWhatsAppWithRetry } from './whatsappAdapter';
 import { sendVerifiedEmail } from './emailAdapter';
+import { WhatsAppGatewayService } from '../whatsappGatewayService';
 
 const STORAGE_LOCAL_AUDIT_KEY = 'wjg_messaging_audit_logs';
 
@@ -103,7 +104,10 @@ async function logDeliveryAudit(
   }
 }
 
-function buildSummary(results: ChannelDeliveryResult[]): DispatchSummary {
+function buildSummary(
+  results: ChannelDeliveryResult[],
+  attachmentWarnings: string[] = []
+): DispatchSummary {
   const waResults = results.filter(r => r.channel !== 'email');
   const emailResults = results.filter(r => r.channel === 'email');
 
@@ -145,7 +149,8 @@ function buildSummary(results: ChannelDeliveryResult[]): DispatchSummary {
     emailFailCount,
     fallbackUrls,
     needsAppsScriptUpdate,
-    summaryText: parts.join(' • ')
+    summaryText: parts.join(' • '),
+    ...(attachmentWarnings.length > 0 ? { attachmentWarnings } : {})
   };
 }
 
@@ -158,6 +163,7 @@ export const MessagingHubService = {
     const emailEnabled = request.emailEnabled !== false;
 
     const tasks: Array<Promise<ChannelDeliveryResult>> = [];
+    const attachmentWarnings: string[] = [];
 
     if (waEnabled && request.whatsappTargets && request.whatsappTargets.length > 0) {
       for (const target of request.whatsappTargets) {
@@ -169,6 +175,36 @@ export const MessagingHubService = {
               request.whatsappText,
               { allowWakeUpRetry: request.allowWakeUpRetry }
             );
+            if (waRes.success) {
+              if (request.pdfAttachment?.base64) {
+                try {
+                  const docRes = await WhatsAppGatewayService.sendDocument(target.whatsappTarget!, {
+                    base64: request.pdfAttachment.base64,
+                    fileName: request.pdfAttachment.filename,
+                    caption: request.pdfAttachment.caption
+                  });
+                  if (!docRes.success) {
+                    attachmentWarnings.push(`PDF (${target.label}): ${docRes.error || 'no se pudo adjuntar'}`);
+                  }
+                } catch (err: any) {
+                  attachmentWarnings.push(`PDF (${target.label}): ${err?.message || 'error adjuntando PDF'}`);
+                }
+              }
+              if (request.imageAttachment?.imageBase64) {
+                try {
+                  const imgRes = await WhatsAppGatewayService.sendImage(target.whatsappTarget!, request.imageAttachment);
+                  if (!imgRes.success) {
+                    attachmentWarnings.push(
+                      imgRes.unsupported
+                        ? `Imagen (${target.label}): el gateway actual no tiene /send-image aún; se envió texto/PDF.`
+                        : `Imagen (${target.label}): ${imgRes.error || 'no se pudo enviar'}`
+                    );
+                  }
+                } catch (err: any) {
+                  attachmentWarnings.push(`Imagen (${target.label}): ${err?.message || 'error adjuntando imagen'}`);
+                }
+              }
+            }
             const result: ChannelDeliveryResult = {
               channel: waRes.isGroup || target.type === 'group' ? 'whatsapp_group' : 'whatsapp_individual',
               targetLabel: target.label,
@@ -241,7 +277,7 @@ export const MessagingHubService = {
           }
     );
 
-    return buildSummary(results);
+    return buildSummary(results, attachmentWarnings);
   },
 
   /**

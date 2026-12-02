@@ -166,8 +166,8 @@ export const BASE_GROUP_CHANNELS_META: Array<{
   },
   {
     id: 'cotizaciones',
-    label: '💼 Grupo Revisiones Cotizador',
-    subtitle: 'Informes internos + PDFs desde el cotizador',
+    label: '🔎 Grupo Revisión Cotizaciones y POS',
+    subtitle: 'Revisión interna de cotizaciones y ventas POS (texto + PDF + foto) antes de enviar al cliente',
     audiencia: 'equipo'
   },
   {

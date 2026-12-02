@@ -577,5 +577,57 @@ export const WhatsAppGatewayService = {
     } catch (err: any) {
       return { success: false, error: err?.message || 'Fallo enviando documento' };
     }
+  },
+
+  /**
+   * Envía una imagen (base64 o data URL) por el Gateway a un número o grupo (@g.us).
+   * Degrada con `unsupported: true` si la instancia remota aún no tiene /send-image desplegado (HTTP 404).
+   */
+  async sendImage(
+    destinatario: string,
+    params: { imageBase64: string; caption?: string; mimetype?: string }
+  ): Promise<{ success: boolean; id?: string; unsupported?: boolean; error?: string }> {
+    const esGrupo = String(destinatario || '').includes('@g.us');
+    const cleanDest = esGrupo ? String(destinatario).trim() : formatWhatsAppPhone(destinatario);
+
+    let inferredMime = params.mimetype || 'image/jpeg';
+    if (!params.mimetype && params.imageBase64.startsWith('data:image/')) {
+      const match = params.imageBase64.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,/);
+      if (match?.[1]) inferredMime = match[1];
+    }
+
+    try {
+      const res = await this.requestGateway(
+        '/send-image',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            to: cleanDest,
+            number: cleanDest,
+            imageBase64: params.imageBase64,
+            mimetype: inferredMime,
+            caption: params.caption || ''
+          })
+        },
+        15000
+      );
+
+      if (res.status === 404 || res.status === 405 || res.status === 501) {
+        return {
+          success: false,
+          unsupported: true,
+          error: 'El servidor WhatsApp aún no tiene el endpoint /send-image desplegado.'
+        };
+      }
+
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        return { success: true, id: json.id || `img-${Date.now()}` };
+      }
+      return { success: false, error: json?.error || `Error HTTP ${res.status}` };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Fallo enviando imagen' };
+    }
   }
 };

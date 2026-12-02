@@ -24,6 +24,10 @@ import {
   PiezaCotizada,
   VentaExpress,
   TarifaTamano,
+  TarifarioCategoria,
+  TarifarioRecetaInsumo,
+  EstadoRevisionDocumento,
+  ModoDescuentoStockPOS,
   TareaEquipo,
   SolicitudInsumo,
   ProductoStock,
@@ -369,6 +373,9 @@ export const CloudSyncService = {
           modo_margen?: ModoMargen;
           costo_total_taller?: number;
           utilidad_neta_estimada?: number;
+          estado_revision?: EstadoRevisionDocumento;
+          revisado_por?: string;
+          revisado_at?: string;
         } = {};
         if (row.notas && row.notas.includes('<!-- WJ_ITEMS_SNAPSHOT:')) {
           try {
@@ -402,7 +409,10 @@ export const CloudSyncService = {
                   comprobante_pago: parsed.comprobante_pago,
                   modo_margen: parsed.modo_margen,
                   costo_total_taller: parsed.costo_total_taller,
-                  utilidad_neta_estimada: parsed.utilidad_neta_estimada
+                  utilidad_neta_estimada: parsed.utilidad_neta_estimada,
+                  estado_revision: parsed.estado_revision,
+                  revisado_por: parsed.revisado_por,
+                  revisado_at: parsed.revisado_at
                 };
               }
               notasLimpia = row.notas.replace(/<!-- WJ_ITEMS_SNAPSHOT:[\s\S]*?:WJ_ITEMS_SNAPSHOT -->/g, '').trim();
@@ -455,7 +465,10 @@ export const CloudSyncService = {
           comprobante_pago: metaFinanciera.comprobante_pago || row.comprobante_pago || undefined,
           modo_margen: (metaFinanciera as any).modo_margen || row.modo_margen || 'margen_bruto',
           costo_total_taller: (metaFinanciera as any).costo_total_taller ?? (row.costo_total_taller !== undefined ? Number(row.costo_total_taller) : undefined),
-          utilidad_neta_estimada: (metaFinanciera as any).utilidad_neta_estimada ?? (row.utilidad_neta_estimada !== undefined ? Number(row.utilidad_neta_estimada) : undefined)
+          utilidad_neta_estimada: (metaFinanciera as any).utilidad_neta_estimada ?? (row.utilidad_neta_estimada !== undefined ? Number(row.utilidad_neta_estimada) : undefined),
+          estado_revision: (metaFinanciera.estado_revision || row.estado_revision || 'pendiente') as EstadoRevisionDocumento,
+          revisado_por: metaFinanciera.revisado_por || row.revisado_por || undefined,
+          revisado_at: metaFinanciera.revisado_at || row.revisado_at || undefined
         };
       });
     } catch (e) {
@@ -768,7 +781,10 @@ export const CloudSyncService = {
         comprobante_pago: cot.comprobante_pago || undefined,
         modo_margen: cot.modo_margen || 'margen_bruto',
         costo_total_taller: Number(cot.costo_total_taller) || 0,
-        utilidad_neta_estimada: Number(cot.utilidad_neta_estimada) || 0
+        utilidad_neta_estimada: Number(cot.utilidad_neta_estimada) || 0,
+        estado_revision: cot.estado_revision || 'pendiente',
+        revisado_por: cot.revisado_por || undefined,
+        revisado_at: cot.revisado_at || undefined
       };
       const encodedSnapshot = encodeURIComponent(JSON.stringify(payloadSnapshot));
       const notasConSnapshot = `${rawNotas}\n${snapshotPrefix}${encodedSnapshot}${snapshotSuffix}`;
@@ -804,7 +820,10 @@ export const CloudSyncService = {
         comprobante_pago: cot.comprobante_pago || null,
         costo_total_taller: Number(cot.costo_total_taller) || 0,
         utilidad_neta_estimada: Number(cot.utilidad_neta_estimada) || 0,
-        modo_margen: cot.modo_margen || 'margen_bruto'
+        modo_margen: cot.modo_margen || 'margen_bruto',
+        estado_revision: cot.estado_revision || 'pendiente',
+        revisado_por: cot.revisado_por || null,
+        revisado_at: cot.revisado_at || null
       };
 
       let { data: cotData, error: cotErr } = await supabase!
@@ -1343,7 +1362,16 @@ export const CloudSyncService = {
           notas_diseno: row.notas_diseno || undefined,
           producto_stock_id: row.producto_stock_id || undefined,
           descontar_stock: row.descontar_stock !== undefined ? Boolean(row.descontar_stock) : undefined,
-          cantidad_vendida: row.cantidad_vendida !== undefined ? Number(row.cantidad_vendida) : undefined
+          modo_descuento_stock: (snapshotMeta.modo_descuento_stock || row.modo_descuento_stock || (row.descontar_stock ? 'inmediato' : 'ninguno')) as ModoDescuentoStockPOS,
+          stock_descontado_definitivo: snapshotMeta.stock_descontado_definitivo !== undefined
+            ? Boolean(snapshotMeta.stock_descontado_definitivo)
+            : (row.stock_descontado_definitivo !== undefined ? Boolean(row.stock_descontado_definitivo) : Boolean(row.descontar_stock)),
+          cantidad_vendida: row.cantidad_vendida !== undefined ? Number(row.cantidad_vendida) : undefined,
+          tematica_ocasion: snapshotMeta.tematica_ocasion || row.tematica_ocasion || undefined,
+          tarifa_id: snapshotMeta.tarifa_id || row.tarifa_id || undefined,
+          estado_revision: (snapshotMeta.estado_revision || row.estado_revision || 'pendiente') as EstadoRevisionDocumento,
+          revisado_por: snapshotMeta.revisado_por || row.revisado_por || undefined,
+          revisado_at: snapshotMeta.revisado_at || row.revisado_at || undefined
         };
       });
     } catch (e) {
@@ -1384,7 +1412,14 @@ export const CloudSyncService = {
         requiere_ot: Boolean(venta.requiere_ot),
         estado_diseno: venta.estado_diseno || null,
         ot_id: venta.ot_id || null,
-        ot_numero: venta.ot_numero || null
+        ot_numero: venta.ot_numero || null,
+        tematica_ocasion: venta.tematica_ocasion || null,
+        tarifa_id: venta.tarifa_id || null,
+        modo_descuento_stock: venta.modo_descuento_stock || (venta.descontar_stock ? 'inmediato' : 'ninguno'),
+        stock_descontado_definitivo: Boolean(venta.stock_descontado_definitivo),
+        estado_revision: venta.estado_revision || 'pendiente',
+        revisado_por: venta.revisado_por || null,
+        revisado_at: venta.revisado_at || null
       };
       const notasConFiscal = `${rawNotas}\n${snapshotPrefix}${encodeURIComponent(JSON.stringify(fiscalData))}${snapshotSuffix}`;
 
@@ -1407,7 +1442,14 @@ export const CloudSyncService = {
         requiere_ot: Boolean(venta.requiere_ot),
         estado_diseno: venta.estado_diseno || null,
         ot_id: venta.ot_id || null,
-        ot_numero: venta.ot_numero || null
+        ot_numero: venta.ot_numero || null,
+        tematica_ocasion: venta.tematica_ocasion || null,
+        tarifa_id: venta.tarifa_id || null,
+        modo_descuento_stock: venta.modo_descuento_stock || (venta.descontar_stock ? 'inmediato' : 'ninguno'),
+        stock_descontado_definitivo: Boolean(venta.stock_descontado_definitivo),
+        estado_revision: venta.estado_revision || 'pendiente',
+        revisado_por: venta.revisado_por || null,
+        revisado_at: venta.revisado_at || null
       };
 
       const fullPayload = {
@@ -1419,7 +1461,14 @@ export const CloudSyncService = {
         notas_diseno: venta.notas_diseno || null,
         producto_stock_id: venta.producto_stock_id || null,
         descontar_stock: Boolean(venta.descontar_stock),
+        modo_descuento_stock: venta.modo_descuento_stock || (venta.descontar_stock ? 'inmediato' : 'ninguno'),
+        stock_descontado_definitivo: Boolean(venta.stock_descontado_definitivo),
         cantidad_vendida: venta.cantidad_vendida || 1,
+        tematica_ocasion: venta.tematica_ocasion || null,
+        tarifa_id: venta.tarifa_id || null,
+        estado_revision: venta.estado_revision || 'pendiente',
+        revisado_por: venta.revisado_por || null,
+        revisado_at: venta.revisado_at || null,
         updated_at: new Date().toISOString()
       };
 
@@ -1595,21 +1644,141 @@ export const CloudSyncService = {
     }
   },
 
-  // 12. Traer Tarifario de Tamaños en la Nube
+  // 12. Traer Categorías y Tarifario de Tamaños / Kits en la Nube
+  async fetchTarifarioCategorias(): Promise<TarifarioCategoria[] | null> {
+    if (!this.isAvailable()) return null;
+    try {
+      const { data, error } = await supabase!
+        .from('tarifario_categorias')
+        .select('*')
+        .order('orden', { ascending: true });
+
+      if (error) {
+        console.warn('Tabla tarifario_categorias pendiente en Supabase:', error.message);
+        return null;
+      }
+      if (!data || data.length === 0) return [];
+      return data.map((row: any): TarifarioCategoria => ({
+        id: row.id,
+        slug: row.slug,
+        nombre: row.nombre,
+        descripcion: row.descripcion || undefined,
+        icono: row.icono || 'sparkles',
+        color_accent: row.color_accent || '#38bdf8',
+        usa_matriz_cm: row.usa_matriz_cm !== false,
+        cm_min: Number(row.cm_min) || 1,
+        cm_max: Number(row.cm_max) || 20,
+        usa_receta_insumos: Boolean(row.usa_receta_insumos),
+        orden: Number(row.orden) || 0,
+        activo: row.activo !== false
+      }));
+    } catch (e) {
+      console.warn('Exception in fetchTarifarioCategorias:', e);
+      return null;
+    }
+  },
+
+  async saveTarifarioCategoria(cat: TarifarioCategoria): Promise<boolean> {
+    if (!this.isAvailable()) return false;
+    try {
+      const payload = {
+        id: cat.id,
+        slug: cat.slug,
+        nombre: cat.nombre,
+        descripcion: cat.descripcion || null,
+        icono: cat.icono || 'sparkles',
+        color_accent: cat.color_accent || '#38bdf8',
+        usa_matriz_cm: cat.usa_matriz_cm !== false,
+        cm_min: Number(cat.cm_min) || 1,
+        cm_max: Number(cat.cm_max) || 20,
+        usa_receta_insumos: Boolean(cat.usa_receta_insumos),
+        orden: Number(cat.orden) || 0,
+        activo: cat.activo !== false,
+        updated_at: new Date().toISOString()
+      };
+      const { error } = await supabase!.from('tarifario_categorias').upsert(payload, { onConflict: 'id' });
+      if (!error) this.broadcastChange('catalogo', 'upsert');
+      return !error;
+    } catch (e) {
+      console.warn('Exception in saveTarifarioCategoria:', e);
+      return false;
+    }
+  },
+
+  async deleteTarifarioCategoria(id: string): Promise<boolean> {
+    if (!this.isAvailable()) return false;
+    try {
+      const { error } = await supabase!.from('tarifario_categorias').delete().eq('id', id);
+      if (!error) this.broadcastChange('catalogo', 'delete');
+      return !error;
+    } catch (e) {
+      console.warn('Exception in deleteTarifarioCategoria:', e);
+      return false;
+    }
+  },
+
   async fetchTarifasTamanos(): Promise<TarifaTamano[] | null> {
     if (!this.isAvailable()) return null;
     try {
       const { data, error } = await supabase!
         .from('tarifas_tamanos')
         .select('*')
+        .order('orden', { ascending: true })
         .order('altura_cm', { ascending: true });
 
       if (error) {
-        console.warn('Tabla tarifas_tamanos pendiente en Supabase:', error.message);
-        return null;
+        const fallback = await supabase!
+          .from('tarifas_tamanos')
+          .select('*')
+          .order('altura_cm', { ascending: true });
+        if (fallback.error) {
+          console.warn('Tabla tarifas_tamanos pendiente en Supabase:', fallback.error.message);
+          return null;
+        }
+        return fallback.data || [];
       }
       if (!data || data.length === 0) return [];
-      return data;
+
+      // Cargar recetas de insumos vinculadas desde tabla puente
+      const recetasMap = new Map<string, TarifarioRecetaInsumo[]>();
+      try {
+        const { data: recetasData, error: recErr } = await supabase!
+          .from('tarifario_receta_insumos')
+          .select('*');
+        if (!recErr && Array.isArray(recetasData)) {
+          recetasData.forEach((r: any) => {
+            const list = recetasMap.get(r.tarifa_id) || [];
+            list.push({
+              id: r.id,
+              tarifa_id: r.tarifa_id,
+              insumo_id: r.insumo_id || null,
+              insumo_nombre: r.insumo_nombre,
+              cantidad: Number(r.cantidad) || 0,
+              unidad: r.unidad || 'und',
+              notas: r.notas || undefined
+            });
+            recetasMap.set(r.tarifa_id, list);
+          });
+        }
+      } catch (_) {}
+
+      return data.map((row: any): TarifaTamano => ({
+        id: row.id,
+        altura_cm: row.altura_cm !== null && row.altura_cm !== undefined ? Number(row.altura_cm) : null,
+        precio_sugerido: row.precio_sugerido !== null && row.precio_sugerido !== undefined ? Number(row.precio_sugerido) : null,
+        descripcion: row.descripcion || '',
+        tiempo_estimado: row.tiempo_estimado || '(3) Días hábiles',
+        categoria_id: row.categoria_id || 'cat-figuras-personalizadas',
+        categoria_slug: row.categoria_slug || 'figuras_personalizadas',
+        nombre: row.nombre || (row.altura_cm ? `Figura ${row.altura_cm} cm` : 'Tarifa sin nombre'),
+        variante: row.variante || 'personalizada',
+        tematica_sugerida: row.tematica_sugerida || undefined,
+        incluye_resumen: row.incluye_resumen || undefined,
+        imagen_url: row.imagen_url || undefined,
+        orden: row.orden !== undefined && row.orden !== null ? Number(row.orden) : (Number(row.altura_cm) || 0),
+        activo: row.activo !== false,
+        receta_insumos: recetasMap.get(row.id) || []
+      }));
     } catch (e) {
       console.warn('Exception in fetchTarifasTamanos:', e);
       return null;
@@ -2648,19 +2817,63 @@ export const CloudSyncService = {
   },
 
 
-  // 21.20 Guardar Tarifa por Tamaño en Supabase
+  // 21.20 Guardar Tarifa por Tamaño / Kit en Supabase (incluye receta de insumos)
   async saveTarifaTamano(tarifa: TarifaTamano): Promise<boolean> {
     if (!this.isAvailable()) return false;
     try {
-      const payload = {
+      const basePayload = {
         id: tarifa.id,
-        altura_cm: tarifa.altura_cm,
-        precio_sugerido: tarifa.precio_sugerido,
+        altura_cm: tarifa.altura_cm ?? null,
+        precio_sugerido: tarifa.precio_sugerido ?? null,
         descripcion: tarifa.descripcion || null,
         tiempo_estimado: tarifa.tiempo_estimado || null
       };
-      const { error } = await supabase!.from('tarifas_tamanos').upsert(payload, { onConflict: 'id' });
-      return !error;
+      const extendedPayload = {
+        ...basePayload,
+        categoria_id: tarifa.categoria_id || 'cat-figuras-personalizadas',
+        categoria_slug: tarifa.categoria_slug || 'figuras_personalizadas',
+        nombre: tarifa.nombre || null,
+        variante: tarifa.variante || 'personalizada',
+        tematica_sugerida: tarifa.tematica_sugerida || null,
+        incluye_resumen: tarifa.incluye_resumen || null,
+        imagen_url: tarifa.imagen_url || null,
+        orden: tarifa.orden ?? (tarifa.altura_cm || 0),
+        activo: tarifa.activo !== false,
+        updated_at: new Date().toISOString()
+      };
+
+      let { error } = await supabase!.from('tarifas_tamanos').upsert(extendedPayload, { onConflict: 'id' });
+      if (error && (error.code === 'PGRST204' || error.code === '42703' || /column/i.test(error.message || ''))) {
+        const retry = await supabase!.from('tarifas_tamanos').upsert(basePayload, { onConflict: 'id' });
+        error = retry.error;
+      }
+      if (error) {
+        console.warn('Error saving tarifa_tamano in Supabase:', error.message);
+        return false;
+      }
+
+      if (tarifa.receta_insumos !== undefined) {
+        try {
+          await supabase!.from('tarifario_receta_insumos').delete().eq('tarifa_id', tarifa.id);
+          if (tarifa.receta_insumos.length > 0) {
+            const recetaRows = tarifa.receta_insumos.map(r => ({
+              id: r.id || `rec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              tarifa_id: tarifa.id,
+              insumo_id: r.insumo_id && UUID_REGEX.test(r.insumo_id) ? r.insumo_id : null,
+              insumo_nombre: r.insumo_nombre,
+              cantidad: Number(r.cantidad) || 0,
+              unidad: r.unidad || 'und',
+              notas: r.notas || null
+            }));
+            await supabase!.from('tarifario_receta_insumos').insert(recetaRows);
+          }
+        } catch (recErr) {
+          console.warn('Error syncing tarifario_receta_insumos:', recErr);
+        }
+      }
+
+      this.broadcastChange('catalogo', 'upsert');
+      return true;
     } catch (e) {
       return false;
     }
@@ -2671,6 +2884,7 @@ export const CloudSyncService = {
     if (!this.isAvailable()) return false;
     try {
       const { error } = await supabase!.from('tarifas_tamanos').delete().eq('id', id);
+      if (!error) this.broadcastChange('catalogo', 'delete');
       return !error;
     } catch (e) {
       return false;
@@ -3576,6 +3790,12 @@ export const CloudSyncService = {
         triggerDebounced('catalogo', onCatalogChange);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tarifas_tamanos' }, () => {
+        triggerDebounced('catalogo', onCatalogChange);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tarifario_categorias' }, () => {
+        triggerDebounced('catalogo', onCatalogChange);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tarifario_receta_insumos' }, () => {
         triggerDebounced('catalogo', onCatalogChange);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'clientes' }, () => {

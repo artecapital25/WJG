@@ -21,6 +21,7 @@ export type TabType =
 export * from './pos';
 export * from './tasks';
 export * from './calendar';
+export * from '../features/tarifario/types/tarifario.types';
 
 export type CategoriaHerramienta = 'ia_3d' | 'generadores' | 'stl_repos' | 'slicers' | 'pintura' | 'utilidades';
 
@@ -429,6 +430,7 @@ export interface PiezaCotizada {
   operador_diseno_id?: string;
   costo_herrajes_total?: number;
   costo_pinturas_total?: number;
+  tematica_ocasion?: string;
 }
 
 export type TecnologiaFabricacion = 
@@ -438,16 +440,6 @@ export type TecnologiaFabricacion =
   | 'GRABADO_LASER' 
   | 'CNC_ROUTER' 
   | 'OTRO';
-
-export interface TarifaTamano {
-  id: string;
-  altura_cm: number;
-  precio_sugerido: number;
-  descripcion?: string;
-  tiempo_estimado?: string;
-  cm?: number;
-  precio_cop?: number;
-}
 
 export type MotivoProduccionInterna = 
   | 'EXHIBICION' 
@@ -515,6 +507,11 @@ export interface Cotizacion {
   modo_margen?: ModoMargen;
   costo_total_taller?: number;
   utilidad_neta_estimada?: number;
+
+  // Flujo de Revisión Interna antes de Enviar al Cliente
+  estado_revision?: import('../features/tarifario/types/tarifario.types').EstadoRevisionDocumento;
+  revisado_por?: string;
+  revisado_at?: string;
 }
 
 export type EstadoOT = 'En Cola' | 'Imprimiendo' | 'Curado' | 'Pintura y Armado' | 'Control de Calidad' | 'Listo para Entrega' | 'Entregado';

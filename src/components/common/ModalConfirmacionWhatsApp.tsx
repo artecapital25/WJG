@@ -29,6 +29,10 @@ export interface ModalConfirmacionWhatsAppProps {
   entidadTipo?: string;
   entidadId?: string;
   config?: ConfiguracionTaller | null;
+  pdfAttachmentBuilder?: () => Promise<{ filename: string; base64: string; caption?: string } | null>;
+  imageAttachment?: { imageBase64: string; caption?: string; mimetype?: string } | null;
+  defaultAttachPdf?: boolean;
+  defaultAttachImage?: boolean;
 }
 
 /**
@@ -54,7 +58,11 @@ export const ModalConfirmacionWhatsApp: React.FC<ModalConfirmacionWhatsAppProps>
   trackingUrl,
   entidadTipo,
   entidadId,
-  config
+  config,
+  pdfAttachmentBuilder,
+  imageAttachment,
+  defaultAttachPdf,
+  defaultAttachImage
 }) => {
   return (
     <WjgMessageDispatcherModal
@@ -79,6 +87,10 @@ export const ModalConfirmacionWhatsApp: React.FC<ModalConfirmacionWhatsAppProps>
       entidadTipo={entidadTipo}
       entidadId={entidadId}
       config={config}
+      pdfAttachmentBuilder={pdfAttachmentBuilder}
+      imageAttachment={imageAttachment}
+      defaultAttachPdf={defaultAttachPdf}
+      defaultAttachImage={defaultAttachImage}
       primaryButtonLabel="Enviar y Guardar"
       secondarySaveAction={{
         label: 'Guardar sin enviar',

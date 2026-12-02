@@ -23,9 +23,26 @@ import {
   X
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { WjgButton, WjgProgressBar, WjgSearchInput, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
-import { VentaExpress, EstadoPagoExpress, EstadoDisenoPOS } from '../../types/pos';
-import { CalendarEvent, Cliente, ConfiguracionTaller, OrdenTrabajo, TabType, ProductoStock, Cotizacion } from '../../types';
+import { WjgBadge, WjgButton, WjgProgressBar, WjgSearchInput, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
+import { VentaExpress, EstadoPagoExpress, EstadoDisenoPOS, ModoDescuentoStockPOS } from '../../types/pos';
+import {
+  CalendarEvent,
+  Cliente,
+  ConfiguracionTaller,
+  Insumo,
+  OrdenTrabajo,
+  TabType,
+  ProductoStock,
+  Cotizacion,
+  TarifaTamano,
+  TarifarioCategoria
+} from '../../types';
+import {
+  TEMATICAS_SUGERIDAS,
+  TarifaSelectionPayload,
+  TarifarioPickerModal
+} from '../../features/tarifario';
+import { resolveModoDescuentoStockPOS, ventaTieneStockDescontado } from '../../services/inventoryDeductionHelper';
 import { UsuarioTaller } from '../../types/usuarios.types';
 import { ModuleAlertBar } from '../alerts/ModuleAlertBar';
 import { evaluateVentasPosAlerts } from '../../services/operationalAlertsService';
@@ -42,7 +59,8 @@ import { ModalEditarVentaExpress } from './ModalEditarVentaExpress';
 import { ModalConfirmacionWhatsApp } from '../common/ModalConfirmacionWhatsApp';
 import { ModalVisualizadorDocumento } from '../common/ModalVisualizadorDocumento';
 import { WjgMessageDispatcherModal } from '../messaging/WjgMessageDispatcherModal';
-import { obtenerBlobURLReciboPOS } from '../../services/pdfService';
+import { DocumentDispatchActions } from '../messaging/DocumentDispatchActions';
+import { generarPDFReciboPOSBase64, obtenerBlobURLReciboPOS } from '../../services/pdfService';
 import { LEYENDA_IVA_CERO } from '../../features/cotizador/utils/pricingCalculator';
 import { EmailNotificationService } from '../../services/emailNotificationService';
 import { StorageService } from '../../services/storageService';
@@ -62,8 +80,11 @@ interface POSExpressViewProps {
   ordenes?: OrdenTrabajo[];
   productosStock?: ProductoStock[];
   cotizaciones?: Cotizacion[];
+  tarifasTamanos?: TarifaTamano[];
+  tarifarioCategorias?: TarifarioCategoria[];
+  insumos?: Insumo[];
   onGuardarVenta: (nuevaVenta: VentaExpress) => void;
-  onActualizarVenta: (ventaActualizada: VentaExpress) => void;
+  onActualizarVenta: (ventaActualizada: VentaExpress, opciones?: { origen?: 'edicion' | 'abono' | 'revision' }) => void;
   onEliminarVenta?: (ventaId: string) => void;
   onCrearCliente?: (cliente: Cliente, opciones?: { allowShorterName?: boolean }) => Cliente | void;
   onNavigateTab?: (tab: TabType) => void;
@@ -91,6 +112,9 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
   config,
   productosStock = [],
   cotizaciones = [],
+  tarifasTamanos = [],
+  tarifarioCategorias = [],
+  insumos = [],
   onGuardarVenta,
   onActualizarVenta,
   onEliminarVenta,
@@ -108,8 +132,11 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
   const [fotoUrl, setFotoUrl] = useState<string>('');
   const [isProcessingImg, setIsProcessingImg] = useState<boolean>(false);
   const [nombreProducto, setNombreProducto] = useState<string>('');
+  const [tematicaOcasion, setTematicaOcasion] = useState<string>('');
+  const [tarifaId, setTarifaId] = useState<string>('');
+  const [showTarifarioPicker, setShowTarifarioPicker] = useState<boolean>(false);
   const [productoStockId, setProductoStockId] = useState<string>('');
-  const [descontarStock, setDescontarStock] = useState<boolean>(false);
+  const [modoDescuentoStock, setModoDescuentoStock] = useState<ModoDescuentoStockPOS>('ninguno');
   const [cantidadVender, setCantidadVender] = useState<number>(1);
   const [clienteIdSeleccionado, setClienteIdSeleccionado] = useState<string>('');
   const [clienteNombre, setClienteNombre] = useState<string>('');
@@ -170,7 +197,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
 
   // Modales de Edición, Eliminación y Gestión / Corrección de Pago Rápido
   const [ventaParaEditar, setVentaParaEditar] = useState<VentaExpress | null>(null);
-  const [ventaParaNotificar, setVentaParaNotificar] = useState<{ venta: VentaExpress; modo: 'comprobante' | 'cobro' } | null>(null);
+  const [ventaParaNotificar, setVentaParaNotificar] = useState<{ venta: VentaExpress; modo: 'comprobante' | 'cobro' | 'revision' } | null>(null);
 
   const resolveClienteCorreoPOS = (v: VentaExpress): string => {
     if (v.cliente_correo && v.cliente_correo.includes('@')) return v.cliente_correo.trim();
@@ -295,10 +322,13 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     setHomonimoIgnorado(false);
   };
 
-  // Manejo de Selección de Producto en Stock Físico (Conciliación pausada hasta validación futura)
+  // Manejo de Selección de Producto en Stock Físico
   const handleSelectProductoStock = (prodId: string) => {
     setProductoStockId(prodId);
-    if (!prodId) return;
+    if (!prodId) {
+      setModoDescuentoStock('ninguno');
+      return;
+    }
 
     const prod = productosStock.find(p => p.id === prodId);
     if (prod) {
@@ -306,12 +336,33 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       const precioTotal = prod.precio_unitario * cantidadVender;
       setTotal(precioTotal);
       setAbono(precioTotal);
-      setDescontarStock(false);
+      setModoDescuentoStock('parcial_al_liquidar');
       setRequiereOT(false); // Entrega física inmediata de vitrina
       if (prod.imagen_url) {
         setFotoUrl(prod.imagen_url);
       }
     }
+  };
+
+  // Aplicar ítem o kit desde el Tarifario Oficial al formulario POS
+  const handleAplicarTarifaPOS = (tarifa: TarifaTamano, extras?: TarifaSelectionPayload) => {
+    const nombreFinal =
+      extras?.nombreFinal?.trim() ||
+      tarifa.nombre ||
+      (tarifa.altura_cm ? `Figura Personalizada ${tarifa.altura_cm} cm` : 'Producto WJGEEKS 3D');
+    setNombreProducto(nombreFinal);
+    setTematicaOcasion(extras?.tematicaOcasion ?? tarifa.tematica_sugerida ?? '');
+    setTarifaId(tarifa.id);
+    if (!fotoUrl && tarifa.imagen_url) {
+      setFotoUrl(tarifa.imagen_url);
+    }
+    const precioUnit = Math.max(0, Number(tarifa.precio_sugerido) || 0);
+    if (precioUnit > 0) {
+      const nuevoTotal = precioUnit * Math.max(1, cantidadVender);
+      setTotal(nuevoTotal);
+      setAbono(Math.round(nuevoTotal / 2));
+    }
+    toast.success(`Tarifa aplicada: ${nombreFinal}`);
   };
 
   const handleCambiarCantidadVender = (nuevaCant: number) => {
@@ -361,11 +412,18 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     const ivaMontoCalc = totalNum - subtotalCalc;
 
     const clienteVinculadoId = clienteIdSeleccionado || coincidenciaCliente.exactMatch?.id || undefined;
+    const modoStockFinal: ModoDescuentoStockPOS = productoStockId ? modoDescuentoStock : 'ninguno';
+    const stockDescontadoInicial =
+      modoStockFinal === 'inmediato' ||
+      (modoStockFinal === 'parcial_al_liquidar' && saldoPendiente <= 0);
+
     const nuevaVenta: VentaExpress = {
       id: `pos-${Date.now()}`,
       numero_venta: generarConsecutivoPOS(ventas),
       foto_url: fotoUrl || undefined,
       nombre_producto: nombreProducto.trim(),
+      tematica_ocasion: tematicaOcasion.trim() || undefined,
+      tarifa_id: tarifaId || undefined,
       cliente_id: clienteVinculadoId,
       cliente_nombre: clienteNombre.trim(),
       cliente_telefono: clienteTelefono.trim() || coincidenciaCliente.exactMatch?.telefono || '3000000000',
@@ -383,13 +441,16 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       fecha_prometida_pago: saldoPendiente > 0 ? fechaPrometida : undefined,
       notas: notas.trim(),
       metodo_pago: metodoPago,
-      creado_por: 'Equipo WJGEEKS',
+      creado_por: activeOperator || 'Equipo WJGEEKS',
       requiere_ot: requiereOT,
       estado_diseno: requiereOT ? estadoDiseno : undefined,
       enlace_diseno: (requiereOT && enlaceDiseno.trim()) ? enlaceDiseno.trim() : undefined,
       notas_diseno: (requiereOT && notasDiseno.trim()) ? notasDiseno.trim() : undefined,
       producto_stock_id: productoStockId || undefined,
-      descontar_stock: Boolean(productoStockId && descontarStock),
+      descontar_stock: modoStockFinal !== 'ninguno',
+      modo_descuento_stock: modoStockFinal,
+      stock_descontado_definitivo: stockDescontadoInicial,
+      estado_revision: 'pendiente',
       cantidad_vendida: cantidadVender
     };
 
@@ -469,9 +530,11 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     // Reset Form SOLO tras confirmación explícita
     setFotoUrl('');
     setProductoStockId('');
-    setDescontarStock(false);
+    setModoDescuentoStock('ninguno');
     setCantidadVender(1);
     setNombreProducto('');
+    setTematicaOcasion('');
+    setTarifaId('');
     setClienteIdSeleccionado('');
     setClienteNombre('');
     setClienteTelefono('');
@@ -528,7 +591,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       metodo_pago: metodoPagoModal || ventaParaAbono.metodo_pago || 'Bre-B'
     };
 
-    onActualizarVenta(updated);
+    onActualizarVenta(updated, { origen: 'abono' });
     setVentaParaAbono(null);
 
     if (nuevoSaldo <= 0 && ventaParaAbono.total > 0) {
@@ -736,7 +799,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                       onClick={() => {
                         setProductoStockId('');
                         setNombreProducto('');
-                        setDescontarStock(false);
+                        setModoDescuentoStock('ninguno');
                       }}
                       style={{ background: 'transparent', border: 'none', color: '#f87171', fontSize: '0.7rem', cursor: 'pointer' }}
                     >
@@ -760,45 +823,92 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                 />
 
                 {productoStockId && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px', fontSize: '0.75rem', color: '#94a3b8' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: descontarStock ? '#34d399' : 'inherit' }}>
-                        <input 
-                          type="checkbox"
-                          checked={descontarStock}
-                          onChange={e => setDescontarStock(e.target.checked)}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px', fontSize: '0.75rem', color: '#94a3b8' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: '8px', alignItems: 'end' }}>
+                      <div style={{ minWidth: 0 }}>
+                        <label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#cbd5e1', display: 'block', marginBottom: '4px' }}>
+                          Descuento de Stock:
+                        </label>
+                        <WjgSelect
+                          value={modoDescuentoStock}
+                          onChange={val => setModoDescuentoStock(val as ModoDescuentoStockPOS)}
+                          options={[
+                            { value: 'parcial_al_liquidar', label: 'Crédito (Al liquidar 100%)', subtitle: 'Descuenta cuando saldo llegue a $0' },
+                            { value: 'inmediato', label: 'Descontar ahora (Inmediato)', subtitle: 'Resta de vitrina al guardar' },
+                            { value: 'ninguno', label: 'Sin descuento automático', subtitle: 'Solo registro contable' }
+                          ]}
                         />
-                        <span>Descontar inventario al guardar</span>
-                      </label>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span>Cantidad:</span>
-                        <input 
+                      </div>
+                      <div style={{ minWidth: 0 }}>
+                        <label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#cbd5e1', display: 'block', marginBottom: '4px' }}>
+                          Cantidad:
+                        </label>
+                        <input
                           type="number"
+                          className="form-input"
                           min="1"
                           max="99"
+                          step="1"
                           value={cantidadVender}
-                          onChange={e => handleCambiarCantidadVender(parseInt(e.target.value) || 1)}
-                          style={{ width: '52px', padding: '2px 6px', background: '#020617', border: '1px solid var(--border-subtle)', borderRadius: '4px', color: '#fff', textAlign: 'center' }}
+                          onChange={e => handleCambiarCantidadVender(parseInt(e.target.value, 10) || 1)}
+                          style={{ textAlign: 'center', fontWeight: 700 }}
                         />
                       </div>
                     </div>
-                    <div style={{ fontSize: '0.7rem', color: '#fbbf24', background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.25)', borderRadius: '6px', padding: '4px 8px' }}>
-                      ⏸️ Descuento automático desactivado por defecto (en validación futura en Estado de la Empresa).
+                    <div
+                      style={{
+                        fontSize: '0.7rem',
+                        color: modoDescuentoStock === 'parcial_al_liquidar' ? '#fbbf24' : modoDescuentoStock === 'inmediato' ? '#34d399' : '#94a3b8',
+                        background:
+                          modoDescuentoStock === 'parcial_al_liquidar'
+                            ? 'rgba(245, 158, 11, 0.08)'
+                            : modoDescuentoStock === 'inmediato'
+                              ? 'rgba(16, 185, 129, 0.08)'
+                              : 'rgba(255, 255, 255, 0.04)',
+                        border: `1px solid ${
+                          modoDescuentoStock === 'parcial_al_liquidar'
+                            ? 'rgba(245, 158, 11, 0.25)'
+                            : modoDescuentoStock === 'inmediato'
+                              ? 'rgba(16, 185, 129, 0.25)'
+                              : 'rgba(255, 255, 255, 0.08)'
+                        }`,
+                        borderRadius: '6px',
+                        padding: '5px 8px'
+                      }}
+                    >
+                      {modoDescuentoStock === 'parcial_al_liquidar'
+                        ? '🤝 Modo Crédito: Se marca como unidad comprometida y se descuenta de bodega al completar el pago al 100%.'
+                        : modoDescuentoStock === 'inmediato'
+                          ? '📦 Descuento inmediato: Al guardar se restará automáticamente del stock disponible en vitrina.'
+                          : '⏸️ Sin descuento de vitrina: La venta queda solo registrada en POS y contabilidad.'}
                     </div>
                   </div>
                 )}
               </div>
             )}
 
-            {/* Nombre del Producto */}
+            {/* Nombre del Producto + Selector Tarifario + Temática Opcional */}
             <div style={{ marginBottom: '14px' }}>
-              <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
-                NOMBRE DE LA FIGURA / ARTÍCULO:
-              </label>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                  NOMBRE DE LA FIGURA / KIT / ARTÍCULO:
+                </label>
+                {tarifasTamanos.length > 0 && (
+                  <WjgButton
+                    type="button"
+                    variant="cyan"
+                    size="sm"
+                    leftIcon={<Sparkles size={13} />}
+                    onClick={() => setShowTarifarioPicker(true)}
+                  >
+                    Tarifario / Kits
+                  </WjgButton>
+                )}
+              </div>
               <input 
                 type="text" 
                 className="form-input"
-                placeholder="Ej: Estatua Goku Ultra Instinto 10cm"
+                placeholder="Ej: Kit de Pintura Personalizada (5 cm)"
                 value={nombreProducto}
                 onChange={e => setNombreProducto(e.target.value)}
                 required
@@ -822,6 +932,56 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                     + {sug}
                   </button>
                 ))}
+              </div>
+
+              {/* Temática / Ocasión opcional */}
+              <div style={{ marginTop: '10px', padding: '8px 10px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.45)', border: '1px solid rgba(255, 255, 255, 0.07)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                  <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                    TEMÁTICA / OCASIÓN <span style={{ fontWeight: 400 }}>(opcional: Navidad, Halloween, Aniversario...)</span>
+                  </label>
+                  {tematicaOcasion && (
+                    <button
+                      type="button"
+                      onClick={() => setTematicaOcasion('')}
+                      style={{ background: 'transparent', border: 'none', color: '#94a3b8', fontSize: '0.68rem', cursor: 'pointer' }}
+                    >
+                      Limpiar
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="Ej: Navidad, Halloween, Cumpleaños..."
+                  value={tematicaOcasion}
+                  onChange={e => setTematicaOcasion(e.target.value)}
+                  style={{ marginBottom: '6px' }}
+                />
+                <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                  {TEMATICAS_SUGERIDAS.slice(0, 6).map(tema => {
+                    const active = tematicaOcasion.trim().toLowerCase() === tema.toLowerCase();
+                    return (
+                      <button
+                        key={tema}
+                        type="button"
+                        onClick={() => setTematicaOcasion(active ? '' : tema)}
+                        style={{
+                          padding: '2px 7px',
+                          borderRadius: '999px',
+                          fontSize: '0.68rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          border: active ? '1px solid rgba(56, 189, 248, 0.6)' : '1px solid rgba(255, 255, 255, 0.1)',
+                          background: active ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255, 255, 255, 0.04)',
+                          color: active ? '#38bdf8' : 'var(--text-muted)'
+                        }}
+                      >
+                        {tema}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
@@ -1667,6 +1827,16 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                             <h4 style={{ margin: '3px 0 2px 0', fontSize: '1rem', fontWeight: 800, color: '#fff' }}>
                               {venta.nombre_producto}
                             </h4>
+                            {(venta.tematica_ocasion || (resolveModoDescuentoStockPOS(venta) === 'parcial_al_liquidar' && venta.producto_stock_id && !ventaTieneStockDescontado(venta))) && (
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '4px 0' }}>
+                                {venta.tematica_ocasion && (
+                                  <WjgBadge variant="purple">🎨 {venta.tematica_ocasion}</WjgBadge>
+                                )}
+                                {resolveModoDescuentoStockPOS(venta) === 'parcial_al_liquidar' && venta.producto_stock_id && !ventaTieneStockDescontado(venta) && (
+                                  <WjgBadge variant="warning">📦 En crédito (descuenta al liquidar)</WjgBadge>
+                                )}
+                              </div>
+                            )}
 
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '3px', marginBottom: '4px' }}>
                               <span style={{ fontSize: '0.88rem', color: '#fff', fontWeight: 700 }}>
@@ -1849,22 +2019,34 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                               <span>{esPagado ? 'Cambiar Pago' : 'Abonar'}</span>
                             </button>
 
-                            {/* Botón WhatsApp y Correo Comprobante / Cobro */}
-                            <button
-                              type="button"
-                              className="btn btn-whatsapp btn-sm"
-                              onClick={() =>
+                            {/* Botones Separados: Revisión (Grupo), Aprobación y Envío al Cliente */}
+                            <DocumentDispatchActions
+                              documentType="pos"
+                              documentNumber={venta.numero_venta}
+                              estadoRevision={venta.estado_revision}
+                              revisadoPor={venta.revisado_por}
+                              revisadoAt={venta.revisado_at}
+                              clientActionLabel={esPagado ? 'Enviar Comprobante' : 'Cobrar / Enviar al Cliente'}
+                              onSendToReview={() => setVentaParaNotificar({ venta, modo: 'revision' })}
+                              onApproveReview={() => {
+                                onActualizarVenta(
+                                  {
+                                    ...venta,
+                                    estado_revision: 'aprobada',
+                                    revisado_por: activeOperator || 'Equipo WJGEEKS',
+                                    revisado_at: new Date().toISOString()
+                                  },
+                                  { origen: 'revision' }
+                                );
+                                toast.success(`Venta ${venta.numero_venta} aprobada para envío al cliente.`);
+                              }}
+                              onSendToClient={() =>
                                 setVentaParaNotificar({
                                   venta,
                                   modo: esPagado ? 'comprobante' : 'cobro'
                                 })
                               }
-                              style={{ fontSize: '0.75rem', padding: '4px 10px' }}
-                              title={esPagado ? 'Enviar recibo de pago por WhatsApp y Correo' : 'Enviar recordatorio de cobro por WhatsApp y Correo'}
-                            >
-                              <Send size={13} />
-                              <span>{esPagado ? 'Comprobante' : 'Cobrar / Notificar'}</span>
-                            </button>
+                            />
 
                             {/* Botón Eliminar Venta */}
                             {onEliminarVenta && (
@@ -2152,6 +2334,11 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
           isOpen={!!ventaParaEditar}
           venta={ventaParaEditar}
           clientes={clientes}
+          productosStock={productosStock}
+          tarifasTamanos={tarifasTamanos}
+          tarifarioCategorias={tarifarioCategorias}
+          insumos={insumos}
+          config={config}
           onClose={() => setVentaParaEditar(null)}
           onGuardarCambios={(v) => {
             let ventaConCli = v;
@@ -2175,7 +2362,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                 };
               }
             }
-            onActualizarVenta(ventaConCli);
+            onActualizarVenta(ventaConCli, { origen: 'edicion' });
             setVentaParaEditar(null);
           }}
           onEliminarVenta={(id) => {
@@ -2293,6 +2480,19 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
           entidadTipo="venta_express"
           entidadId={ventaParaConfirmarWhatsApp.id}
           config={config}
+          pdfAttachmentBuilder={() =>
+            generarPDFReciboPOSBase64(ventaParaConfirmarWhatsApp, config, 'reciboCarta')
+          }
+          defaultAttachPdf={true}
+          imageAttachment={
+            ventaParaConfirmarWhatsApp.foto_url
+              ? {
+                  imageBase64: ventaParaConfirmarWhatsApp.foto_url,
+                  caption: `${ventaParaConfirmarWhatsApp.numero_venta} — ${ventaParaConfirmarWhatsApp.nombre_producto}`
+                }
+              : null
+          }
+          defaultAttachImage={Boolean(ventaParaConfirmarWhatsApp.foto_url)}
           resumenDetalle={[
             { etiqueta: 'Figura / Producto', valor: ventaParaConfirmarWhatsApp.nombre_producto },
             { etiqueta: 'Valor Total', valor: `$${ventaParaConfirmarWhatsApp.total.toLocaleString('es-CO')} COP`, destacado: true },
@@ -2305,55 +2505,95 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
         />
       )}
 
-      {/* Despacho Centralizado desde Historial POS */}
-      {ventaParaNotificar && (
-        <WjgMessageDispatcherModal
-          isOpen={Boolean(ventaParaNotificar)}
-          onClose={() => setVentaParaNotificar(null)}
-          title={
-            ventaParaNotificar.modo === 'comprobante'
-              ? `Enviar Comprobante ${ventaParaNotificar.venta.numero_venta}`
-              : `Cobrar Saldo • ${ventaParaNotificar.venta.numero_venta}`
-          }
-          subtitle="Despacho directo por WhatsApp (+57 320 2796115) y Correo Verificado"
-          context="pos"
-          defaultTargetMode="cliente"
-          hideModeSelector={true}
-          externalRecipient={{
-            nombre: ventaParaNotificar.venta.cliente_nombre,
-            telefono: ventaParaNotificar.venta.cliente_telefono,
-            correo: resolveClienteCorreoPOS(ventaParaNotificar.venta)
-          }}
-          initialWhatsAppText={
-            ventaParaNotificar.modo === 'comprobante'
-              ? generarTextoComprobantePOS(ventaParaNotificar.venta, config)
-              : generarTextoRecordatorioCobro(ventaParaNotificar.venta, config)
-          }
-          initialEmailSubject={
-            ventaParaNotificar.modo === 'comprobante'
-              ? `🧾 Comprobante de Pago ${ventaParaNotificar.venta.numero_venta} — WJGEEKS 3D`
-              : `💳 Recordatorio de Saldo ${ventaParaNotificar.venta.numero_venta} — WJGEEKS 3D`
-          }
-          emailType={ventaParaNotificar.modo === 'comprobante' ? 'abono' : 'cuenta_cobro'}
-          emailData={{
-            numero_doc: ventaParaNotificar.venta.numero_venta,
-            total: ventaParaNotificar.venta.total,
-            abono: ventaParaNotificar.venta.abono,
-            saldo_pendiente: ventaParaNotificar.venta.saldo_pendiente,
-            metodo_pago: ventaParaNotificar.venta.metodo_pago || 'Bre-B',
-            fecha: ventaParaNotificar.venta.fecha_venta
-          }}
-          resumenDetalle={[
-            { etiqueta: 'Producto', valor: ventaParaNotificar.venta.nombre_producto },
-            { etiqueta: 'Total', valor: `$${ventaParaNotificar.venta.total.toLocaleString('es-CO')} COP`, destacado: true },
-            { etiqueta: 'Abonado', valor: `$${ventaParaNotificar.venta.abono.toLocaleString('es-CO')} COP` },
-            { etiqueta: 'Saldo Pendiente', valor: `$${ventaParaNotificar.venta.saldo_pendiente.toLocaleString('es-CO')} COP` }
-          ]}
-          entidadTipo="venta_express"
-          entidadId={ventaParaNotificar.venta.id}
-          config={config}
-        />
-      )}
+      {/* Despacho Centralizado desde Historial POS (Revisión Grupo vs Cliente) */}
+      {ventaParaNotificar && (() => {
+        const vObj = ventaParaNotificar.venta;
+        const esRevision = ventaParaNotificar.modo === 'revision';
+        const esComprobante = ventaParaNotificar.modo === 'comprobante';
+        const textoBase = esComprobante
+          ? generarTextoComprobantePOS(vObj, config)
+          : esRevision
+            ? generarTextoComprobantePOS(vObj, config)
+            : generarTextoRecordatorioCobro(vObj, config);
+
+        return (
+          <WjgMessageDispatcherModal
+            isOpen={Boolean(ventaParaNotificar)}
+            onClose={() => setVentaParaNotificar(null)}
+            title={
+              esRevision
+                ? `🔎 Enviar Venta ${vObj.numero_venta} a Revisión`
+                : esComprobante
+                  ? `Enviar Comprobante ${vObj.numero_venta} al Cliente`
+                  : `Cobrar Saldo • ${vObj.numero_venta}`
+            }
+            subtitle={
+              esRevision
+                ? 'Envía al Grupo Revisión Cotizaciones y POS con recibo PDF y foto de la pieza'
+                : 'Despacho directo por WhatsApp (+57 320 2796115) y Correo Verificado'
+            }
+            context="pos"
+            defaultTargetMode={esRevision ? 'grupo' : 'cliente'}
+            defaultGroupChannel={esRevision ? 'cotizaciones' : 'general'}
+            hideModeSelector={!esRevision}
+            externalRecipient={{
+              nombre: vObj.cliente_nombre,
+              telefono: vObj.cliente_telefono,
+              correo: resolveClienteCorreoPOS(vObj)
+            }}
+            initialWhatsAppText={
+              esRevision
+                ? `🔎 *REVISIÓN INTERNA — VENTA POS ${vObj.numero_venta}*\n_Por favor validar datos, valor, abono y foto antes de enviar al cliente._\n\n${textoBase}`
+                : textoBase
+            }
+            initialEmailSubject={
+              esRevision
+                ? `🔎 Revisión Interna Venta ${vObj.numero_venta} — WJGEEKS 3D`
+                : esComprobante
+                  ? `🧾 Comprobante de Pago ${vObj.numero_venta} — WJGEEKS 3D`
+                  : `💳 Recordatorio de Saldo ${vObj.numero_venta} — WJGEEKS 3D`
+            }
+            emailType={esComprobante || esRevision ? 'abono' : 'cuenta_cobro'}
+            emailData={{
+              numero_doc: vObj.numero_venta,
+              total: vObj.total,
+              abono: vObj.abono,
+              saldo_pendiente: vObj.saldo_pendiente,
+              metodo_pago: vObj.metodo_pago || 'Bre-B',
+              fecha: vObj.fecha_venta
+            }}
+            resumenDetalle={[
+              { etiqueta: 'Producto', valor: vObj.nombre_producto },
+              { etiqueta: 'Total', valor: `$${vObj.total.toLocaleString('es-CO')} COP`, destacado: true },
+              { etiqueta: 'Abonado', valor: `$${vObj.abono.toLocaleString('es-CO')} COP` },
+              { etiqueta: 'Saldo Pendiente', valor: `$${vObj.saldo_pendiente.toLocaleString('es-CO')} COP` }
+            ]}
+            entidadTipo="venta_express"
+            entidadId={vObj.id}
+            usuarios={usuarios}
+            config={config}
+            pdfAttachmentBuilder={() => generarPDFReciboPOSBase64(vObj, config, 'reciboCarta')}
+            defaultAttachPdf={true}
+            imageAttachment={
+              vObj.foto_url
+                ? {
+                    imageBase64: vObj.foto_url,
+                    caption: `${vObj.numero_venta} — ${vObj.nombre_producto}`
+                  }
+                : null
+            }
+            defaultAttachImage={Boolean(vObj.foto_url)}
+            onDispatched={summary => {
+              if (esRevision && summary.success) {
+                onActualizarVenta(
+                  { ...vObj, estado_revision: 'en_revision' },
+                  { origen: 'revision' }
+                );
+              }
+            }}
+          />
+        );
+      })()}
 
       {/* Modal Visualizador Universal de Documentos PDF y Texto Estructurado */}
       {documentoVisualizar && (
@@ -2376,6 +2616,18 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
           }}
         />
       )}
+
+      {/* SELECTOR MODULAR DE TARIFARIO Y KITS PARA POS */}
+      <TarifarioPickerModal
+        isOpen={showTarifarioPicker}
+        onClose={() => setShowTarifarioPicker(false)}
+        tarifas={tarifasTamanos}
+        categorias={tarifarioCategorias}
+        insumos={insumos}
+        config={config}
+        initialTematica={tematicaOcasion}
+        onSelectTarifa={handleAplicarTarifaPOS}
+      />
     </div>
   );
 };

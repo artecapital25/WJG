@@ -57,6 +57,8 @@ import {
   EstadoPago,
   DatosPagoRegistro,
   TarifaTamano,
+  TarifarioCategoria,
+  EstadoRevisionDocumento,
   ProductoStock,
   VentaExpress,
   TareaEquipo,
@@ -91,7 +93,10 @@ import {
 } from './services/inventoryReplenishmentService';
 import {
   calcularAjusteStockEdicionPOS,
-  calcularGramosADescontarConsumoReal
+  calcularGramosADescontarConsumoReal,
+  debeDescontarStockDefinitivo,
+  resolveModoDescuentoStockPOS,
+  ventaTieneStockDescontado
 } from './services/inventoryDeductionHelper';
 import { calcularDescuentoVolumenSugerido, calcularTotalesCotizacion } from './features/cotizador/utils/pricingCalculator';
 import { calcularCotizacionIntegral, recalcularPiezaPorModoMargen, ParametrosPiezaInput } from './services/calculationEngine';
@@ -347,6 +352,7 @@ export const App: React.FC = () => {
   const [clientes, setClientes] = useState<Cliente[]>(() => StorageService.getClientes());
   const [proveedores, setProveedores] = useState<Proveedor[]>(() => StorageService.getProveedores());
   const [config, setConfig] = useState<ConfiguracionTaller>(() => StorageService.getConfig());
+  const [tarifarioCategorias, setTarifarioCategorias] = useState<TarifarioCategoria[]>(() => StorageService.getTarifarioCategorias());
   const [tarifasTamanos, setTarifasTamanos] = useState<TarifaTamano[]>(() => StorageService.getTarifasTamanos());
   const [productosStock, setProductosStock] = useState<ProductoStock[]>(() => StorageService.getProductosStock());
 
@@ -422,6 +428,7 @@ export const App: React.FC = () => {
     setClientes(StorageService.getClientes());
     setProveedores(StorageService.getProveedores());
     setConfig(StorageService.getConfig());
+    setTarifarioCategorias(StorageService.getTarifarioCategorias());
     setTarifasTamanos(StorageService.getTarifasTamanos());
     setProductosStock(StorageService.getProductosStock());
     setCotizaciones(StorageService.getCotizaciones());
@@ -467,6 +474,7 @@ export const App: React.FC = () => {
           cloudConfig,
           cloudPersonal,
           cloudProveedores,
+          cloudTarifarioCategorias,
           cloudTarifasTamanos,
           cloudConsumosReales,
           cloudHerramientas,
@@ -490,6 +498,7 @@ export const App: React.FC = () => {
           CloudSyncService.fetchConfiguracion(),
           CloudSyncService.fetchTarifasPersonal(),
           CloudSyncService.fetchProveedores(),
+          CloudSyncService.fetchTarifarioCategorias(),
           CloudSyncService.fetchTarifasTamanos(),
           CloudSyncService.fetchConsumosReales(),
           CloudSyncService.fetchHerramientas(),
@@ -755,7 +764,12 @@ export const App: React.FC = () => {
           StorageService.saveProveedores(cloudProveedores);
         }
 
-        // Sincronización de Tarifas de Tamaños
+        // Sincronización de Categorías y Tarifas de Tamaños / Kits
+        if (cloudTarifarioCategorias !== null && cloudTarifarioCategorias.length > 0) {
+          setTarifarioCategorias(cloudTarifarioCategorias);
+          StorageService.saveTarifarioCategorias(cloudTarifarioCategorias);
+        }
+
         if (cloudTarifasTamanos !== null && cloudTarifasTamanos.length > 0) {
           setTarifasTamanos(cloudTarifasTamanos);
           StorageService.saveTarifasTamanos(cloudTarifasTamanos);
@@ -991,7 +1005,7 @@ export const App: React.FC = () => {
       },
       async () => {
         // Sincronización en tiempo real de todos los catálogos maestros entre colaboradores
-        const [freshMaq, freshIns, freshRes, freshFil, freshProd, freshCfg, freshPer, freshProv, freshTar] = await Promise.all([
+        const [freshMaq, freshIns, freshRes, freshFil, freshProd, freshCfg, freshPer, freshProv, freshCatTar, freshTar] = await Promise.all([
           CloudSyncService.fetchMaquinas(),
           CloudSyncService.fetchInsumos(),
           CloudSyncService.fetchResinas(),
@@ -1000,6 +1014,7 @@ export const App: React.FC = () => {
           CloudSyncService.fetchConfiguracion(),
           CloudSyncService.fetchTarifasPersonal(),
           CloudSyncService.fetchProveedores(),
+          CloudSyncService.fetchTarifarioCategorias(),
           CloudSyncService.fetchTarifasTamanos()
         ]);
         if (freshMaq !== null) { setMaquinas(freshMaq); StorageService.saveMaquinas(freshMaq); }
@@ -1010,6 +1025,7 @@ export const App: React.FC = () => {
         if (freshCfg !== null) { setConfig(freshCfg); StorageService.saveConfig(freshCfg); }
         if (freshPer !== null && freshPer.length > 0) { setPersonal(freshPer); StorageService.savePersonal(freshPer); }
         if (freshProv !== null && freshProv.length > 0) { setProveedores(freshProv); StorageService.saveProveedores(freshProv); }
+        if (freshCatTar !== null && freshCatTar.length > 0) { setTarifarioCategorias(freshCatTar); StorageService.saveTarifarioCategorias(freshCatTar); }
         if (freshTar !== null && freshTar.length > 0) { setTarifasTamanos(freshTar); StorageService.saveTarifasTamanos(freshTar); }
         touchSyncTime();
       },
@@ -1990,6 +2006,28 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleActualizarRevisionCotizacion = async (
+    cotId: string,
+    patch: { estado_revision: EstadoRevisionDocumento; revisado_por?: string; revisado_at?: string }
+  ) => {
+    markLocalMutation();
+    let cotActualizada: Cotizacion | undefined;
+    const updatedCots = cotizaciones.map(c => {
+      if (c.id === cotId) {
+        cotActualizada = { ...c, ...patch };
+        return cotActualizada;
+      }
+      return c;
+    });
+    setCotizaciones(updatedCots);
+    StorageService.saveCotizaciones(updatedCots);
+    if (cotActualizada) {
+      StorageService.markEntityMutated('cotizacion', cotActualizada.numero_cot, cotActualizada);
+      await CloudSyncService.saveCotizacion(cotActualizada);
+      markLocalMutation();
+    }
+  };
+
   // Actualizar solo el pago de una Cotización (sin alterar estado de aprobación ni redirigir)
   const handleActualizarPagoCotizacion = async (cotId: string, datosPago: DatosPagoRegistro) => {
     markLocalMutation();
@@ -2847,11 +2885,19 @@ export const App: React.FC = () => {
 
   const handleGuardarVentaExpress = async (nuevaVenta: VentaExpress) => {
     markLocalMutation();
-    let ventaFinal: VentaExpress = { ...nuevaVenta };
+    const modoStock = resolveModoDescuentoStockPOS(nuevaVenta);
+    const debeDescontarAhora = debeDescontarStockDefinitivo({ ...nuevaVenta, modo_descuento_stock: modoStock });
+    let ventaFinal: VentaExpress = {
+      ...nuevaVenta,
+      modo_descuento_stock: modoStock,
+      descontar_stock: modoStock !== 'ninguno',
+      stock_descontado_definitivo: debeDescontarAhora,
+      estado_revision: nuevaVenta.estado_revision || 'pendiente'
+    };
     let nuevaOTGenerada: OrdenTrabajo | null = null;
 
-    // Conciliación y descuento inmediato de stock físico si aplica
-    if (ventaFinal.descontar_stock && ventaFinal.producto_stock_id) {
+    // Conciliación y descuento definitivo de stock físico si aplica (inmediato o crédito liquidado al 100%)
+    if (debeDescontarAhora && ventaFinal.producto_stock_id) {
       const cantVendida = ventaFinal.cantidad_vendida || 1;
       const updatedStock = productosStock.map(p => {
         if (p.id === ventaFinal.producto_stock_id) {
@@ -2968,13 +3014,90 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleActualizarVentaExpress = async (ventaActualizada: VentaExpress) => {
+  const handleActualizarVentaExpress = async (
+    ventaActualizada: VentaExpress,
+    opciones?: { origen?: 'edicion' | 'abono' | 'revision' }
+  ) => {
     markLocalMutation();
+    const origen = opciones?.origen || 'edicion';
+    const prevVenta = ventasExpress.find(v => v.id === ventaActualizada.id);
     let ventaFinal: VentaExpress = { ...ventaActualizada };
-    const prevVenta = ventasExpress.find(v => v.id === ventaFinal.id);
     let otModificadaParaGuardar: OrdenTrabajo | null = null;
 
-    // Conciliación estricta de productos_stock al editar cantidades, producto o switch descontar_stock
+    // Caso 1: Solo actualización de estado de revisión interna (sin tocar valores financieros ni stock)
+    if (origen === 'revision' && prevVenta) {
+      ventaFinal = {
+        ...prevVenta,
+        estado_revision: ventaActualizada.estado_revision || prevVenta.estado_revision || 'pendiente',
+        revisado_por: ventaActualizada.revisado_por ?? prevVenta.revisado_por,
+        revisado_at: ventaActualizada.revisado_at ?? prevVenta.revisado_at
+      };
+      const updatedRev = ventasExpress.map(v => (v.id === ventaFinal.id ? ventaFinal : v));
+      setVentasExpress(updatedRev);
+      StorageService.saveVentasExpress(updatedRev);
+      StorageService.markEntityMutated('venta', ventaFinal.id, ventaFinal);
+      await CloudSyncService.saveVentaExpress(ventaFinal);
+      markLocalMutation();
+      return;
+    }
+
+    // Caso 2: Abono / corrección de pago -> NO recalcula total, IVA, producto, tarifa ni cantidad
+    if (origen === 'abono' && prevVenta) {
+      const nuevoAbonoVal = Math.max(0, Number(ventaActualizada.abono) || 0);
+      const totalFijo = Number(prevVenta.total) || 0;
+      const saldoNuevo = Math.max(0, totalFijo - nuevoAbonoVal);
+      const estadoPagoNuevo: VentaExpress['estado_pago'] =
+        saldoNuevo <= 0 && totalFijo > 0
+          ? 'Pagado Total'
+          : nuevoAbonoVal > 0
+            ? 'Abono Parcial'
+            : 'Pendiente';
+
+      ventaFinal = {
+        ...prevVenta,
+        abono: nuevoAbonoVal,
+        saldo_pendiente: saldoNuevo,
+        estado_pago: estadoPagoNuevo,
+        metodo_pago: ventaActualizada.metodo_pago || prevVenta.metodo_pago,
+        fecha_prometida_pago: saldoNuevo > 0 ? (ventaActualizada.fecha_prometida_pago ?? prevVenta.fecha_prometida_pago) : undefined
+      };
+    } else {
+      // Caso 3: Edición completa -> recalcula subtotal, IVA, saldo y estado de pago
+      const totalNum = Math.max(0, Number(ventaFinal.total) || 0);
+      const abonoNum = Math.max(0, Number(ventaFinal.abono) || 0);
+      const ivaPct = Math.max(0, Number(ventaFinal.iva_porcentaje) || 0);
+      const subtotalCalc = ivaPct > 0 ? Math.round(totalNum / (1 + ivaPct / 100)) : totalNum;
+      const ivaMontoCalc = totalNum - subtotalCalc;
+      const saldoCalc = Math.max(0, totalNum - abonoNum);
+      const estadoCalc: VentaExpress['estado_pago'] =
+        saldoCalc <= 0 && totalNum > 0
+          ? 'Pagado Total'
+          : abonoNum > 0
+            ? 'Abono Parcial'
+            : 'Pendiente';
+
+      ventaFinal = {
+        ...ventaFinal,
+        total: totalNum,
+        abono: abonoNum,
+        subtotal: subtotalCalc,
+        iva_porcentaje: ivaPct,
+        iva_monto: ivaMontoCalc,
+        saldo_pendiente: saldoCalc,
+        estado_pago: estadoCalc
+      };
+    }
+
+    const modoStock = resolveModoDescuentoStockPOS(ventaFinal);
+    const stockDescontadoAhora = debeDescontarStockDefinitivo({ ...ventaFinal, modo_descuento_stock: modoStock });
+    ventaFinal = {
+      ...ventaFinal,
+      modo_descuento_stock: modoStock,
+      descontar_stock: modoStock !== 'ninguno',
+      stock_descontado_definitivo: stockDescontadoAhora
+    };
+
+    // Conciliación estricta de productos_stock (soporta inmediato, parcial_al_liquidar y edición)
     const ajustesStock = calcularAjusteStockEdicionPOS(prevVenta, ventaFinal);
     if (ajustesStock.length > 0) {
       const ajustesMap = new Map<string, number>();
@@ -3140,8 +3263,8 @@ export const App: React.FC = () => {
     markLocalMutation();
     const ventaAEliminar = ventasExpress.find(v => v.id === ventaId);
 
-    // 1. Si la venta descontó stock físico, reponerlo al inventario
-    if (ventaAEliminar?.descontar_stock && ventaAEliminar.producto_stock_id) {
+    // 1. Si la venta descontó stock físico definitivamente, reponerlo al inventario
+    if (ventaAEliminar && ventaTieneStockDescontado(ventaAEliminar) && ventaAEliminar.producto_stock_id) {
       const cantDevuelta = ventaAEliminar.cantidad_vendida || 1;
       const updatedStock = productosStock.map(p => {
         if (p.id === ventaAEliminar.producto_stock_id) {
@@ -4048,6 +4171,52 @@ export const App: React.FC = () => {
     [cotizaciones, ventasExpress, cuentas, ordenes, productosStock, resinas, filamentos, insumos, solicitudesInsumos, googleCalendarStatus?.connected]
   );
 
+  const handleSaveTarifarioCategoria = (categoria: TarifarioCategoria, isEdit: boolean) => {
+    markLocalMutation();
+    setTarifarioCategorias(prev => {
+      const next = isEdit
+        ? prev.map(c => (c.id === categoria.id ? categoria : c))
+        : [...prev, categoria];
+      const sorted = [...next].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
+      StorageService.saveTarifarioCategorias(sorted);
+      return sorted;
+    });
+    CloudSyncService.saveTarifarioCategoria(categoria);
+  };
+
+  const handleDeleteTarifarioCategoria = (categoriaId: string) => {
+    markLocalMutation();
+    setTarifarioCategorias(prev => {
+      const next = prev.filter(c => c.id !== categoriaId);
+      StorageService.saveTarifarioCategorias(next);
+      return next;
+    });
+    CloudSyncService.deleteTarifarioCategoria(categoriaId);
+  };
+
+  const handleSaveTarifaTamano = (tarifa: TarifaTamano, isEdit: boolean) => {
+    markLocalMutation();
+    setTarifasTamanos(prev => {
+      const next = isEdit
+        ? prev.map(t => (t.id === tarifa.id ? tarifa : t))
+        : [...prev, tarifa];
+      const sorted = [...next].sort((a, b) => (a.orden ?? 999) - (b.orden ?? 999) || (a.altura_cm ?? 999) - (b.altura_cm ?? 999));
+      StorageService.saveTarifasTamanos(sorted);
+      return sorted;
+    });
+    CloudSyncService.saveTarifaTamano(tarifa);
+  };
+
+  const handleDeleteTarifaTamano = (tarifaId: string) => {
+    markLocalMutation();
+    setTarifasTamanos(prev => {
+      const next = prev.filter(t => t.id !== tarifaId);
+      StorageService.saveTarifasTamanos(next);
+      return next;
+    });
+    CloudSyncService.deleteTarifaTamano(tarifaId);
+  };
+
   const pendingOTs = ordenes.filter(o => o.estado !== 'Listo para Entrega').length;
 
   // Si estamos en Modo Portal de Cliente Aislado, NO mostrar barra de navegación ni opciones administrativas
@@ -4124,6 +4293,7 @@ export const App: React.FC = () => {
                     personal={personal}
                     config={config}
                     tarifasTamanos={tarifasTamanos}
+                    tarifarioCategorias={tarifarioCategorias}
                     onAgregarPieza={handleAgregarPieza}
                     onOpenSTLViewer={() => setActiveTab('stl')}
                     onNavigateToCatalogos={() => setActiveTab('catalogos')}
@@ -4223,6 +4393,7 @@ export const App: React.FC = () => {
                   onActualizarPagoCotizacion={handleActualizarPagoCotizacion}
                   onEliminarCotizacion={handleEliminarCotizacion}
                   onToggleModoMargenCotizacion={handleToggleModoMargenCotizacion}
+                  onActualizarRevisionCotizacion={handleActualizarRevisionCotizacion}
                   onNuevaCotizacion={handleNuevaCotizacion}
                   usuarios={usuariosTaller}
                   calendarEvents={calendarEvents}
@@ -4247,6 +4418,9 @@ export const App: React.FC = () => {
                   ordenes={ordenes}
                   productosStock={productosStock}
                   cotizaciones={cotizaciones}
+                  tarifasTamanos={tarifasTamanos}
+                  tarifarioCategorias={tarifarioCategorias}
+                  insumos={insumos}
                   onGuardarVenta={handleGuardarVentaExpress}
                   onActualizarVenta={handleActualizarVentaExpress}
                   onEliminarVenta={handleEliminarVentaExpress}
@@ -4309,6 +4483,7 @@ export const App: React.FC = () => {
                   proveedores={proveedores}
                   config={config}
                   tarifasTamanos={tarifasTamanos}
+                  tarifarioCategorias={tarifarioCategorias}
                   cotizaciones={cotizaciones}
                   ventasExpress={ventasExpress}
                   ordenes={ordenes}
@@ -4358,8 +4533,12 @@ export const App: React.FC = () => {
                     StorageService.saveTarifasTamanos(t);
                     t.forEach(tar => CloudSyncService.saveTarifaTamano(tar));
                   }}
+                  onSaveTarifaTamano={handleSaveTarifaTamano}
+                  onDeleteTarifaTamano={handleDeleteTarifaTamano}
+                  onSaveTarifarioCategoria={handleSaveTarifarioCategoria}
+                  onDeleteTarifarioCategoria={handleDeleteTarifarioCategoria}
                   onRefreshCatalogos={async () => {
-                    const [freshMaq, freshIns, freshRes, freshFil, freshCfg, freshPer, freshProv, freshTar, freshClis] = await Promise.all([
+                    const [freshMaq, freshIns, freshRes, freshFil, freshCfg, freshPer, freshProv, freshCatTar, freshTar, freshClis] = await Promise.all([
                       CloudSyncService.fetchMaquinas(),
                       CloudSyncService.fetchInsumos(),
                       CloudSyncService.fetchResinas(),
@@ -4367,6 +4546,7 @@ export const App: React.FC = () => {
                       CloudSyncService.fetchConfiguracion(),
                       CloudSyncService.fetchTarifasPersonal(),
                       CloudSyncService.fetchProveedores(),
+                      CloudSyncService.fetchTarifarioCategorias(),
                       CloudSyncService.fetchTarifasTamanos(),
                       CloudSyncService.fetchClientes()
                     ]);
@@ -4377,6 +4557,7 @@ export const App: React.FC = () => {
                     if (freshCfg) { setConfig(freshCfg); StorageService.saveConfig(freshCfg); }
                     if (freshPer && freshPer.length > 0) { setPersonal(freshPer); StorageService.savePersonal(freshPer); }
                     if (freshProv && freshProv.length > 0) { setProveedores(freshProv); StorageService.saveProveedores(freshProv); }
+                    if (freshCatTar && freshCatTar.length > 0) { setTarifarioCategorias(freshCatTar); StorageService.saveTarifarioCategorias(freshCatTar); }
                     if (freshTar && freshTar.length > 0) { setTarifasTamanos(freshTar); StorageService.saveTarifasTamanos(freshTar); }
                     if (freshClis !== null) { setClientes(freshClis); StorageService.saveClientes(freshClis); }
                   }}
@@ -4425,6 +4606,7 @@ export const App: React.FC = () => {
                   filamentos={filamentos}
                   insumos={insumos}
                   solicitudesInsumos={solicitudesInsumos}
+                  ventasExpress={ventasExpress}
                   config={config}
                   usuarios={usuariosTaller}
                   calendarEvents={calendarEvents}
@@ -4488,6 +4670,7 @@ export const App: React.FC = () => {
                 <MarketingHubView
                   productosStock={productosStock}
                   tarifasTamanos={tarifasTamanos}
+                  tarifarioCategorias={tarifarioCategorias}
                   config={config}
                   usuarios={usuariosTaller}
                   onOpenWhatsAppConfig={() => setShowWhatsAppModal(true)}

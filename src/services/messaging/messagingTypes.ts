@@ -60,6 +60,18 @@ export interface ChannelDeliveryResult {
   needsAppsScriptUpdate?: boolean;
 }
 
+export interface PdfAttachmentPayload {
+  filename: string;
+  base64: string;
+  caption?: string;
+}
+
+export interface ImageAttachmentPayload {
+  imageBase64: string;
+  caption?: string;
+  mimetype?: string;
+}
+
 export interface DispatchRequest {
   context: MessagingContextType;
   entidadTipo?: string;
@@ -76,6 +88,8 @@ export interface DispatchRequest {
   tallerConfig?: ConfiguracionTaller | null;
   usuarios?: UsuarioTaller[];
   allowWakeUpRetry?: boolean;
+  pdfAttachment?: PdfAttachmentPayload;
+  imageAttachment?: ImageAttachmentPayload;
 }
 
 export interface DispatchSummary {
@@ -88,4 +102,5 @@ export interface DispatchSummary {
   fallbackUrls: Array<{ label: string; url: string }>;
   needsAppsScriptUpdate: boolean;
   summaryText: string;
+  attachmentWarnings?: string[];
 }

@@ -21,7 +21,9 @@ import {
   ChevronUp
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { ProductoStock, TarifaTamano, ConfiguracionTaller } from '../../types';
+import { ProductoStock, TarifaTamano, TarifarioCategoria, ConfiguracionTaller } from '../../types';
+import { TARIFARIO_CATEGORIAS_INICIALES } from '../../data/initialData';
+import { generarTextoListaPreciosOficial } from '../../features/tarifario';
 import { UsuarioTaller } from '../../types/usuarios.types';
 import { getConfiguredGroupChannels } from '../../services/messaging';
 import { WjgMessageDispatcherModal } from '../messaging/WjgMessageDispatcherModal';
@@ -31,6 +33,7 @@ import { WjgBadge, WjgButton, WjgCard, WjgNumberInput, WjgSelect, WjgTextInput }
 interface MarketingHubViewProps {
   productosStock: ProductoStock[];
   tarifasTamanos: TarifaTamano[];
+  tarifarioCategorias?: TarifarioCategoria[];
   config: ConfiguracionTaller;
   usuarios?: UsuarioTaller[];
   onOpenWhatsAppConfig?: () => void;
@@ -163,6 +166,7 @@ https://wa.me/${tel}?text=${encodeURIComponent(`¡Hola WJGEEKS! Quiero cotizar u
 export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
   productosStock,
   tarifasTamanos,
+  tarifarioCategorias = TARIFARIO_CATEGORIAS_INICIALES,
   config,
   usuarios = [],
   onOpenWhatsAppConfig,
@@ -235,11 +239,29 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
 
   // Actualizar copy cuando cambian los inputs
   React.useEffect(() => {
+    if (selectedTemplateId === 'tarifario') {
+      const categoriasActivas =
+        tarifarioCategorias.length > 0 ? tarifarioCategorias : TARIFARIO_CATEGORIAS_INICIALES;
+      setCopyGenerado(generarTextoListaPreciosOficial(categoriasActivas, tarifasTamanos, config));
+      return;
+    }
     const template = TEMPLATES.find(t => t.id === selectedTemplateId) || TEMPLATES[0];
     const data = getItemData();
     const texto = template.generarCopy(data, telefonoOficial);
     setCopyGenerado(texto);
-  }, [selectedTemplateId, itemType, selectedStockId, selectedTamanoCm, customNombre, customPrecio, telefonoOficial, productosStock, tarifasTamanos]);
+  }, [
+    selectedTemplateId,
+    itemType,
+    selectedStockId,
+    selectedTamanoCm,
+    customNombre,
+    customPrecio,
+    telefonoOficial,
+    productosStock,
+    tarifasTamanos,
+    tarifarioCategorias,
+    config
+  ]);
 
   // Copiar al portapapeles
   const handleCopyClipboard = (text: string) => {

@@ -1,7 +1,8 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { Cotizacion, CuentaCobro, ConfiguracionTaller, PiezaCotizada, Personal } from '../types';
+import { Cotizacion, CuentaCobro, ConfiguracionTaller, PiezaCotizada, Personal, TarifaTamano, TarifarioCategoria } from '../types';
 import { VentaExpress } from '../types/pos';
+import { tarifaPerteneceACategoria } from '../features/tarifario/utils/tarifarioHelpers';
 import { LEYENDA_IVA_CERO } from '../features/cotizador/utils/pricingCalculator';
 import { generateCotizacionWhatsAppUrl, generateCuentaCobroWhatsAppUrl } from './whatsappService';
 import { resolveOperatorDisplayName } from './cotizadorInternalShareService';
@@ -398,6 +399,16 @@ export async function generarPDFCotizacion(cotizacion: Cotizacion, config: Confi
   const doc = crearDocPDFCotizacion(cotizacion, config, logo);
   const filename = `Cotizacion_${cotizacion.numero_cot}_${cotizacion.cliente.nombre.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
   doc.save(filename);
+}
+
+export async function generarPDFCotizacionBase64(
+  cotizacion: Cotizacion,
+  config: ConfiguracionTaller
+): Promise<{ filename: string; base64: string }> {
+  const logo = await getLogoDataUrl();
+  const doc = crearDocPDFCotizacion(cotizacion, config, logo);
+  const filename = `Cotizacion_${cotizacion.numero_cot}_${cotizacion.cliente.nombre.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
+  return { filename, base64: extractPdfBase64(doc) };
 }
 
 export async function obtenerBlobURLCotizacion(cotizacion: Cotizacion, config: ConfiguracionTaller): Promise<string> {
@@ -914,15 +925,16 @@ export function crearDocPDFReciboPOS(
   const subtotalVenta = venta.subtotal || venta.total;
   const ivaPct = venta.iva_porcentaje || 0;
   const ivaMonto = venta.iva_monto || 0;
-  const cantidad = venta.cantidad_vendida || 1;
+  const cantidad = Math.max(1, venta.cantidad_vendida || 1);
   const precioUnitario = Math.round(subtotalVenta / cantidad);
+  const hasFoto = Boolean(venta.foto_url && venta.foto_url.trim().length > 0);
 
   if (formato === 'ticket80mm') {
     // --- FORMATO TICKET TÉRMICO 80mm ---
     const doc = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',
-      format: [80, 210]
+      format: [80, hasFoto ? 245 : 210]
     });
 
     let y = 10;
@@ -965,6 +977,23 @@ export function crearDocPDFReciboPOS(
     doc.line(6, y, 74, y);
     doc.setLineDashPattern([], 0);
 
+    if (hasFoto && venta.foto_url) {
+      y += 4;
+      try {
+        const imgW = 26;
+        const imgX = (80 - imgW) / 2;
+        doc.setFillColor(248, 250, 252);
+        doc.roundedRect(imgX - 0.5, y - 0.5, imgW + 1, imgW + 1, 1.5, 1.5, 'F');
+        doc.setDrawColor(203, 213, 225);
+        doc.roundedRect(imgX - 0.5, y - 0.5, imgW + 1, imgW + 1, 1.5, 1.5, 'S');
+        const isPng = venta.foto_url.startsWith('data:image/png');
+        doc.addImage(venta.foto_url, isPng ? 'PNG' : 'JPEG', imgX, y, imgW, imgW);
+        y += imgW + 3;
+      } catch (e) {
+        console.warn('Error al insertar foto en ticket POS 80mm:', e);
+      }
+    }
+
     y += 6;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8);
@@ -975,7 +1004,10 @@ export function crearDocPDFReciboPOS(
     y += 5;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
-    const prodLines = doc.splitTextToSize(venta.nombre_producto, 38);
+    const detalleTicket = venta.tematica_ocasion
+      ? `${venta.nombre_producto} (Temática: ${venta.tematica_ocasion})`
+      : venta.nombre_producto;
+    const prodLines = doc.splitTextToSize(detalleTicket, 38);
     doc.text(prodLines, 8, y);
     doc.text(cantidad.toString(), 48, y, { align: 'center' });
     doc.text(`$${subtotalVenta.toLocaleString('es-CO')}`, 72, y, { align: 'right' });
@@ -1118,20 +1150,43 @@ export function crearDocPDFReciboPOS(
   doc.text(`• Fecha de Emisión: ${venta.fecha_venta || new Date().toISOString().slice(0, 10)}`, pageWidth / 2 + 10, 48);
   doc.text(`• Medio de Pago: ${venta.metodo_pago || 'Bre-B'} (${venta.estado_pago})`, pageWidth / 2 + 10, 54);
 
-  // Tabla del Ítem POS
-  const tableData = [
-    [
-      '1',
-      venta.nombre_producto,
-      cantidad.toString(),
-      `$${precioUnitario.toLocaleString('es-CO')}`,
-      `$${subtotalVenta.toLocaleString('es-CO')}`
-    ]
-  ];
+  // Tabla del Ítem POS (con columna Foto / Ref. igual que Cotización si existe imagen)
+  const descripcionPOS = [
+    venta.nombre_producto,
+    venta.tematica_ocasion ? `Temática / Ocasión: ${venta.tematica_ocasion}` : '',
+    venta.modo_descuento_stock === 'parcial_al_liquidar' && !venta.stock_descontado_definitivo
+      ? 'Entrega a crédito / bajo pedido'
+      : ''
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const tableData = hasFoto
+    ? [
+        [
+          '1',
+          '',
+          descripcionPOS,
+          cantidad.toString(),
+          `$${precioUnitario.toLocaleString('es-CO')}`,
+          `$${subtotalVenta.toLocaleString('es-CO')}`
+        ]
+      ]
+    : [
+        [
+          '1',
+          descripcionPOS,
+          cantidad.toString(),
+          `$${precioUnitario.toLocaleString('es-CO')}`,
+          `$${subtotalVenta.toLocaleString('es-CO')}`
+        ]
+      ];
 
   autoTable(doc, {
     startY: 66,
-    head: [['#', 'Producto / Detalle de la Venta', 'Cant.', 'Valor Unit.', 'Subtotal']],
+    head: hasFoto
+      ? [['#', 'Foto / Ref.', 'Producto / Detalle de la Venta', 'Cant.', 'Valor Unit.', 'Subtotal']]
+      : [['#', 'Producto / Detalle de la Venta', 'Cant.', 'Valor Unit.', 'Subtotal']],
     body: tableData,
     theme: 'grid',
     headStyles: {
@@ -1143,16 +1198,43 @@ export function crearDocPDFReciboPOS(
     },
     styles: {
       fontSize: 9,
-      cellPadding: 6,
-      valign: 'middle'
+      cellPadding: 4,
+      valign: 'middle',
+      minCellHeight: hasFoto ? 24 : 10
     },
     margin: { left: 15, right: 15 },
-    columnStyles: {
-      0: { halign: 'center', cellWidth: 15 },
-      1: { cellWidth: 'auto' },
-      2: { halign: 'center', cellWidth: 20 },
-      3: { halign: 'right', cellWidth: 26 },
-      4: { halign: 'right', cellWidth: 26 }
+    columnStyles: hasFoto
+      ? {
+          0: { halign: 'center', cellWidth: 10 },
+          1: { halign: 'center', cellWidth: 26 },
+          2: { cellWidth: 'auto' },
+          3: { halign: 'center', cellWidth: 16 },
+          4: { halign: 'right', cellWidth: 26 },
+          5: { halign: 'right', cellWidth: 26 }
+        }
+      : {
+          0: { halign: 'center', cellWidth: 15 },
+          1: { cellWidth: 'auto' },
+          2: { halign: 'center', cellWidth: 20 },
+          3: { halign: 'right', cellWidth: 26 },
+          4: { halign: 'right', cellWidth: 26 }
+        },
+    didDrawCell: (data) => {
+      if (hasFoto && data.section === 'body' && data.column.index === 1 && venta.foto_url) {
+        try {
+          const imgBoxSize = 20;
+          const x = data.cell.x + (data.cell.width - imgBoxSize) / 2;
+          const yImg = data.cell.y + (data.cell.height - imgBoxSize) / 2;
+          doc.setFillColor(248, 250, 252);
+          doc.roundedRect(x - 0.5, yImg - 0.5, imgBoxSize + 1, imgBoxSize + 1, 1, 1, 'F');
+          doc.setDrawColor(226, 232, 240);
+          doc.roundedRect(x - 0.5, yImg - 0.5, imgBoxSize + 1, imgBoxSize + 1, 1, 1, 'S');
+          const isPng = venta.foto_url.startsWith('data:image/png');
+          doc.addImage(venta.foto_url, isPng ? 'PNG' : 'JPEG', x, yImg, imgBoxSize, imgBoxSize);
+        } catch (e) {
+          console.warn('Error al insertar foto de producto en recibo POS Carta:', e);
+        }
+      }
     }
   });
 
@@ -1252,6 +1334,18 @@ export async function obtenerBlobURLReciboPOS(
   return URL.createObjectURL(blob);
 }
 
+export async function generarPDFReciboPOSBase64(
+  venta: VentaExpress,
+  config: ConfiguracionTaller,
+  formato: 'ticket80mm' | 'reciboCarta' = 'reciboCarta'
+): Promise<{ filename: string; base64: string }> {
+  const logo = await getLogoDataUrl();
+  const doc = crearDocPDFReciboPOS(venta, config, formato, logo);
+  const ext = formato === 'ticket80mm' ? 'ticket' : 'recibo';
+  const filename = `${ext}_${venta.numero_venta}_${venta.cliente_nombre.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
+  return { filename, base64: extractPdfBase64(doc) };
+}
+
 export async function compartirPDFReciboPOSWhatsApp(
   venta: VentaExpress,
   config: ConfiguracionTaller,
@@ -1276,4 +1370,135 @@ export async function compartirPDFReciboPOSWhatsApp(
       console.log('Share dismissed or cancelled');
     }
   }
+}
+
+/**
+ * PDF Corporativo de la Lista de Precios Oficial (Figuras Personalizadas, Kits de Pintura y Otros)
+ */
+export async function generarPDFListaPreciosOficial(
+  categorias: TarifarioCategoria[],
+  tarifas: TarifaTamano[],
+  config: ConfiguracionTaller
+): Promise<void> {
+  const logo = await getLogoDataUrl();
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'letter'
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, 0, pageWidth, 28, 'F');
+
+  let brandTextX = 15;
+  if (logo) {
+    try {
+      doc.addImage(logo, 'PNG', 15, 4, 20, 20);
+      brandTextX = 39;
+    } catch (_) {}
+  }
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(17);
+  doc.setFont('helvetica', 'bold');
+  doc.text('WJGEEKS 3D PRO', brandTextX, 13);
+
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(56, 189, 248);
+  doc.text('Lista Oficial de Precios — Figuras, Kits de Pintura y Coleccionables', brandTextX, 19);
+
+  doc.setFontSize(7.5);
+  doc.setTextColor(203, 213, 225);
+  doc.text(`WhatsApp: ${config.telefono_contacto} | Instagram: ${config.instagram}`, brandTextX, 24);
+
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(255, 255, 255);
+  doc.text(`Actualizado: ${new Date().toISOString().slice(0, 10)}`, pageWidth - 15, 16, { align: 'right' });
+
+  let cursorY = 36;
+  const catsActivas = [...categorias]
+    .filter(c => c.activo !== false)
+    .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
+
+  for (const cat of catsActivas) {
+    const items = tarifas
+      .filter(
+        t =>
+          t.activo !== false &&
+          tarifaPerteneceACategoria(t, cat) &&
+          t.precio_sugerido !== null &&
+          t.precio_sugerido !== undefined &&
+          Number(t.precio_sugerido) > 0
+      )
+      .sort((a, b) => (a.altura_cm ?? 999) - (b.altura_cm ?? 999) || (a.orden ?? 0) - (b.orden ?? 0));
+
+    if (items.length === 0) continue;
+
+    if (cursorY > 235) {
+      doc.addPage();
+      cursorY = 20;
+    }
+
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(15, 23, 42);
+    doc.text(cat.nombre.toUpperCase(), 15, cursorY);
+    cursorY += 4;
+
+    if (cat.descripcion) {
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(71, 85, 105);
+      doc.text(cat.descripcion, 15, cursorY);
+      cursorY += 4;
+    }
+
+    const bodyRows = items.map(t => [
+      t.altura_cm ? `${t.altura_cm} cm (${t.altura_cm * 10} mm)` : 'Estándar',
+      `${t.nombre || 'Ítem'}${t.variante === 'catalogo' ? ' [Catálogo]' : t.variante === 'personalizada' ? ' [Personalizada]' : ''}${t.incluye_resumen ? `\nIncluye: ${t.incluye_resumen}` : ''}`,
+      t.tiempo_estimado || '(3) Días hábiles',
+      `$${Number(t.precio_sugerido || 0).toLocaleString('es-CO')} COP`
+    ]);
+
+    autoTable(doc, {
+      startY: cursorY,
+      head: [['Medida', 'Producto / Detalle', 'Entrega', 'Valor Oficial']],
+      body: bodyRows,
+      theme: 'grid',
+      headStyles: {
+        fillColor: [27, 98, 177],
+        textColor: [255, 255, 255],
+        fontSize: 8.5,
+        fontStyle: 'bold'
+      },
+      styles: {
+        fontSize: 8.2,
+        cellPadding: 3,
+        valign: 'middle'
+      },
+      margin: { left: 15, right: 15 },
+      columnStyles: {
+        0: { cellWidth: 32, halign: 'center' },
+        1: { cellWidth: 'auto' },
+        2: { cellWidth: 32, halign: 'center' },
+        3: { cellWidth: 34, halign: 'right', fontStyle: 'bold' }
+      }
+    });
+
+    cursorY = ((doc as any).lastAutoTable?.finalY || cursorY + 20) + 10;
+  }
+
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text(
+    'Temáticas opcionales disponibles: Navidad, Halloween, Aniversario, Cumpleaños, Anime, Videojuegos y personalizadas.',
+    15,
+    Math.min(266, cursorY)
+  );
+
+  doc.save(`WJGEEKS_Lista_Oficial_Precios_${new Date().toISOString().slice(0, 10)}.pdf`);
 }

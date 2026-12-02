@@ -27,13 +27,16 @@ import {
   ProductoStock,
   PiezaCotizada,
   Resina,
-  SolicitudInsumo
+  SolicitudInsumo,
+  VentaExpress
 } from '../../types';
 import { UsuarioTaller } from '../../types/usuarios.types';
 import { ModuleAlertBar } from '../alerts/ModuleAlertBar';
 import { evaluateBodegaStockAlerts } from '../../services/operationalAlertsService';
+import { calcularUnidadesComprometidasCredito } from '../../services/inventoryDeductionHelper';
 import { ImageUploadField } from '../common/ImageUploadField';
 import {
+  WjgBadge,
   WjgButton,
   WjgConfirmModal,
   WjgModal,
@@ -57,6 +60,7 @@ interface ProductosStockViewProps {
   filamentos?: Filamento[];
   insumos?: Insumo[];
   solicitudesInsumos?: SolicitudInsumo[];
+  ventasExpress?: VentaExpress[];
   config?: ConfiguracionTaller;
   usuarios?: UsuarioTaller[];
   calendarEvents?: CalendarEvent[];
@@ -85,6 +89,7 @@ export const ProductosStockView: React.FC<ProductosStockViewProps> = ({
   filamentos = [],
   insumos = [],
   solicitudesInsumos = [],
+  ventasExpress = [],
   config,
   usuarios = [],
   calendarEvents = [],
@@ -96,6 +101,10 @@ export const ProductosStockView: React.FC<ProductosStockViewProps> = ({
   const bodegaAlerts = useMemo(
     () => evaluateBodegaStockAlerts(productos, resinas, filamentos, insumos, solicitudesInsumos),
     [productos, resinas, filamentos, insumos, solicitudesInsumos]
+  );
+  const unidadesCreditoMap = useMemo(
+    () => calcularUnidadesComprometidasCredito(ventasExpress),
+    [ventasExpress]
   );
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategoria, setSelectedCategoria] = useState<string>('Todos');
@@ -602,6 +611,7 @@ ${itemsText}
           {productosFiltrados.map(prod => {
             const stockActual = prod.stock_actual || 0;
             const stockMin = prod.stock_minimo || 2;
+            const unidadesEnCredito = unidadesCreditoMap.get(prod.id) || 0;
             const hasStock = stockActual > 0;
             const isLowStock = hasStock && stockActual <= stockMin;
             const isCopied = copiedId === prod.id;
@@ -764,6 +774,13 @@ ${itemsText}
                       rightText={`${stockActual} ud(s)`}
                       size="sm"
                     />
+                    {unidadesEnCredito > 0 && (
+                      <div style={{ marginTop: '6px' }}>
+                        <WjgBadge variant="warning">
+                          🤝 {unidadesEnCredito} ud(s) en crédito / por liquidar
+                        </WjgBadge>
+                      </div>
+                    )}
                   </div>
                   {/* Stepper rápido de Stock físico */}
                   <div style={{

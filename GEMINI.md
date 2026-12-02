@@ -48,3 +48,10 @@ Al culminar cualquier implementación, la respuesta debe contener obligatoriamen
 * **Migraciones controladas por olas:** Todo cambio visual o refactorización transversal se ejecuta en **olas controladas por grupos de pestañas**, verificando pruebas (`npm run test`) y compilación (`npm run build`) tras cada ola. Nunca reescribir las 17 pestañas de un solo golpe para mitigar fallos y regresiones.
 * **Fuente Única de Componentes UI (`src/components/ui`):** Todo botón, desplegable, buscador, campo numérico, modal o confirmación debe importarse desde la librería centralizada (`WjgButton`, `WjgSelect`, `WjgSearchInput`, `WjgNumberInput`, `WjgTextInput`, `WjgModal`, `WjgConfirmModal`, `WjgBadge`, `WjgCard`, `WjgSectionHeader`, `WjgTabs`, `WjgEmptyState`, `WjgSwitch`, `WjgStatCard`) para que un ajuste en `src/components/ui` o `src/index.css` propague de forma uniforme a toda la plataforma sin perder la identidad semántica de cada acción.
 
+---
+
+## 4. REGLA DE ARQUITECTURA MODULAR Y CERO CÓDIGO ESPAGUETI
+* **Prohibido código espagueti o monolítico:** Nunca duplicar lógica de negocio, validaciones, generadores de texto/PDF ni bloques visuales entre pestañas o modales.
+* **Módulos cohesivos y reutilizables:** Toda lógica de dominio, helpers de cálculo, servicios de despacho y componentes UI transversales deben encapsularse en módulos independientes (`src/features/...`, `src/services/...`, `src/components/ui/...`, `src/components/messaging/...`) para reutilizarse en múltiples áreas de la plataforma sin reescribir código.
+
+

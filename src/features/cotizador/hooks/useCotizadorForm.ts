@@ -26,6 +26,11 @@ import { processAndOptimizeImage } from '../../../services/imageService';
 import { parseSlicerFile, SlicerParsedResult } from '../../../services/slicerParserService';
 import { detect3DPlatform, formatExternalUrl } from '../../../services/platformUtils';
 import { toast } from '../../../components/ui/ToastProvider';
+import {
+  TarifaSelectionPayload,
+  calcularCostoRecetaInsumos,
+  formatearNombreConTematica
+} from '../../tarifario';
 
 export function useCotizadorForm(props: CotizadorFormProps) {
   const {
@@ -41,6 +46,7 @@ export function useCotizadorForm(props: CotizadorFormProps) {
 
   // Estado del Formulario
   const [nombreItem, setNombreItem] = useState('Figura Coleccionable 3D');
+  const [tematicaOcasion, setTematicaOcasion] = useState<string>(piezaEnEdicion?.tematica_ocasion || '');
   const [cantidad, setCantidad] = useState(1);
   const [altoMm, setAltoMm] = useState<number>(100);
   const [anchoMm, setAnchoMm] = useState<number>(60);
@@ -299,6 +305,7 @@ export function useCotizadorForm(props: CotizadorFormProps) {
     setTiempoPinturaMin(0);
     setTiempoImpresionModo('auto');
     setCostoModeloComprado(0);
+    setTematicaOcasion('');
     setPrecioFijadoTarifa(false);
     setTarifaAplicada(null);
     setPrecioUnitarioManual(0);
@@ -329,6 +336,7 @@ export function useCotizadorForm(props: CotizadorFormProps) {
   useEffect(() => {
     if (piezaEnEdicion) {
       setNombreItem(piezaEnEdicion.nombre_item || 'Figura Coleccionable 3D');
+      setTematicaOcasion(piezaEnEdicion.tematica_ocasion || '');
       setCantidad(piezaEnEdicion.cantidad || 1);
       setAltoMm(piezaEnEdicion.alto_mm ?? 100);
       setAnchoMm(piezaEnEdicion.ancho_mm ?? 60);
@@ -1020,17 +1028,84 @@ export function useCotizadorForm(props: CotizadorFormProps) {
     toast.success(`✅ Promedios reales aplicados (${promedio.total_registros} orden(es) históricas).`);
   };
 
-  // Aplicar tarifa estándar
-  const handleAplicarTarifa = (tarifa: TarifaTamano) => {
-    setAltoMm(tarifa.altura_cm * 10);
-    setAnchoMm(Math.round(tarifa.altura_cm * 10 * 0.6));
-    setProfundidadMm(Math.round(tarifa.altura_cm * 10 * 0.6));
-    setPrecioFijadoTarifa(true);
+  // Aplicar tarifa estándar o kit del tarifario modular
+  const handleAplicarTarifa = (tarifa: TarifaTamano, extras?: TarifaSelectionPayload) => {
+    const cm = Number(tarifa.altura_cm) || 0;
+    const precio = Number(tarifa.precio_sugerido) || 0;
+    if (cm > 0) {
+      setAltoMm(cm * 10);
+      setAnchoMm(Math.round(cm * 10 * 0.6));
+      setProfundidadMm(Math.round(cm * 10 * 0.6));
+    }
+
+    const tematicaFinal = (extras?.tematicaOcasion ?? tarifa.tematica_sugerida ?? '').trim();
+    const nombreBase = (tarifa.nombre || (cm > 0 ? `Figura ${cm} cm` : 'Producto de Tarifario')).trim();
+    const nombreFinal = extras?.nombreFinal?.trim() || formatearNombreConTematica(nombreBase, tematicaFinal);
+    if (nombreFinal) {
+      setNombreItem(nombreFinal);
+    }
+    setTematicaOcasion(tematicaFinal);
+
+    if (!imagenUrl && tarifa.imagen_url) {
+      setImagenUrl(tarifa.imagen_url);
+      setTipoOrigenImagen('archivo');
+    }
+
+    setPrecioFijadoTarifa(precio > 0);
     setTarifaAplicada({
-      altura_cm: tarifa.altura_cm,
-      precio_sugerido: tarifa.precio_sugerido
+      altura_cm: cm,
+      precio_sugerido: precio
     });
-    setPrecioUnitarioManual(tarifa.precio_sugerido);
+    setPrecioUnitarioManual(precio);
+
+    // Cruce automático de receta de insumos (ej. 5 pinturas 2ml, 5 botes, 2 pinceles, 1 caja)
+    if (tarifa.receta_insumos && tarifa.receta_insumos.length > 0 && insumos.length > 0) {
+      const resumenReceta = calcularCostoRecetaInsumos(tarifa.receta_insumos, insumos, precio);
+      const esKitPintura = Boolean(tarifa.categoria_slug?.includes('kit') || nombreBase.toLowerCase().includes('kit'));
+      const nuevosEmpaques: ItemEmpaqueForm[] = [];
+      const nuevosHerrajes: ItemAccesorioForm[] = [];
+      const nuevasPinturas: ItemPinturaForm[] = [];
+
+      resumenReceta.lineas.forEach((linea, idx) => {
+        if (!linea.insumoMatch || Number(linea.receta.cantidad) <= 0) return;
+        const catNorm = (linea.insumoMatch.categoria || '').toLowerCase();
+        const uid = `${Date.now()}-${idx}`;
+        if (catNorm.includes('empaque')) {
+          nuevosEmpaques.push({
+            tempId: `e-${uid}`,
+            insumoId: linea.insumoMatch.id,
+            cantidad: Number(linea.receta.cantidad)
+          });
+        } else if (catNorm.includes('pintura') && !esKitPintura) {
+          nuevasPinturas.push({
+            tempId: `p-${uid}`,
+            insumoId: linea.insumoMatch.id,
+            cantidadMl: Number(linea.receta.cantidad)
+          });
+        } else {
+          nuevosHerrajes.push({
+            tempId: `h-${uid}`,
+            insumoId: linea.insumoMatch.id,
+            cantidad: Number(linea.receta.cantidad),
+            modoConsumo: 'unidad',
+            valorEntrada: Number(linea.receta.cantidad)
+          });
+        }
+      });
+
+      if (nuevosEmpaques.length > 0) setEmpaquesSeleccionados(nuevosEmpaques);
+      if (nuevosHerrajes.length > 0) setHerrajesSeleccionados(nuevosHerrajes);
+      if (nuevasPinturas.length > 0) {
+        setPinturasSeleccionadas(nuevasPinturas);
+        setVaPintado(true);
+      }
+
+      const cargados = nuevosEmpaques.length + nuevosHerrajes.length + nuevasPinturas.length;
+      if (cargados > 0) {
+        toast.success(`✅ Tarifa aplicada con ${cargados} insumo(s) cruzados desde bodega.`);
+      }
+    }
+
     setShowTarifarioModal(false);
   };
 
@@ -1191,9 +1266,14 @@ export function useCotizadorForm(props: CotizadorFormProps) {
       amsPurgaGramosManual
     };
 
-    return calcularCotizacionIntegral(input, personal, config);
+    const resultado = calcularCotizacionIntegral(input, personal, config);
+    return {
+      ...resultado,
+      tematica_ocasion: tematicaOcasion.trim() || undefined
+    };
   }, [
     nombreItem,
+    tematicaOcasion,
     cantidad,
     altoMm,
     anchoMm,
@@ -1281,9 +1361,10 @@ export function useCotizadorForm(props: CotizadorFormProps) {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!calculoEnVivo) return;
-    const piezaFinal: PiezaCotizada = piezaEnEdicion
-      ? { ...calculoEnVivo, id: piezaEnEdicion.id }
-      : calculoEnVivo;
+    const piezaFinal: PiezaCotizada = {
+      ...(piezaEnEdicion ? { ...calculoEnVivo, id: piezaEnEdicion.id } : calculoEnVivo),
+      tematica_ocasion: tematicaOcasion.trim() || undefined
+    };
     onAgregarPieza(piezaFinal);
     resetCalculadoraValoresBase();
   };
@@ -1292,6 +1373,8 @@ export function useCotizadorForm(props: CotizadorFormProps) {
     // Datos básicos
     nombreItem,
     setNombreItem,
+    tematicaOcasion,
+    setTematicaOcasion,
     cantidad,
     setCantidad,
     altoMm,
