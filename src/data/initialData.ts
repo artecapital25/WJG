@@ -1,6 +1,7 @@
 // Datos maestros extraídos directamente del libro de producción WJGEEKS.xlsx
 // Contiene 31 clientes, 10 tipos de resina, 31 insumos de taller y máquinas oficiales.
 import { ProductoStock, Filamento, TecnologiaFabricacion, TarifarioCategoria, TarifaTamano } from '../types';
+import { generarCatalogoTarifasKitsYAretesIniciales } from '../features/tarifario/utils/tarifarioHelpers';
 
 export interface Resina {
   id: string;
@@ -708,6 +709,30 @@ export const INSUMOS_INICIALES: Insumo[] = [
     "costo_unitario": 12000.0,
     "enlace_compra": "",
     "descripcion": "Caja en MDF troquelado con grabado para ediciones limitadas"
+  },
+  {
+    "id": "e1000001-0000-4000-8000-000000000001",
+    "codigo": 35,
+    "nombre": "Envase de vidrio para Kit (< 7 cm)",
+    "marca": "Genérico",
+    "categoria": "Empaque",
+    "presentacion": 1.0,
+    "costo_total": 0,
+    "costo_unitario": 0,
+    "enlace_compra": "",
+    "descripcion": "Pendiente por asignar valor unitario. Envase oficial para Kits de 1 a 6 cm."
+  },
+  {
+    "id": "e1000002-0000-4000-8000-000000000002",
+    "codigo": 36,
+    "nombre": "Estructura / Envase en filamento para Kit (≥ 7 cm)",
+    "marca": "WJGEEKS",
+    "categoria": "Empaque",
+    "presentacion": 1.0,
+    "costo_total": 0,
+    "costo_unitario": 0,
+    "enlace_compra": "",
+    "descripcion": "Pendiente por asignar valor unitario (filamento + impresión). Empaque oficial para Kits de 7 cm en adelante."
   }
 ];
 
@@ -948,9 +973,9 @@ export const TARIFARIO_CATEGORIAS_INICIALES: TarifarioCategoria[] = [
   },
   {
     id: 'cat-kits-pintura',
-    slug: 'kits_pintura',
-    nombre: 'Kits de Pintura',
-    descripcion: 'Kit creativo completo: figura + 5 pinturas (2ml c/u) + 2 pinceles + caja de presentación.',
+    slug: 'kits_pintura_resina',
+    nombre: 'Kits de Pintura — Resina',
+    descripcion: 'Kit creativo en Resina UV 8K (1–20 cm): figura + 5 pinturas (2ml c/u) + 2 pinceles + envase según tamaño.',
     icono: 'palette',
     color_accent: '#a855f7',
     usa_matriz_cm: true,
@@ -958,6 +983,34 @@ export const TARIFARIO_CATEGORIAS_INICIALES: TarifarioCategoria[] = [
     cm_max: 20,
     usa_receta_insumos: true,
     orden: 2,
+    activo: true
+  },
+  {
+    id: 'cat-kits-pintura-filamento',
+    slug: 'kits_pintura_filamento',
+    nombre: 'Kits de Pintura — Filamento',
+    descripcion: 'Kit creativo en Filamento FDM (1–20 cm): figura + 5 pinturas (2ml c/u) + 2 pinceles + envase según tamaño.',
+    icono: 'palette',
+    color_accent: '#10b981',
+    usa_matriz_cm: true,
+    cm_min: 1,
+    cm_max: 20,
+    usa_receta_insumos: true,
+    orden: 3,
+    activo: true
+  },
+  {
+    id: 'cat-aretes',
+    slug: 'aretes',
+    nombre: 'Aretes',
+    descripcion: 'Tarifas oficiales estándar para aretes artesanales impresos en 3D con ganchos antialérgicos.',
+    icono: 'sparkles',
+    color_accent: '#f59e0b',
+    usa_matriz_cm: false,
+    cm_min: 1,
+    cm_max: 20,
+    usa_receta_insumos: true,
+    orden: 4,
     activo: true
   },
   {
@@ -971,7 +1024,7 @@ export const TARIFARIO_CATEGORIAS_INICIALES: TarifarioCategoria[] = [
     cm_min: 1,
     cm_max: 20,
     usa_receta_insumos: false,
-    orden: 3,
+    orden: 5,
     activo: true
   }
 ];
@@ -985,46 +1038,7 @@ export const TARIFAS_TAMANOS_INICIALES: TarifaTamano[] = [
   { id: 'tt-10', categoria_id: 'cat-figuras-personalizadas', categoria_slug: 'figuras_personalizadas', nombre: 'Figura Personalizada 10 cm', variante: 'personalizada', altura_cm: 10, precio_sugerido: 100000, descripcion: 'Estatua / Figura detallada (10 cm)', tiempo_estimado: '(5) Días hábiles', orden: 10, activo: true },
   { id: 'tt-11', categoria_id: 'cat-figuras-personalizadas', categoria_slug: 'figuras_personalizadas', nombre: 'Figura Personalizada 11 cm', variante: 'personalizada', altura_cm: 11, precio_sugerido: 110000, descripcion: 'Estatua gran escala (11 cm)', tiempo_estimado: '(7) Días hábiles', orden: 11, activo: true },
   { id: 'tt-12', categoria_id: 'cat-figuras-personalizadas', categoria_slug: 'figuras_personalizadas', nombre: 'Figura Personalizada 12 cm', variante: 'personalizada', altura_cm: 12, precio_sugerido: 120000, descripcion: 'Estatua gran escala (12 cm)', tiempo_estimado: '(7) Días hábiles', orden: 12, activo: true },
-  {
-    id: 'tt-kit-5-pers',
-    categoria_id: 'cat-kits-pintura',
-    categoria_slug: 'kits_pintura',
-    nombre: 'Kit de Pintura Personalizada (5 cm)',
-    variante: 'personalizada',
-    altura_cm: 5,
-    precio_sugerido: 45000,
-    descripcion: 'Figura personalizada de 5 cm lista para pintar + kit completo',
-    incluye_resumen: 'Figura 5 cm + 5 pinturas (2ml c/u) + 2 pinceles + caja',
-    tiempo_estimado: '(3) Días hábiles',
-    orden: 5,
-    activo: true,
-    receta_insumos: [
-      { id: 'rec-kit5p-pint', tarifa_id: 'tt-kit-5-pers', insumo_nombre: 'Pintura acrílica (5 colores x 2 ml)', cantidad: 10, unidad: 'ml', notas: '5 pinturas x 2ml' },
-      { id: 'rec-kit5p-botes', tarifa_id: 'tt-kit-5-pers', insumo_nombre: 'Botes de pintura (2 ml)', cantidad: 5, unidad: 'und', notas: '5 botes dosificadores 2ml' },
-      { id: 'rec-kit5p-pincel', tarifa_id: 'tt-kit-5-pers', insumo_nombre: 'Pinceles', cantidad: 2, unidad: 'und', notas: '2 pinceles para detalle y base' },
-      { id: 'rec-kit5p-caja', tarifa_id: 'tt-kit-5-pers', insumo_nombre: 'Caja de presentación', cantidad: 1, unidad: 'und', notas: 'Caja empaque kit' }
-    ]
-  },
-  {
-    id: 'tt-kit-5-cat',
-    categoria_id: 'cat-kits-pintura',
-    categoria_slug: 'kits_pintura',
-    nombre: 'Kit de Pintura Catálogo (5 cm)',
-    variante: 'catalogo',
-    altura_cm: 5,
-    precio_sugerido: 40000,
-    descripcion: 'Figura de catálogo de 5 cm lista para pintar + kit completo',
-    incluye_resumen: 'Figura 5 cm + 5 pinturas (2ml c/u) + 2 pinceles + caja',
-    tiempo_estimado: '(2) Días hábiles',
-    orden: 6,
-    activo: true,
-    receta_insumos: [
-      { id: 'rec-kit5c-pint', tarifa_id: 'tt-kit-5-cat', insumo_nombre: 'Pintura acrílica (5 colores x 2 ml)', cantidad: 10, unidad: 'ml', notas: '5 pinturas x 2ml' },
-      { id: 'rec-kit5c-botes', tarifa_id: 'tt-kit-5-cat', insumo_nombre: 'Botes de pintura (2 ml)', cantidad: 5, unidad: 'und', notas: '5 botes dosificadores 2ml' },
-      { id: 'rec-kit5c-pincel', tarifa_id: 'tt-kit-5-cat', insumo_nombre: 'Pinceles', cantidad: 2, unidad: 'und', notas: '2 pinceles para detalle y base' },
-      { id: 'rec-kit5c-caja', tarifa_id: 'tt-kit-5-cat', insumo_nombre: 'Caja de presentación', cantidad: 1, unidad: 'und', notas: 'Caja empaque kit' }
-    ]
-  }
+  ...generarCatalogoTarifasKitsYAretesIniciales(INSUMOS_INICIALES)
 ];
 
 export const PRODUCTOS_STOCK_INICIALES: ProductoStock[] = [

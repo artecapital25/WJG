@@ -189,9 +189,11 @@ export function crearDocPDFCotizacion(
     }
 
     const txtPintura = vaPintado ? 'Sí (Pintado)' : 'No (Acabado Natural)';
-    const txtEmpaque = tieneEmpaque && item.lista_empaques && item.lista_empaques.length > 0
-      ? `Sí (${item.lista_empaques.map(e => e.nombre).join(', ')})`
-      : tieneEmpaque ? 'Sí' : 'No';
+    const txtEmpaque = item.ocultar_desglose_insumos_cliente
+      ? (tieneEmpaque ? 'Sí (Presentación estándar incluida)' : 'No')
+      : tieneEmpaque && item.lista_empaques && item.lista_empaques.length > 0
+        ? `Sí (${item.lista_empaques.map(e => e.nombre).join(', ')})`
+        : tieneEmpaque ? 'Sí' : 'No';
 
     // Unificado en una sola línea clara para material y dimensiones (evita doble espacio confuso)
     let specText = `${item.nombre_item}${tagTec}\n• Medidas: ${descMedidas} | ${descMat}\n• Pintura: ${txtPintura}  |  Empaque: ${txtEmpaque}`;
@@ -199,7 +201,7 @@ export function crearDocPDFCotizacion(
     if (item.precio_fijado_tarifa && item.tarifa_tamano_aplicada) {
       specText += `\n• Tarifa: Escala básica ${item.tarifa_tamano_aplicada.altura_cm} cm`;
     }
-    if (item.lista_accesorios && item.lista_accesorios.length > 0) {
+    if (!item.ocultar_desglose_insumos_cliente && item.lista_accesorios && item.lista_accesorios.length > 0) {
       specText += `\n• Herrajes: ${item.lista_accesorios.map(a => `${a.nombre} (x${a.cantidad})`).join(', ')}`;
     }
     // Procesos especiales especificados con claridad para el cliente (nunca 'Proceso Adicional' ni 'Proceso Extra')
@@ -1454,7 +1456,7 @@ export async function generarPDFListaPreciosOficial(
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(56, 189, 248);
-  doc.text('Lista Oficial de Precios — Figuras, Kits de Pintura y Coleccionables', brandTextX, 19);
+  doc.text('Lista Oficial de Precios — Figuras, Kits de Pintura (Resina / Filamento) y Aretes', brandTextX, 19);
 
   doc.setFontSize(7.5);
   doc.setTextColor(203, 213, 225);

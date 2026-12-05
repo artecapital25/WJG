@@ -381,6 +381,7 @@ export interface PiezaCotizada {
     precio_sugerido: number;
   };
   precio_fijado_tarifa?: boolean;
+  ocultar_desglose_insumos_cliente?: boolean;
   // Descuentos por Cantidad / Volumen
   aplica_descuento_volumen?: boolean;
   descuento_volumen_porcentaje?: number;

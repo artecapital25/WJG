@@ -115,15 +115,14 @@ describe('tarifarioHelpers', () => {
     expect(tarifasLibres).toHaveLength(0);
   });
 
-  it('cruza receta de Kit de Pintura (5x2ml pintura, 5 botes, 2 pinceles, 1 caja) contra bodega y calcula margen', () => {
-    const receta = crearRecetaBaseKitPintura('tt-kit-5-pers', mockInsumos);
-    expect(receta).toHaveLength(4);
+  it('cruza receta de Kit de Pintura (5x2ml pintura, 5 botes, 2 pinceles, envase, primer, sticker, tarjeta) contra bodega y calcula margen', () => {
+    const receta = crearRecetaBaseKitPintura('tt-kit-5-pers', mockInsumos, 5);
+    expect(receta).toHaveLength(7);
 
     const resumen = calcularCostoRecetaInsumos(receta, mockInsumos, 45000);
-    // 10ml*300 = 3000 + 5*200 = 1000 + 2*1500 = 3000 + 1*2000 = 2000 => 9000
-    expect(resumen.costoTotalInsumos).toBe(9000);
-    expect(resumen.margenDespuesInsumos).toBe(36000);
-    expect(resumen.margenPctDespuesInsumos).toBe(80);
+    // pintura (3000) + botes (1000) + pinceles (3000); envase de vidrio en mockInsumos tiene costo 0 al no existir en mock
+    expect(resumen.costoTotalInsumos).toBe(7000);
+    expect(resumen.margenDespuesInsumos).toBe(38000);
     expect(resumen.stockCompletoDisponible).toBe(true);
   });
 

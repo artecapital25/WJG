@@ -323,11 +323,13 @@ export function buildContextFromCotizacion(
         ? `_[Medidas y material pendientes de confirmar en software]_`
         : `_${item.alto_mm}x${item.ancho_mm}x${item.profundidad_mm}mm • ${descMaterial}_`;
       const txtPintura = item.va_pintado ? '🎨 Pintado: Sí' : '⚪ Pintado: No';
-      const txtEmpaque = item.tiene_empaque
-        ? item.lista_empaques && item.lista_empaques.length > 0
-          ? `📦 Empaque: ${item.lista_empaques.map(e => e.nombre).join(', ')}`
-          : '📦 Empaque: Sí'
-        : '📦 Empaque: Sin empaque especial';
+      const txtEmpaque = item.ocultar_desglose_insumos_cliente
+        ? (item.tiene_empaque ? '📦 Empaque: Presentación incluida' : '📦 Empaque: Sin empaque especial')
+        : item.tiene_empaque
+          ? item.lista_empaques && item.lista_empaques.length > 0
+            ? `📦 Empaque: ${item.lista_empaques.map(e => e.nombre).join(', ')}`
+            : '📦 Empaque: Sí'
+          : '📦 Empaque: Sin empaque especial';
 
       const procesosVisibles = (item.maquinas_involucradas || [])
         .filter(

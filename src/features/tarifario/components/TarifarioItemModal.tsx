@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Boxes, Plus, Sparkles, Trash2 } from 'lucide-react';
-import { Insumo } from '../../../types';
+import { Boxes, Lock, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Insumo, Resina, Filamento } from '../../../types';
 import {
   TEMATICAS_SUGERIDAS,
   TarifaTamano,
@@ -8,7 +8,15 @@ import {
   TarifarioRecetaInsumo,
   VarianteTarifa
 } from '../types/tarifario.types';
-import { calcularCostoRecetaInsumos, crearRecetaBaseKitPintura } from '../utils/tarifarioHelpers';
+import {
+  INSUMO_ENVASE_FILAMENTO_ID,
+  INSUMO_ENVASE_VIDRIO_ID,
+  calcularCostoRecetaInsumos,
+  calcularPrecioKitOficial,
+  crearRecetaBaseAretes,
+  crearRecetaBaseKitPintura,
+  evaluarRentabilidadTarifa
+} from '../utils/tarifarioHelpers';
 import { ImageUploadField } from '../../../components/common/ImageUploadField';
 import {
   WjgBadge,
@@ -28,6 +36,8 @@ export interface TarifarioItemModalProps {
   tarifa?: TarifaTamano | null;
   categorias: TarifarioCategoria[];
   insumos: Insumo[];
+  resinas?: Resina[];
+  filamentos?: Filamento[];
   defaultCategoriaId?: string;
   defaultAlturaCm?: number | null;
   onSave: (tarifa: TarifaTamano, isEdit: boolean) => void;
@@ -39,6 +49,8 @@ export const TarifarioItemModal: React.FC<TarifarioItemModalProps> = ({
   tarifa,
   categorias,
   insumos,
+  resinas = [],
+  filamentos = [],
   defaultCategoriaId,
   defaultAlturaCm,
   onSave
@@ -91,30 +103,53 @@ export const TarifarioItemModal: React.FC<TarifarioItemModalProps> = ({
       const catId = defaultCategoriaId || categorias[0]?.id || 'cat-figuras-personalizadas';
       const cat = categorias.find(c => c.id === catId);
       const newId = `tt-${Date.now()}`;
-      const altInit = defaultAlturaCm !== undefined ? defaultAlturaCm : 5;
-      const esKit = cat?.slug === 'kits_pintura';
+      const altInit = defaultAlturaCm !== undefined ? defaultAlturaCm : (cat?.usa_matriz_cm === false ? null : 5);
+      const esKit = Boolean(cat?.slug?.startsWith('kits_pintura'));
+      const esKitFilamento = cat?.slug === 'kits_pintura_filamento';
+      const esAretes = cat?.slug === 'aretes';
+      const cmNum = Number(altInit) || 5;
       setTarifaId(newId);
       setCategoriaId(catId);
       setVariante(esKit ? 'personalizada' : 'estandar');
       setTieneAltura(altInit !== null);
-      setAlturaCm(Number(altInit) || 5);
-      setPrecioSugerido(esKit && altInit === 5 ? 45000 : altInit ? altInit * 10000 : 0);
+      setAlturaCm(cmNum);
+      setPrecioSugerido(
+        esKit
+          ? calcularPrecioKitOficial(esKitFilamento ? 'filamento' : 'resina', 'personalizada', cmNum)
+          : esAretes
+            ? 23000
+            : altInit
+              ? altInit * 10000
+              : 0
+      );
       setNombre(
         esKit && altInit
-          ? `Kit de Pintura Personalizada (${altInit} cm)`
-          : altInit
-            ? `${cat?.nombre || 'Figura'} (${altInit} cm)`
+          ? `Kit de Pintura ${esKitFilamento ? 'Filamento' : 'Resina'} Personalizada (${altInit} cm)`
+          : esAretes
+            ? 'Aretes Estándar / Pequeños'
+            : altInit
+              ? `${cat?.nombre || 'Figura'} (${altInit} cm)`
+              : ''
+      );
+      setTiempoEstimado(esAretes ? '(2) Días hábiles' : '(3) Días hábiles');
+      setTematicaSugerida('');
+      setIncluyeResumen(
+        esKit
+          ? `Figura ${cmNum} cm (${esKitFilamento ? 'Filamento' : 'Resina'}) + 5 botes de pintura + 2 pinceles + ${cmNum < 7 ? 'envase de vidrio' : 'estructura/envase en filamento'}`
+          : esAretes
+            ? 'Par de aretes + ganchos antialérgicos + cartón de presentación + bolsa'
             : ''
       );
-      setTiempoEstimado('(3) Días hábiles');
-      setTematicaSugerida('');
-      setIncluyeResumen(esKit ? 'Figura + 5 pinturas (2ml c/u) + 2 pinceles + caja' : '');
       setDescripcion('');
       setImagenUrl('');
       setActivo(true);
       if (cat?.usa_receta_insumos) {
         setVincularReceta(true);
-        setRecetaInsumos(crearRecetaBaseKitPintura(newId, insumos));
+        setRecetaInsumos(
+          esAretes
+            ? crearRecetaBaseAretes(newId, insumos)
+            : crearRecetaBaseKitPintura(newId, insumos, cmNum)
+        );
       } else {
         setVincularReceta(false);
         setRecetaInsumos([]);
@@ -126,6 +161,38 @@ export const TarifarioItemModal: React.FC<TarifarioItemModalProps> = ({
     () => calcularCostoRecetaInsumos(recetaInsumos, insumos, precioSugerido),
     [recetaInsumos, insumos, precioSugerido]
   );
+
+  const evaluacionInterna = useMemo(() => {
+    const resConCosto = resinas.filter(r => Number(r.costo_gramo) > 0);
+    const costoGramoResina =
+      resConCosto.length > 0
+        ? resConCosto.reduce((acc, r) => acc + Number(r.costo_gramo), 0) / resConCosto.length
+        : 80;
+    const filConCosto = filamentos.filter(f => Number(f.costo_gramo) > 0);
+    const costoGramoFilamento =
+      filConCosto.length > 0
+        ? filConCosto.reduce((acc, f) => acc + Number(f.costo_gramo), 0) / filConCosto.length
+        : 80;
+
+    return evaluarRentabilidadTarifa(
+      {
+        id: tarifaId || 'preview',
+        categoria_id: categoriaSeleccionada?.id,
+        categoria_slug: categoriaSeleccionada?.slug,
+        nombre,
+        variante,
+        altura_cm: tieneAltura ? alturaCm : null,
+        precio_sugerido: precioSugerido,
+        receta_insumos: vincularReceta ? recetaInsumos : []
+      },
+      insumos,
+      {
+        categoria: categoriaSeleccionada,
+        costoGramoResina,
+        costoGramoFilamento
+      }
+    );
+  }, [tarifaId, categoriaSeleccionada, nombre, variante, tieneAltura, alturaCm, precioSugerido, vincularReceta, recetaInsumos, insumos, resinas, filamentos]);
 
   const handleAddLineaReceta = () => {
     const firstInsumo = insumos[0];
@@ -171,12 +238,56 @@ export const TarifarioItemModal: React.FC<TarifarioItemModalProps> = ({
   };
 
   const handleAplicarRecetaKit = () => {
+    const esAretes = categoriaSeleccionada?.slug === 'aretes';
     setVincularReceta(true);
-    setRecetaInsumos(crearRecetaBaseKitPintura(tarifaId, insumos));
-    if (!incluyeResumen.trim()) {
-      setIncluyeResumen('Figura + 5 pinturas (2ml c/u) + 2 pinceles + caja');
+    if (esAretes) {
+      setRecetaInsumos(crearRecetaBaseAretes(tarifaId, insumos));
+      if (!incluyeResumen.trim()) {
+        setIncluyeResumen('Par de aretes + ganchos antialérgicos + cartón de presentación + bolsa');
+      }
+      toast.success('Receta estándar de Aretes cruzada con insumos reales.');
+      return;
     }
-    toast.success('Receta estándar de Kit de Pintura cruzada con insumos reales.');
+
+    const cmActual = tieneAltura ? Math.max(1, Number(alturaCm) || 5) : 5;
+    setRecetaInsumos(crearRecetaBaseKitPintura(tarifaId, insumos, cmActual));
+    if (!incluyeResumen.trim()) {
+      setIncluyeResumen(
+        `Figura ${cmActual} cm + 5 botes de pintura + 2 pinceles + ${cmActual < 7 ? 'envase de vidrio' : 'estructura/envase en filamento'}`
+      );
+    }
+    toast.success(`Receta de Kit (${cmActual < 7 ? 'Envase vidrio < 7 cm' : 'Estructura filamento ≥ 7 cm'}) aplicada.`);
+  };
+
+  const handleAlturaChange = (nuevaAlt: number) => {
+    setAlturaCm(nuevaAlt);
+    const esKit = Boolean(categoriaSeleccionada?.slug?.startsWith('kits_pintura'));
+    if (esKit && vincularReceta && recetaInsumos.length > 0) {
+      const esVidrio = nuevaAlt < 7;
+      const targetId = esVidrio ? INSUMO_ENVASE_VIDRIO_ID : INSUMO_ENVASE_FILAMENTO_ID;
+      const oppositeId = esVidrio ? INSUMO_ENVASE_FILAMENTO_ID : INSUMO_ENVASE_VIDRIO_ID;
+      const tieneEnvaseOficial = recetaInsumos.some(
+        r => r.insumo_id === INSUMO_ENVASE_VIDRIO_ID || r.insumo_id === INSUMO_ENVASE_FILAMENTO_ID
+      );
+      if (tieneEnvaseOficial) {
+        const insTarget = insumos.find(i => i.id === targetId);
+        setRecetaInsumos(prev =>
+          prev.map(r => {
+            if (r.insumo_id === oppositeId) {
+              return {
+                ...r,
+                insumo_id: insTarget?.id || targetId,
+                insumo_nombre:
+                  insTarget?.nombre ||
+                  (esVidrio ? 'Envase de vidrio para Kit (< 7 cm)' : 'Estructura / Envase en filamento para Kit (≥ 7 cm)'),
+                notas: esVidrio ? 'Envase vidrio (<7cm)' : 'Estructura filamento (>=7cm)'
+              };
+            }
+            return r;
+          })
+        );
+      }
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -249,7 +360,11 @@ export const TarifarioItemModal: React.FC<TarifarioItemModalProps> = ({
                 const cat = categorias.find(c => c.id === val);
                 if (cat?.usa_receta_insumos && recetaInsumos.length === 0) {
                   setVincularReceta(true);
-                  setRecetaInsumos(crearRecetaBaseKitPintura(tarifaId, insumos));
+                  setRecetaInsumos(
+                    cat.slug === 'aretes'
+                      ? crearRecetaBaseAretes(tarifaId, insumos)
+                      : crearRecetaBaseKitPintura(tarifaId, insumos, tieneAltura ? alturaCm : 5)
+                  );
                 }
               }}
               options={categorias.map(c => ({
@@ -296,7 +411,7 @@ export const TarifarioItemModal: React.FC<TarifarioItemModalProps> = ({
             <WjgNumberInput
               label="Altura (cm)"
               value={alturaCm}
-              onChange={setAlturaCm}
+              onChange={handleAlturaChange}
               min={1}
               max={100}
               step="0.5"
@@ -317,12 +432,34 @@ export const TarifarioItemModal: React.FC<TarifarioItemModalProps> = ({
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
-          <WjgTextInput
-            label="Tiempo Estimado de Entrega"
-            value={tiempoEstimado}
-            onChange={setTiempoEstimado}
-            placeholder="Ej: (3) Días hábiles"
-          />
+          <div style={{ minWidth: 0 }}>
+            <WjgTextInput
+              label="Tiempo Estimado de Entrega (editable)"
+              value={tiempoEstimado}
+              onChange={setTiempoEstimado}
+              placeholder="Ej: (3) Días hábiles"
+            />
+            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '6px' }}>
+              {['(2) Días hábiles', '(3) Días hábiles', '(5) Días hábiles', '(7) Días hábiles'].map(t => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTiempoEstimado(t)}
+                  style={{
+                    fontSize: '0.68rem',
+                    padding: '2px 8px',
+                    borderRadius: '9999px',
+                    cursor: 'pointer',
+                    border: tiempoEstimado === t ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.12)',
+                    background: tiempoEstimado === t ? 'rgba(16, 185, 129, 0.2)' : 'rgba(255,255,255,0.04)',
+                    color: tiempoEstimado === t ? '#34d399' : 'var(--text-muted)'
+                  }}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div style={{ minWidth: 0 }}>
             <WjgTextInput
@@ -395,7 +532,9 @@ export const TarifarioItemModal: React.FC<TarifarioItemModalProps> = ({
 
             {vincularReceta && (
               <WjgButton variant="secondary" size="sm" onClick={handleAplicarRecetaKit}>
-                Receta Base Kit (5×2ml + 2 pinceles + caja)
+                {categoriaSeleccionada?.slug === 'aretes'
+                  ? 'Receta Base Aretes'
+                  : `Receta Kit (${(tieneAltura ? alturaCm : 5) < 7 ? 'Vidrio <7cm' : 'Filamento ≥7cm'})`}
               </WjgButton>
             )}
           </div>
@@ -469,10 +608,49 @@ export const TarifarioItemModal: React.FC<TarifarioItemModalProps> = ({
                   <WjgBadge variant="purple">
                     Costo Insumos: ${resumenReceta.costoTotalInsumos.toLocaleString('es-CO')}
                   </WjgBadge>
-                  <WjgBadge variant={resumenReceta.margenDespuesInsumos > 0 ? 'success' : 'warning'}>
-                    Margen libre (sin resina/MO): ${resumenReceta.margenDespuesInsumos.toLocaleString('es-CO')} ({resumenReceta.margenPctDespuesInsumos}%)
+                  <WjgBadge
+                    variant={
+                      evaluacionInterna.nivel === 'critico'
+                        ? 'danger'
+                        : evaluacionInterna.nivel === 'revisar'
+                          ? 'warning'
+                          : evaluacionInterna.nivel === 'excelente'
+                            ? 'success'
+                            : 'cyan'
+                    }
+                  >
+                    {evaluacionInterna.etiqueta} ({evaluacionInterna.margenPctEstimado}%)
                   </WjgBadge>
                 </div>
+              </div>
+
+              <div
+                className="tabular-nums"
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: '8px',
+                  background: 'rgba(7, 10, 16, 0.72)',
+                  border: '1px solid rgba(56, 189, 248, 0.2)',
+                  fontSize: '0.73rem',
+                  color: '#cbd5e1',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '4px'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: '#38bdf8' }}>
+                  <Lock size={12} />
+                  <span>Solo visible para el taller — Evaluación interna</span>
+                </div>
+                <div>
+                  Insumos: <strong>${evaluacionInterna.costoInsumosReceta.toLocaleString('es-CO')}</strong> + Est. fabricación (~{evaluacionInterna.gramosEstimadosFigura}g):{' '}
+                  <strong>${evaluacionInterna.costoEstimadoFabricacion.toLocaleString('es-CO')}</strong> = Costo est. total:{' '}
+                  <strong>${evaluacionInterna.costoTotalInternoEstimado.toLocaleString('es-CO')}</strong> • Margen neto est.:{' '}
+                  <strong style={{ color: evaluacionInterna.margenNetoEstimado > 0 ? '#34d399' : '#f87171' }}>
+                    ${evaluacionInterna.margenNetoEstimado.toLocaleString('es-CO')} COP
+                  </strong>
+                </div>
+                <div style={{ color: '#94a3b8' }}>{evaluacionInterna.recomendacion}</div>
               </div>
             </div>
           )}

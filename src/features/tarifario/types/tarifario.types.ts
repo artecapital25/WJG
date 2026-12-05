@@ -2,6 +2,25 @@ export type VarianteTarifa = 'estandar' | 'personalizada' | 'catalogo';
 
 export type EstadoRevisionDocumento = 'pendiente' | 'en_revision' | 'aprobada';
 
+export type NivelRentabilidadTarifa = 'critico' | 'revisar' | 'bueno' | 'excelente';
+
+export interface EvaluacionRentabilidadTarifa {
+  costoInsumosReceta: number;
+  costoEstimadoFabricacion: number;
+  gramosEstimadosFigura: number;
+  tecnologiaInferida: 'SLA_RESINA' | 'FDM_FILAMENTO';
+  costoTotalInternoEstimado: number;
+  precioVenta: number;
+  margenNetoEstimado: number;
+  margenPctEstimado: number;
+  nivel: NivelRentabilidadTarifa;
+  etiqueta: string;
+  recomendacion: string;
+  precioMinimoSugerido: number;
+  insumosPendientesValor: string[];
+  stockCompletoDisponible: boolean;
+}
+
 export interface TarifarioCategoria {
   id: string;
   slug: string;

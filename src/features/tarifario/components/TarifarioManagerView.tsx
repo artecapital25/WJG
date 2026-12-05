@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Boxes,
   Check,
   Copy,
@@ -7,17 +8,18 @@ import {
   FileDown,
   FolderPlus,
   Layers,
+  Lock,
   Palette,
   Plus,
   Ruler,
   Sparkles,
   Trash2
 } from 'lucide-react';
-import { ConfiguracionTaller, Insumo } from '../../../types';
+import { ConfiguracionTaller, Filamento, Insumo, Resina } from '../../../types';
 import { TarifaTamano, TarifarioCategoria } from '../types/tarifario.types';
 import {
   buildMatrizTamanosCategoria,
-  calcularCostoRecetaInsumos,
+  evaluarRentabilidadTarifa,
   generarTextoListaPreciosOficial,
   tarifaPerteneceACategoria
 } from '../utils/tarifarioHelpers';
@@ -25,6 +27,7 @@ import { generarPDFListaPreciosOficial } from '../../../services/pdfService';
 import { TarifarioCategoryModal } from './TarifarioCategoryModal';
 import { TarifarioItemModal } from './TarifarioItemModal';
 import {
+  WjgAlertBanner,
   WjgBadge,
   WjgButton,
   WjgCard,
@@ -42,6 +45,8 @@ export interface TarifarioManagerViewProps {
   categorias: TarifarioCategoria[];
   tarifas: TarifaTamano[];
   insumos: Insumo[];
+  resinas?: Resina[];
+  filamentos?: Filamento[];
   config: ConfiguracionTaller;
   onSaveCategoria: (categoria: TarifarioCategoria, isEdit: boolean) => void;
   onDeleteCategoria: (categoriaId: string) => void;
@@ -53,6 +58,8 @@ export const TarifarioManagerView: React.FC<TarifarioManagerViewProps> = ({
   categorias,
   tarifas,
   insumos,
+  resinas = [],
+  filamentos = [],
   config,
   onSaveCategoria,
   onDeleteCategoria,
@@ -69,6 +76,7 @@ export const TarifarioManagerView: React.FC<TarifarioManagerViewProps> = ({
   );
   const [mostrarCeldasVacias, setMostrarCeldasVacias] = useState<boolean>(true);
   const [busqueda, setBusqueda] = useState('');
+  const [filtroInterno, setFiltroInterno] = useState<'todos' | 'criticos' | 'catalogo' | 'personalizada'>('todos');
   const [copiadoWa, setCopiadoWa] = useState(false);
 
   const [catModalOpen, setCatModalOpen] = useState(false);
@@ -85,36 +93,91 @@ export const TarifarioManagerView: React.FC<TarifarioManagerViewProps> = ({
     [sortedCategorias, activeCatId]
   );
 
+  const costosMaterialPromedio = useMemo(() => {
+    const resConCosto = resinas.filter(r => Number(r.costo_gramo) > 0);
+    const costoGramoResina =
+      resConCosto.length > 0
+        ? resConCosto.reduce((acc, r) => acc + Number(r.costo_gramo), 0) / resConCosto.length
+        : 80;
+    const filConCosto = filamentos.filter(f => Number(f.costo_gramo) > 0);
+    const costoGramoFilamento =
+      filConCosto.length > 0
+        ? filConCosto.reduce((acc, f) => acc + Number(f.costo_gramo), 0) / filConCosto.length
+        : 80;
+    return {
+      costoGramoResina,
+      costoGramoFilamento,
+      pisoMargenPct: config.piso_margen_alerta_pct ?? 20
+    };
+  }, [resinas, filamentos, config.piso_margen_alerta_pct]);
+
   const { filasMatriz, tarifasLibres } = useMemo(() => {
     if (!activeCategory) return { filasMatriz: [], tarifasLibres: [] };
     return buildMatrizTamanosCategoria(activeCategory, tarifas);
   }, [activeCategory, tarifas]);
 
+  const coincideFiltroTarifa = (t: TarifaTamano, q: string) => {
+    const matchText =
+      !q ||
+      (t.nombre || '').toLowerCase().includes(q) ||
+      (t.descripcion || '').toLowerCase().includes(q) ||
+      (t.incluye_resumen || '').toLowerCase().includes(q) ||
+      (t.variante || '').toLowerCase().includes(q) ||
+      `${t.altura_cm ?? ''} cm`.includes(q);
+    if (!matchText) return false;
+    if (!activeCategory?.usa_receta_insumos || filtroInterno === 'todos') return true;
+    if (filtroInterno === 'catalogo') return t.variante === 'catalogo';
+    if (filtroInterno === 'personalizada') return t.variante === 'personalizada';
+    if (filtroInterno === 'criticos') {
+      const ev = evaluarRentabilidadTarifa(t, insumos, { ...costosMaterialPromedio, categoria: activeCategory });
+      return ev.nivel === 'critico' || ev.nivel === 'revisar';
+    }
+    return true;
+  };
+
   const filasFiltradas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    return filasMatriz.filter(fila => {
-      if (!mostrarCeldasVacias && fila.vacio) return false;
-      if (!q) return true;
-      if (`${fila.cm} cm`.includes(q)) return true;
-      return fila.tarifas.some(
-        t =>
-          (t.nombre || '').toLowerCase().includes(q) ||
-          (t.descripcion || '').toLowerCase().includes(q) ||
-          (t.variante || '').toLowerCase().includes(q)
-      );
-    });
-  }, [filasMatriz, mostrarCeldasVacias, busqueda]);
+    return filasMatriz
+      .map(fila => ({
+        ...fila,
+        tarifas: fila.tarifas.filter(t => coincideFiltroTarifa(t, q))
+      }))
+      .filter(fila => {
+        if (fila.tarifas.length > 0) return true;
+        if (q || (activeCategory?.usa_receta_insumos && filtroInterno !== 'todos')) return false;
+        return mostrarCeldasVacias && fila.vacio;
+      });
+  }, [filasMatriz, mostrarCeldasVacias, busqueda, filtroInterno, activeCategory, insumos, costosMaterialPromedio]);
 
   const libresFiltradas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    if (!q) return tarifasLibres;
-    return tarifasLibres.filter(
-      t =>
-        (t.nombre || '').toLowerCase().includes(q) ||
-        (t.descripcion || '').toLowerCase().includes(q) ||
-        (t.incluye_resumen || '').toLowerCase().includes(q)
-    );
-  }, [tarifasLibres, busqueda]);
+    return tarifasLibres.filter(t => coincideFiltroTarifa(t, q));
+  }, [tarifasLibres, busqueda, filtroInterno, activeCategory, insumos, costosMaterialPromedio]);
+
+  const analisisCategoriaActual = useMemo(() => {
+    if (!activeCategory?.usa_receta_insumos) return null;
+    const items = tarifas.filter(t => tarifaPerteneceACategoria(t, activeCategory));
+    let buenasOExcelentes = 0;
+    let revisar = 0;
+    let criticas = 0;
+    const pendientesSet = new Set<string>();
+
+    items.forEach(t => {
+      const ev = evaluarRentabilidadTarifa(t, insumos, { ...costosMaterialPromedio, categoria: activeCategory });
+      if (ev.nivel === 'critico') criticas++;
+      else if (ev.nivel === 'revisar') revisar++;
+      else buenasOExcelentes++;
+      ev.insumosPendientesValor.forEach(n => pendientesSet.add(n));
+    });
+
+    return {
+      total: items.length,
+      buenasOExcelentes,
+      revisar,
+      criticas,
+      insumosPendientes: Array.from(pendientesSet)
+    };
+  }, [activeCategory, tarifas, insumos, costosMaterialPromedio]);
 
   const stats = useMemo(() => {
     const conPrecio = tarifas.filter(
@@ -164,9 +227,29 @@ export const TarifarioManagerView: React.FC<TarifarioManagerViewProps> = ({
   const renderTarifaCardItem = (t: TarifaTamano) => {
     const precio = Number(t.precio_sugerido || 0);
     const tieneReceta = Array.isArray(t.receta_insumos) && t.receta_insumos.length > 0;
-    const resumenReceta = tieneReceta
-      ? calcularCostoRecetaInsumos(t.receta_insumos, insumos, precio)
+    const mostrarEvaluacionInterna = Boolean(tieneReceta || activeCategory?.usa_receta_insumos);
+    const evalInterna = mostrarEvaluacionInterna
+      ? evaluarRentabilidadTarifa(t, insumos, { ...costosMaterialPromedio, categoria: activeCategory })
       : null;
+
+    const borderLeftColor = evalInterna
+      ? evalInterna.nivel === 'critico'
+        ? '#ef4444'
+        : evalInterna.nivel === 'revisar'
+          ? '#f59e0b'
+          : evalInterna.nivel === 'excelente'
+            ? '#10b981'
+            : '#38bdf8'
+      : 'rgba(255, 255, 255, 0.08)';
+
+    const badgeNivelVariant =
+      evalInterna?.nivel === 'critico'
+        ? 'danger'
+        : evalInterna?.nivel === 'revisar'
+          ? 'warning'
+          : evalInterna?.nivel === 'excelente'
+            ? 'success'
+            : 'cyan';
 
     return (
       <div
@@ -174,6 +257,7 @@ export const TarifarioManagerView: React.FC<TarifarioManagerViewProps> = ({
         style={{
           background: 'rgba(13, 19, 31, 0.78)',
           border: '1px solid rgba(255, 255, 255, 0.08)',
+          borderLeft: mostrarEvaluacionInterna ? `3px solid ${borderLeftColor}` : '1px solid rgba(255, 255, 255, 0.08)',
           borderRadius: '12px',
           padding: '12px 14px',
           display: 'flex',
@@ -209,6 +293,11 @@ export const TarifarioManagerView: React.FC<TarifarioManagerViewProps> = ({
                   {t.variante === 'catalogo' ? 'Catálogo' : t.variante === 'personalizada' ? 'Personalizada' : 'Estándar'}
                 </WjgBadge>
               )}
+              {evalInterna && (
+                <WjgBadge variant={badgeNivelVariant}>
+                  {evalInterna.etiqueta} ({evalInterna.margenPctEstimado}%)
+                </WjgBadge>
+              )}
               {t.activo === false && <WjgBadge variant="danger">Oculta</WjgBadge>}
               {t.tematica_sugerida && <WjgBadge variant="purple">{t.tematica_sugerida}</WjgBadge>}
             </div>
@@ -229,17 +318,57 @@ export const TarifarioManagerView: React.FC<TarifarioManagerViewProps> = ({
               <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
                 ⏱️ {t.tiempo_estimado || '(3) Días hábiles'}
               </span>
-              {resumenReceta && (
+              {evalInterna && (
                 <>
                   <WjgBadge variant="purple" icon={<Boxes size={11} />}>
-                    Insumos: ${resumenReceta.costoTotalInsumos.toLocaleString('es-CO')}
+                    Insumos: ${evalInterna.costoInsumosReceta.toLocaleString('es-CO')}
                   </WjgBadge>
-                  <WjgBadge variant={resumenReceta.stockCompletoDisponible ? 'success' : 'warning'}>
-                    {resumenReceta.stockCompletoDisponible ? 'Insumos OK' : 'Revisar Stock'}
-                  </WjgBadge>
+                  {evalInterna.insumosPendientesValor.length > 0 && (
+                    <WjgBadge variant="warning" icon={<AlertTriangle size={11} />}>
+                      ⏳ Pendiente valor: {evalInterna.insumosPendientesValor.join(', ')}
+                    </WjgBadge>
+                  )}
                 </>
               )}
             </div>
+
+            {evalInterna && (
+              <div
+                className="tabular-nums"
+                style={{
+                  marginTop: '7px',
+                  padding: '6px 10px',
+                  borderRadius: '8px',
+                  background: 'rgba(7, 10, 16, 0.55)',
+                  border: '1px solid rgba(255, 255, 255, 0.06)',
+                  fontSize: '0.72rem',
+                  color: '#cbd5e1',
+                  display: 'flex',
+                  gap: '10px',
+                  flexWrap: 'wrap',
+                  alignItems: 'center'
+                }}
+              >
+                <span style={{ color: '#94a3b8', display: 'inline-flex', alignItems: 'center', gap: '4px', fontWeight: 700 }}>
+                  <Lock size={11} /> Interno:
+                </span>
+                <span>
+                  Est. {evalInterna.tecnologiaInferida === 'FDM_FILAMENTO' ? 'Filamento' : 'Resina'} (~{evalInterna.gramosEstimadosFigura}g):{' '}
+                  <strong>${evalInterna.costoEstimadoFabricacion.toLocaleString('es-CO')}</strong>
+                </span>
+                <span>
+                  Costo est. total: <strong>${evalInterna.costoTotalInternoEstimado.toLocaleString('es-CO')}</strong>
+                </span>
+                <span style={{ color: evalInterna.margenNetoEstimado > 0 ? '#34d399' : '#f87171', fontWeight: 700 }}>
+                  Margen est.: ${evalInterna.margenNetoEstimado.toLocaleString('es-CO')}
+                </span>
+                {(evalInterna.nivel === 'critico' || evalInterna.nivel === 'revisar') && (
+                  <span style={{ color: '#fbbf24', fontWeight: 700 }}>
+                    Sugerido ≥ ${evalInterna.precioMinimoSugerido.toLocaleString('es-CO')} COP
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -397,7 +526,7 @@ export const TarifarioManagerView: React.FC<TarifarioManagerViewProps> = ({
         </div>
 
         {/* Barra de Filtro y Toggle Matriz */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
           <div style={{ flex: 1, minWidth: '220px' }}>
             <WjgSearchInput
               value={busqueda}
@@ -417,6 +546,60 @@ export const TarifarioManagerView: React.FC<TarifarioManagerViewProps> = ({
             </div>
           )}
         </div>
+
+        {/* Panel Interno de Rentabilidad (Solo Taller — No visible al cliente) */}
+        {analisisCategoriaActual && analisisCategoriaActual.total > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '14px' }}>
+            <div
+              style={{
+                background: 'rgba(13, 19, 31, 0.85)',
+                border: '1px solid rgba(56, 189, 248, 0.25)',
+                borderRadius: '12px',
+                padding: '12px 14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#38bdf8', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <Lock size={13} />
+                  <span>ANÁLISIS INTERNO DE RENTABILIDAD (SOLO TALLER — NO VISIBLE AL CLIENTE)</span>
+                </span>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  <WjgBadge variant="success">OK / Buenas: {analisisCategoriaActual.buenasOExcelentes}</WjgBadge>
+                  <WjgBadge variant="warning">Revisar: {analisisCategoriaActual.revisar}</WjgBadge>
+                  <WjgBadge variant="danger">Cambiar Precio: {analisisCategoriaActual.criticas}</WjgBadge>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                <WjgTabs
+                  variant="pills"
+                  activeId={filtroInterno}
+                  onChange={id => setFiltroInterno(id as any)}
+                  tabs={[
+                    { id: 'todos', label: 'Todos', badge: analisisCategoriaActual.total },
+                    { id: 'criticos', label: 'Cambiar / Revisar', badge: analisisCategoriaActual.criticas + analisisCategoriaActual.revisar },
+                    { id: 'catalogo', label: 'Catálogo' },
+                    { id: 'personalizada', label: 'Personalizada' }
+                  ]}
+                />
+              </div>
+            </div>
+
+            {analisisCategoriaActual.insumosPendientes.length > 0 && (
+              <WjgAlertBanner
+                tone="warning"
+                compact
+                icon={<AlertTriangle size={16} />}
+                title="Insumos pendientes por asignar valor unitario"
+              >
+                {analisisCategoriaActual.insumosPendientes.join(', ')}. Al asignarles precio en <strong>Materiales → Insumos</strong>, la rentabilidad interna de los kits se recalcula automáticamente.
+              </WjgAlertBanner>
+            )}
+          </div>
+        )}
 
         {/* Matriz 1..20 cm */}
         {activeCategory?.usa_matriz_cm && (

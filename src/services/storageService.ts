@@ -549,7 +549,12 @@ export const StorageService = {
   getTarifarioCategorias: (): TarifarioCategoria[] => {
     const loaded = loadItem<TarifarioCategoria[]>(STORAGE_KEYS.TARIFARIO_CATEGORIAS, TARIFARIO_CATEGORIAS_INICIALES);
     const list = Array.isArray(loaded) && loaded.length > 0 ? loaded : TARIFARIO_CATEGORIAS_INICIALES;
-    return [...list].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
+    const normalized = list.map(c =>
+      c.slug === 'kits_pintura'
+        ? { ...c, slug: 'kits_pintura_resina', nombre: c.nombre === 'Kits de Pintura' ? 'Kits de Pintura — Resina' : c.nombre }
+        : c
+    );
+    return [...normalized].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
   },
   saveTarifarioCategorias: (items: TarifarioCategoria[]) => {
     const sorted = [...items].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0));
@@ -565,7 +570,7 @@ export const StorageService = {
     return loaded.map(t => ({
       ...t,
       categoria_id: t.categoria_id || 'cat-figuras-personalizadas',
-      categoria_slug: t.categoria_slug || 'figuras_personalizadas',
+      categoria_slug: t.categoria_slug === 'kits_pintura' ? 'kits_pintura_resina' : (t.categoria_slug || 'figuras_personalizadas'),
       variante: t.variante || 'personalizada',
       activo: t.activo !== false
     }));

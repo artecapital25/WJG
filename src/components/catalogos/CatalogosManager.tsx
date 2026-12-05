@@ -2683,6 +2683,8 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
           categorias={tarifarioCategorias}
           tarifas={tarifasTamanos}
           insumos={insumos}
+          resinas={resinas}
+          filamentos={filamentos}
           config={config}
           onSaveCategoria={(cat, isEdit) => {
             if (onSaveTarifarioCategoria) {
