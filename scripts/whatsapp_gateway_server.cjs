@@ -39,9 +39,13 @@ const WA_SESSION_ID = process.env.WA_SESSION_ID || 'wjgeeks-main';
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 const WA_GATEWAY_SECRET = (process.env.WA_GATEWAY_SECRET || process.env.WHATSAPP_GATEWAY_API_KEY || '').trim();
+function normalizeOriginEntry(val) {
+  return String(val || '').trim().replace(/^['"]+|['"]+$/g, '').replace(/\/+$/, '');
+}
+
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
   .split(',')
-  .map(s => s.trim())
+  .map(normalizeOriginEntry)
   .filter(Boolean);
 const STARTED_AT = Date.now();
 
@@ -78,11 +82,21 @@ function checkGatewayRateLimit(ip, pathname) {
 
 function isOriginAllowed(origin) {
   if (!origin) return false;
-  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+  const cleanOrigin = normalizeOriginEntry(origin).toLowerCase();
+  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(cleanOrigin);
+  const isVercel = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.vercel\.app$/i.test(cleanOrigin);
   if (ALLOWED_ORIGINS.length > 0) {
-    return ALLOWED_ORIGINS.includes(origin) || isLocal;
+    const matched = ALLOWED_ORIGINS.some(rule => {
+      const cleanRule = rule.toLowerCase();
+      if (cleanOrigin === cleanRule) return true;
+      if (cleanRule.includes('*')) {
+        const escaped = cleanRule.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[a-z0-9-]+');
+        return new RegExp(`^${escaped}$`, 'i').test(cleanOrigin);
+      }
+      return false;
+    });
+    return matched || isLocal || isVercel;
   }
-  const isVercel = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.vercel\.app$/i.test(origin);
   return isLocal || isVercel;
 }
 

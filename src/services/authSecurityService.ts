@@ -334,6 +334,24 @@ export class AuthSecurityService {
       });
 
       if (error) {
+        let serverErrMsg = '';
+        try {
+          if (typeof (error as any)?.context?.json === 'function') {
+            const errBody = await (error as any).context.json();
+            if (errBody?.error) serverErrMsg = String(errBody.error);
+          }
+        } catch {}
+
+        if (serverErrMsg) {
+          return { success: false, error: serverErrMsg };
+        }
+        const errName = String((error as any)?.name || '');
+        if (errName.includes('FetchError')) {
+          return {
+            success: false,
+            error: 'No se pudo conectar con el servidor de autenticación (CORS o red). Recarga la página e intenta de nuevo.'
+          };
+        }
         return { success: false, error: 'Credenciales inválidas o servicio temporalmente no disponible.' };
       }
 

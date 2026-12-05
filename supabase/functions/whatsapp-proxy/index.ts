@@ -11,26 +11,45 @@ const MAX_REQ_PER_MIN = 60;
 const MAX_SEND_PER_MIN = 25;
 const rateBuckets = new Map<string, { total: number; sends: number; resetAt: number }>();
 
+function normalizeOriginEntry(val: string): string {
+  return String(val || '').trim().replace(/^['"]+|['"]+$/g, '').replace(/\/+$/, '');
+}
+
+function originMatchesRule(origin: string, rule: string): boolean {
+  const cleanOrigin = normalizeOriginEntry(origin).toLowerCase();
+  const cleanRule = normalizeOriginEntry(rule).toLowerCase();
+  if (!cleanOrigin || !cleanRule) return false;
+  if (cleanOrigin === cleanRule) return true;
+  if (cleanRule.includes('*')) {
+    const escaped = cleanRule.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[a-z0-9-]+');
+    return new RegExp(`^${escaped}$`, 'i').test(cleanOrigin);
+  }
+  return false;
+}
+
 function getCorsHeaders(req: Request): Record<string, string> {
-  const origin = req.headers.get('origin') || '';
+  const origin = normalizeOriginEntry(req.headers.get('origin') || '');
   const allowedEnv = (Deno.env.get('ALLOWED_ORIGINS') || '')
     .split(',')
-    .map(s => s.trim())
+    .map(normalizeOriginEntry)
     .filter(Boolean);
 
   let allowOrigin = '*';
   if (origin) {
+    const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+    const isVercel = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.vercel\.app$/i.test(origin);
+    const isConfigured = allowedEnv.some(rule => originMatchesRule(origin, rule));
     if (allowedEnv.length > 0) {
-      const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
-      allowOrigin = allowedEnv.includes(origin) || isLocal ? origin : allowedEnv[0];
+      allowOrigin = isConfigured || isLocal || isVercel ? origin : allowedEnv[0];
     } else {
       allowOrigin = origin;
     }
   }
 
+  const reqHeaders = req.headers.get('access-control-request-headers');
   return {
     'Access-Control-Allow-Origin': allowOrigin,
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Headers': reqHeaders || 'authorization, x-client-info, apikey, content-type, x-supabase-api-version',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Vary': 'Origin',
   };

@@ -22,6 +22,7 @@ DROP POLICY IF EXISTS "Acceso Taller historial_estados_ot" ON public.historial_e
 DROP POLICY IF EXISTS "Acceso Taller insumos" ON public.insumos;
 DROP POLICY IF EXISTS "Acceso Taller maquinas" ON public.maquinas;
 DROP POLICY IF EXISTS "Permitir anon y auth en ordenes_trabajo" ON public.ordenes_trabajo;
+DROP POLICY IF EXISTS "Acceso colaborativo plantillas_mensajes" ON public.plantillas_mensajes;
 DROP POLICY IF EXISTS "Acceso total produccion_interna" ON public.produccion_interna;
 DROP POLICY IF EXISTS "Acceso Taller productos_stock" ON public.productos_stock;
 DROP POLICY IF EXISTS "Permitir acceso total a proveedores" ON public.proveedores;
@@ -58,6 +59,7 @@ DECLARE
     'insumos',
     'maquinas',
     'ordenes_trabajo',
+    'plantillas_mensajes',
     'produccion_interna',
     'productos_stock',
     'proveedores',
