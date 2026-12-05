@@ -33,6 +33,11 @@ import {
   evaluateVentasCotizacionAlerts
 } from '../../services/operationalAlertsService';
 import { VentaExpress } from '../../types/pos';
+import {
+  buildContextFromCotizacion,
+  getTemplateByKey,
+  renderPlantilla
+} from '../../features/messagingTemplates';
 import { generarPDFCotizacion, generarPDFCotizacionBase64, compartirPDFWhatsApp } from '../../services/pdfService';
 import { generateCotizacionWhatsAppText } from '../../services/whatsappService';
 import { WjgMessageDispatcherModal } from '../messaging/WjgMessageDispatcherModal';
@@ -1204,6 +1209,14 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
         const cotObj = cotParaNotificar.cot;
         const esRevision = cotParaNotificar.destino === 'revision';
         const primeraFoto = cotObj.items.find(it => Boolean(it.imagen_url))?.imagen_url;
+        const ctxCot = buildContextFromCotizacion(cotObj, config);
+        const tplKey = esRevision
+          ? 'revision_interna_doc'
+          : cotObj.estado === 'Parcial'
+            ? 'cotizacion_parcial'
+            : 'cotizacion_oficial';
+        const tplObj = getTemplateByKey(tplKey);
+        const rendered = tplObj ? renderPlantilla(tplObj, ctxCot) : null;
         const textoBase = generateCotizacionWhatsAppText(cotObj, config);
 
         return (
@@ -1221,6 +1234,10 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
                 : 'Envía la cotización oficial por WhatsApp y/o Correo electrónico verificado'
             }
             context="cotizacion"
+            moduloActividad="cotizaciones"
+            templateAudiencia={esRevision ? 'equipo' : 'cliente'}
+            templateContext={ctxCot}
+            initialTemplateKey={tplKey}
             defaultTargetMode={esRevision ? 'grupo' : 'cliente'}
             defaultGroupChannel={esRevision ? 'cotizaciones' : 'general'}
             hideModeSelector={!esRevision}
@@ -1229,18 +1246,17 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
               telefono: cotObj.cliente.telefono,
               correo: cotObj.cliente.correo
             }}
-            initialWhatsAppText={
-              esRevision
-                ? `🔎 *REVISIÓN INTERNA — COTIZACIÓN ${cotObj.numero_cot}*\n_Por favor validar precios, medidas y tiempos antes de enviar al cliente._\n\n${textoBase}`
-                : textoBase
-            }
-            initialEmailSubject={
-              esRevision
-                ? `🔎 Revisión Interna Cotización N° ${cotObj.numero_cot} — WJGEEKS 3D`
-                : `📄 Cotización N° ${cotObj.numero_cot} — WJGEEKS 3D`
-            }
-            emailType="cotizacion"
+            initialWhatsAppText={rendered?.whatsappText || textoBase}
+            initialEmailSubject={rendered?.emailSubject || `📄 Cotización N° ${cotObj.numero_cot} — WJGEEKS 3D`}
+            emailType={rendered?.emailType || 'cotizacion'}
+            initialEmailBadge={rendered?.emailBadge}
+            initialEmailTitle={rendered?.emailTitle}
+            initialEmailBody={rendered?.emailBody}
+            initialEmailCtaLabel={rendered?.emailCtaLabel}
+            accentTone={rendered?.accentTone}
+            trackingUrl={rendered?.trackingUrl}
             emailData={{
+              ...(rendered?.emailData || {}),
               numero_doc: cotObj.numero_cot,
               total: cotObj.total,
               abono: cotObj.abono || 0,

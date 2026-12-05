@@ -16,6 +16,7 @@
  */
 
 const http = require('http');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const QRCode = require('qrcode');
@@ -37,7 +38,89 @@ const AUTH_DIR = path.join(__dirname, '..', 'auth_info_baileys');
 const WA_SESSION_ID = process.env.WA_SESSION_ID || 'wjgeeks-main';
 const SUPABASE_URL = process.env.SUPABASE_URL || '';
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const WA_GATEWAY_SECRET = (process.env.WA_GATEWAY_SECRET || process.env.WHATSAPP_GATEWAY_API_KEY || '').trim();
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
 const STARTED_AT = Date.now();
+
+const RATE_WINDOW_MS = 60_000;
+const gwRateBuckets = new Map();
+
+function getClientIp(req) {
+  return (
+    String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
+    req.socket?.remoteAddress ||
+    'unknown'
+  );
+}
+
+function checkGatewayRateLimit(ip, pathname) {
+  const now = Date.now();
+  let bucket = gwRateBuckets.get(ip);
+  if (!bucket || now > bucket.resetAt) {
+    bucket = { total: 0, sends: 0, sensitive: 0, resetAt: now + RATE_WINDOW_MS };
+    gwRateBuckets.set(ip, bucket);
+  }
+  bucket.total += 1;
+  if (bucket.total > 120) return false;
+  if (pathname === '/send' || pathname === '/send-image' || pathname === '/send-document') {
+    bucket.sends += 1;
+    if (bucket.sends > 30) return false;
+  }
+  if (pathname === '/reset' || pathname === '/pair') {
+    bucket.sensitive += 1;
+    if (bucket.sensitive > 5) return false;
+  }
+  return true;
+}
+
+function isOriginAllowed(origin) {
+  if (!origin) return false;
+  const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+  if (ALLOWED_ORIGINS.length > 0) {
+    return ALLOWED_ORIGINS.includes(origin) || isLocal;
+  }
+  const isVercel = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.vercel\.app$/i.test(origin);
+  return isLocal || isVercel;
+}
+
+function constantTimeEquals(a, b) {
+  const bufA = Buffer.from(String(a || ''), 'utf8');
+  const bufB = Buffer.from(String(b || ''), 'utf8');
+  if (bufA.length !== bufB.length || bufA.length === 0) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function isAuthorizedGatewayRequest(req) {
+  if (!WA_GATEWAY_SECRET) return true;
+  const keyHeader = req.headers['x-wjg-gateway-key'];
+  const authHeader = String(req.headers['authorization'] || '');
+  const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+  return constantTimeEquals(keyHeader, WA_GATEWAY_SECRET) || constantTimeEquals(bearer, WA_GATEWAY_SECRET);
+}
+
+function readJsonBodyWithLimit(req, res, maxBytes, onJson) {
+  let body = '';
+  let sizeBytes = 0;
+  let aborted = false;
+  req.on('data', chunk => {
+    sizeBytes += chunk.length;
+    if (sizeBytes > maxBytes) {
+      aborted = true;
+      res.writeHead(413, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: 'Payload excede el tamaño máximo permitido' }));
+      req.destroy();
+      return;
+    }
+    body += chunk;
+  });
+  req.on('end', () => {
+    if (aborted) return;
+    onJson(body);
+  });
+}
 
 const supabaseAdmin =
   SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY
@@ -360,9 +443,15 @@ async function startWhatsAppSocket(forceReset = false) {
 startWhatsAppSocket(false);
 
 const server = http.createServer(async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const reqOrigin = String(req.headers.origin || '').trim();
+  if (reqOrigin && isOriginAllowed(reqOrigin)) {
+    res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+    res.setHeader('Vary', 'Origin');
+  } else if (!reqOrigin && ALLOWED_ORIGINS.length === 0) {
+    res.setHeader('Access-Control-Allow-Origin', 'https://wjgeeks.vercel.app');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, DELETE');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, apikey, Access-Control-Allow-Private-Network, X-Requested-With');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, apikey, X-WJG-Gateway-Key, Access-Control-Allow-Private-Network, X-Requested-With');
   res.setHeader('Access-Control-Allow-Private-Network', 'true');
   res.setHeader('Access-Control-Max-Age', '86400');
 
@@ -379,15 +468,24 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
       status: 'ok',
-      service: 'WJGEEKS 3D - WhatsApp Gateway Cloud',
+      service: 'WJGEEKS 3D - WhatsApp Gateway',
       connected: sessionState.connected,
-      phone: sessionState.phone,
-      storageMode: STORAGE_MODE,
-      sessionId: WA_SESSION_ID,
       uptimeSec,
-      totalSent: sessionState.totalSent,
       timestamp: new Date().toISOString()
     }));
+    return;
+  }
+
+  const clientIp = getClientIp(req);
+  if (!checkGatewayRateLimit(clientIp, url.pathname)) {
+    res.writeHead(429, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: false, error: 'Demasiadas solicitudes. Intenta nuevamente en un minuto.' }));
+    return;
+  }
+
+  if (!isAuthorizedGatewayRequest(req)) {
+    res.writeHead(401, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ success: false, error: 'No autorizado en WhatsApp Gateway.' }));
     return;
   }
 
@@ -441,9 +539,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && url.pathname === '/pair') {
-    let body = '';
-    req.on('data', chunk => { body += chunk; });
-    req.on('end', async () => {
+    readJsonBodyWithLimit(req, res, 1 * 1024 * 1024, async (body) => {
       try {
         const payload = JSON.parse(body || '{}');
         const phoneToPair = (payload.phone || payload.number || '573202796115').replace(/[^0-9]/g, '');
@@ -576,9 +672,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && url.pathname === '/send-image') {
-    let body = '';
-    req.on('data', chunk => { body += chunk; });
-    req.on('end', async () => {
+    readJsonBodyWithLimit(req, res, 15 * 1024 * 1024, async (body) => {
       try {
         const payload = JSON.parse(body || '{}');
         const target = payload.to || payload.number || payload.phone;
@@ -637,9 +731,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && url.pathname === '/send') {
-    let body = '';
-    req.on('data', chunk => { body += chunk; });
-    req.on('end', async () => {
+    readJsonBodyWithLimit(req, res, 1 * 1024 * 1024, async (body) => {
       try {
         const payload = JSON.parse(body || '{}');
         const target = payload.number || payload.phone || payload.to;

@@ -6,6 +6,7 @@
 import { supabase } from './supabaseClient';
 import { Cotizacion, OrdenTrabajo } from '../types';
 import { sendVerifiedEmail } from './messaging/emailAdapter';
+import { EmailTipo } from './messaging/messagingTypes';
 
 export const LINEA_CENTRAL_EMPRESA = {
   nombre: 'WJGEEKS Central Oficial',
@@ -36,11 +37,18 @@ export const CONTACTOS_EQUIPO_INTERNO = {
 };
 
 export interface TransactionalEmailPayload {
-  tipo: 'cotizacion' | 'abono' | 'pieza_terminada' | 'cuenta_cobro' | 'alerta_equipo';
+  tipo: EmailTipo;
   destinatario_correo: string;
   destinatario_nombre: string;
   asunto?: string;
   tracking_url?: string;
+  texto_plano?: string;
+  email_badge?: string;
+  email_title?: string;
+  email_body?: string;
+  email_cta_label?: string;
+  accent_tone?: string;
+  template_key?: string;
   datos?: {
     numero_doc?: string;
     total?: number;
@@ -79,6 +87,13 @@ export const EmailNotificationService = {
         ],
         asunto: payload.asunto || `Notificación WJGEEKS 3D - ${payload.tipo}`,
         tracking_url: payload.tracking_url,
+        texto_plano: payload.texto_plano,
+        email_badge: payload.email_badge,
+        email_title: payload.email_title,
+        email_body: payload.email_body,
+        email_cta_label: payload.email_cta_label,
+        accent_tone: payload.accent_tone,
+        template_key: payload.template_key,
         datos: payload.datos
       });
 
@@ -92,6 +107,7 @@ export const EmailNotificationService = {
           destinatario_correo: payload.destinatario_correo.trim(),
           rol_destinatario: 'CLIENTE',
           canal: 'EMAIL',
+          plantilla_hsm: payload.template_key || payload.tipo || null,
           mensaje_plano: `[EMAIL ${payload.tipo?.toUpperCase()}] Asunto: ${payload.asunto || 'Notificación'}\nDestinatario: ${payload.destinatario_correo}`,
           estado: emailRes.success ? 'ENVIADO' : 'FALLIDO',
           enviado_at: emailRes.success ? new Date().toISOString() : null,
@@ -189,11 +205,23 @@ export const EmailNotificationService = {
       return { success: false, error: 'El cliente no tiene correo registrado' };
     }
 
+    const tipoCalculado: EmailTipo =
+      montoAbonado <= 0 && saldoRestante > 0
+        ? 'cuenta_cobro'
+        : saldoRestante <= 0
+        ? 'pago_total'
+        : 'abono_parcial';
+
     const payload: TransactionalEmailPayload = {
-      tipo: 'abono',
+      tipo: tipoCalculado,
       destinatario_correo: cliente.correo,
       destinatario_nombre: cliente.nombre,
-      asunto: `Comprobante de Abono - ${referenciaDoc} (WJGEEKS 3D)`,
+      asunto:
+        tipoCalculado === 'cuenta_cobro'
+          ? `Cuenta de Cobro / Saldo Pendiente - ${referenciaDoc} (WJGEEKS 3D)`
+          : tipoCalculado === 'pago_total'
+          ? `Comprobante de Pago Total - ${referenciaDoc} (WJGEEKS 3D)`
+          : `Comprobante de Abono - ${referenciaDoc} (WJGEEKS 3D)`,
       tracking_url: trackingUrl,
       datos: {
         numero_doc: referenciaDoc,

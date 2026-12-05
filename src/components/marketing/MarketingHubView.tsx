@@ -1353,6 +1353,7 @@ https://wa.me/${telefonoOficial}?text=${encodeURIComponent(`¡Hola WJGEEKS! Quie
         title={broadcastDraft?.title || 'Difundir Campaña por WhatsApp'}
         subtitle={broadcastDraft?.subtitle || 'Envío directo a tu grupo o canal de difusión de clientes'}
         context="general"
+        moduloActividad="general"
         defaultTargetMode="grupo"
         defaultGroupChannel={defaultBroadcastChannel}
         initialWhatsAppText={broadcastDraft?.text || ''}

@@ -104,18 +104,20 @@ describe('Enterprise Security, Trusted Devices & Notification Engine', () => {
     });
   });
 
-  describe('Module 6: Security - SHA-256 Emergency PIN Verification', () => {
-    it('verifies authorized emergency pins using SHA-256 hash without plaintext leakage', async () => {
-      const isValid = await AuthSecurityService.verifyEmergencyPin('wjg3d');
-      expect(isValid).toBe(true);
-
-      const isInvalid = await AuthSecurityService.verifyEmergencyPin('wrong_password_123');
-      expect(isInvalid).toBe(false);
+  describe('Module 6: Security - JWT Auth Bridge & Zero Plaintext Emergency PINs', () => {
+    it('does not expose verifyEmergencyPin or hardcoded emergency secrets in the client', () => {
+      expect((AuthSecurityService as any).verifyEmergencyPin).toBeUndefined();
+      expect(typeof AuthSecurityService.loginWithBridge).toBe('function');
+      expect(typeof AuthSecurityService.changePasswordWithBridge).toBe('function');
+      expect(typeof AuthSecurityService.recoverPinByCedulaWithBridge).toBe('function');
+      expect(typeof AuthSecurityService.signOutAndPurgeSensitiveCache).toBe('function');
     });
 
-    it('rejects empty or whitespace-only pin attempts', async () => {
-      expect(await AuthSecurityService.verifyEmergencyPin('')).toBe(false);
-      expect(await AuthSecurityService.verifyEmergencyPin('   ')).toBe(false);
+    it('hashes credentials deterministically with SHA-256 without storing plaintext', async () => {
+      const h1 = await AuthSecurityService.sha256('mi_clave_segura');
+      const h2 = await AuthSecurityService.sha256('mi_clave_segura');
+      expect(h1).toBe(h2);
+      expect(h1).toHaveLength(64);
     });
   });
 

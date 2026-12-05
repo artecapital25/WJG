@@ -16,7 +16,8 @@ import {
   Trash2,
   Edit3,
   Megaphone,
-  HelpCircle
+  HelpCircle,
+  MessageSquare
 } from 'lucide-react';
 import { WhatsAppGatewayService, WhatsAppGatewayConfig, GatewayStatusResponse } from '../../services/whatsappGatewayService';
 import { CanalGrupoWhatsApp, ConfiguracionTaller, GrupoWhatsAppConfig, MapaGruposWhatsApp } from '../../types';
@@ -502,22 +503,37 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#94a3b8',
-              cursor: 'pointer',
-              padding: '6px',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
-            <X size={20} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <WjgButton
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                onClose();
+                if (typeof window !== 'undefined') {
+                  window.dispatchEvent(new CustomEvent('wjg:navigate-tab', { detail: { hub: 'gestion', tab: 'plantillas' } }));
+                }
+              }}
+              title="Abrir Editor Centralizado de Plantillas WhatsApp y Correo"
+            >
+              <MessageSquare size={14} /> Plantillas
+            </WjgButton>
+            <button
+              onClick={onClose}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: '#94a3b8',
+                cursor: 'pointer',
+                padding: '6px',
+                borderRadius: '8px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              <X size={20} />
+            </button>
+          </div>
         </div>
 
         {/* Status Bar */}

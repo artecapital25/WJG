@@ -1,60 +1,36 @@
-import React, { useState, useMemo } from 'react';
-import { Lock, ShieldCheck, Eye, EyeOff, Sparkles, Smartphone, AlertTriangle, KeyRound, MessageSquare, Loader2 } from 'lucide-react';
-import { supabase, isSupabaseConfigured } from '../../services/supabaseClient';
+import React, { useState } from 'react';
+import { ShieldCheck, Eye, EyeOff, Smartphone, KeyRound, Loader2, LogIn } from 'lucide-react';
+import { isSupabaseConfigured } from '../../services/supabaseClient';
 import { AuthSecurityService } from '../../services/authSecurityService';
-import { PasswordResetModal } from './PasswordResetModal';
 import { MustChangePasswordModal } from './MustChangePasswordModal';
 import { CambiarPinModal } from './CambiarPinModal';
 import { useUsuariosTaller } from '../../hooks/useUsuariosTaller';
-import { toast } from '../ui/ToastProvider';
+import { LegalDocumentsModal, LegalDocTab } from '../../features/legal';
+import { WjgAlertBanner, WjgButton, WjgSwitch, toast } from '../ui';
 
 interface StaffAuthGuardProps {
   onLoginSuccess: (userLabel: string) => void;
 }
 
-const isUUID = (str: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str || '');
+const STAFF_QUICK_PICKS = ['Germán', 'Wendy', 'Juan'];
 
 export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }) => {
-  const { usuarios, recuperarPin } = useUsuariosTaller();
+  const { recuperarPin } = useUsuariosTaller(false);
   const [loginMethod, setLoginMethod] = useState<'profile' | 'credentials'>('profile');
-  const [selectedStaff, setSelectedStaff] = useState<string>('08c6c49a-0422-414b-813e-8f58fa651bd5');
+  const [selectedStaff, setSelectedStaff] = useState<string>('Germán');
   const [emailOrPhone, setEmailOrPhone] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [rememberDevice, setRememberDevice] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [legalTab, setLegalTab] = useState<LegalDocTab | null>(null);
 
   // Modales de Recuperación y Cambio Obligatorio
-  const [showResetModal, setShowResetModal] = useState<boolean>(false);
   const [showPinRecoveryModal, setShowPinRecoveryModal] = useState<boolean>(false);
   const [showMustChangeModal, setShowMustChangeModal] = useState<boolean>(false);
   const [mustChangeUserId] = useState<string>('');
   const [pendingSuccessLabel] = useState<string>('');
-
-  const defaultStaffProfiles = [
-    { id: '08c6c49a-0422-414b-813e-8f58fa651bd5', name: 'Germán', role: 'Administrador Global', avatar: 'G', phone: '3503443140', email: 'german@wjgeeks.com' },
-    { id: '4485aa21-3896-4510-b693-fc68e947372d', name: 'Wendy', role: 'Pintura & Acabados', avatar: 'W', phone: '3204814702', email: 'wendy@wjgeeks.com' },
-    { id: 'a48df7ca-8b06-4bab-bfa4-3b058912b06f', name: 'Juan', role: 'Impresión & Slicer', avatar: 'J', phone: '3217273025', email: 'juan@wjgeeks.com' }
-  ];
-
-  // Perfiles de taller enriquecidos dinámicamente desde el directorio oficial
-  const staffProfiles = useMemo(() => {
-    if (usuarios && usuarios.length > 0) {
-      const active = usuarios.filter(u => u.activo);
-      if (active.length > 0) {
-        return active.map(u => ({
-          id: u.id,
-          name: u.nombre,
-          role: u.rol,
-          avatar: u.nombre.charAt(0).toUpperCase(),
-          phone: u.telefono,
-          email: u.email || ''
-        }));
-      }
-    }
-    return defaultStaffProfiles;
-  }, [usuarios]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,175 +39,31 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
       return;
     }
 
+    const identifier = loginMethod === 'profile' ? selectedStaff : emailOrPhone.trim();
+    if (!identifier) {
+      setErrorMessage('Ingresa tu nombre, correo o teléfono de operador.');
+      return;
+    }
+
     setErrorMessage(null);
     setLoading(true);
 
     try {
       const enteredPassword = password.trim();
-      const targetProfile = staffProfiles.find(p => p.id === selectedStaff);
-      const identifier = loginMethod === 'profile' 
-        ? targetProfile?.email || targetProfile?.name || selectedStaff 
-        : emailOrPhone.trim();
 
-      const userLabel = loginMethod === 'profile'
-        ? targetProfile?.name.toUpperCase() || selectedStaff.toUpperCase()
-        : identifier.split('@')[0].toUpperCase();
-
-      // 1. Verificar primero en la tabla `usuarios_taller` (Directorio Operativo Oficial)
-      if (isSupabaseConfigured && supabase) {
-        const cleanIdent = identifier.toLowerCase();
-        const cleanPhone = identifier.replace(/\D/g, '');
-
-        // Consultar usuarios_taller de forma segura sin romper tipos UUID en Postgres
-        let qTaller = supabase.from('usuarios_taller').select('*');
-        const orConditions: string[] = [];
-
-        if (loginMethod === 'profile' && targetProfile) {
-          if (isUUID(targetProfile.id)) {
-            orConditions.push(`id.eq.${targetProfile.id}`);
-          }
-          if (targetProfile.name) {
-            orConditions.push(`nombre.ilike.%${targetProfile.name}%`);
-          }
-          if (cleanIdent && cleanIdent !== targetProfile.name.toLowerCase()) {
-            orConditions.push(`email.ilike.%${cleanIdent}%`);
-          }
-        } else if (cleanPhone.length >= 7) {
-          orConditions.push(`email.ilike.%${cleanIdent}%`);
-          orConditions.push(`telefono.ilike.%${cleanPhone}%`);
-          orConditions.push(`telefono_notificaciones.ilike.%${cleanPhone}%`);
-          orConditions.push(`nombre.ilike.%${cleanIdent}%`);
-        } else {
-          orConditions.push(`email.ilike.%${cleanIdent}%`);
-          orConditions.push(`nombre.ilike.%${cleanIdent}%`);
+      if (isSupabaseConfigured) {
+        const res = await AuthSecurityService.loginWithBridge(identifier, enteredPassword);
+        if (res.success && res.user) {
+          await finalizeLogin(res.user.nombre || identifier, res.user);
+          return;
         }
-
-        if (orConditions.length > 0) {
-          qTaller = qTaller.or(orConditions.join(','));
-        }
-
-        const { data: tallerUsers } = await qTaller.limit(1);
-
-        if (tallerUsers && tallerUsers.length > 0) {
-          const userRec = tallerUsers[0];
-
-          if (!userRec.activo) {
-            setErrorMessage('Esta cuenta ha sido desactivada por el administrador (Kill Switch). Contacta a Germán.');
-            setLoading(false);
-            return;
-          }
-
-          // Validación de hash o PIN/clave directa
-          const encoder = new TextEncoder();
-          const data = encoder.encode(enteredPassword);
-          const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
-          const enteredHash = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
-
-          const isMatch = (userRec.pin_acceso && userRec.pin_acceso === enteredPassword) ||
-                          (userRec.password_hash && userRec.password_hash === enteredHash) ||
-                          (userRec.pin_hash && userRec.pin_hash === enteredHash) ||
-                          (await AuthSecurityService.verifyEmergencyPin(enteredPassword));
-
-          if (isMatch) {
-            // Actualizar último acceso
-            supabase.from('usuarios_taller').update({
-              ultimo_acceso: new Date().toISOString()
-            }).eq('id', userRec.id).then();
-
-            // Sincronizar de inmediato el caché local del dispositivo móvil/pc
-            try {
-              const currentCache: any[] = JSON.parse(localStorage.getItem('wjg_usuarios_taller_cache') || '[]');
-              const existingIdx = currentCache.findIndex(u => u.id === userRec.id || (u.nombre && u.nombre.toLowerCase() === userRec.nombre.toLowerCase()));
-              if (existingIdx >= 0) {
-                currentCache[existingIdx] = { ...currentCache[existingIdx], ...userRec };
-              } else {
-                currentCache.push(userRec);
-              }
-              localStorage.setItem('wjg_usuarios_taller_cache', JSON.stringify(currentCache));
-            } catch {}
-
-            finalizeLogin(userRec.nombre, userRec);
-            return;
-          }
-        }
-
-        // Respaldo en usuarios_sistema si existiera
-        let query = supabase.from('usuarios_sistema').select('*');
-        if (cleanPhone.length >= 7) {
-          query = query.or(`email.eq.${cleanIdent},telefono_whatsapp.ilike.%${cleanPhone}%`);
-        } else {
-          query = query.eq('email', cleanIdent);
-        }
-
-        const { data: dbUsers } = await query.limit(1);
-        if (dbUsers && dbUsers.length > 0) {
-          const userRec = dbUsers[0];
-          if (!userRec.activo) {
-            setErrorMessage('Esta cuenta ha sido desactivada por el administrador. Contacta a soporte.');
-            setLoading(false);
-            return;
-          }
-
-          const encoder = new TextEncoder();
-          const data = encoder.encode(enteredPassword);
-          const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
-          const enteredHash = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
-
-          if (userRec.password_hash === enteredHash || (await AuthSecurityService.verifyEmergencyPin(enteredPassword))) {
-            finalizeLogin(userRec.nombre || userLabel);
-            return;
-          }
-        }
-      }
-
-      // 2. Respaldo en caché local de usuarios_taller (soporte offline)
-      try {
-        const cachedUsers: any[] = JSON.parse(localStorage.getItem('wjg_usuarios_taller_cache') || '[]');
-        if (cachedUsers.length > 0) {
-          const localTarget = cachedUsers.find(u => {
-            if (!u.activo) return false;
-            if (loginMethod === 'profile') {
-              return u.id === selectedStaff || (u.nombre && u.nombre.toLowerCase() === userLabel.toLowerCase());
-            }
-            const cleanPhone = emailOrPhone.replace(/\D/g, '');
-            const cleanIdent = emailOrPhone.trim().toLowerCase();
-            return (u.email && u.email.toLowerCase() === cleanIdent) ||
-                   (cleanPhone.length >= 7 && (u.telefono?.includes(cleanPhone) || u.telefono_notificaciones?.includes(cleanPhone))) ||
-                   (u.nombre && u.nombre.toLowerCase().includes(cleanIdent));
-          });
-
-          if (localTarget) {
-            const encoder = new TextEncoder();
-            const data = encoder.encode(enteredPassword);
-            const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
-            const enteredHash = Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
-
-            if (
-              (localTarget.pin_acceso && localTarget.pin_acceso === enteredPassword) ||
-              (localTarget.password_hash && localTarget.password_hash === enteredHash) ||
-              (localTarget.pin_hash && localTarget.pin_hash === enteredHash) ||
-              (await AuthSecurityService.verifyEmergencyPin(enteredPassword))
-            ) {
-              finalizeLogin(localTarget.nombre, localTarget);
-              return;
-            }
-          }
-        }
-      } catch {
-        // ignore cache parse error
-      }
-
-      // 3. Fallback de PIN de Taller / Emergencia mediante Hash Criptográfico
-      const isPinValid = await AuthSecurityService.verifyEmergencyPin(enteredPassword);
-
-      if (isPinValid) {
-        finalizeLogin(userLabel);
+        setErrorMessage(res.error || 'Contraseña o PIN incorrecto. Puedes recuperar tu acceso por cédula y teléfono.');
         return;
       }
 
-      setErrorMessage('Contraseña o PIN incorrecto. Puedes recuperar tu acceso por cédula y teléfono.');
+      setErrorMessage('Configuración de autenticación en nube no disponible.');
     } catch (err: any) {
-      setErrorMessage(err.message || 'Error validando credenciales de acceso.');
+      setErrorMessage(err?.message || 'Error validando credenciales de acceso.');
     } finally {
       setLoading(false);
     }
@@ -267,82 +99,88 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
   };
 
   return (
-    <div 
+    <div
       style={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#090d16',
-        padding: '20px',
+        backgroundColor: '#070a10',
+        padding: '16px',
         position: 'relative',
-        overflow: 'hidden',
-        fontFamily: 'system-ui, -apple-system, sans-serif'
+        overflowX: 'hidden',
+        fontFamily: 'var(--font-sans, Inter, system-ui, sans-serif)'
       }}
     >
-      {/* Background Ambient Glows */}
-      <div 
+      {/* Resplandor único de marca (#1b62b1) */}
+      <div
+        aria-hidden="true"
         style={{
           position: 'absolute',
-          top: '-15%',
+          top: '-18%',
           left: '50%',
           transform: 'translateX(-50%)',
           width: '520px',
           height: '520px',
-          background: 'radial-gradient(circle, rgba(14, 165, 233, 0.18) 0%, transparent 70%)',
-          pointerEvents: 'none'
-        }}
-      />
-      <div 
-        style={{
-          position: 'absolute',
-          bottom: '-10%',
-          right: '10%',
-          width: '380px',
-          height: '380px',
-          background: 'radial-gradient(circle, rgba(99, 102, 241, 0.12) 0%, transparent 70%)',
+          background: 'radial-gradient(circle, rgba(27, 98, 177, 0.2) 0%, transparent 70%)',
           pointerEvents: 'none'
         }}
       />
 
-      <div 
+      <div
         style={{
           width: '100%',
-          maxWidth: '460px',
-          background: 'rgba(15, 23, 42, 0.88)',
-          border: '1px solid rgba(255, 255, 255, 0.1)',
-          backdropFilter: 'blur(24px)',
-          borderRadius: '26px',
-          padding: '36px 32px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.75)',
+          maxWidth: '450px',
+          background: 'rgba(13, 19, 31, 0.94)',
+          border: '1px solid rgba(56, 189, 248, 0.22)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          borderRadius: '22px',
+          padding: 'clamp(22px, 5vw, 34px)',
+          boxShadow: '0 24px 48px -12px rgba(0, 0, 0, 0.78)',
           position: 'relative',
           zIndex: 1
         }}
       >
-        {/* Header con Marca WJGEEKS 3D */}
-        <div style={{ textAlign: 'center', marginBottom: '26px' }}>
-          <div 
+        {/* Header con Logo Oficial WJGEEKS 3D */}
+        <div style={{ textAlign: 'center', marginBottom: '22px' }}>
+          <div
             style={{
-              width: '64px',
-              height: '64px',
-              borderRadius: '20px',
-              background: 'linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%)',
+              width: '60px',
+              height: '60px',
+              borderRadius: '16px',
+              background: 'rgba(27, 98, 177, 0.16)',
+              border: '1px solid rgba(56, 189, 248, 0.32)',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 10px 25px -5px rgba(14, 165, 233, 0.4)',
-              marginBottom: '16px'
+              marginBottom: '12px'
             }}
           >
-            <Lock size={30} color="#ffffff" />
+            <img
+              src="/wjg_logo_vector.svg"
+              alt="WJGEEKS 3D PRO"
+              width={44}
+              height={44}
+              style={{ display: 'block', objectFit: 'contain' }}
+            />
           </div>
-          <h1 style={{ fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc', margin: '0 0 6px 0' }}>
-            WJGEEKS 3D PRO
+          <h1
+            style={{
+              fontFamily: 'var(--font-display, Outfit, sans-serif)',
+              fontSize: '1.45rem',
+              fontWeight: 800,
+              color: '#f8fafc',
+              margin: '0 0 4px 0',
+              letterSpacing: '-0.01em'
+            }}
+          >
+            WJGEEKS <span style={{ color: '#38bdf8' }}>3D</span> PRO
           </h1>
-          <p style={{ fontSize: '0.85rem', color: '#94a3b8', margin: 0 }}>
-            Plataforma Operativa de Taller, Ventas y POS
+          <p style={{ fontSize: '0.84rem', color: '#94a3b8', margin: 0 }}>
+            Acceso Interno del Equipo de Taller
           </p>
-          <div 
+          <div
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -350,66 +188,74 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
               marginTop: '10px',
               padding: '4px 12px',
               borderRadius: '999px',
-              backgroundColor: 'rgba(14, 165, 233, 0.1)',
-              border: '1px solid rgba(14, 165, 233, 0.25)',
-              fontSize: '0.72rem',
+              backgroundColor: 'rgba(56, 189, 248, 0.08)',
+              border: '1px solid rgba(56, 189, 248, 0.24)',
+              fontSize: '0.73rem',
               color: '#38bdf8',
               fontWeight: 600
             }}
           >
-            <ShieldCheck size={14} /> Acceso Exclusivo a Personal Autorizado
+            <ShieldCheck size={14} /> Operación Exclusiva para Personal Autorizado
           </div>
         </div>
 
-        {/* Selector de Método: Perfil Rápido vs Entrada Dual (Email / Teléfono) */}
-        <div 
+        {/* Selector de Método: Equipo Taller vs Correo / WhatsApp */}
+        <div
+          role="tablist"
+          aria-label="Método de acceso"
           style={{
-            display: 'flex',
-            backgroundColor: 'rgba(30, 41, 59, 0.6)',
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gap: '6px',
+            backgroundColor: 'rgba(7, 10, 16, 0.72)',
             borderRadius: '12px',
             padding: '4px',
-            marginBottom: '20px',
-            border: '1px solid rgba(255, 255, 255, 0.06)'
+            marginBottom: '18px',
+            border: '1px solid rgba(148, 163, 184, 0.14)'
           }}
         >
           <button
             type="button"
+            role="tab"
+            aria-selected={loginMethod === 'profile'}
             onClick={() => {
               setLoginMethod('profile');
               setErrorMessage(null);
             }}
             style={{
-              flex: 1,
+              minHeight: '44px',
               padding: '8px 12px',
-              borderRadius: '10px',
+              borderRadius: '9px',
               border: 'none',
-              backgroundColor: loginMethod === 'profile' ? '#0ea5e9' : 'transparent',
+              backgroundColor: loginMethod === 'profile' ? '#1b62b1' : 'transparent',
               color: loginMethod === 'profile' ? '#ffffff' : '#94a3b8',
-              fontSize: '0.8rem',
-              fontWeight: 600,
+              fontSize: '0.84rem',
+              fontWeight: 700,
               cursor: 'pointer',
-              transition: 'all 0.2s'
+              transition: 'background-color 0.2s, color 0.2s'
             }}
           >
             Equipo Taller
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={loginMethod === 'credentials'}
             onClick={() => {
               setLoginMethod('credentials');
               setErrorMessage(null);
             }}
             style={{
-              flex: 1,
+              minHeight: '44px',
               padding: '8px 12px',
-              borderRadius: '10px',
+              borderRadius: '9px',
               border: 'none',
-              backgroundColor: loginMethod === 'credentials' ? '#0ea5e9' : 'transparent',
+              backgroundColor: loginMethod === 'credentials' ? '#1b62b1' : 'transparent',
               color: loginMethod === 'credentials' ? '#ffffff' : '#94a3b8',
-              fontSize: '0.8rem',
-              fontWeight: 600,
+              fontSize: '0.84rem',
+              fontWeight: 700,
               cursor: 'pointer',
-              transition: 'all 0.2s'
+              transition: 'background-color 0.2s, color 0.2s'
             }}
           >
             Correo / WhatsApp
@@ -417,57 +263,68 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
         </div>
 
         {/* Formulario */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          {/* Método 1: Selección de Perfil */}
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {loginMethod === 'profile' && (
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Selecciona tu Cuenta
+              <label
+                style={{
+                  display: 'block',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  color: '#94a3b8',
+                  marginBottom: '8px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em'
+                }}
+              >
+                Selecciona tu Perfil
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                {staffProfiles.map(profile => {
-                  const isSelected = selectedStaff === profile.id;
+                {STAFF_QUICK_PICKS.map(name => {
+                  const isSelected = selectedStaff === name;
                   return (
                     <button
-                      key={profile.id}
+                      key={name}
                       type="button"
                       onClick={() => {
-                        setSelectedStaff(profile.id);
+                        setSelectedStaff(name);
                         setErrorMessage(null);
                       }}
                       style={{
-                        padding: '12px 6px',
-                        borderRadius: '14px',
-                        border: isSelected ? '2px solid #0ea5e9' : '1px solid rgba(255, 255, 255, 0.08)',
-                        backgroundColor: isSelected ? 'rgba(14, 165, 233, 0.15)' : 'rgba(30, 41, 59, 0.5)',
-                        color: isSelected ? '#38bdf8' : '#cbd5e1',
+                        minHeight: '44px',
+                        padding: '10px 6px',
+                        borderRadius: '12px',
+                        border: isSelected ? '2px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.16)',
+                        backgroundColor: isSelected ? 'rgba(27, 98, 177, 0.22)' : 'rgba(7, 10, 16, 0.6)',
+                        color: isSelected ? '#f8fafc' : '#cbd5e1',
                         cursor: 'pointer',
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
+                        justifyContent: 'center',
                         gap: '6px',
-                        transition: 'all 0.2s ease',
-                        outline: 'none'
+                        transition: 'border-color 0.2s, background-color 0.2s'
                       }}
                     >
-                      <div 
+                      <div
                         style={{
                           width: '32px',
                           height: '32px',
                           borderRadius: '50%',
-                          backgroundColor: isSelected ? '#0ea5e9' : '#334155',
+                          backgroundColor: isSelected ? '#1b62b1' : '#1e293b',
+                          border: isSelected ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.2)',
                           color: '#ffffff',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          fontWeight: 700,
-                          fontSize: '0.85rem'
+                          fontWeight: 800,
+                          fontSize: '0.86rem'
                         }}
                       >
-                        {profile.avatar}
+                        {name.charAt(0)}
                       </div>
-                      <span style={{ fontSize: '0.78rem', fontWeight: isSelected ? 700 : 500 }}>
-                        {profile.name}
+                      <span style={{ fontSize: '0.8rem', fontWeight: isSelected ? 700 : 500 }}>
+                        {name}
                       </span>
                     </button>
                   );
@@ -476,26 +333,39 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
             </div>
           )}
 
-          {/* Método 2: Entrada Dual (Correo o Teléfono de WhatsApp) */}
           {loginMethod === 'credentials' && (
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Correo o Número de WhatsApp
+              <label
+                htmlFor="wjg-staff-identifier"
+                style={{
+                  display: 'block',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  color: '#94a3b8',
+                  marginBottom: '8px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em'
+                }}
+              >
+                Correo o WhatsApp de Operador
               </label>
-              <input 
+              <input
+                id="wjg-staff-identifier"
                 type="text"
+                autoComplete="username"
                 value={emailOrPhone}
                 onChange={e => setEmailOrPhone(e.target.value)}
-                placeholder="ej: german@wjgeeks.com o 3503443140"
+                placeholder="correo@wjgeeks.com o 300..."
                 autoFocus
                 style={{
                   width: '100%',
-                  padding: '13px 16px',
-                  borderRadius: '14px',
-                  backgroundColor: 'rgba(15, 23, 42, 0.7)',
-                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  minHeight: '46px',
+                  padding: '12px 14px',
+                  borderRadius: '12px',
+                  backgroundColor: '#070a10',
+                  border: '1px solid rgba(148, 163, 184, 0.22)',
                   color: '#f8fafc',
-                  fontSize: '0.92rem',
+                  fontSize: '16px',
                   outline: 'none',
                   boxSizing: 'border-box'
                 }}
@@ -503,156 +373,124 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
             </div>
           )}
 
-          {/* Campo de Contraseña con Toggle Ojo */}
+          {/* Campo de Contraseña / PIN */}
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px' }}>
+              <label
+                htmlFor="wjg-staff-password"
+                style={{
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  color: '#94a3b8',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em'
+                }}
+              >
                 Contraseña / PIN
               </label>
               <button
                 type="button"
-                onClick={() => setShowResetModal(true)}
+                onClick={() => setShowPinRecoveryModal(true)}
                 style={{
                   background: 'none',
                   border: 'none',
                   color: '#38bdf8',
-                  fontSize: '0.75rem',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
                   cursor: 'pointer',
-                  padding: 0
+                  padding: '4px 0',
+                  minHeight: '32px'
                 }}
               >
-                ¿Olvidaste tu contraseña?
+                ¿Olvidaste tu clave?
               </button>
             </div>
             <div style={{ position: 'relative' }}>
-              <input 
+              <input
+                id="wjg-staff-password"
                 type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder="Ingresa tu PIN (ej: 1234) o clave personal..."
+                placeholder="Ingresa tu PIN o contraseña..."
                 style={{
                   width: '100%',
-                  padding: '14px 44px 14px 16px',
-                  borderRadius: '14px',
-                  backgroundColor: 'rgba(15, 23, 42, 0.7)',
-                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  minHeight: '46px',
+                  padding: '12px 48px 12px 14px',
+                  borderRadius: '12px',
+                  backgroundColor: '#070a10',
+                  border: '1px solid rgba(148, 163, 184, 0.22)',
                   color: '#f8fafc',
-                  fontSize: '0.95rem',
+                  fontSize: '16px',
                   outline: 'none',
                   boxSizing: 'border-box'
                 }}
               />
               <button
                 type="button"
+                aria-label={showPassword ? 'Ocultar clave' : 'Mostrar clave'}
                 onClick={() => setShowPassword(!showPassword)}
                 style={{
                   position: 'absolute',
-                  right: '12px',
+                  right: '4px',
                   top: '50%',
                   transform: 'translateY(-50%)',
+                  width: '40px',
+                  height: '40px',
                   background: 'none',
                   border: 'none',
-                  color: '#64748b',
+                  color: '#94a3b8',
                   cursor: 'pointer',
                   display: 'flex',
-                  alignItems: 'center'
+                  alignItems: 'center',
+                  justifyContent: 'center'
                 }}
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
-            <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '6px' }}>
-              🔑 Acceso flexible: Ingresa con tu PIN numérico o contraseña alfanumérica compleja.
+            <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '6px' }}>
+              Puedes usar PIN numérico o tu contraseña personal y cambiarla desde Usuarios.
             </div>
           </div>
 
-          {/* Casilla Dispositivo de Confianza (30 días) */}
-          <label 
-            style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
-              gap: '10px', 
-              cursor: 'pointer',
-              fontSize: '0.82rem',
-              color: '#94a3b8',
-              userSelect: 'none'
-            }}
-          >
-            <input 
-              type="checkbox"
-              checked={rememberDevice}
-              onChange={e => setRememberDevice(e.target.checked)}
-              style={{
-                width: '16px',
-                height: '16px',
-                accentColor: '#0ea5e9',
-                borderRadius: '4px',
-                cursor: 'pointer'
-              }}
-            />
-            <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-              <Smartphone size={14} color="#38bdf8" /> Mantener sesión iniciada en este dispositivo (30 días)
-            </span>
-          </label>
+          <WjgSwitch
+            checked={rememberDevice}
+            onChange={setRememberDevice}
+            accentColor="#38bdf8"
+            label={
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem' }}>
+                <Smartphone size={14} color="#38bdf8" />
+                Recordar este dispositivo (30 días)
+              </span>
+            }
+          />
 
-          {/* Mensajes de Error */}
           {errorMessage && (
-            <div 
-              style={{
-                padding: '10px 14px',
-                borderRadius: '12px',
-                backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
-                color: '#fca5a5',
-                fontSize: '0.82rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
-              }}
-            >
-              <AlertTriangle size={16} />
-              <span>{errorMessage}</span>
-            </div>
+            <WjgAlertBanner tone="danger" compact>
+              {errorMessage}
+            </WjgAlertBanner>
           )}
 
-          {/* Botón de Ingreso con Anti Doble Envío */}
-          <button
+          <WjgButton
             type="submit"
+            variant="primary"
+            fullWidth
             disabled={loading}
+            leftIcon={loading ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />}
             style={{
-              width: '100%',
-              padding: '14px',
-              borderRadius: '14px',
-              border: 'none',
-              background: 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)',
-              color: '#ffffff',
+              minHeight: '46px',
+              background: 'linear-gradient(135deg, #1b62b1 0%, #2577d0 100%)',
               fontSize: '0.95rem',
-              fontWeight: 600,
-              cursor: loading ? 'not-allowed' : 'pointer',
-              opacity: loading ? 0.7 : 1,
-              boxShadow: '0 10px 20px -5px rgba(14, 165, 233, 0.4)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              transition: 'all 0.2s'
+              fontWeight: 700
             }}
           >
-            {loading ? (
-              <>
-                <Loader2 size={18} className="animate-spin" />
-                <span>Iniciando sesión...</span>
-              </>
-            ) : (
-              <>
-                <Sparkles size={18} /> Iniciar Sesión Operativa
-              </>
-            )}
-          </button>
+            {loading ? 'Validando acceso...' : 'Ingresar al Taller'}
+          </WjgButton>
         </form>
 
-        {/* Enlace Directo a Recuperación de PIN */}
-        <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'center' }}>
+        {/* Recuperación y transparencia legal */}
+        <div style={{ marginTop: '18px', display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'center' }}>
           <button
             type="button"
             onClick={() => setShowPinRecoveryModal(true)}
@@ -665,33 +503,42 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
               display: 'inline-flex',
               alignItems: 'center',
               gap: '6px',
-              fontWeight: 600
+              fontWeight: 600,
+              minHeight: '36px'
             }}
           >
-            <KeyRound size={14} /> Olvidé mi PIN / Cambiar clave (por Cédula)
+            <KeyRound size={14} /> Restablecer PIN / Clave por Cédula
           </button>
 
-          <button
-            type="button"
-            onClick={() => setShowResetModal(true)}
+          <div
             style={{
-              background: 'none',
-              border: 'none',
-              color: '#10b981',
-              fontSize: '0.78rem',
-              cursor: 'pointer',
-              display: 'inline-flex',
+              display: 'flex',
               alignItems: 'center',
-              gap: '6px',
-              fontWeight: 500
+              gap: '10px',
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              fontSize: '0.72rem',
+              color: '#64748b'
             }}
           >
-            <MessageSquare size={13} /> Enviar OTP temporal por WhatsApp
-          </button>
-        </div>
-
-        <div style={{ marginTop: '20px', textAlign: 'center', fontSize: '0.72rem', color: '#64748b' }}>
-          🔒 Directorio sincronizado con public.usuarios_taller • Acceso por PIN numérico o clave personal
+            <span>🔒 Sesión JWT</span>
+            <span>•</span>
+            <button
+              type="button"
+              onClick={() => setLegalTab('privacidad')}
+              style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0, fontSize: '0.72rem', textDecoration: 'underline' }}
+            >
+              Privacidad (Ley 1581)
+            </button>
+            <span>•</span>
+            <button
+              type="button"
+              onClick={() => setLegalTab('cookies')}
+              style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0, fontSize: '0.72rem', textDecoration: 'underline' }}
+            >
+              Cookies y Sesión
+            </button>
+          </div>
         </div>
       </div>
 
@@ -707,25 +554,20 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
         }}
       />
 
-      {/* Modal de Recuperación vía WhatsApp OTP */}
-      <PasswordResetModal 
-        isOpen={showResetModal}
-        onClose={() => setShowResetModal(false)}
-        initialIdentifier={
-          loginMethod === 'credentials' && emailOrPhone
-            ? emailOrPhone
-            : staffProfiles.find(p => p.id === selectedStaff)?.email || ''
-        }
-      />
-
-      {/* Modal de Cambio Obligatorio de Contraseña (Primer inicio) */}
-      <MustChangePasswordModal 
+      {/* Modal de Cambio Obligatorio de Contraseña */}
+      <MustChangePasswordModal
         isOpen={showMustChangeModal}
         userEmailOrId={mustChangeUserId}
         onPasswordChanged={() => {
           setShowMustChangeModal(false);
           finalizeLogin(pendingSuccessLabel);
         }}
+      />
+
+      <LegalDocumentsModal
+        isOpen={Boolean(legalTab)}
+        onClose={() => setLegalTab(null)}
+        initialTab={legalTab || 'privacidad'}
       />
     </div>
   );

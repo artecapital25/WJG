@@ -31,7 +31,7 @@ export interface WorkOrdersPipelineProps {
   activeOperatorId?: string;
   onSaveConsumoReal?: (registro: ConsumoRealProduccion, descontarInventario: boolean) => void;
   onDeleteConsumoReal?: (consumoId: string) => void;
-  onUpdateEstado: (otId: string, nuevoEstado: EstadoOT) => void;
+  onUpdateEstado: (otId: string, nuevoEstado: EstadoOT, extraUpdates?: Partial<OrdenTrabajo>) => void;
   onGenerarCuentaCobro?: (ot: OrdenTrabajo) => void;
   onCrearOrdenRapida?: (nuevaOT: OrdenTrabajo, crearCobroPOS?: boolean) => void;
   onActualizarOT?: (otActualizada: OrdenTrabajo) => void;
@@ -50,6 +50,14 @@ export interface HandoffConfig {
   icono: string;
   title: string;
   mensaje: string;
+  templateKey?: string;
+  emailSubject?: string;
+  emailType?: string;
+  emailBadge?: string;
+  emailTitle?: string;
+  emailBody?: string;
+  emailCtaLabel?: string;
+  accentTone?: string;
 }
 
 export interface ModalLinkItem {

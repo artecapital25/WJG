@@ -10,6 +10,13 @@ import { formatWhatsAppPhone } from '../../../services/whatsappService';
 import { findTeamContactByName } from '../../../services/messaging';
 import { UsuarioTaller } from '../../../types/usuarios.types';
 import { HandoffConfig } from '../types/workshop.types';
+import {
+  buildContextFromOT,
+  getTemplateByKey,
+  renderPlantilla,
+  resolveDeliveryTemplateKey,
+  resolveOTClientTemplateKey
+} from '../../messagingTemplates';
 
 export const ETAPAS: EstadoOT[] = [
   'En Cola',
@@ -71,69 +78,92 @@ export function getHandoffConfig(
 
   const estadoNorm = normalizarEstadoOT(ot.estado || (ot as any).estado_actual);
   switch (estadoNorm) {
-    case 'En Cola':
+    case 'En Cola': {
+      const destNombre = juan?.nombreCorto || 'Juan';
+      const tpl = getTemplateByKey('ot_pase_impresion');
+      const rendered = tpl
+        ? renderPlantilla(tpl, buildContextFromOT(ot, config, undefined, destNombre))
+        : null;
       return {
         label: 'Pasar a Juan (Impresión)',
-        nombre: juan?.nombreCorto || 'Juan',
+        nombre: destNombre,
         telefono: telJuan,
         correo: juan?.correo,
         icono: '🖨️',
-        title: `Notificar a ${juan?.nombreCorto || 'Juan'} (+${telJuan}) para preparar archivo e iniciar impresión 3D`,
-        mensaje: 
-`👋 ¡Hola Juan! 🖨️
-Te paso la orden *${ot.numero_ot}* para preparación en slicer e impresión en *WJGEEKS 3D*:
-
-📦 *Orden:* ${ot.numero_ot}
-🛠️ *Pieza:* ${ot.item_nombre} (Cant: ${ot.cantidad})
-🧪 *Resina:* ${ot.resina_nombre || 'Standard'}
-🖨️ *Máquina sugerida:* ${ot.maquina_nombre || 'Anycubic'}
-${ot.stl_url ? `🔗 *Enlace STL:* ${ot.stl_url}\n` : ''}💰 *Abono registrado:* $${(ot.abono || 0).toLocaleString('es-CO')} COP
-
-¡Por favor confirmar montaje en máquina! 🚀`
+        title: `Notificar a ${destNombre} (+${telJuan}) para preparar archivo e iniciar impresión 3D`,
+        templateKey: 'ot_pase_impresion',
+        emailSubject: rendered?.emailSubject,
+        emailType: rendered?.emailType,
+        emailBadge: rendered?.emailBadge,
+        emailTitle: rendered?.emailTitle,
+        emailBody: rendered?.emailBody,
+        emailCtaLabel: rendered?.emailCtaLabel,
+        accentTone: rendered?.accentTone,
+        mensaje:
+          rendered?.whatsappText ||
+          `👋 ¡Hola ${destNombre}! 🖨️\nTe paso la orden *${ot.numero_ot}* (*${ot.item_nombre}*) para impresión en *WJGEEKS 3D*.`
       };
+    }
 
-    case 'Imprimiendo':
+    case 'Imprimiendo': {
+      const destNombre = juan?.nombreCorto || 'Juan';
+      const tpl = getTemplateByKey('ot_pase_curado');
+      const rendered = tpl
+        ? renderPlantilla(tpl, buildContextFromOT(ot, config, undefined, destNombre))
+        : null;
       return {
         label: 'Avisar Curado (Juan)',
-        nombre: juan?.nombreCorto || 'Juan',
+        nombre: destNombre,
         telefono: telJuan,
         correo: juan?.correo,
         icono: '☀️',
-        title: `Notificar a ${juan?.nombreCorto || 'Juan'} (+${telJuan}) para desmonte de máquina, lavado y curado UV`,
-        mensaje: 
-`👋 ¡Hola Juan! ☀️🧪
-La pieza de la orden *${ot.numero_ot}* (${ot.item_nombre}) finaliza o avanza en impresión.
-Por favor realizar lavado con IPA y curado en la cámara UV:
-
-📦 *Orden:* ${ot.numero_ot}
-🛠️ *Pieza:* ${ot.item_nombre}
-🧪 *Resina:* ${ot.resina_nombre || 'Standard'}
-🖨️ *Máquina:* ${ot.maquina_nombre || 'Anycubic'}
-
-¡Confirmar cuando esté lista para acabados y pintura! 🚀`
+        title: `Notificar a ${destNombre} (+${telJuan}) para desmonte de máquina, lavado y curado UV`,
+        templateKey: 'ot_pase_curado',
+        emailSubject: rendered?.emailSubject,
+        emailType: rendered?.emailType,
+        emailBadge: rendered?.emailBadge,
+        emailTitle: rendered?.emailTitle,
+        emailBody: rendered?.emailBody,
+        emailCtaLabel: rendered?.emailCtaLabel,
+        accentTone: rendered?.accentTone,
+        mensaje:
+          rendered?.whatsappText ||
+          `👋 ¡Hola ${destNombre}! ☀️🧪\nLa pieza de la orden *${ot.numero_ot}* (${ot.item_nombre}) pasa a lavado y curado UV.`
       };
+    }
 
-    case 'Curado':
+    case 'Curado': {
+      const destNombre = wendy?.nombreCorto || 'Wendy';
+      const tpl = getTemplateByKey('ot_pase_pintura');
+      const rendered = tpl
+        ? renderPlantilla(tpl, buildContextFromOT(ot, config, undefined, destNombre))
+        : null;
       return {
         label: 'Pasar a Wendy (Pintura)',
-        nombre: wendy?.nombreCorto || 'Wendy',
+        nombre: destNombre,
         telefono: telWendy,
         correo: wendy?.correo,
         icono: '🎨',
-        title: `Notificar a ${wendy?.nombreCorto || 'Wendy'} (+${telWendy}) para lijado, acabados y pintura`,
-        mensaje: 
-`👋 ¡Hola Wendy! 🎨✨
-La pieza de la orden *${ot.numero_ot}* completó impresión y curado UV. Pasa a tu área de acabados y pintura en *WJGEEKS 3D*:
-
-📦 *Orden:* ${ot.numero_ot}
-🛠️ *Pieza:* ${ot.item_nombre} (Cant: ${ot.cantidad})
-🎨 *Va pintado:* ${ot.va_pintado ? 'Sí' : 'No'}
-📦 *Empaque:* ${ot.tiene_empaque ? 'Sí' : 'Sin empaque especial'}
-${ot.detalles_tecnicos ? `📝 *Detalles:* ${ot.detalles_tecnicos}\n` : ''}
-¡Quedamos atentos a los acabados! ✨`
+        title: `Notificar a ${destNombre} (+${telWendy}) para lijado, acabados y pintura`,
+        templateKey: 'ot_pase_pintura',
+        emailSubject: rendered?.emailSubject,
+        emailType: rendered?.emailType,
+        emailBadge: rendered?.emailBadge,
+        emailTitle: rendered?.emailTitle,
+        emailBody: rendered?.emailBody,
+        emailCtaLabel: rendered?.emailCtaLabel,
+        accentTone: rendered?.accentTone,
+        mensaje:
+          rendered?.whatsappText ||
+          `👋 ¡Hola ${destNombre}! 🎨✨\nLa pieza de la orden *${ot.numero_ot}* completó curado UV y pasa a acabados y pintura.`
       };
+    }
 
-    case 'Pintura y Armado':
+    case 'Pintura y Armado': {
+      const tpl = getTemplateByKey('ot_pase_calidad');
+      const rendered = tpl
+        ? renderPlantilla(tpl, buildContextFromOT(ot, config, undefined, 'Equipo Taller'))
+        : null;
       return {
         label: 'Pasar a Calidad (Equipo)',
         nombre: 'Equipo Tripartito (Grupo Taller)',
@@ -142,74 +172,96 @@ ${ot.detalles_tecnicos ? `📝 *Detalles:* ${ot.detalles_tecnicos}\n` : ''}
         isGrupoEquipo: true,
         icono: '🔍',
         title: 'Notificar al Grupo Taller / Equipo (Juan, Wendy, Germán) para control de calidad',
-        mensaje: 
-`🚨 [CONTROL DE CALIDAD WJG] 🔍
-La orden *${ot.numero_ot}* (${ot.item_nombre}) ha terminado el proceso de pintura y armado.
-Se requiere inspección de calidad antes de entrega:
-
-📦 *Orden:* ${ot.numero_ot}
-👤 *Cliente:* ${ot.cliente_nombre}
-💰 *Saldo Pendiente:* $${(ot.saldo_pendiente || 0).toLocaleString('es-CO')} COP
-
-Equipo (Juan, Wendy, Germán): Por favor verificar tolerancias, curado y acabados. 🚀`
+        templateKey: 'ot_pase_calidad',
+        emailSubject: rendered?.emailSubject,
+        emailType: rendered?.emailType,
+        emailBadge: rendered?.emailBadge,
+        emailTitle: rendered?.emailTitle,
+        emailBody: rendered?.emailBody,
+        emailCtaLabel: rendered?.emailCtaLabel,
+        accentTone: rendered?.accentTone,
+        mensaje:
+          rendered?.whatsappText ||
+          `🚨 [CONTROL DE CALIDAD WJG] 🔍\nLa orden *${ot.numero_ot}* (${ot.item_nombre}) requiere inspección de calidad.`
       };
+    }
 
-    case 'Control de Calidad':
+    case 'Control de Calidad': {
+      const destNombre = german?.nombreCorto || 'Germán';
+      const tpl = getTemplateByKey('ot_pase_cobranzas');
+      const rendered = tpl
+        ? renderPlantilla(tpl, buildContextFromOT(ot, config, undefined, destNombre))
+        : null;
       return {
         label: 'Pasar a Germán (Cobranzas)',
-        nombre: german?.nombreCorto || 'Germán',
+        nombre: destNombre,
         telefono: telGerman,
         correo: german?.correo,
         icono: '💰',
-        title: `Notificar a ${german?.nombreCorto || 'Germán'} (+${telGerman}) para cobro y despacho`,
-        mensaje: 
-`👋 ¡Hola Germán! 💼📦
-La orden *${ot.numero_ot}* (${ot.item_nombre}) superó exitosamente el control de calidad.
-
-👤 *Cliente:* ${ot.cliente_nombre} (${ot.cliente_telefono || 'Sin teléfono'})
-💰 *Saldo Pendiente:* $${(ot.saldo_pendiente || 0).toLocaleString('es-CO')} COP
-📲 *Medios oficiales:* Bre-B ${config.bre_b || '0090778625'} / Nequi ${config.nequi || '3217273025'}
-
-Lista para cobrar saldo y autorizar despacho. ✨`
+        title: `Notificar a ${destNombre} (+${telGerman}) para cobro y despacho`,
+        templateKey: 'ot_pase_cobranzas',
+        emailSubject: rendered?.emailSubject,
+        emailType: rendered?.emailType,
+        emailBadge: rendered?.emailBadge,
+        emailTitle: rendered?.emailTitle,
+        emailBody: rendered?.emailBody,
+        emailCtaLabel: rendered?.emailCtaLabel,
+        accentTone: rendered?.accentTone,
+        mensaje:
+          rendered?.whatsappText ||
+          `👋 ¡Hola ${destNombre}! 💼📦\nLa orden *${ot.numero_ot}* (${ot.item_nombre}) superó calidad. Saldo pendiente: $${(ot.saldo_pendiente || 0).toLocaleString('es-CO')} COP.`
       };
+    }
 
-    default: // 'Listo para Entrega'
+    default: { // 'Listo para Entrega' -> Entrega al cliente (diferencia si pagó total, abono parcial o sin pago)
+      const deliveryKey = resolveDeliveryTemplateKey(ot.abono || 0, ot.saldo_pendiente || 0);
+      const tpl = getTemplateByKey(deliveryKey);
+      const ctx = buildContextFromOT(ot, config);
+      const rendered = tpl ? renderPlantilla(tpl, ctx) : null;
       return {
         label: 'Avisar a Cliente',
         nombre: ot.cliente_nombre || 'Cliente',
         telefono: formatWhatsAppPhone(ot.cliente_telefono || ''),
         isCliente: true,
         icono: '📦',
-        title: 'Enviar aviso de entrega y cobro final al cliente por WhatsApp y Correo',
-        mensaje: 
-`👋 ¡Hola *${ot.cliente_nombre || 'Cliente'}*! Un cordial saludo desde *WJGEEKS 3D* 🚀
-
-Te informamos que tu pedido está *LISTO PARA ENTREGA*:
-📋 *Orden:* ${ot.numero_ot}
-🛠️ *Pieza:* ${ot.item_nombre}
-💰 *Saldo pendiente:* $${(ot.saldo_pendiente || 0).toLocaleString('es-CO')} COP
-
-📲 *Cuentas Oficiales para Transferencia:*
-• *Bre-B (Llave única):* ${config.bre_b || '0090778625'}
-• *Nequi:* ${config.nequi || '3217273025'}
-
-Por favor envíanos tu soporte de pago para coordinar la entrega o envío inmediato. ¡Muchas gracias! ✨📦`
+        title:
+          (ot.saldo_pendiente || 0) > 0
+            ? 'Notificar entrega al cliente CON SALDO PENDIENTE (WhatsApp y Correo)'
+            : 'Enviar aviso de entrega pagada al cliente por WhatsApp y Correo',
+        templateKey: deliveryKey,
+        emailSubject: rendered?.emailSubject,
+        emailType: rendered?.emailType,
+        emailBadge: rendered?.emailBadge,
+        emailTitle: rendered?.emailTitle,
+        emailBody: rendered?.emailBody,
+        emailCtaLabel: rendered?.emailCtaLabel,
+        accentTone: rendered?.accentTone,
+        mensaje:
+          rendered?.whatsappText ||
+          `👋 ¡Hola *${ot.cliente_nombre || 'Cliente'}*! Un cordial saludo desde *WJGEEKS 3D* 🚀\n\nTe informamos que tu pedido está *LISTO PARA ENTREGA*:\n📋 *Orden:* ${ot.numero_ot}\n🛠️ *Pieza:* ${ot.item_nombre}\n💰 *Saldo pendiente:* $${(ot.saldo_pendiente || 0).toLocaleString('es-CO')} COP`
       };
+    }
   }
 }
 
-export function buildClienteNotificationMessage(ot: OrdenTrabajo, trackingUrl: string): string {
+export function buildClienteNotificationMessage(
+  ot: OrdenTrabajo,
+  trackingUrl: string,
+  config?: ConfiguracionTaller
+): string {
+  const tplKey = resolveOTClientTemplateKey(ot.estado, ot.abono || 0, ot.saldo_pendiente || 0);
+  const tpl = getTemplateByKey(tplKey);
+  if (tpl) {
+    const ctx = buildContextFromOT(ot, config, trackingUrl);
+    return renderPlantilla(tpl, ctx).whatsappText;
+  }
+
   return `👋 ¡Hola *${ot.cliente_nombre}*! 
 Desde el taller de *WJGEEKS 3D* te informamos sobre el avance de tu orden:
 
 📦 *Orden de Trabajo:* ${ot.numero_ot} (${ot.cotizacion_numero})
 🛠️ *Pieza:* ${ot.item_nombre} (Cant: ${ot.cantidad})
 🚦 *Estado Actual:* *${ot.estado}* ✨
-
-${ot.estado === 'Imprimiendo' ? '⏳ La pieza se encuentra en la Anycubic MONO 4 en proceso de impresión.' : ''}
-${ot.estado === 'Curado' ? '☀️ La pieza pasó a lavado y curado UV para máxima resistencia mecánica.' : ''}
-${ot.estado === 'Pintura y Armado' ? '🎨 Nuestros artistas están aplicando los acabados y pintura de detalle.' : ''}
-${ot.estado === 'Listo para Entrega' ? '🎉 ¡Tu pedido ha superado el control de calidad y está listo para despacho!' : ''}
 
 🔍 Sigue el avance de tu pieza en vivo aquí:
 ${trackingUrl}

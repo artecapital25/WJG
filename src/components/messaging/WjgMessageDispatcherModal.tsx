@@ -25,8 +25,17 @@ import {
   WjgBadge,
   WjgTextArea,
   WjgTextInput,
+  WjgAlertBanner,
   toast
 } from '../ui';
+import {
+  formatCop,
+  getTemplatesForActivity,
+  renderPlantilla,
+  TemplateAudiencia,
+  TemplateModuloActividad,
+  TemplateRenderContext
+} from '../../features/messagingTemplates';
 import {
   DispatchSummary,
   EmailTipo,
@@ -61,6 +70,16 @@ export interface WjgMessageDispatcherModalProps {
   emailType: EmailTipo;
   emailData?: Record<string, any>;
   trackingUrl?: string;
+  moduloActividad?: TemplateModuloActividad;
+  templateAudiencia?: TemplateAudiencia;
+  templateContext?: TemplateRenderContext;
+  initialTemplateKey?: string;
+  initialEmailBadge?: string;
+  initialEmailTitle?: string;
+  initialEmailBody?: string;
+  initialEmailCtaLabel?: string;
+  accentTone?: string;
+  saldoPendienteAlerta?: number;
   entidadTipo?: string;
   entidadId?: string;
   usuarios?: UsuarioTaller[];
@@ -92,6 +111,16 @@ export const WjgMessageDispatcherModal: React.FC<WjgMessageDispatcherModalProps>
   emailType,
   emailData,
   trackingUrl,
+  moduloActividad,
+  templateAudiencia,
+  templateContext,
+  initialTemplateKey,
+  initialEmailBadge,
+  initialEmailTitle,
+  initialEmailBody,
+  initialEmailCtaLabel,
+  accentTone,
+  saldoPendienteAlerta,
   entidadTipo,
   entidadId,
   usuarios,
@@ -115,14 +144,33 @@ export const WjgMessageDispatcherModal: React.FC<WjgMessageDispatcherModalProps>
   const [attachImage, setAttachImage] = useState<boolean>(Boolean(defaultAttachImage && imageAttachment?.imageBase64));
   const [whatsappText, setWhatsappText] = useState<string>(initialWhatsAppText);
   const [emailSubject, setEmailSubject] = useState<string>(initialEmailSubject);
+  const [selectedTemplateKey, setSelectedTemplateKey] = useState<string>(initialTemplateKey || '');
+  const [activeEmailType, setActiveEmailType] = useState<EmailTipo>(emailType);
+  const [emailBadge, setEmailBadge] = useState<string>(initialEmailBadge || '');
+  const [emailTitle, setEmailTitle] = useState<string>(initialEmailTitle || '');
+  const [emailBody, setEmailBody] = useState<string>(initialEmailBody || '');
+  const [emailCtaLabel, setEmailCtaLabel] = useState<string>(initialEmailCtaLabel || '');
+  const [activeAccentTone, setActiveAccentTone] = useState<string>(accentTone || '');
   const [isSending, setIsSending] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
   const [summary, setSummary] = useState<DispatchSummary | null>(null);
+
+  const availableTemplates = useMemo(() => {
+    if (!moduloActividad) return [];
+    return getTemplatesForActivity(moduloActividad, templateAudiencia);
+  }, [moduloActividad, templateAudiencia, isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
     setWhatsappText(initialWhatsAppText);
     setEmailSubject(initialEmailSubject);
+    setSelectedTemplateKey(initialTemplateKey || '');
+    setActiveEmailType(emailType);
+    setEmailBadge(initialEmailBadge || '');
+    setEmailTitle(initialEmailTitle || '');
+    setEmailBody(initialEmailBody || '');
+    setEmailCtaLabel(initialEmailCtaLabel || '');
+    setActiveAccentTone(accentTone || '');
     setGroupChannel(defaultGroupChannel);
     setAttachPdf(Boolean(defaultAttachPdf && pdfAttachmentBuilder));
     setAttachImage(Boolean(defaultAttachImage && imageAttachment?.imageBase64));
@@ -166,6 +214,13 @@ export const WjgMessageDispatcherModal: React.FC<WjgMessageDispatcherModalProps>
     isOpen,
     initialWhatsAppText,
     initialEmailSubject,
+    initialTemplateKey,
+    emailType,
+    initialEmailBadge,
+    initialEmailTitle,
+    initialEmailBody,
+    initialEmailCtaLabel,
+    accentTone,
     defaultGroupChannel,
     defaultTargetMode,
     defaultAssigneeName,
@@ -173,6 +228,32 @@ export const WjgMessageDispatcherModal: React.FC<WjgMessageDispatcherModalProps>
     hideModeSelector,
     contacts
   ]);
+
+  const handleSelectTemplate = (clave: string) => {
+    setSelectedTemplateKey(clave);
+    const tpl = availableTemplates.find(t => t.clave === clave);
+    if (!tpl) return;
+    if (templateContext) {
+      const rendered = renderPlantilla(tpl, templateContext);
+      setWhatsappText(rendered.whatsappText);
+      setEmailSubject(rendered.emailSubject);
+      setEmailBadge(rendered.emailBadge);
+      setEmailTitle(rendered.emailTitle);
+      setEmailBody(rendered.emailBody);
+      setEmailCtaLabel(rendered.emailCtaLabel);
+      setActiveEmailType(rendered.emailType);
+      setActiveAccentTone(rendered.accentTone);
+    } else {
+      setWhatsappText(tpl.whatsapp_body);
+      setEmailSubject(tpl.email_subject);
+      setEmailBadge(tpl.email_badge);
+      setEmailTitle(tpl.email_title);
+      setEmailBody(tpl.email_body);
+      setEmailCtaLabel(tpl.email_cta_label);
+      setActiveEmailType(tpl.email_tipo);
+      setActiveAccentTone(tpl.accent_tone);
+    }
+  };
 
   const selectedMember = useMemo(
     () => contacts.find(c => c.id === selectedMemberId) || contacts[0],
@@ -370,7 +451,13 @@ export const WjgMessageDispatcherModal: React.FC<WjgMessageDispatcherModalProps>
         emailTargets,
         whatsappText,
         emailSubject,
-        emailType,
+        emailType: activeEmailType,
+        emailBadge: emailBadge || undefined,
+        emailTitle: emailTitle || undefined,
+        emailBody: emailBody.trim() ? emailBody : undefined,
+        emailCtaLabel: emailCtaLabel || undefined,
+        accentTone: activeAccentTone || undefined,
+        templateKey: selectedTemplateKey || undefined,
         emailData,
         trackingUrl,
         tallerConfig: config,
@@ -463,6 +550,32 @@ export const WjgMessageDispatcherModal: React.FC<WjgMessageDispatcherModalProps>
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {typeof saldoPendienteAlerta === 'number' && saldoPendienteAlerta > 0 && (
+          <WjgAlertBanner
+            tone="warning"
+            title={`Saldo pendiente por cobrar: ${formatCop(saldoPendienteAlerta)}`}
+          >
+            Verifica el mensaje antes de enviarlo: el cliente aún tiene este saldo pendiente. No envíes comprobante de pago total si no ha cancelado.
+          </WjgAlertBanner>
+        )}
+
+        {availableTemplates.length > 0 && (
+          <div>
+            <label className="form-label">
+              Plantilla Base (puedes cambiarla o editar el texto solo para este envío)
+            </label>
+            <WjgSelect
+              value={selectedTemplateKey || availableTemplates[0]?.clave || ''}
+              onChange={handleSelectTemplate}
+              options={availableTemplates.map(tpl => ({
+                value: tpl.clave,
+                label: tpl.nombre,
+                subtitle: tpl.descripcion || `Actividad: ${tpl.modulo_actividad}`
+              }))}
+            />
+          </div>
+        )}
+
         {/* Modo de Destino */}
         {!hideModeSelector && (
           <div>
@@ -726,19 +839,29 @@ export const WjgMessageDispatcherModal: React.FC<WjgMessageDispatcherModalProps>
           </div>
         )}
 
-        {/* Asunto de Correo */}
+        {/* Asunto y Cuerpo de Correo */}
         {emailEnabled && (
-          <WjgTextInput
-            label="Asunto del Correo Electrónico"
-            value={emailSubject}
-            onChange={setEmailSubject}
-            placeholder="Asunto del correo..."
-          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <WjgTextInput
+              label="Asunto del Correo Electrónico"
+              value={emailSubject}
+              onChange={setEmailSubject}
+              placeholder="Asunto del correo..."
+            />
+            <WjgTextArea
+              label="Cuerpo del Correo HTML (Edición puntual para este envío)"
+              value={emailBody}
+              onChange={setEmailBody}
+              rows={4}
+              placeholder="Cuerpo personalizado del correo (si se deja vacío se usa el resumen automático)..."
+              style={{ fontSize: '0.82rem' }}
+            />
+          </div>
         )}
 
-        {/* Vista Previa Editable */}
+        {/* Vista Previa Editable WhatsApp */}
         <WjgTextArea
-          label="Mensaje (WhatsApp y Cuerpo de Correo)"
+          label="Mensaje de WhatsApp (Edición puntual para este envío)"
           value={whatsappText}
           onChange={setWhatsappText}
           rows={6}

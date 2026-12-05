@@ -3,6 +3,14 @@ import { LEYENDA_IVA_CERO } from '../features/cotizador/utils/pricingCalculator'
 import { WhatsAppGatewayService } from './whatsappGatewayService';
 import { WhatsAppNotificationService } from './whatsappNotificationService';
 import { toast } from '../components/ui/ToastProvider';
+import {
+  buildContextFromCotizacion,
+  buildContextFromCuentaCobro,
+  buildContextFromSolicitudInsumo,
+  buildContextFromTarea,
+  getTemplateByKey,
+  renderPlantilla
+} from '../features/messagingTemplates';
 
 export function formatWhatsAppPhone(phone: string): string {
   // Strip non-digits
@@ -19,6 +27,11 @@ export function generateCotizacionWhatsAppText(
   config: ConfiguracionTaller
 ): string {
   const esParcial = cotizacion.estado === 'Parcial' || cotizacion.items.some(i => i.datos_pendientes);
+  const tplKey = esParcial ? 'cotizacion_parcial' : 'cotizacion_oficial';
+  const tpl = getTemplateByKey(tplKey);
+  if (tpl) {
+    return renderPlantilla(tpl, buildContextFromCotizacion(cotizacion, config)).whatsappText;
+  }
 
   const itemsText = cotizacion.items
     .map((item) => {
@@ -107,6 +120,10 @@ export function generateCuentaCobroWhatsAppText(
   cuenta: CuentaCobro,
   config: ConfiguracionTaller
 ): string {
+  const tpl = getTemplateByKey('cuenta_cobro');
+  if (tpl) {
+    return renderPlantilla(tpl, buildContextFromCuentaCobro(cuenta, config)).whatsappText;
+  }
   const subtotalCc = cuenta.subtotal || cuenta.total;
   const ivaPct = cuenta.iva_porcentaje || 0;
   const ivaMonto = cuenta.iva_monto || 0;
@@ -253,10 +270,30 @@ export function generateTareaWhatsAppUrl(
   telefonoDestino: string,
   destinatarioNombre?: string
 ): string {
-  const prioridadEmoji = tarea.prioridad === 'urgente' ? '🔥 URGENTE' : tarea.prioridad === 'alta' ? '⚠️ ALTA' : '📌 Normal';
-  const tipoTexto = tarea.tipo === 'periodica' ? `🔄 Rutina ${tarea.frecuencia || 'periódica'}` : '🎯 Tarea Puntual';
-
-  const mensaje = 
+  const tpl = getTemplateByKey('tarea_asignada');
+  let mensaje = '';
+  if (tpl) {
+    const ctx = buildContextFromTarea(
+      {
+        id: 'tarea-wa',
+        titulo: tarea.titulo,
+        descripcion: tarea.descripcion,
+        asignado_a: tarea.asignado_a as any,
+        prioridad: tarea.prioridad as any,
+        tipo: tarea.tipo as any,
+        frecuencia: tarea.frecuencia as any,
+        completada: false,
+        fecha_creacion: tarea.fecha_creacion || new Date().toISOString().slice(0, 10),
+      },
+      undefined,
+      undefined,
+      destinatarioNombre
+    );
+    mensaje = renderPlantilla(tpl, ctx).whatsappText;
+  } else {
+    const prioridadEmoji = tarea.prioridad === 'urgente' ? '🔥 URGENTE' : tarea.prioridad === 'alta' ? '⚠️ ALTA' : '📌 Normal';
+    const tipoTexto = tarea.tipo === 'periodica' ? `🔄 Rutina ${tarea.frecuencia || 'periódica'}` : '🎯 Tarea Puntual';
+    mensaje =
 `👋 ¡Hola${destinatarioNombre ? ` *${destinatarioNombre}*` : ''}!
 Desde el panel de *WJGEEKS 3D* te compartimos esta tarea de equipo:
 
@@ -267,6 +304,7 @@ Desde el panel de *WJGEEKS 3D* te compartimos esta tarea de equipo:
 📅 *Fecha:* ${tarea.fecha_creacion || new Date().toISOString().slice(0, 10)}
 ${tarea.descripcion ? `\n📝 *Detalles:* \n${tarea.descripcion}\n` : ''}
 ¡Muchas gracias por mantener la producción al 100%! 🚀🖨️`;
+  }
 
   const phoneFormatted = formatWhatsAppPhone(telefonoDestino);
   return `https://wa.me/${phoneFormatted}?text=${encodeURIComponent(mensaje)}`;
@@ -277,9 +315,27 @@ export function generateSOSInsumoWhatsAppUrl(
   telefonoDestino: string,
   destinatarioNombre?: string
 ): string {
-  const urgenciaEmoji = solicitud.urgencia === 'taller_detenido' ? '🚨 ¡TALLER DETENIDO!' : solicitud.urgencia === 'urgente' ? '⚠️ URGENTE' : '📦 Normal';
-
-  const mensaje = 
+  const tpl = getTemplateByKey('sos_insumo_creada');
+  let mensaje = '';
+  if (tpl) {
+    const ctx = buildContextFromSolicitudInsumo({
+      id: 'sos-wa',
+      insumo_nombre: solicitud.insumo_nombre,
+      cantidad: solicitud.cantidad,
+      unidad: solicitud.unidad,
+      urgencia: solicitud.urgencia as any,
+      estado: 'pendiente',
+      solicitado_por: solicitud.solicitado_por as any,
+      encargado_compra: solicitud.encargado_compra as any,
+      enlace_compra: solicitud.enlace_compra,
+      notas: solicitud.notas,
+      fecha_solicitud: new Date().toISOString().slice(0, 10),
+    });
+    if (destinatarioNombre) ctx.destinatario_nombre = destinatarioNombre;
+    mensaje = renderPlantilla(tpl, ctx).whatsappText;
+  } else {
+    const urgenciaEmoji = solicitud.urgencia === 'taller_detenido' ? '🚨 ¡TALLER DETENIDO!' : solicitud.urgencia === 'urgente' ? '⚠️ URGENTE' : '📦 Normal';
+    mensaje =
 `👋 ¡Hola${destinatarioNombre ? ` *${destinatarioNombre}*` : ''}!
 Desde el taller de *WJGEEKS 3D* te enviamos una solicitud de insumos / orden de compra:
 
@@ -291,6 +347,7 @@ Desde el taller de *WJGEEKS 3D* te enviamos una solicitud de insumos / orden de 
 
 ${solicitud.enlace_compra ? `🔗 *Enlace de compra sugerido:* ${solicitud.enlace_compra}\n` : ''}${solicitud.notas ? `📝 *Observación:* ${solicitud.notas}\n` : ''}
 Por favor confirmar la compra para mantener la producción al día. ¡Muchas gracias! ✨🚀`;
+  }
 
   const phoneFormatted = formatWhatsAppPhone(telefonoDestino);
   return `https://wa.me/${phoneFormatted}?text=${encodeURIComponent(mensaje)}`;

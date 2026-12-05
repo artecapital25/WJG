@@ -43,6 +43,7 @@ import {
   TarifarioPickerModal
 } from '../../features/tarifario';
 import { resolveModoDescuentoStockPOS, ventaTieneStockDescontado } from '../../services/inventoryDeductionHelper';
+import { isPosNoDeductionAllowed, resolveDefaultPosStockMode } from '../../services/operationalRulesService';
 import { UsuarioTaller } from '../../types/usuarios.types';
 import { ModuleAlertBar } from '../alerts/ModuleAlertBar';
 import { evaluateVentasPosAlerts } from '../../services/operationalAlertsService';
@@ -62,8 +63,13 @@ import { WjgMessageDispatcherModal } from '../messaging/WjgMessageDispatcherModa
 import { DocumentDispatchActions } from '../messaging/DocumentDispatchActions';
 import { generarPDFReciboPOSBase64, obtenerBlobURLReciboPOS } from '../../services/pdfService';
 import { LEYENDA_IVA_CERO } from '../../features/cotizador/utils/pricingCalculator';
-import { EmailNotificationService } from '../../services/emailNotificationService';
 import { StorageService } from '../../services/storageService';
+import {
+  buildContextFromVentaPOS,
+  getTemplateByKey,
+  renderPlantilla,
+  resolvePosReceiptTemplateKey
+} from '../../features/messagingTemplates';
 import {
   CatalogoClientesStats,
   FiltroTipoCliente,
@@ -336,7 +342,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       const precioTotal = prod.precio_unitario * cantidadVender;
       setTotal(precioTotal);
       setAbono(precioTotal);
-      setModoDescuentoStock('parcial_al_liquidar');
+      setModoDescuentoStock(resolveDefaultPosStockMode(config));
       setRequiereOT(false); // Entrega física inmediata de vitrina
       if (prod.imagen_url) {
         setFotoUrl(prod.imagen_url);
@@ -501,31 +507,8 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
 
     toast.success(`Venta ${ventaFinal.numero_venta} registrada exitosamente`, detalleOT || undefined);
 
-    // Disparo dual por correo de contingencia si el cliente tiene correo registrado
-    const clienteMatch = clienteCanonic || coincidenciaCliente.exactMatch || clientes.find(
-      c => c.id === ventaFinal.cliente_id || c.nombre.toLowerCase().trim() === ventaFinal.cliente_nombre.toLowerCase().trim()
-    );
-    const correoDestino = ventaFinal.cliente_correo || clienteMatch?.correo;
-    if (correoDestino) {
-      EmailNotificationService.enviarCorreoAbono(
-        {
-          ...(clienteMatch || {
-            id: ventaFinal.cliente_id || 'cli-temp',
-            codigo: 1,
-            nombre: ventaFinal.cliente_nombre,
-            telefono: ventaFinal.cliente_telefono,
-            nit_cc: ventaFinal.cliente_nit_cc || '',
-            correo: correoDestino
-          }),
-          correo: correoDestino
-        },
-        ventaFinal.numero_venta,
-        ventaFinal.abono,
-        ventaFinal.saldo_pendiente,
-        ventaFinal.total,
-        ventaFinal.metodo_pago
-      );
-    }
+    // NOTA DE ARQUITECTURA: El correo transaccional al cliente NO se dispara en silencio al guardar.
+    // Solo se envía cuando el usuario confirma explícitamente en ModalConfirmacionWhatsApp ("Enviar y Guardar").
 
     // Reset Form SOLO tras confirmación explícita
     setFotoUrl('');
@@ -833,9 +816,11 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                           value={modoDescuentoStock}
                           onChange={val => setModoDescuentoStock(val as ModoDescuentoStockPOS)}
                           options={[
-                            { value: 'parcial_al_liquidar', label: 'Crédito (Al liquidar 100%)', subtitle: 'Descuenta cuando saldo llegue a $0' },
                             { value: 'inmediato', label: 'Descontar ahora (Inmediato)', subtitle: 'Resta de vitrina al guardar' },
-                            { value: 'ninguno', label: 'Sin descuento automático', subtitle: 'Solo registro contable' }
+                            { value: 'parcial_al_liquidar', label: 'Crédito (Al liquidar 100%)', subtitle: 'Descuenta cuando saldo llegue a $0' },
+                            ...(isPosNoDeductionAllowed(config)
+                              ? [{ value: 'ninguno', label: 'Sin descuento automático', subtitle: 'Solo registro contable' }]
+                              : [])
                           ]}
                         />
                       </div>
@@ -855,6 +840,22 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                         />
                       </div>
                     </div>
+                    {!isPosNoDeductionAllowed(config) && (
+                      <div style={{ fontSize: '0.7rem', color: '#38bdf8' }}>
+                        🔒 Norma estricta activa: descuento de vitrina obligatorio.
+                      </div>
+                    )}
+                    {(() => {
+                      const stockItem = productosStock.find(p => p.id === productoStockId);
+                      if (stockItem && modoDescuentoStock !== 'ninguno' && stockItem.stock_actual < cantidadVender) {
+                        return (
+                          <div style={{ fontSize: '0.72rem', color: '#fbbf24', fontWeight: 600 }}>
+                            ⚠️ Stock disponible en vitrina: {stockItem.stock_actual} und. (solicitando {cantidadVender}).
+                          </div>
+                        );
+                      }
+                      return null;
+                    })()}
                     <div
                       style={{
                         fontSize: '0.7rem',
@@ -2452,69 +2453,94 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       )}
 
       {/* Modal de Confirmación y Despacho WhatsApp + Correo Corporativo */}
-      {ventaParaConfirmarWhatsApp && (
-        <ModalConfirmacionWhatsApp
-          isOpen={Boolean(ventaParaConfirmarWhatsApp)}
-          onClose={() => setVentaParaConfirmarWhatsApp(null)}
-          titulo={`Confirmar Recibo ${ventaParaConfirmarWhatsApp.numero_venta}`}
-          subtitulo="Valida los datos y el comprobante antes de despachar por WhatsApp y Correo."
-          clienteNombre={ventaParaConfirmarWhatsApp.cliente_nombre}
-          clienteTelefono={ventaParaConfirmarWhatsApp.cliente_telefono}
-          clienteCorreo={resolveClienteCorreoPOS(ventaParaConfirmarWhatsApp)}
-          mensajeWhatsApp={generarTextoComprobantePOS(ventaParaConfirmarWhatsApp, config)}
-          context="pos"
-          emailType={ventaParaConfirmarWhatsApp.saldo_pendiente <= 0 ? 'abono' : 'cuenta_cobro'}
-          emailSubject={
-            ventaParaConfirmarWhatsApp.saldo_pendiente <= 0
-              ? `🧾 Comprobante de Compra ${ventaParaConfirmarWhatsApp.numero_venta} — WJGEEKS 3D`
-              : `💳 Recibo ${ventaParaConfirmarWhatsApp.numero_venta} y Saldo Pendiente — WJGEEKS 3D`
-          }
-          emailData={{
-            numero_doc: ventaParaConfirmarWhatsApp.numero_venta,
-            total: ventaParaConfirmarWhatsApp.total,
-            abono: ventaParaConfirmarWhatsApp.abono,
-            saldo_pendiente: ventaParaConfirmarWhatsApp.saldo_pendiente,
-            metodo_pago: ventaParaConfirmarWhatsApp.metodo_pago || 'Bre-B',
-            fecha: ventaParaConfirmarWhatsApp.fecha_venta
-          }}
-          entidadTipo="venta_express"
-          entidadId={ventaParaConfirmarWhatsApp.id}
-          config={config}
-          pdfAttachmentBuilder={() =>
-            generarPDFReciboPOSBase64(ventaParaConfirmarWhatsApp, config, 'reciboCarta')
-          }
-          defaultAttachPdf={true}
-          imageAttachment={
-            ventaParaConfirmarWhatsApp.foto_url
-              ? {
-                  imageBase64: ventaParaConfirmarWhatsApp.foto_url,
-                  caption: `${ventaParaConfirmarWhatsApp.numero_venta} — ${ventaParaConfirmarWhatsApp.nombre_producto}`
-                }
-              : null
-          }
-          defaultAttachImage={Boolean(ventaParaConfirmarWhatsApp.foto_url)}
-          resumenDetalle={[
-            { etiqueta: 'Figura / Producto', valor: ventaParaConfirmarWhatsApp.nombre_producto },
-            { etiqueta: 'Valor Total', valor: `$${ventaParaConfirmarWhatsApp.total.toLocaleString('es-CO')} COP`, destacado: true },
-            { etiqueta: 'Abono Recibido', valor: `$${ventaParaConfirmarWhatsApp.abono.toLocaleString('es-CO')} COP` },
-            { etiqueta: 'Saldo Pendiente', valor: `$${ventaParaConfirmarWhatsApp.saldo_pendiente.toLocaleString('es-CO')} COP` },
-            { etiqueta: 'Medio de Pago', valor: ventaParaConfirmarWhatsApp.metodo_pago || 'Bre-B' }
-          ]}
-          onConfirmadoExitoso={() => ejecutarGuardadoFinalVenta(ventaParaConfirmarWhatsApp)}
-          onConfirmarSinEnvio={() => ejecutarGuardadoFinalVenta(ventaParaConfirmarWhatsApp)}
-        />
-      )}
+      {ventaParaConfirmarWhatsApp && (() => {
+        const ctxPos = buildContextFromVentaPOS(ventaParaConfirmarWhatsApp, config);
+        const tplKey = resolvePosReceiptTemplateKey(
+          ventaParaConfirmarWhatsApp.abono || 0,
+          ventaParaConfirmarWhatsApp.saldo_pendiente || 0
+        );
+        const tplObj = getTemplateByKey(tplKey);
+        const rendered = tplObj ? renderPlantilla(tplObj, ctxPos) : null;
+
+        return (
+          <ModalConfirmacionWhatsApp
+            isOpen={Boolean(ventaParaConfirmarWhatsApp)}
+            onClose={() => setVentaParaConfirmarWhatsApp(null)}
+            titulo={`Confirmar Recibo ${ventaParaConfirmarWhatsApp.numero_venta}`}
+            subtitulo="Valida los datos, saldo y plantilla antes de despachar por WhatsApp y Correo."
+            clienteNombre={ventaParaConfirmarWhatsApp.cliente_nombre}
+            clienteTelefono={ventaParaConfirmarWhatsApp.cliente_telefono}
+            clienteCorreo={resolveClienteCorreoPOS(ventaParaConfirmarWhatsApp)}
+            mensajeWhatsApp={rendered?.whatsappText || generarTextoComprobantePOS(ventaParaConfirmarWhatsApp, config)}
+            context="pos"
+            moduloActividad="pos"
+            templateAudiencia="cliente"
+            templateContext={ctxPos}
+            initialTemplateKey={tplKey}
+            emailType={rendered?.emailType || (ventaParaConfirmarWhatsApp.saldo_pendiente <= 0 ? 'pago_total' : 'abono_parcial')}
+            emailSubject={rendered?.emailSubject || `Resumen de Venta ${ventaParaConfirmarWhatsApp.numero_venta} — WJGEEKS 3D`}
+            initialEmailBadge={rendered?.emailBadge}
+            initialEmailTitle={rendered?.emailTitle}
+            initialEmailBody={rendered?.emailBody}
+            initialEmailCtaLabel={rendered?.emailCtaLabel}
+            accentTone={rendered?.accentTone}
+            trackingUrl={rendered?.trackingUrl}
+            saldoPendienteAlerta={ventaParaConfirmarWhatsApp.saldo_pendiente}
+            emailData={{
+              ...(rendered?.emailData || {}),
+              numero_doc: ventaParaConfirmarWhatsApp.numero_venta,
+              item_nombre: ventaParaConfirmarWhatsApp.nombre_producto,
+              total: ventaParaConfirmarWhatsApp.total,
+              abono: ventaParaConfirmarWhatsApp.abono,
+              saldo_pendiente: ventaParaConfirmarWhatsApp.saldo_pendiente,
+              metodo_pago: ventaParaConfirmarWhatsApp.metodo_pago || 'Bre-B',
+              fecha: ventaParaConfirmarWhatsApp.fecha_venta
+            }}
+            entidadTipo="venta_express"
+            entidadId={ventaParaConfirmarWhatsApp.id}
+            config={config}
+            pdfAttachmentBuilder={() =>
+              generarPDFReciboPOSBase64(ventaParaConfirmarWhatsApp, config, 'reciboCarta')
+            }
+            defaultAttachPdf={true}
+            imageAttachment={
+              ventaParaConfirmarWhatsApp.foto_url
+                ? {
+                    imageBase64: ventaParaConfirmarWhatsApp.foto_url,
+                    caption: `${ventaParaConfirmarWhatsApp.numero_venta} — ${ventaParaConfirmarWhatsApp.nombre_producto}`
+                  }
+                : null
+            }
+            defaultAttachImage={Boolean(ventaParaConfirmarWhatsApp.foto_url)}
+            resumenDetalle={[
+              { etiqueta: 'Figura / Producto', valor: ventaParaConfirmarWhatsApp.nombre_producto },
+              { etiqueta: 'Valor Total', valor: `$${ventaParaConfirmarWhatsApp.total.toLocaleString('es-CO')} COP`, destacado: true },
+              { etiqueta: 'Abono Recibido', valor: `$${ventaParaConfirmarWhatsApp.abono.toLocaleString('es-CO')} COP` },
+              { etiqueta: 'Saldo Pendiente', valor: `$${ventaParaConfirmarWhatsApp.saldo_pendiente.toLocaleString('es-CO')} COP` },
+              { etiqueta: 'Medio de Pago', valor: ventaParaConfirmarWhatsApp.metodo_pago || 'Bre-B' }
+            ]}
+            onConfirmadoExitoso={() => ejecutarGuardadoFinalVenta(ventaParaConfirmarWhatsApp)}
+            onConfirmarSinEnvio={() => ejecutarGuardadoFinalVenta(ventaParaConfirmarWhatsApp)}
+          />
+        );
+      })()}
 
       {/* Despacho Centralizado desde Historial POS (Revisión Grupo vs Cliente) */}
       {ventaParaNotificar && (() => {
         const vObj = ventaParaNotificar.venta;
         const esRevision = ventaParaNotificar.modo === 'revision';
         const esComprobante = ventaParaNotificar.modo === 'comprobante';
-        const textoBase = esComprobante
+        const ctxPos = buildContextFromVentaPOS(vObj, config);
+        const tplKey = esRevision
+          ? 'revision_interna_doc'
+          : esComprobante
+            ? resolvePosReceiptTemplateKey(vObj.abono || 0, vObj.saldo_pendiente || 0)
+            : 'recordatorio_cobro';
+        const tplObj = getTemplateByKey(tplKey);
+        const rendered = tplObj ? renderPlantilla(tplObj, ctxPos) : null;
+        const textoFallback = esComprobante || esRevision
           ? generarTextoComprobantePOS(vObj, config)
-          : esRevision
-            ? generarTextoComprobantePOS(vObj, config)
-            : generarTextoRecordatorioCobro(vObj, config);
+          : generarTextoRecordatorioCobro(vObj, config);
 
         return (
           <WjgMessageDispatcherModal
@@ -2533,6 +2559,10 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                 : 'Despacho directo por WhatsApp (+57 320 2796115) y Correo Verificado'
             }
             context="pos"
+            moduloActividad="pos"
+            templateAudiencia={esRevision ? 'equipo' : 'cliente'}
+            templateContext={ctxPos}
+            initialTemplateKey={tplKey}
             defaultTargetMode={esRevision ? 'grupo' : 'cliente'}
             defaultGroupChannel={esRevision ? 'cotizaciones' : 'general'}
             hideModeSelector={!esRevision}
@@ -2541,21 +2571,20 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
               telefono: vObj.cliente_telefono,
               correo: resolveClienteCorreoPOS(vObj)
             }}
-            initialWhatsAppText={
-              esRevision
-                ? `🔎 *REVISIÓN INTERNA — VENTA POS ${vObj.numero_venta}*\n_Por favor validar datos, valor, abono y foto antes de enviar al cliente._\n\n${textoBase}`
-                : textoBase
-            }
-            initialEmailSubject={
-              esRevision
-                ? `🔎 Revisión Interna Venta ${vObj.numero_venta} — WJGEEKS 3D`
-                : esComprobante
-                  ? `🧾 Comprobante de Pago ${vObj.numero_venta} — WJGEEKS 3D`
-                  : `💳 Recordatorio de Saldo ${vObj.numero_venta} — WJGEEKS 3D`
-            }
-            emailType={esComprobante || esRevision ? 'abono' : 'cuenta_cobro'}
+            initialWhatsAppText={rendered?.whatsappText || textoFallback}
+            initialEmailSubject={rendered?.emailSubject || `Resumen Venta ${vObj.numero_venta} — WJGEEKS 3D`}
+            emailType={rendered?.emailType || (esComprobante ? resolvePosReceiptTemplateKey(vObj.abono || 0, vObj.saldo_pendiente || 0) === 'pos_recibo_pagado' ? 'pago_total' : 'abono_parcial' : 'cuenta_cobro')}
+            initialEmailBadge={rendered?.emailBadge}
+            initialEmailTitle={rendered?.emailTitle}
+            initialEmailBody={rendered?.emailBody}
+            initialEmailCtaLabel={rendered?.emailCtaLabel}
+            accentTone={rendered?.accentTone}
+            trackingUrl={rendered?.trackingUrl}
+            saldoPendienteAlerta={!esRevision ? vObj.saldo_pendiente : undefined}
             emailData={{
+              ...(rendered?.emailData || {}),
               numero_doc: vObj.numero_venta,
+              item_nombre: vObj.nombre_producto,
               total: vObj.total,
               abono: vObj.abono,
               saldo_pendiente: vObj.saldo_pendiente,

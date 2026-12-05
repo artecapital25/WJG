@@ -3,6 +3,7 @@ import { ConfiguracionTaller, TareaEquipo } from '../../types';
 import { UsuarioTaller } from '../../types/usuarios.types';
 import { WjgMessageDispatcherModal } from '../messaging/WjgMessageDispatcherModal';
 import { buildTareaMessage } from '../../services/messaging';
+import { buildContextFromTarea } from '../../features/messagingTemplates';
 
 interface ModalEnviarTareaWhatsAppProps {
   isOpen: boolean;
@@ -33,12 +34,21 @@ export const ModalEnviarTareaWhatsApp: React.FC<ModalEnviarTareaWhatsAppProps> =
       title="Notificar Tarea (WhatsApp & Correo)"
       subtitle={`${tarea.titulo} • Responsable: ${tarea.asignado_a}`}
       context="tarea"
+      moduloActividad="equipo_interno"
+      templateAudiencia="equipo"
+      templateContext={buildContextFromTarea(tarea, undefined, built.trackingUrl)}
+      initialTemplateKey={built.templateKey}
       defaultGroupChannel="tareas"
       defaultTargetMode={tarea.asignado_a === 'Todos' ? 'grupo' : 'individual'}
       defaultAssigneeName={tarea.asignado_a}
       initialWhatsAppText={built.whatsappText}
       initialEmailSubject={built.emailSubject}
       emailType={built.emailType}
+      initialEmailBadge={built.emailBadge}
+      initialEmailTitle={built.emailTitle}
+      initialEmailBody={built.emailBody}
+      initialEmailCtaLabel={built.emailCtaLabel}
+      accentTone={built.accentTone}
       emailData={built.emailData}
       trackingUrl={built.trackingUrl}
       entidadTipo="tarea_equipo"

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { WjgBadge, WjgButton, WjgConfirmModal, WjgProgressBar, WjgSearchInput, WjgSelect, getAlertSurfaceClassName, resolveStockAlert, toast } from '../ui';
+import { WjgBadge, WjgButton, WjgConfirmModal, WjgNumberInput, WjgProgressBar, WjgSearchInput, WjgSelect, WjgSwitch, WjgTextArea, WjgTextInput, getAlertSurfaceClassName, resolveStockAlert, toast } from '../ui';
+import { LegalDocumentsModal, LegalDocTab } from '../../features/legal';
 import { 
   Settings, 
   Layers, 
@@ -22,7 +23,9 @@ import {
   Camera,
   Zap,
   ClipboardList,
-  AlertTriangle
+  AlertTriangle,
+  Scale,
+  FileText
 } from 'lucide-react';
 import { 
   Resina, 
@@ -212,6 +215,46 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
   const [nequi, setNequi] = useState(config.nequi);
   const [breB, setBreB] = useState(config.bre_b || '0090778625');
   const [instagram, setInstagram] = useState(config.instagram);
+  const [telefonoContacto, setTelefonoContacto] = useState(config.telefono_contacto || '3202796115');
+  const [correoTaller, setCorreoTaller] = useState(config.correo || 'wjgeeks3d@gmail.com');
+  const [titularCuenta, setTitularCuenta] = useState(config.titular_cuenta || 'WJGEEKS 3D PRO');
+  const [razonSocial, setRazonSocial] = useState(config.razon_social || config.titular_cuenta || 'WJGEEKS 3D PRO');
+  const [nitCc, setNitCc] = useState(config.nit_cc || '');
+  const [regimenTributario, setRegimenTributario] = useState(config.regimen_tributario || 'Régimen Simple / No Responsable de IVA');
+  const [ciudadLegal, setCiudadLegal] = useState(config.ciudad || 'Bogotá D.C., Colombia');
+  const [direccionNotif, setDireccionNotif] = useState(config.direccion_notificaciones || '');
+  const [correoHabeasData, setCorreoHabeasData] = useState(config.correo_habeas_data || config.correo || 'wjgeeks3d@gmail.com');
+  const [sitioWebLegal, setSitioWebLegal] = useState(config.sitio_web || '');
+  const [diasGarantiaFabrica, setDiasGarantiaFabrica] = useState(config.dias_garantia_fabrica ?? 15);
+  const [diasValidezCotizacion, setDiasValidezCotizacion] = useState(config.dias_validez_cotizacion ?? 15);
+  const [notasLegalesAdicionales, setNotasLegalesAdicionales] = useState(config.notas_legales_adicionales || '');
+  const [posDescuentoStockDefault, setPosDescuentoStockDefault] = useState<'inmediato' | 'parcial_al_liquidar' | 'ninguno'>(
+    config.pos_descuento_stock_default || 'inmediato'
+  );
+  const [posBloquearSinDescuento, setPosBloquearSinDescuento] = useState(Boolean(config.pos_bloquear_sin_descuento));
+  const [otReglaAnticipo50, setOtReglaAnticipo50] = useState<'flexible' | 'estricto'>(
+    config.ot_regla_anticipo_50 === 'estricto' ? 'estricto' : 'flexible'
+  );
+  const [legalPreviewModal, setLegalPreviewModal] = useState<LegalDocTab | null>(null);
+
+  useEffect(() => {
+    setTelefonoContacto(config.telefono_contacto || '3202796115');
+    setCorreoTaller(config.correo || 'wjgeeks3d@gmail.com');
+    setTitularCuenta(config.titular_cuenta || 'WJGEEKS 3D PRO');
+    setRazonSocial(config.razon_social || config.titular_cuenta || 'WJGEEKS 3D PRO');
+    setNitCc(config.nit_cc || '');
+    setRegimenTributario(config.regimen_tributario || 'Régimen Simple / No Responsable de IVA');
+    setCiudadLegal(config.ciudad || 'Bogotá D.C., Colombia');
+    setDireccionNotif(config.direccion_notificaciones || '');
+    setCorreoHabeasData(config.correo_habeas_data || config.correo || 'wjgeeks3d@gmail.com');
+    setSitioWebLegal(config.sitio_web || '');
+    setDiasGarantiaFabrica(config.dias_garantia_fabrica ?? 15);
+    setDiasValidezCotizacion(config.dias_validez_cotizacion ?? 15);
+    setNotasLegalesAdicionales(config.notas_legales_adicionales || '');
+    setPosDescuentoStockDefault(config.pos_descuento_stock_default || 'inmediato');
+    setPosBloquearSinDescuento(Boolean(config.pos_bloquear_sin_descuento));
+    setOtReglaAnticipo50(config.ot_regla_anticipo_50 === 'estricto' ? 'estricto' : 'flexible');
+  }, [config]);
 
   const [cloudStatus, setCloudStatus] = useState<string | null>(null);
   const [isCloudLoading, setIsCloudLoading] = useState(false);
@@ -965,7 +1008,23 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
       piso_margen_alerta_pct: Math.max(0, Number(pisoMargenAlertaPct) || 20),
       nequi,
       bre_b: breB,
-      instagram
+      instagram,
+      telefono_contacto: telefonoContacto.trim() || config.telefono_contacto,
+      correo: correoTaller.trim() || config.correo,
+      titular_cuenta: titularCuenta.trim() || razonSocial.trim() || config.titular_cuenta,
+      razon_social: razonSocial.trim() || titularCuenta.trim() || 'WJGEEKS 3D PRO',
+      nit_cc: nitCc.trim(),
+      regimen_tributario: regimenTributario.trim() || 'Régimen Simple / No Responsable de IVA',
+      ciudad: ciudadLegal.trim() || 'Bogotá D.C., Colombia',
+      direccion_notificaciones: direccionNotif.trim(),
+      correo_habeas_data: correoHabeasData.trim() || correoTaller.trim() || 'wjgeeks3d@gmail.com',
+      sitio_web: sitioWebLegal.trim(),
+      dias_garantia_fabrica: Math.max(1, Math.round(Number(diasGarantiaFabrica) || 15)),
+      dias_validez_cotizacion: Math.max(1, Math.round(Number(diasValidezCotizacion) || 15)),
+      notas_legales_adicionales: notasLegalesAdicionales.trim(),
+      pos_descuento_stock_default: posDescuentoStockDefault,
+      pos_bloquear_sin_descuento: posBloquearSinDescuento,
+      ot_regla_anticipo_50: otReglaAnticipo50
     };
     onUpdateConfig(updated);
     
@@ -2385,6 +2444,165 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
               </div>
             </div>
 
+            {/* Identidad Legal, Habeas Data (Ley 1581) y Garantías (Ley 1480) */}
+            <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid rgba(56, 189, 248, 0.2)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
+                <h4 style={{ fontSize: '0.94rem', color: '#38bdf8', margin: 0, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                  <Scale size={16} />
+                  <span>Identidad Legal, Habeas Data (Ley 1581) y Políticas Comerciales</span>
+                </h4>
+                <WjgButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<FileText size={14} />}
+                  onClick={() => setLegalPreviewModal('privacidad')}
+                >
+                  Ver Políticas Publicadas
+                </WjgButton>
+              </div>
+              <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 0, marginBottom: '12px' }}>
+                Estos datos alimentan automáticamente tus PDFs (Cotizaciones y Cuentas de Cobro), correos transaccionales y el pie legal del Portal de Seguimiento del Cliente.
+              </p>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+                <WjgTextInput
+                  label="Razón Social / Nombre Comercial"
+                  value={razonSocial}
+                  onChange={setRazonSocial}
+                  placeholder="WJGEEKS 3D PRO"
+                />
+                <WjgTextInput
+                  label="NIT o Cédula de Ciudadanía"
+                  value={nitCc}
+                  onChange={setNitCc}
+                  placeholder="Ej. 901.234.567-8"
+                />
+                <WjgTextInput
+                  label="Titular de Cuentas (Nequi / Bre-B)"
+                  value={titularCuenta}
+                  onChange={setTitularCuenta}
+                  placeholder="WJGEEKS 3D PRO"
+                />
+                <WjgTextInput
+                  label="Régimen Tributario"
+                  value={regimenTributario}
+                  onChange={setRegimenTributario}
+                  placeholder="Régimen Simple / No Responsable de IVA"
+                />
+                <WjgTextInput
+                  label="Ciudad y País"
+                  value={ciudadLegal}
+                  onChange={setCiudadLegal}
+                  placeholder="Bogotá D.C., Colombia"
+                />
+                <WjgTextInput
+                  label="Dirección de Notificaciones"
+                  value={direccionNotif}
+                  onChange={setDireccionNotif}
+                  placeholder="Dirección física o taller (opcional)"
+                />
+                <WjgTextInput
+                  label="WhatsApp Oficial de Atención"
+                  value={telefonoContacto}
+                  onChange={setTelefonoContacto}
+                  placeholder="3202796115"
+                />
+                <WjgTextInput
+                  label="Correo General del Taller"
+                  value={correoTaller}
+                  onChange={setCorreoTaller}
+                  placeholder="wjgeeks3d@gmail.com"
+                />
+                <WjgTextInput
+                  label="Correo Habeas Data / PQR (Ley 1581)"
+                  value={correoHabeasData}
+                  onChange={setCorreoHabeasData}
+                  placeholder="wjgeeks3d@gmail.com"
+                />
+                <WjgTextInput
+                  label="Sitio Web o Dominio Público"
+                  value={sitioWebLegal}
+                  onChange={setSitioWebLegal}
+                  placeholder="https://wjgeeks3d.com (opcional)"
+                />
+                <WjgNumberInput
+                  label="Días de Garantía de Fabricación"
+                  value={diasGarantiaFabrica}
+                  onChange={setDiasGarantiaFabrica}
+                  min={1}
+                  step={1}
+                  unit="días"
+                />
+                <WjgNumberInput
+                  label="Días de Validez de Cotización"
+                  value={diasValidezCotizacion}
+                  onChange={setDiasValidezCotizacion}
+                  min={1}
+                  step={1}
+                  unit="días"
+                />
+              </div>
+
+              <div style={{ marginTop: '12px' }}>
+                <WjgTextArea
+                  label="Notas Legales Adicionales (PDFs y Términos)"
+                  value={notasLegalesAdicionales}
+                  onChange={setNotasLegalesAdicionales}
+                  rows={2}
+                  placeholder="Ej. Condiciones especiales de envíos nacionales o tiempos en temporadas altas..."
+                />
+              </div>
+            </div>
+
+            {/* Reglas Operativas (POS Stock Automático & Anticipo 50% en Taller) */}
+            <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid rgba(56, 189, 248, 0.2)' }}>
+              <h4 style={{ fontSize: '0.94rem', color: '#38bdf8', margin: '0 0 6px 0', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                <Zap size={16} />
+                <span>Reglas Operativas (POS Stock Automático &amp; Anticipo 50% en Taller)</span>
+              </h4>
+              <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 0, marginBottom: '12px' }}>
+                Controla el nivel de exigencia del inventario en vitrina POS y del anticipo del 50% antes de iniciar impresión 3D. Puedes operar flexible ahora y volverlo estricto más adelante.
+              </p>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
+                <div className="form-group">
+                  <label className="form-label">Descuento Automático por Defecto en POS</label>
+                  <WjgSelect
+                    value={posDescuentoStockDefault}
+                    onChange={val => setPosDescuentoStockDefault(val as 'inmediato' | 'parcial_al_liquidar' | 'ninguno')}
+                    options={[
+                      { value: 'inmediato', label: 'Descontar ahora (Inmediato)', subtitle: 'Recomendado: descuenta vitrina al registrar venta' },
+                      { value: 'parcial_al_liquidar', label: 'Al liquidar 100% (Crédito)', subtitle: 'Reserva hasta pagar todo el saldo' },
+                      { value: 'ninguno', label: 'Sin descuento automático', subtitle: 'Solo registro contable' }
+                    ]}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Regla de Anticipo 50% al pasar a Imprimiendo</label>
+                  <WjgSelect
+                    value={otReglaAnticipo50}
+                    onChange={val => setOtReglaAnticipo50(val === 'estricto' ? 'estricto' : 'flexible')}
+                    options={[
+                      { value: 'flexible', label: 'Flexible (Aviso preventivo sin bloqueo)', subtitle: 'Alerta si lleva menos del 50% pero permite avanzar' },
+                      { value: 'estricto', label: 'Estricto (Bloquear sin 50% de anticipo)', subtitle: 'Norma exigente: impide imprimir sin 50% abonado' }
+                    ]}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <WjgSwitch
+                    checked={posBloquearSinDescuento}
+                    onChange={setPosBloquearSinDescuento}
+                    accentColor="#38bdf8"
+                    label="Exigir siempre descuento de stock en POS"
+                    description="Si está activo, oculta la opción 'Sin descuento automático' al vender productos de vitrina."
+                  />
+                </div>
+              </div>
+            </div>
+
             <div style={{ marginTop: '20px', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
               <button type="submit" className="btn btn-primary">
                 <Save size={16} />
@@ -3708,6 +3926,28 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
         message={confirmAction?.message || ''}
         confirmText={confirmAction?.confirmText || 'Confirmar'}
         variant={confirmAction?.variant || 'danger'}
+      />
+
+      <LegalDocumentsModal
+        isOpen={Boolean(legalPreviewModal)}
+        onClose={() => setLegalPreviewModal(null)}
+        initialTab={legalPreviewModal || 'privacidad'}
+        config={{
+          ...config,
+          telefono_contacto: telefonoContacto,
+          correo: correoTaller,
+          titular_cuenta: titularCuenta,
+          razon_social: razonSocial,
+          nit_cc: nitCc,
+          regimen_tributario: regimenTributario,
+          ciudad: ciudadLegal,
+          direccion_notificaciones: direccionNotif,
+          correo_habeas_data: correoHabeasData,
+          sitio_web: sitioWebLegal,
+          dias_garantia_fabrica: diasGarantiaFabrica,
+          dias_validez_cotizacion: diasValidezCotizacion,
+          notas_legales_adicionales: notasLegalesAdicionales
+        }}
       />
     </div>
   );

@@ -314,29 +314,186 @@ export class AuthSecurityService {
   }
 
   /**
-   * Valida un PIN de taller o emergencia sin tener credenciales hardcodeadas en texto plano
+   * Inicia sesión vía Edge Function `staff-auth-bridge` y establece la sesión JWT real en Supabase Auth.
    */
-  public static async verifyEmergencyPin(inputOrPass: string): Promise<boolean> {
-    const clean = inputOrPass.trim();
-    if (!clean) return false;
-
-    // 1. Verificación contra variables de entorno seguras (Vite)
-    const envPins = (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_STAFF_EMERGENCY_PINS) || '';
-    if (envPins) {
-      const allowed = envPins.split(',').map((s: string) => s.trim());
-      if (allowed.includes(clean)) return true;
+  public static async loginWithBridge(
+    identifier: string,
+    password: string
+  ): Promise<{ success: boolean; user?: any; error?: string }> {
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, error: 'Servicio de autenticación en nube no disponible.' };
     }
 
-    // 2. Verificación criptográfica por hash SHA-256 (previene secretos en texto plano en el repositorio)
-    // Hashes precalculados para los PINs autorizados de taller
-    const hash = await this.sha256(clean.toLowerCase());
-    const authorizedHashes = [
-      '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4', // PIN por defecto de taller (1234)
-      'bbcfa57ecf8a672f1d0f9a0d796e10de46c29095f6cb7a7cf5e7102ecb290ca0', // PIN maestro 1 (wjg3d)
-      '03efac9b7e1ae3464dda07930a93a687b31041ec621e264502066ecf5d48c305', // Teléfono Taller 1
-      'c40a44228f4e7a78507244a6dd7c5a8456a9bbcca793436cde33666ca74bc5ce'  // Teléfono Taller 2
-    ];
+    try {
+      const { data, error } = await supabase.functions.invoke('staff-auth-bridge', {
+        body: {
+          action: 'login',
+          identifier: identifier.trim(),
+          password: password.trim()
+        }
+      });
 
-    return authorizedHashes.includes(hash);
+      if (error) {
+        return { success: false, error: 'Credenciales inválidas o servicio temporalmente no disponible.' };
+      }
+
+      if (!data?.success || !data?.session?.access_token || !data?.session?.refresh_token) {
+        return { success: false, error: data?.error || 'Contraseña o PIN incorrecto.' };
+      }
+
+      const { error: sessionErr } = await supabase.auth.setSession({
+        access_token: data.session.access_token,
+        refresh_token: data.session.refresh_token
+      });
+
+      if (sessionErr) {
+        return { success: false, error: 'No se pudo inicializar la sesión segura.' };
+      }
+
+      return { success: true, user: data.user };
+    } catch {
+      return { success: false, error: 'Error de red validando credenciales.' };
+    }
+  }
+
+  /**
+   * Permite al operador autenticado cambiar su clave o PIN a conveniencia vía `staff-auth-bridge`.
+   */
+  public static async changePasswordWithBridge(
+    currentPassword: string,
+    newPassword: string
+  ): Promise<{ success: boolean; message: string }> {
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Servicio de nube no disponible.' };
+    }
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (!accessToken) {
+        return { success: false, message: 'Tu sesión expiró. Vuelve a iniciar sesión para cambiar tu clave.' };
+      }
+
+      const { data, error } = await supabase.functions.invoke('staff-auth-bridge', {
+        headers: {
+          Authorization: `Bearer ${accessToken}`
+        },
+        body: {
+          action: 'change_password',
+          current_password: currentPassword.trim(),
+          new_password: newPassword.trim()
+        }
+      });
+
+      if (error || !data?.success) {
+        return { success: false, message: data?.error || 'No se pudo actualizar la clave.' };
+      }
+
+      if (data?.session?.access_token && data?.session?.refresh_token) {
+        await supabase.auth.setSession({
+          access_token: data.session.access_token,
+          refresh_token: data.session.refresh_token
+        }).catch(() => {});
+      }
+
+      return { success: true, message: data.message || '¡Clave actualizada exitosamente!' };
+    } catch {
+      return { success: false, message: 'Error de red al cambiar la clave.' };
+    }
+  }
+
+  /**
+   * Recuperación de clave o PIN por cédula y teléfono mediante `staff-auth-bridge`.
+   */
+  public static async recoverPinByCedulaWithBridge(
+    cedula: string,
+    telefono: string,
+    newPassword: string
+  ): Promise<{ success: boolean; message: string }> {
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Servicio de nube no disponible.' };
+    }
+
+    try {
+      const { data, error } = await supabase.functions.invoke('staff-auth-bridge', {
+        body: {
+          action: 'recover_by_cedula',
+          cedula: cedula.trim(),
+          telefono: telefono.trim(),
+          new_password: newPassword.trim()
+        }
+      });
+
+      if (error || !data?.success) {
+        return { success: false, message: data?.error || 'No se pudo restablecer la clave.' };
+      }
+
+      return { success: true, message: data.message || '¡Clave restablecida con éxito!' };
+    } catch {
+      return { success: false, message: 'Error de red recuperando acceso.' };
+    }
+  }
+
+  /**
+   * Sincroniza la cuenta Auth espejo cuando un administrador crea o modifica un colaborador.
+   */
+  public static async adminSyncAuthUser(params: {
+    usuario_id: string;
+    email: string;
+    nombre: string;
+    rol: string;
+    password?: string;
+    activo?: boolean;
+  }): Promise<{ success: boolean; error?: string }> {
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, error: 'Supabase no configurado.' };
+    }
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (!accessToken) {
+        return { success: false, error: 'Sesión administrativa requerida.' };
+      }
+      const { data, error } = await supabase.functions.invoke('staff-auth-bridge', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: { action: 'admin_sync_user', ...params }
+      });
+      if (error || !data?.success) {
+        return { success: false, error: data?.error || 'No se pudo sincronizar cuenta Auth.' };
+      }
+      return { success: true };
+    } catch {
+      return { success: false, error: 'Error sincronizando cuenta Auth.' };
+    }
+  }
+
+  /**
+   * Cierra sesión en Supabase Auth, revoca el dispositivo de confianza y purga caché sensible local.
+   */
+  public static async signOutAndPurgeSensitiveCache(): Promise<void> {
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch {}
+    }
+    this.revokeTrustedDevice();
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const sensitiveKeys = [
+        'wjg_clientes',
+        'wjg_usuarios_taller_cache',
+        'wjg_cotizaciones',
+        'wjg_ordenes_trabajo',
+        'wjg_cuentas_cobro',
+        'wjg_ventas_express',
+        'wjg_abonos_pagos',
+        'wjg_draft_pieces',
+        'wjg_editing_cotizacion'
+      ];
+      for (const k of sensitiveKeys) {
+        try {
+          window.localStorage.removeItem(k);
+        } catch {}
+      }
+    }
   }
 }

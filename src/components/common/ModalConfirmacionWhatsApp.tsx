@@ -1,6 +1,11 @@
 import React from 'react';
 import { ConfiguracionTaller } from '../../types';
 import { EmailTipo, MessagingContextType } from '../../services/messaging';
+import {
+  TemplateAudiencia,
+  TemplateModuloActividad,
+  TemplateRenderContext
+} from '../../features/messagingTemplates';
 import { WjgMessageDispatcherModal } from '../messaging/WjgMessageDispatcherModal';
 
 export interface ResumenFinancieroItem {
@@ -26,6 +31,16 @@ export interface ModalConfirmacionWhatsAppProps {
   emailSubject?: string;
   emailData?: Record<string, any>;
   trackingUrl?: string;
+  moduloActividad?: TemplateModuloActividad;
+  templateAudiencia?: TemplateAudiencia;
+  templateContext?: TemplateRenderContext;
+  initialTemplateKey?: string;
+  initialEmailBadge?: string;
+  initialEmailTitle?: string;
+  initialEmailBody?: string;
+  initialEmailCtaLabel?: string;
+  accentTone?: string;
+  saldoPendienteAlerta?: number;
   entidadTipo?: string;
   entidadId?: string;
   config?: ConfiguracionTaller | null;
@@ -56,6 +71,16 @@ export const ModalConfirmacionWhatsApp: React.FC<ModalConfirmacionWhatsAppProps>
   emailSubject,
   emailData,
   trackingUrl,
+  moduloActividad,
+  templateAudiencia,
+  templateContext,
+  initialTemplateKey,
+  initialEmailBadge,
+  initialEmailTitle,
+  initialEmailBody,
+  initialEmailCtaLabel,
+  accentTone,
+  saldoPendienteAlerta,
   entidadTipo,
   entidadId,
   config,
@@ -84,6 +109,16 @@ export const ModalConfirmacionWhatsApp: React.FC<ModalConfirmacionWhatsAppProps>
       emailType={emailType}
       emailData={emailData}
       trackingUrl={trackingUrl}
+      moduloActividad={moduloActividad}
+      templateAudiencia={templateAudiencia}
+      templateContext={templateContext}
+      initialTemplateKey={initialTemplateKey}
+      initialEmailBadge={initialEmailBadge}
+      initialEmailTitle={initialEmailTitle}
+      initialEmailBody={initialEmailBody}
+      initialEmailCtaLabel={initialEmailCtaLabel}
+      accentTone={accentTone}
+      saldoPendienteAlerta={saldoPendienteAlerta}
       entidadTipo={entidadTipo}
       entidadId={entidadId}
       config={config}

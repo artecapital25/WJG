@@ -23,9 +23,17 @@ export type EmailTipo =
   | 'prueba_conexion'
   | 'cotizacion'
   | 'abono'
+  | 'abono_parcial'
+  | 'pago_total'
   | 'pieza_terminada'
+  | 'avance_ot'
+  | 'entrega_pagada'
+  | 'entrega_con_saldo'
+  | 'entrega_sin_pago'
   | 'cuenta_cobro'
-  | 'alerta_equipo';
+  | 'alerta_equipo'
+  | 'reunion'
+  | 'personalizado';
 
 export interface TeamMemberContact {
   id: string;
@@ -83,6 +91,12 @@ export interface DispatchRequest {
   whatsappText: string;
   emailSubject: string;
   emailType: EmailTipo;
+  emailBadge?: string;
+  emailTitle?: string;
+  emailBody?: string;
+  emailCtaLabel?: string;
+  accentTone?: string;
+  templateKey?: string;
   emailData?: Record<string, any>;
   trackingUrl?: string;
   tallerConfig?: ConfiguracionTaller | null;

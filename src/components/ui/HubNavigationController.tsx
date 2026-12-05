@@ -31,6 +31,7 @@ const HUB_SUBTABS: Record<HubType, SubTabConfig[]> = {
     { id: 'tareas', label: 'Equipo & S.O.S' },
     { id: 'usuarios', label: 'Personal' },
     { id: 'directorio', label: '👥 Directorio (Clientes & Prov.)' },
+    { id: 'plantillas', label: '💬 Plantillas' },
     { id: 'marketing', label: 'Marketing IA' },
     { id: 'catalogos', label: '⚙️ Ajustes Taller' },
   ],

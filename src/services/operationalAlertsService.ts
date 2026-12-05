@@ -24,6 +24,7 @@ import {
   getTeamContacts,
   resolveGroupDestination,
 } from './messaging';
+import { getTemplateByKey, renderPlantilla } from '../features/messagingTemplates';
 
 const DEFAULT_SETTINGS: GoogleCalendarAlertSettings = {
   enabled: true,
@@ -645,7 +646,7 @@ export async function dispatchOperationalAlert(
       .filter(c => c.correo)
       .map(c => ({ correo: c.correo, nombre: c.nombreCorto }));
 
-    const waText = [
+    const waTextFallback = [
       `🚨 *ALERTA ${candidate.modulo.toUpperCase()} — WJGEEKS 3D*`,
       `📌 *${candidate.titulo}*`,
       `📝 ${candidate.descripcion}`,
@@ -655,6 +656,22 @@ export async function dispatchOperationalAlert(
       .filter(Boolean)
       .join('\n');
 
+    const tplAlerta = getTemplateByKey('alerta_operativa');
+    const renderedAlerta = tplAlerta
+      ? renderPlantilla(tplAlerta, {
+          modulo_alerta: candidate.modulo.toUpperCase(),
+          alerta_titulo: candidate.titulo,
+          alerta_descripcion: candidate.descripcion,
+          fecha_hora_evento: `${eventObj.fecha_inicio.slice(0, 10)} ${schedule.hora}`,
+          google_calendar_link: eventObj.google_html_link || '',
+          calendar_link_linea: eventObj.google_html_link ? `🔗 *Ver en Google Calendar:* ${eventObj.google_html_link}` : '',
+          link_rastreo: eventObj.google_html_link || '',
+          numero_doc: candidate.entidadId || candidate.alertKey,
+          asignado_a: 'Todo el equipo',
+          fecha: `${eventObj.fecha_inicio.slice(0, 10)} ${schedule.hora} AM`,
+        })
+      : null;
+
     messagingSummary = await MessagingHubService.dispatch({
       context: 'general',
       entidadTipo: candidate.entidadTipo,
@@ -663,10 +680,17 @@ export async function dispatchOperationalAlert(
       emailEnabled: true,
       whatsappTargets: waTargets,
       emailTargets,
-      whatsappText: waText,
-      emailSubject: `🚨 Alerta ${candidate.modulo.toUpperCase()}: ${candidate.titulo}`,
-      emailType: 'alerta_equipo',
+      whatsappText: renderedAlerta?.whatsappText || waTextFallback,
+      emailSubject: renderedAlerta?.emailSubject || `🚨 Alerta ${candidate.modulo.toUpperCase()}: ${candidate.titulo}`,
+      emailType: renderedAlerta?.emailType || 'alerta_equipo',
+      emailBadge: renderedAlerta?.emailBadge,
+      emailTitle: renderedAlerta?.emailTitle,
+      emailBody: renderedAlerta?.emailBody,
+      emailCtaLabel: renderedAlerta?.emailCtaLabel,
+      accentTone: renderedAlerta?.accentTone,
+      templateKey: 'alerta_operativa',
       emailData: {
+        ...(renderedAlerta?.emailData || {}),
         titulo: candidate.titulo,
         asignado_a: 'Todo el equipo',
         fecha: `${eventObj.fecha_inicio.slice(0, 10)} ${schedule.hora} AM`,

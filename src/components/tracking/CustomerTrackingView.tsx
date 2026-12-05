@@ -11,10 +11,44 @@ import {
   Copy, 
   Check, 
   ShieldCheck, 
-  Sparkles
+  Sparkles,
+  Camera,
+  X
 } from 'lucide-react';
-import { OrdenTrabajo, Cotizacion, ConfiguracionTaller } from '../../types';
+import { OrdenTrabajo, Cotizacion, ConfiguracionTaller, FotoAvanceOT } from '../../types';
 import { WjgButton, WjgSearchInput } from '../ui';
+import { supabase, isSupabaseConfigured } from '../../services/supabaseClient';
+import {
+  LegalDocumentsModal,
+  LegalDocTab,
+  LegalEmpresaInfo,
+  formatIdentidadLegalLine,
+  resolveLegalEmpresaInfo
+} from '../../features/legal';
+
+interface PublicTrackingPayload {
+  encontrado: boolean;
+  mensaje?: string;
+  numero_ot?: string;
+  cotizacion_numero?: string;
+  pieza_nombre?: string;
+  cantidad?: number;
+  tecnologia?: string;
+  material?: string;
+  estado_actual?: string;
+  porcentaje_progreso?: number;
+  mensaje_etapa?: string;
+  pagado_total?: boolean;
+  cliente_primer_nombre?: string;
+  tiempo_entrega_estimado?: string;
+  fecha_entrega_prometida?: string | null;
+  fecha_finalizacion?: string | null;
+  taller_whatsapp?: string;
+  taller_correo?: string;
+  taller_instagram?: string;
+  fotos_avance?: FotoAvanceOT[];
+  empresa_legal?: Partial<LegalEmpresaInfo>;
+}
 
 interface CustomerTrackingViewProps {
   ordenes: OrdenTrabajo[];
@@ -113,50 +147,134 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState(initialQuery);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [publicLoading, setPublicLoading] = useState<boolean>(false);
+  const [publicError, setPublicError] = useState<string | null>(null);
+  const [publicTracking, setPublicTracking] = useState<PublicTrackingPayload | null>(null);
 
-  // Leer parámetros de URL al montar (?token=uuid o ?ot=OT-0001 o ?cot=25-074)
+  // Leer parámetros de URL al montar (?token=uuid o en modo interno ?ot=OT-0001 o ?cot=25-074)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const otParam = params.get('token') || params.get('ot') || params.get('cot') || params.get('search');
+    const tokenParam = params.get('token');
+    const otParam = isIsolatedMode
+      ? tokenParam
+      : (tokenParam || params.get('ot') || params.get('cot') || params.get('search'));
     if (otParam) {
       setSearchTerm(otParam);
     }
-  }, []);
+  }, [isIsolatedMode]);
 
-  // Buscar orden o cotización (por token criptográfico o identificador oficial)
+  // En modo portal aislado, consultar ÚNICAMENTE la RPC pública get_public_tracking_info(p_token)
+  useEffect(() => {
+    if (!isIsolatedMode) return;
+    const rawToken = searchTerm.trim();
+    const cleanHex = rawToken.replace(/-/g, '');
+    if (cleanHex.length < 16) {
+      setPublicTracking(null);
+      setPublicError(null);
+      setPublicLoading(false);
+      return;
+    }
+
+    if (!isSupabaseConfigured || !supabase) {
+      setPublicError('El servicio de seguimiento en línea no está disponible en este momento.');
+      setPublicLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setPublicLoading(true);
+    setPublicError(null);
+
+    (async () => {
+      try {
+        const { data, error } = await supabase.rpc('get_public_tracking_info', { p_token: rawToken });
+        if (cancelled) return;
+        if (error) {
+          setPublicError('No fue posible consultar tu pedido en este momento. Intenta de nuevo en unos segundos.');
+          setPublicTracking(null);
+        } else {
+          setPublicTracking((data as PublicTrackingPayload) || { encontrado: false });
+        }
+      } catch {
+        if (!cancelled) {
+          setPublicError('No fue posible consultar tu pedido en este momento. Intenta de nuevo en unos segundos.');
+          setPublicTracking(null);
+        }
+      } finally {
+        if (!cancelled) setPublicLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isIsolatedMode, searchTerm]);
+
+  // Modo interno (personal autenticado): busca sobre las órdenes en memoria
   const cleanTerm = searchTerm.trim().toLowerCase();
-  const matchedOT = ordenes.find(o => 
-    (o.tracking_token && o.tracking_token.toLowerCase() === cleanTerm) ||
-    o.numero_ot.toLowerCase() === cleanTerm ||
-    o.cotizacion_numero.toLowerCase() === cleanTerm ||
-    (!isIsolatedMode && cleanTerm.length >= 4 && o.cliente_nombre.toLowerCase().includes(cleanTerm))
-  );
+  const matchedOT = isIsolatedMode
+    ? undefined
+    : ordenes.find(o =>
+        (o.tracking_token && o.tracking_token.toLowerCase() === cleanTerm) ||
+        o.numero_ot.toLowerCase() === cleanTerm ||
+        o.cotizacion_numero.toLowerCase() === cleanTerm ||
+        (cleanTerm.length >= 4 && o.cliente_nombre.toLowerCase().includes(cleanTerm))
+      );
 
-  const matchedCot = cotizaciones.find(c => 
-    (c.tracking_token && c.tracking_token.toLowerCase() === cleanTerm) ||
-    c.numero_cot.toLowerCase() === cleanTerm ||
-    (matchedOT && c.id === matchedOT.cotizacion_id)
-  );
+  const matchedCot = isIsolatedMode
+    ? undefined
+    : cotizaciones.find(c =>
+        (c.tracking_token && c.tracking_token.toLowerCase() === cleanTerm) ||
+        c.numero_cot.toLowerCase() === cleanTerm ||
+        (matchedOT && c.id === matchedOT.cotizacion_id)
+      );
 
-  // Cálculo seguro del avance: garantía absoluta de 100% si está terminada o pagada y en despacho
-  const normCode = matchedOT ? normalizeEstadoOT(matchedOT.estado) : '';
-  const isFinished = normCode === 'ENTREGADO' || matchedOT?.estado === 'Listo para Entrega' || (matchedOT?.estado as string) === 'Entregado';
-  const isFullyPaid = matchedOT ? ((matchedOT.saldo_pendiente ?? 0) <= 0 && (matchedOT.abono || 0) > 0) || matchedOT.estado_pago === 'Pagado Total' : false;
+  const hasResult = isIsolatedMode ? Boolean(publicTracking?.encontrado) : Boolean(matchedOT);
+  const estadoRaw = isIsolatedMode
+    ? (publicTracking?.estado_actual || 'EN_COLA_OT')
+    : (matchedOT?.estado || 'EN_COLA_OT');
+  const normCode = hasResult ? normalizeEstadoOT(estadoRaw) : '';
+  const isFinished = normCode === 'ENTREGADO' || estadoRaw === 'Listo para Entrega' || estadoRaw === 'Entregado';
+  const isFullyPaid = isIsolatedMode
+    ? Boolean(publicTracking?.pagado_total)
+    : (matchedOT ? ((matchedOT.saldo_pendiente ?? 0) <= 0 && (matchedOT.abono || 0) > 0) || matchedOT.estado_pago === 'Pagado Total' : false);
 
   let activeEtapaIndex = -1;
-  if (matchedOT) {
+  if (hasResult) {
     if (isFinished || (isFullyPaid && (normCode === 'CONTROL_CALIDAD' || normCode === 'ENTREGADO'))) {
-      activeEtapaIndex = 5; // 100% ¡Listo para Entrega!
+      activeEtapaIndex = 5;
     } else {
-      const foundIdx = ETAPAS.findIndex(e => 
-        e.codigo === normCode || 
-        e.aliases.includes((matchedOT.estado || '').toLowerCase().trim())
+      const foundIdx = ETAPAS.findIndex(e =>
+        e.codigo === normCode ||
+        e.aliases.includes((estadoRaw || '').toLowerCase().trim())
       );
       activeEtapaIndex = foundIdx >= 0 ? foundIdx : 0;
     }
   }
 
   const currentEtapa = activeEtapaIndex >= 0 ? ETAPAS[activeEtapaIndex] : ETAPAS[0];
+  const displayNumeroOT = isIsolatedMode ? (publicTracking?.numero_ot || '') : (matchedOT?.numero_ot || '');
+  const displayCotNumero = isIsolatedMode ? (publicTracking?.cotizacion_numero || '') : (matchedOT?.cotizacion_numero || '');
+  const displayPieza = isIsolatedMode ? (publicTracking?.pieza_nombre || 'Pieza 3D') : (matchedOT?.item_nombre || '');
+  const displayCantidad = isIsolatedMode ? (publicTracking?.cantidad || 1) : (matchedOT?.cantidad || 1);
+  const displayCliente = isIsolatedMode ? (publicTracking?.cliente_primer_nombre || 'Cliente') : (matchedOT?.cliente_nombre || '');
+  const displayTiempoEntrega = isIsolatedMode
+    ? (publicTracking?.tiempo_entrega_estimado || '3 a 5 días hábiles')
+    : (matchedCot?.tiempo_entrega_estimado || '(3) Días hábiles');
+  const displayTecnologia = isIsolatedMode
+    ? (publicTracking?.tecnologia || 'SLA').toUpperCase()
+    : (matchedOT?.tecnologia || 'SLA').toUpperCase();
+  const displayPorcentaje = isIsolatedMode && typeof publicTracking?.porcentaje_progreso === 'number'
+    ? publicTracking.porcentaje_progreso
+    : currentEtapa.porcentaje;
+  const displayFotos: FotoAvanceOT[] = isIsolatedMode
+    ? (Array.isArray(publicTracking?.fotos_avance) ? publicTracking!.fotos_avance! : [])
+    : (Array.isArray(matchedOT?.fotos_avance) ? matchedOT!.fotos_avance! : []);
+  const legalEmpresa = resolveLegalEmpresaInfo(
+    isIsolatedMode ? (publicTracking?.empresa_legal || config) : config
+  );
+  const [legalModalTab, setLegalModalTab] = useState<LegalDocTab | null>(null);
+  const [lightboxFoto, setLightboxFoto] = useState<FotoAvanceOT | null>(null);
 
   const handleCopyShareLink = () => {
     if (!matchedOT) return;
@@ -169,9 +287,12 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
   };
 
   const handleWhatsAppContact = () => {
-    if (!matchedOT) return;
-    const msg = `Hola WJGEEKS 3D, estoy haciendo seguimiento a mi pedido *${matchedOT.numero_ot}* (${matchedOT.item_nombre}) cotización *${matchedOT.cotizacion_numero}*. ¿Podrían darme información adicional?`;
-    window.open(`https://wa.me/57${config.telefono_contacto}?text=${encodeURIComponent(msg)}`, '_blank');
+    if (!hasResult) return;
+    const rawWa = (isIsolatedMode ? publicTracking?.taller_whatsapp : config.telefono_contacto) || '3202796115';
+    const cleanWa = rawWa.replace(/\D/g, '');
+    const waNumber = cleanWa.startsWith('57') ? cleanWa : `57${cleanWa}`;
+    const msg = `Hola WJGEEKS 3D, estoy haciendo seguimiento a mi pedido *${displayNumeroOT}* (${displayPieza})${displayCotNumero ? ` cotización *${displayCotNumero}*` : ''}. ¿Podrían darme información adicional?`;
+    window.open(`https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`, '_blank');
   };
 
   return (
@@ -220,16 +341,18 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
       {/* Buscador */}
       <div style={{ background: 'var(--bg-card)', padding: '16px', borderRadius: '14px', border: '1px solid var(--border-subtle)', marginBottom: '24px' }}>
         <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>
-          INGRESA NÚMERO DE ORDEN (OT-0001) O COTIZACIÓN (25-074):
+          {isIsolatedMode
+            ? 'CÓDIGO ÚNICO DE SEGUIMIENTO (ENVIADO POR WHATSAPP):'
+            : 'INGRESA NÚMERO DE ORDEN (OT-0001) O COTIZACIÓN (25-074):'}
         </label>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
           <WjgSearchInput
-            placeholder="Ej: OT-0001, 25-074 o nombre del cliente"
+            placeholder={isIsolatedMode ? 'Pega aquí tu código seguro de seguimiento' : 'Ej: OT-0001, 25-074 o nombre del cliente'}
             value={searchTerm}
             onChange={setSearchTerm}
             style={{ flex: 1, minWidth: '220px' }}
           />
-          {matchedOT && (
+          {!isIsolatedMode && matchedOT && (
             <WjgButton
               variant="secondary"
               leftIcon={copiedLink ? <Check size={16} color="#34d399" /> : <Copy size={16} />}
@@ -244,21 +367,33 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
       </div>
 
       {/* Resultado de Seguimiento */}
-      {matchedOT ? (
+      {isIsolatedMode && publicLoading ? (
+        <div style={{ background: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-subtle)', padding: '32px 24px', textAlign: 'center' }}>
+          <div style={{ width: '48px', height: '48px', borderRadius: '50%', border: '3px solid rgba(56,189,248,0.2)', borderTopColor: 'var(--brand-cyan)', margin: '0 auto 14px auto', animation: 'spin 0.9s linear infinite' }} />
+          <div style={{ fontSize: '1rem', fontWeight: 700, color: '#f8fafc', marginBottom: '6px' }}>
+            Consultando estado de tu pedido...
+          </div>
+          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+            Verificando avance en tiempo real desde nuestro taller.
+          </div>
+        </div>
+      ) : hasResult ? (
         <div style={{ background: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-subtle)', padding: '24px', boxShadow: '0 10px 30px rgba(0,0,0,0.5)' }}>
           {/* Header de la Orden */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '16px', marginBottom: '20px' }}>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <h3 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0, color: '#fff' }}>
-                  {matchedOT.numero_ot}
+                  {displayNumeroOT}
                 </h3>
-                <span style={{ fontSize: '0.8rem', background: 'rgba(56, 189, 248, 0.15)', color: 'var(--brand-cyan)', padding: '2px 8px', borderRadius: '6px', fontWeight: 600 }}>
-                  Cotización Ref: {matchedOT.cotizacion_numero}
-                </span>
+                {displayCotNumero && (
+                  <span style={{ fontSize: '0.8rem', background: 'rgba(56, 189, 248, 0.15)', color: 'var(--brand-cyan)', padding: '2px 8px', borderRadius: '6px', fontWeight: 600 }}>
+                    Cotización Ref: {displayCotNumero}
+                  </span>
+                )}
               </div>
               <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                Pieza: <strong style={{ color: 'var(--text-main)' }}>{matchedOT.item_nombre}</strong> (x{matchedOT.cantidad} unidad/es)
+                Pieza: <strong style={{ color: 'var(--text-main)' }}>{displayPieza}</strong> (x{displayCantidad} unidad/es)
               </div>
             </div>
 
@@ -270,9 +405,9 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
                 gap: '8px', 
                 padding: '8px 16px', 
                 borderRadius: '9999px',
-                background: currentEtapa.porcentaje === 100 ? 'rgba(16, 185, 129, 0.2)' : 'rgba(27, 98, 177, 0.25)',
-                border: currentEtapa.porcentaje === 100 ? '1px solid #10b981' : '1px solid var(--brand-cyan)',
-                color: currentEtapa.porcentaje === 100 ? '#34d399' : '#38bdf8',
+                background: displayPorcentaje === 100 ? 'rgba(16, 185, 129, 0.2)' : 'rgba(27, 98, 177, 0.25)',
+                border: displayPorcentaje === 100 ? '1px solid #10b981' : '1px solid var(--brand-cyan)',
+                color: displayPorcentaje === 100 ? '#34d399' : '#38bdf8',
                 fontWeight: 800,
                 fontSize: '0.95rem'
               }}>
@@ -303,15 +438,15 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
           <div style={{ marginBottom: '28px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '8px' }}>
               <span>Avance de Manufactura:</span>
-              <span style={{ fontWeight: 800, color: currentEtapa.porcentaje === 100 ? '#34d399' : 'var(--brand-cyan)' }}>
-                {currentEtapa.porcentaje}%
+              <span style={{ fontWeight: 800, color: displayPorcentaje === 100 ? '#34d399' : 'var(--brand-cyan)' }}>
+                {displayPorcentaje}%
               </span>
             </div>
             <div style={{ width: '100%', height: '8px', background: 'rgba(255, 255, 255, 0.08)', borderRadius: '9999px', overflow: 'hidden' }}>
               <div style={{ 
-                width: `${currentEtapa.porcentaje}%`, 
+                width: `${displayPorcentaje}%`, 
                 height: '100%', 
-                background: currentEtapa.porcentaje === 100 ? 'linear-gradient(90deg, #10b981, #34d399)' : 'linear-gradient(90deg, #1b62b1, #38bdf8)',
+                background: displayPorcentaje === 100 ? 'linear-gradient(90deg, #10b981, #34d399)' : 'linear-gradient(90deg, #1b62b1, #38bdf8)',
                 transition: 'width 0.6s ease'
               }} />
             </div>
@@ -324,6 +459,12 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
               const isCurrent = idx === activeEtapaIndex;
               const isFuture = idx > activeEtapaIndex;
               const IconComponent = etapa.icon;
+              const stageDesc =
+                etapa.codigo === 'IMPRESION' && displayTecnologia === 'FDM'
+                  ? 'Tu pieza se encuentra en fabricación por deposición de filamento técnico (FDM) capa por capa.'
+                  : etapa.codigo === 'CURADO' && displayTecnologia === 'FDM'
+                    ? 'Retiro de soportes y limpieza técnica inicial para preparar el acabado de tu pieza.'
+                    : etapa.desc;
 
               return (
                 <div 
@@ -366,7 +507,7 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
                       )}
                     </div>
                     <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px', lineHeight: 1.4 }}>
-                      {etapa.desc}
+                      {stageDesc}
                     </div>
                   </div>
                 </div>
@@ -388,10 +529,10 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
           }}>
             <div>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                Cliente: <strong style={{ color: 'var(--text-main)' }}>{matchedOT.cliente_nombre}</strong>
+                Cliente: <strong style={{ color: 'var(--text-main)' }}>{displayCliente}</strong>
               </div>
               <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                Tiempo estimado de entrega: <strong>{matchedCot?.tiempo_entrega_estimado || '(3) Días hábiles'}</strong>
+                Tiempo estimado de entrega: <strong>{displayTiempoEntrega}</strong>
               </div>
             </div>
 
@@ -404,16 +545,68 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
               <span>Contactar al Taller por WhatsApp</span>
             </button>
           </div>
+
+          {/* Galería de Avance Real en Taller */}
+          {displayFotos.length > 0 && (
+            <div style={{ marginTop: '20px', paddingTop: '18px', borderTop: '1px solid var(--border-subtle)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                <Camera size={16} color="var(--brand-cyan)" />
+                <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 700, color: '#f8fafc' }}>
+                  Evidencia Fotográfica del Taller ({displayFotos.length})
+                </h4>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '10px' }}>
+                {displayFotos.map((foto, idx) => (
+                  <button
+                    key={foto.id || idx}
+                    type="button"
+                    onClick={() => setLightboxFoto(foto)}
+                    style={{
+                      background: 'rgba(15, 23, 42, 0.7)',
+                      border: '1px solid rgba(56, 189, 248, 0.25)',
+                      borderRadius: '10px',
+                      overflow: 'hidden',
+                      padding: 0,
+                      cursor: 'pointer',
+                      textAlign: 'left'
+                    }}
+                  >
+                    <img
+                      src={foto.url}
+                      alt={foto.nota || `Avance ${idx + 1}`}
+                      style={{ width: '100%', height: '120px', objectFit: 'cover', display: 'block' }}
+                    />
+                    <div style={{ padding: '8px' }}>
+                      <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#38bdf8' }}>
+                        {foto.fase || 'Avance en Taller'}
+                      </div>
+                      {foto.nota && (
+                        <div style={{ fontSize: '0.72rem', color: '#cbd5e1', marginTop: '2px', lineHeight: 1.35 }}>
+                          {foto.nota}
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         /* Estado vacío / Guía de búsqueda */
         <div style={{ textAlign: 'center', padding: '40px 20px', background: 'rgba(255, 255, 255, 0.02)', borderRadius: '16px', border: '1px dashed var(--border-subtle)' }}>
           <Clock size={40} style={{ color: 'var(--brand-cyan)', opacity: 0.6, marginBottom: '12px' }} />
           <h4 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 6px 0' }}>
-            {searchTerm ? `No encontramos la orden "${searchTerm}"` : 'Busca tu orden de trabajo o cotización'}
+            {publicError
+              ? 'No pudimos consultar el enlace'
+              : searchTerm
+                ? (isIsolatedMode ? 'Enlace no encontrado o inválido' : `No encontramos la orden "${searchTerm}"`)
+                : (isIsolatedMode ? 'Ingresa tu enlace o código seguro' : 'Busca tu orden de trabajo o cotización')}
           </h4>
           <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', maxWidth: '420px', margin: '0 auto 16px auto' }}>
-            Ingresa el código que te compartimos en tu comprobante de cotización (por ejemplo <strong>OT-0001</strong> o <strong>25-001</strong>) para ver el progreso en tiempo real.
+            {publicError || (isIsolatedMode
+              ? 'Abre el enlace completo que te compartimos por WhatsApp o pega aquí tu código único de seguimiento.'
+              : 'Ingresa el código que te compartimos en tu comprobante de cotización (por ejemplo OT-0001 o 25-001) para ver el progreso en tiempo real.')}
           </p>
 
           {!isIsolatedMode && ordenes.length > 0 && (
@@ -439,24 +632,116 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
         </div>
       )}
 
-      {/* Pie de página seguro para clientes */}
-      {isIsolatedMode && (
-        <div style={{ 
-          marginTop: '36px', 
-          paddingTop: '20px', 
-          borderTop: '1px solid var(--border-subtle)', 
-          textAlign: 'center',
-          color: 'var(--text-muted)',
-          fontSize: '0.75rem'
-        }}>
+      {/* Pie de página seguro y cumplimiento legal (Ley 1581 / Ley 1480) */}
+      <div style={{ 
+        marginTop: '36px', 
+        paddingTop: '20px', 
+        borderTop: '1px solid var(--border-subtle)', 
+        textAlign: 'center',
+        color: 'var(--text-muted)',
+        fontSize: '0.75rem',
+        lineHeight: 1.6
+      }}>
+        {isIsolatedMode && (
           <p style={{ margin: '0 0 8px 0' }}>
             🔒 <strong>Enlace confidencial:</strong> Este portal muestra exclusivamente el progreso técnico de tu pieza sin exponer datos de otros clientes ni costos internos.
           </p>
-          <p style={{ margin: '0 0 4px 0' }}>
-            WJGEEKS 3D • Manufactura de Alta Definición UV • Bogotá, Colombia • WhatsApp: +57 320 279 6115
-          </p>
+        )}
+        <p style={{ margin: '0 0 6px 0', color: '#cbd5e1', fontWeight: 600 }}>
+          {formatIdentidadLegalLine(legalEmpresa)}
+        </p>
+        <p style={{ margin: '0 0 12px 0' }}>
+          WhatsApp Soporte: +57 {legalEmpresa.telefono_contacto.replace(/\D/g, '')} • Correo Habeas Data: {legalEmpresa.correo_habeas_data} • Instagram: {legalEmpresa.instagram}
+        </p>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            style={{ fontSize: '0.74rem', padding: '5px 10px' }}
+            onClick={() => setLegalModalTab('privacidad')}
+          >
+            Aviso de Privacidad (Ley 1581)
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            style={{ fontSize: '0.74rem', padding: '5px 10px' }}
+            onClick={() => setLegalModalTab('terminos')}
+          >
+            Términos y Garantías (Ley 1480)
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            style={{ fontSize: '0.74rem', padding: '5px 10px' }}
+            onClick={() => setLegalModalTab('cookies')}
+          >
+            Cookies y Almacenamiento Local
+          </button>
+        </div>
+      </div>
+
+      {lightboxFoto && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setLightboxFoto(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(2, 6, 23, 0.9)',
+            backdropFilter: 'blur(8px)',
+            zIndex: 10300,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px'
+          }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              maxWidth: '720px',
+              width: '100%',
+              background: '#0d131f',
+              borderRadius: '14px',
+              border: '1px solid rgba(56, 189, 248, 0.35)',
+              padding: '14px'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+              <span style={{ fontWeight: 700, color: '#38bdf8', fontSize: '0.9rem' }}>
+                {lightboxFoto.fase || 'Avance en Taller'}
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setLightboxFoto(null)}
+                aria-label="Cerrar foto"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <img
+              src={lightboxFoto.url}
+              alt={lightboxFoto.nota || 'Evidencia de taller'}
+              style={{ width: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: '10px', background: '#070a10' }}
+            />
+            {lightboxFoto.nota && (
+              <p style={{ margin: '10px 0 0 0', fontSize: '0.84rem', color: '#e2e8f0' }}>
+                {lightboxFoto.nota}
+              </p>
+            )}
+          </div>
         </div>
       )}
+
+      <LegalDocumentsModal
+        isOpen={Boolean(legalModalTab)}
+        onClose={() => setLegalModalTab(null)}
+        initialTab={legalModalTab || 'privacidad'}
+        config={isIsolatedMode ? (publicTracking?.empresa_legal || config) : config}
+      />
     </div>
   );
 };

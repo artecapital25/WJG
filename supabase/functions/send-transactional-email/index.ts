@@ -3,17 +3,121 @@
 // ==============================================================================
 // Supabase Edge Function: send-transactional-email
 // Motor Verificado de Correo Transaccional (Resend API + Google Apps Script S2S)
-// WJGEEKS 3D PRO — Cero falsos positivos
+// WJGEEKS 3D PRO — Endurecido Ola 1A (CORS, Rate Limit, Validación, STRICT_STAFF_AUTH)
 // ==============================================================================
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
 
 const DEFAULT_APPS_SCRIPT_URL =
   'https://script.google.com/macros/s/AKfycby3wMIXe7A3kAyst3cSxbIE9M5HUnmBgJGrGJ6Xi6nMfjN4ckFzZO6p53R1ET2bMuTbRg/exec';
+
+const EMAIL_RATE_WINDOW_MS = 60_000;
+const MAX_EMAIL_REQ_PER_MIN = 30;
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function getCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get('origin') || '';
+  const allowedEnv = (Deno.env.get('ALLOWED_ORIGINS') || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  let allowOrigin = '*';
+  if (origin) {
+    if (allowedEnv.length > 0) {
+      const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+      allowOrigin = allowedEnv.includes(origin) || isLocal ? origin : allowedEnv[0];
+    } else {
+      allowOrigin = origin;
+    }
+  }
+
+  return {
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
+  };
+}
+
+function getClientIp(req: Request): string {
+  return (
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    req.headers.get('cf-connecting-ip') ||
+    'unknown'
+  );
+}
+
+function checkRateLimit(key: string): boolean {
+  const now = Date.now();
+  let b = rateBuckets.get(key);
+  if (!b || now > b.resetAt) {
+    b = { count: 0, resetAt: now + EMAIL_RATE_WINDOW_MS };
+    rateBuckets.set(key, b);
+  }
+  b.count += 1;
+  return b.count <= MAX_EMAIL_REQ_PER_MIN;
+}
+
+async function verifyStaffRequest(req: Request): Promise<{ ok: boolean; staffId?: string; error?: string; status?: number }> {
+  const strictMode = (Deno.env.get('STRICT_STAFF_AUTH') || '').toLowerCase() === 'true';
+  const authHeader = req.headers.get('authorization') || '';
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const anonKey = (Deno.env.get('SUPABASE_ANON_KEY') || '').trim();
+  const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').trim().replace(/\/$/, '');
+  const serviceRoleKey = (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '').trim();
+
+  if (!token || (anonKey && token === anonKey)) {
+    if (strictMode) {
+      return { ok: false, error: 'Autenticación de operador requerida.', status: 401 };
+    }
+    return { ok: true };
+  }
+
+  // Si viene un Bearer JWT de sesión (o service_role), validarlo
+  if (serviceRoleKey && token === serviceRoleKey) {
+    return { ok: true, staffId: 'service_role' };
+  }
+
+  try {
+    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: {
+        apikey: anonKey || serviceRoleKey,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (!userRes.ok) {
+      return strictMode
+        ? { ok: false, error: 'Sesión inválida o expirada.', status: 401 }
+        : { ok: true };
+    }
+    const authUser = await userRes.json().catch(() => null);
+    if (!authUser?.id) {
+      return strictMode
+        ? { ok: false, error: 'Usuario no autenticado.', status: 401 }
+        : { ok: true };
+    }
+
+    const staffRes = await fetch(
+      `${supabaseUrl}/rest/v1/usuarios_taller?auth_user_id=eq.${encodeURIComponent(authUser.id)}&select=id,activo&limit=1`,
+      {
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+      }
+    );
+    const rows = await staffRes.json().catch(() => []);
+    const staff = Array.isArray(rows) ? rows[0] : null;
+    if (!staff || !staff.activo) {
+      return { ok: false, error: 'Operador inactivo o sin autorización.', status: 403 };
+    }
+    return { ok: true, staffId: staff.id };
+  } catch {
+    return strictMode
+      ? { ok: false, error: 'No se pudo verificar la sesión.', status: 401 }
+      : { ok: true };
+  }
+}
 
 export type EmailTipo =
   | 'tarea_asignada'
@@ -233,7 +337,10 @@ function buildHtmlEmail(payload: EmailPayload, nombreSaludo: string): { asunto: 
           </div>
           <div class="footer">
             <p style="margin: 0 0 6px 0;">WJGEEKS 3D PRO — Manufactura Aditiva, Resina 8K &amp; Acabados</p>
-            <p style="margin: 0;">Línea Oficial: +57 320 2796115 | <a href="https://instagram.com/wjgeeks3d" target="_blank">@WJGEEKS3D</a></p>
+            <p style="margin: 0 0 6px 0;">Línea Oficial: +57 320 2796115 | Correo: wjgeeks3d@gmail.com | <a href="https://instagram.com/wjgeeks3d" target="_blank">@WJGEEKS3D</a></p>
+            <p style="margin: 0; font-size: 11px; color: #64748b; line-height: 1.45;">
+              Aviso de Privacidad (Ley 1581 de 2012): Tus datos son tratados únicamente para cotizar, fabricar, entregar y soportar tus pedidos. Consultas, rectificación o supresión en <a href="mailto:wjgeeks3d@gmail.com">wjgeeks3d@gmail.com</a>.
+            </p>
           </div>
         </div>
       </div>
@@ -249,11 +356,28 @@ function buildHtmlEmail(payload: EmailPayload, nombreSaludo: string): { asunto: 
 }
 
 Deno.serve(async (req: Request) => {
+  const corsHeaders = getCorsHeaders(req);
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders, status: 200 });
   }
 
   try {
+    const authRes = await verifyStaffRequest(req);
+    if (!authRes.ok) {
+      return new Response(
+        JSON.stringify({ success: false, verified: false, error: authRes.error }),
+        { status: authRes.status || 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    const rateKey = authRes.staffId || getClientIp(req);
+    if (!checkRateLimit(rateKey)) {
+      return new Response(
+        JSON.stringify({ success: false, verified: false, error: 'Límite de envíos por minuto alcanzado. Intenta en unos segundos.' }),
+        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     const resendApiKey = (Deno.env.get('RESEND_API_KEY') || '').trim();
     const customFrom = (Deno.env.get('TRANSACTIONAL_EMAIL_FROM') || '').trim();
     const emailRemitente = customFrom || 'WJGEEKS 3D <notificaciones@wjgeeks.com>';
@@ -274,23 +398,41 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (payload.html_custom && String(payload.html_custom).length > 200_000) {
+      return new Response(JSON.stringify({ success: false, verified: false, error: 'Contenido HTML excede el tamaño permitido.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const recipients: EmailRecipient[] = [];
     if (Array.isArray(payload.destinatarios) && payload.destinatarios.length > 0) {
       for (const r of payload.destinatarios) {
-        if (r?.correo && String(r.correo).includes('@')) {
-          recipients.push({ correo: String(r.correo).trim(), nombre: r.nombre });
+        const cleanMail = String(r?.correo || '').trim();
+        if (cleanMail && EMAIL_REGEX.test(cleanMail)) {
+          recipients.push({ correo: cleanMail, nombre: r.nombre });
         }
       }
-    } else if (payload.destinatario_correo && String(payload.destinatario_correo).includes('@')) {
-      recipients.push({
-        correo: String(payload.destinatario_correo).trim(),
-        nombre: payload.destinatario_nombre,
-      });
+    } else if (payload.destinatario_correo) {
+      const cleanMail = String(payload.destinatario_correo).trim();
+      if (EMAIL_REGEX.test(cleanMail)) {
+        recipients.push({
+          correo: cleanMail,
+          nombre: payload.destinatario_nombre,
+        });
+      }
     }
 
     if (recipients.length === 0) {
       return new Response(
         JSON.stringify({ success: false, verified: false, error: 'No se proporcionó ningún correo de destinatario válido' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
+    if (recipients.length > 20) {
+      return new Response(
+        JSON.stringify({ success: false, verified: false, error: 'Máximo 20 destinatarios permitidos por envío.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -303,7 +445,6 @@ Deno.serve(async (req: Request) => {
     const { asunto, html, plain } = buildHtmlEmail(payload, nombreSaludo);
     const toEmails = recipients.map(r => r.correo);
 
-    // 1. Proveedor prioritario: Resend API solo si hay un dominio propio verificado en TRANSACTIONAL_EMAIL_FROM
     let resendFallbackNote = '';
     if (preferResend) {
       try {
@@ -336,12 +477,11 @@ Deno.serve(async (req: Request) => {
           );
         }
         resendFallbackNote = `Resend rechazó el envío (HTTP ${resendRes.status}: ${resendData?.message || 'dominio no verificado'}); se intentó respaldo por Apps Script.`;
-      } catch (resendErr: any) {
-        resendFallbackNote = `Error conectando con Resend (${resendErr?.message || 'red'}); se intentó respaldo por Apps Script.`;
+      } catch {
+        resendFallbackNote = `Error conectando con Resend; se intentó respaldo por Apps Script.`;
       }
     }
 
-    // 2. Proveedor Google Apps Script Server-to-Server (canal oficial wjgeeks3d@gmail.com)
     const appsScriptUrl = (
       payload.apps_script_url ||
       Deno.env.get('GOOGLE_APPS_SCRIPT_URL') ||
@@ -354,7 +494,7 @@ Deno.serve(async (req: Request) => {
           success: false,
           verified: false,
           provider: 'none',
-          error: 'No hay RESEND_API_KEY ni URL válida de Google Apps Script configurada.',
+          error: 'No hay proveedor de correo configurado en el servidor.',
         }),
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
@@ -413,11 +553,11 @@ Deno.serve(async (req: Request) => {
     }
 
     const errorDetalle = esSyncDeHojas
-      ? 'El Google Apps Script publicado aún tiene una versión antigua sin el handler "send_email". Actualiza el código desde Drive & Respaldos > Obtener Código Apps Script e implementa una Nueva versión.'
+      ? 'El Google Apps Script publicado aún tiene una versión antigua sin el handler "send_email".'
       : gasJson?.message ||
         gasJson?.error ||
         (rawText.includes('<html') || rawText.includes('<!DOCTYPE')
-          ? 'Google Apps Script devolvió HTML en lugar de JSON (verifica permisos "Cualquiera" y publica una Nueva versión con send_email).'
+          ? 'Google Apps Script devolvió HTML en lugar de JSON.'
           : `Respuesta inesperada de Google Apps Script (HTTP ${gasRes.status}).`);
 
     return new Response(
@@ -432,11 +572,12 @@ Deno.serve(async (req: Request) => {
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (error: any) {
+    console.error('[send-transactional-email]', error);
     return new Response(
       JSON.stringify({
         success: false,
         verified: false,
-        error: error?.message || 'Error interno en send-transactional-email',
+        error: 'Error interno procesando el envío de correo.',
       }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

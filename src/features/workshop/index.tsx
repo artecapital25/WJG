@@ -202,6 +202,7 @@ export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => 
       <OTStatusTransitionModal
         isOpen={Boolean(taller.otParaTransicion)}
         ot={taller.otParaTransicion}
+        config={props.config}
         handoffConfig={taller.configHandoffTransicion}
         siguienteEstado={taller.siguienteEstadoTransicion}
         onOpenConsumoReal={setOtParaConsumoReal}

@@ -83,6 +83,19 @@ export interface ConfiguracionTaller {
   comision_pasarela_default_pct?: number;
   modo_margen_default?: 'margen_bruto' | 'markup';
   piso_margen_alerta_pct?: number;
+  razon_social?: string;
+  nit_cc?: string;
+  regimen_tributario?: string;
+  ciudad?: string;
+  direccion_notificaciones?: string;
+  correo_habeas_data?: string;
+  sitio_web?: string;
+  dias_garantia_fabrica?: number;
+  dias_validez_cotizacion?: number;
+  notas_legales_adicionales?: string;
+  pos_descuento_stock_default?: 'inmediato' | 'parcial_al_liquidar' | 'ninguno';
+  pos_bloquear_sin_descuento?: boolean;
+  ot_regla_anticipo_50?: 'flexible' | 'estricto';
 }
 
 export const RESINAS_INICIALES: Resina[] = [
@@ -879,256 +892,7 @@ export const PERSONAL_INICIAL: Personal[] = [
   }
 ];
 
-export const CLIENTES_INICIALES: Cliente[] = [
-  {
-    "id": "cli-1",
-    "codigo": 1,
-    "nombre": "Juan David Guzman Orjuela",
-    "nit_cc": "1.032473891E9",
-    "telefono": "3217273025",
-    "correo": "davidguz0812@gmail.com"
-  },
-  {
-    "id": "cli-2",
-    "codigo": 2,
-    "nombre": "German Eduardo Reyes Vasquez",
-    "nit_cc": "1.018480904E9",
-    "telefono": "3503443140",
-    "correo": "german.951026@gmail.com"
-  },
-  {
-    "id": "cli-3",
-    "codigo": 3,
-    "nombre": "Wendy Samanta Castro Salgado",
-    "nit_cc": "1.033796709E9",
-    "telefono": "3204814702",
-    "correo": "Wendysami97gmail.com"
-  },
-  {
-    "id": "cli-4",
-    "codigo": 4,
-    "nombre": "Fernando Gutierrez",
-    "nit_cc": "",
-    "telefono": "3014136522",
-    "correo": ""
-  },
-  {
-    "id": "cli-5",
-    "codigo": 5,
-    "nombre": "Harold Ibarra",
-    "nit_cc": "1.077033878E9",
-    "telefono": "3054600613",
-    "correo": "haroldib70@gmail.com"
-  },
-  {
-    "id": "cli-6",
-    "codigo": 6,
-    "nombre": "Nicolas Suarez Valbuena",
-    "nit_cc": "1.03246471E9",
-    "telefono": "3105704614",
-    "correo": "nicolasbcd2@gmail.com"
-  },
-  {
-    "id": "cli-7",
-    "codigo": 7,
-    "nombre": "Sebastián Rey",
-    "nit_cc": "1.02236618E9",
-    "telefono": "3166249515",
-    "correo": "Tkfdron@gmail.com"
-  },
-  {
-    "id": "cli-8",
-    "codigo": 8,
-    "nombre": "Andres Molano",
-    "nit_cc": "1.070921033E9",
-    "telefono": "3208433860",
-    "correo": "afmolano.psy@gmail.com"
-  },
-  {
-    "id": "cli-9",
-    "codigo": 9,
-    "nombre": "Vanesa Amaya",
-    "nit_cc": "1.014240456E9",
-    "telefono": "3138624998",
-    "correo": "vaneamaya93@gmail.com"
-  },
-  {
-    "id": "cli-10",
-    "codigo": 10,
-    "nombre": "Juan Pablo Alvira",
-    "nit_cc": "1.083880877E9",
-    "telefono": "3114925363",
-    "correo": "elmichudeyuno@gmail.com"
-  },
-  {
-    "id": "cli-11",
-    "codigo": 11,
-    "nombre": "Snehider Bejarano",
-    "nit_cc": "1.0136018E7",
-    "telefono": "3046474970",
-    "correo": "snehider1214@gmail.com"
-  },
-  {
-    "id": "cli-12",
-    "codigo": 12,
-    "nombre": "Felipe Tamayo Beltrán",
-    "nit_cc": "1.019418383E9",
-    "telefono": "3057152903",
-    "correo": "felipetamayo031@gmail.com"
-  },
-  {
-    "id": "cli-13",
-    "codigo": 13,
-    "nombre": "lizeth viviana castro salgado",
-    "nit_cc": "1.033740166E9",
-    "telefono": "304 2113751",
-    "correo": "lizth1291@gmail.com"
-  },
-  {
-    "id": "cli-14",
-    "codigo": 14,
-    "nombre": "Sebastian Torres",
-    "nit_cc": "",
-    "telefono": "3208569175",
-    "correo": "sebastianpkforlige@gmail.com"
-  },
-  {
-    "id": "cli-15",
-    "codigo": 15,
-    "nombre": "Alejandro",
-    "nit_cc": "",
-    "telefono": "3157354626",
-    "correo": ""
-  },
-  {
-    "id": "cli-16",
-    "codigo": 16,
-    "nombre": "María Paula Mejia",
-    "nit_cc": "1.014198116E9",
-    "telefono": "3002885090",
-    "correo": "mariapmejia.b@gmail.com"
-  },
-  {
-    "id": "cli-17",
-    "codigo": 17,
-    "nombre": "Olga ledesma",
-    "nit_cc": "",
-    "telefono": "3125319667",
-    "correo": ""
-  },
-  {
-    "id": "cli-18",
-    "codigo": 18,
-    "nombre": "brayan Camacho",
-    "nit_cc": "",
-    "telefono": "",
-    "correo": ""
-  },
-  {
-    "id": "cli-19",
-    "codigo": 19,
-    "nombre": "Cristian Telles",
-    "nit_cc": "",
-    "telefono": "3023427084",
-    "correo": ""
-  },
-  {
-    "id": "cli-20",
-    "codigo": 20,
-    "nombre": "Joseph Rubiano",
-    "nit_cc": "1.075320322E9",
-    "telefono": "3023542051",
-    "correo": "toterubiano@gmail.com"
-  },
-  {
-    "id": "cli-21",
-    "codigo": 21,
-    "nombre": "Glori",
-    "nit_cc": "",
-    "telefono": "",
-    "correo": ""
-  },
-  {
-    "id": "cli-22",
-    "codigo": 22,
-    "nombre": "Willmer Castro",
-    "nit_cc": "",
-    "telefono": "",
-    "correo": ""
-  },
-  {
-    "id": "cli-23",
-    "codigo": 23,
-    "nombre": "Anderson",
-    "nit_cc": "",
-    "telefono": "3008886288",
-    "correo": ""
-  },
-  {
-    "id": "cli-24",
-    "codigo": 24,
-    "nombre": "Karen Gómez",
-    "nit_cc": "",
-    "telefono": "",
-    "correo": ""
-  },
-  {
-    "id": "cli-25",
-    "codigo": 25,
-    "nombre": "Jarol (Incolmat)",
-    "nit_cc": "",
-    "telefono": "3108561350",
-    "correo": ""
-  },
-  {
-    "id": "cli-26",
-    "codigo": 26,
-    "nombre": "Maria Teresa Garcia",
-    "nit_cc": "5.2701382E7",
-    "telefono": "3102022141",
-    "correo": "gammatere@yahoo.com"
-  },
-  {
-    "id": "cli-27",
-    "codigo": 27,
-    "nombre": "Cristina Sierra",
-    "nit_cc": "",
-    "telefono": "3212483144",
-    "correo": "cristina.sierra@electroequipos.com"
-  },
-  {
-    "id": "cli-28",
-    "codigo": 28,
-    "nombre": "Dayerly Perez",
-    "nit_cc": "",
-    "telefono": "3123747745",
-    "correo": ""
-  },
-  {
-    "id": "cli-29",
-    "codigo": 29,
-    "nombre": "Sebastian Aran",
-    "nit_cc": "",
-    "telefono": "",
-    "correo": ""
-  },
-  {
-    "id": "cli-30",
-    "codigo": 30,
-    "nombre": "J.B Trader institucional",
-    "nit_cc": "",
-    "telefono": "",
-    "correo": ""
-  },
-  {
-    "id": "cli-31",
-    "codigo": 31,
-    "nombre": "angela bernal",
-    "nit_cc": "",
-    "telefono": "",
-    "correo": ""
-  }
-];
+export const CLIENTES_INICIALES: Cliente[] = [];
 
 export const CONFIGURACION_INICIAL: ConfiguracionTaller = {
   "tarifa_kwh": 834.0,
@@ -1151,7 +915,20 @@ export const CONFIGURACION_INICIAL: ConfiguracionTaller = {
   "precio_minimo_trabajo": 15000,
   "comision_pasarela_default_pct": 0,
   "modo_margen_default": "margen_bruto",
-  "piso_margen_alerta_pct": 20
+  "piso_margen_alerta_pct": 20,
+  "razon_social": "WJGEEKS 3D PRO",
+  "nit_cc": "",
+  "regimen_tributario": "Régimen Simple / No Responsable de IVA",
+  "ciudad": "Bogotá D.C., Colombia",
+  "direccion_notificaciones": "",
+  "correo_habeas_data": "wjgeeks3d@gmail.com",
+  "sitio_web": "",
+  "dias_garantia_fabrica": 15,
+  "dias_validez_cotizacion": 15,
+  "notas_legales_adicionales": "",
+  "pos_descuento_stock_default": "inmediato",
+  "pos_bloquear_sin_descuento": false,
+  "ot_regla_anticipo_50": "flexible"
 };
 
 export const TARIFARIO_CATEGORIAS_INICIALES: TarifarioCategoria[] = [

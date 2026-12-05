@@ -13,6 +13,7 @@
 
 import { formatWhatsAppPhone } from './whatsappService';
 import { CanalGrupoWhatsApp, ConfiguracionTaller, GrupoWhatsAppConfig, MapaGruposWhatsApp } from '../types';
+import { supabase, isSupabaseConfigured } from './supabaseClient';
 
 export interface WhatsAppGatewayConfig {
   provider: 'qr_gateway' | 'meta_cloud_api';
@@ -33,12 +34,12 @@ const STORAGE_KEY_WA_GATEWAY = 'wjg_whatsapp_gateway_config';
 const DEFAULT_CONFIG: WhatsAppGatewayConfig = {
   provider: 'qr_gateway',
   gatewayUrl: (import.meta as any).env?.VITE_WHATSAPP_GATEWAY_URL || 'https://wjg.onrender.com',
-  apiKey: (import.meta as any).env?.VITE_WHATSAPP_GATEWAY_KEY || '',
+  apiKey: '',
   instanceName: 'wjgeeks3d',
   autoSendEnabled: true,
   officialPhone: '+57 320 2796115',
-  metaCloudToken: (import.meta as any).env?.VITE_META_CLOUD_TOKEN || '',
-  metaPhoneNumberId: (import.meta as any).env?.VITE_META_PHONE_NUMBER_ID || ''
+  metaCloudToken: '',
+  metaPhoneNumberId: ''
 };
 
 export interface GatewayStatusResponse {
@@ -219,13 +220,75 @@ export const WhatsAppGatewayService = {
   },
 
   /**
-   * Ejecuta una petición HTTP al Gateway intentando las URLs candidatas
+   * Reenvía la petición a través de la Edge Function `whatsapp-proxy` autenticada con JWT
+   * para evitar exponer `WA_GATEWAY_SECRET` en el navegador.
+   */
+  async invokeViaSupabaseProxy(
+    endpoint: string,
+    options: RequestInit = {}
+  ): Promise<Response | null> {
+    if (!isSupabaseConfigured || !supabase) return null;
+
+    const config = this.getConfig();
+    const gwUrl = (config.gatewayUrl || '').trim();
+    const isLocalExplicit = gwUrl.startsWith('http://localhost') || gwUrl.startsWith('http://127.0.0.1') || gwUrl.startsWith('/api/wa');
+    if (isLocalExplicit) return null;
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (!accessToken) return null;
+
+      const action = endpoint.replace(/^\/+/, '');
+      let payload: unknown = undefined;
+      if (typeof options.body === 'string' && options.body.trim()) {
+        try {
+          payload = JSON.parse(options.body);
+        } catch {
+          payload = undefined;
+        }
+      }
+
+      const { data, error } = await supabase.functions.invoke('whatsapp-proxy', {
+        headers: {
+          Authorization: `Bearer ${accessToken}`
+        },
+        body: { action, payload }
+      });
+
+      if (error) {
+        return new Response(JSON.stringify({ success: false, error: error.message || 'Error en proxy WhatsApp' }), {
+          status: 502,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+
+      const statusCode = data && data.success === false && /no está vinculado|no está conectado/i.test(String(data.error || ''))
+        ? 503
+        : 200;
+
+      return new Response(JSON.stringify(data || {}), {
+        status: statusCode,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Ejecuta una petición HTTP al Gateway intentando proxy autenticado y URLs candidatas
    */
   async requestGateway(
     endpoint: string,
     options: RequestInit = {},
     timeoutMs: number = 4000
   ): Promise<Response> {
+    const proxyRes = await this.invokeViaSupabaseProxy(endpoint, options);
+    if (proxyRes) {
+      return proxyRes;
+    }
+
     const config = this.getConfig();
     const candidates = this.getGatewayCandidates();
     const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;

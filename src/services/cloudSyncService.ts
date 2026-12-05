@@ -41,8 +41,12 @@ import {
   EgresoTaller,
   CategoriaEgresoTaller,
   HerramientaLink,
-  CalendarEvent
+  CalendarEvent,
+  PlantillaMensaje,
+  NotificacionAuditRecord
 } from '../types';
+import { DEFAULT_MESSAGE_TEMPLATES } from '../features/messagingTemplates/data/defaultTemplates';
+import { mergeTemplatesWithDefaults } from '../features/messagingTemplates/utils/templateEngine';
 import {
   normalizarNitCc,
   normalizarCorreo,
@@ -643,7 +647,10 @@ export const CloudSyncService = {
           metodo_pago: meta.metodo_pago || row.metodo_pago || 'Bre-B',
           comprobante_pago: row.comprobante_pago || undefined,
           inventario_descontado: meta.inventario_descontado !== undefined ? Boolean(meta.inventario_descontado) : Boolean(row.inventario_descontado),
-          costo_real_acumulado: meta.costo_real_acumulado !== undefined ? Number(meta.costo_real_acumulado) : (row.costo_real_acumulado !== undefined ? Number(row.costo_real_acumulado) : 0)
+          costo_real_acumulado: meta.costo_real_acumulado !== undefined ? Number(meta.costo_real_acumulado) : (row.costo_real_acumulado !== undefined ? Number(row.costo_real_acumulado) : 0),
+          fotos_avance: Array.isArray(row.fotos_avance)
+            ? row.fotos_avance
+            : (Array.isArray(meta.fotos_avance) ? meta.fotos_avance : undefined)
         };
       });
     } catch (e) {
@@ -936,7 +943,8 @@ export const CloudSyncService = {
         va_pintado: Boolean(ot.va_pintado),
         tiene_empaque: Boolean(ot.tiene_empaque),
         inventario_descontado: Boolean(ot.inventario_descontado),
-        costo_real_acumulado: Number(ot.costo_real_acumulado) || 0
+        costo_real_acumulado: Number(ot.costo_real_acumulado) || 0,
+        fotos_avance: Array.isArray(ot.fotos_avance) && ot.fotos_avance.length > 0 ? ot.fotos_avance.slice(0, 6) : undefined
       };
       const metaTag = `<!-- WJ_OT_META:${encodeURIComponent(JSON.stringify(otMeta))}:WJ_OT_META -->`;
       const descConMeta = `${rawDesc}\n${metaTag}`.trim();
@@ -965,7 +973,8 @@ export const CloudSyncService = {
       const payloadV3Extended = {
         ...payloadV3,
         inventario_descontado: Boolean(ot.inventario_descontado),
-        costo_real_acumulado: Number(ot.costo_real_acumulado) || 0
+        costo_real_acumulado: Number(ot.costo_real_acumulado) || 0,
+        fotos_avance: Array.isArray(ot.fotos_avance) ? ot.fotos_avance.slice(0, 6) : []
       };
 
       // Intento en Core V3 (con columnas extendidas y fallback limpio)
@@ -1267,15 +1276,17 @@ export const CloudSyncService = {
       }
 
       // Clientes
-      const { data: existingCli } = await supabase!.from('clientes').select('id').limit(1);
-      if (!existingCli || existingCli.length === 0) {
-        const payloadCli = CLIENTES_INICIALES.map(c => ({
-          nombre: c.nombre,
-          nit_cc: c.nit_cc,
-          telefono: c.telefono,
-          correo: c.correo
-        }));
-        await supabase!.from('clientes').insert(payloadCli);
+      if (CLIENTES_INICIALES.length > 0) {
+        const { data: existingCli } = await supabase!.from('clientes').select('id').limit(1);
+        if (!existingCli || existingCli.length === 0) {
+          const payloadCli = CLIENTES_INICIALES.map(c => ({
+            nombre: c.nombre,
+            nit_cc: c.nit_cc,
+            telefono: c.telefono,
+            correo: c.correo
+          }));
+          await supabase!.from('clientes').insert(payloadCli);
+        }
       }
 
       return { success: true, message: 'Todos los datos maestros fueron verificados/sincronizados en Supabase.' };
@@ -2610,7 +2621,23 @@ export const CloudSyncService = {
         whatsapp_internal_group_name: data.whatsapp_internal_group_name || undefined,
         whatsapp_grupos_config: (data.whatsapp_grupos_config && typeof data.whatsapp_grupos_config === 'object') ? data.whatsapp_grupos_config : {},
         email_apps_script_url: data.email_apps_script_url || undefined,
-        email_auto_send: data.email_auto_send !== undefined ? Boolean(data.email_auto_send) : true
+        email_auto_send: data.email_auto_send !== undefined ? Boolean(data.email_auto_send) : true,
+        razon_social: data.razon_social || data.titular_cuenta || 'WJGEEKS 3D PRO',
+        nit_cc: data.nit_cc || '',
+        regimen_tributario: data.regimen_tributario || 'Régimen Simple / No Responsable de IVA',
+        ciudad: data.ciudad || 'Bogotá D.C., Colombia',
+        direccion_notificaciones: data.direccion_notificaciones || '',
+        correo_habeas_data: data.correo_habeas_data || data.correo || 'wjgeeks3d@gmail.com',
+        sitio_web: data.sitio_web || '',
+        dias_garantia_fabrica: data.dias_garantia_fabrica !== undefined && Number(data.dias_garantia_fabrica) > 0 ? Number(data.dias_garantia_fabrica) : 15,
+        dias_validez_cotizacion: data.dias_validez_cotizacion !== undefined && Number(data.dias_validez_cotizacion) > 0 ? Number(data.dias_validez_cotizacion) : 15,
+        notas_legales_adicionales: data.notas_legales_adicionales || '',
+        pos_descuento_stock_default:
+          data.pos_descuento_stock_default === 'parcial_al_liquidar' || data.pos_descuento_stock_default === 'ninguno'
+            ? data.pos_descuento_stock_default
+            : 'inmediato',
+        pos_bloquear_sin_descuento: Boolean(data.pos_bloquear_sin_descuento),
+        ot_regla_anticipo_50: data.ot_regla_anticipo_50 === 'estricto' ? 'estricto' : 'flexible'
       };
     } catch (e) {
       console.warn('Exception in fetchConfiguracion:', e);
@@ -2653,7 +2680,20 @@ export const CloudSyncService = {
         whatsapp_internal_group_name: cfg.whatsapp_internal_group_name || null,
         whatsapp_grupos_config: cfg.whatsapp_grupos_config || {},
         email_apps_script_url: cfg.email_apps_script_url || null,
-        email_auto_send: cfg.email_auto_send !== undefined ? Boolean(cfg.email_auto_send) : true
+        email_auto_send: cfg.email_auto_send !== undefined ? Boolean(cfg.email_auto_send) : true,
+        razon_social: (cfg.razon_social || cfg.titular_cuenta || 'WJGEEKS 3D PRO').trim(),
+        nit_cc: (cfg.nit_cc || '').trim(),
+        regimen_tributario: (cfg.regimen_tributario || 'Régimen Simple / No Responsable de IVA').trim(),
+        ciudad: (cfg.ciudad || 'Bogotá D.C., Colombia').trim(),
+        direccion_notificaciones: (cfg.direccion_notificaciones || '').trim(),
+        correo_habeas_data: (cfg.correo_habeas_data || cfg.correo || 'wjgeeks3d@gmail.com').trim(),
+        sitio_web: (cfg.sitio_web || '').trim(),
+        dias_garantia_fabrica: Math.max(1, Number(cfg.dias_garantia_fabrica) || 15),
+        dias_validez_cotizacion: Math.max(1, Number(cfg.dias_validez_cotizacion) || 15),
+        notas_legales_adicionales: (cfg.notas_legales_adicionales || '').trim(),
+        pos_descuento_stock_default: cfg.pos_descuento_stock_default || 'inmediato',
+        pos_bloquear_sin_descuento: Boolean(cfg.pos_bloquear_sin_descuento),
+        ot_regla_anticipo_50: cfg.ot_regla_anticipo_50 === 'estricto' ? 'estricto' : 'flexible'
       };
 
       const { data: existing } = await supabase!.from('configuracion_taller').select('id').limit(1).maybeSingle();
@@ -3683,7 +3723,8 @@ export const CloudSyncService = {
     onBacklogChange?: () => void,
     onConsumosRealesChange?: () => void,
     onHerramientasChange?: () => void,
-    onCalendarEventsChange?: () => void
+    onCalendarEventsChange?: () => void,
+    onPlantillasChange?: () => void
   ) {
     if (!this.isAvailable()) return null;
 
@@ -3730,6 +3771,7 @@ export const CloudSyncService = {
         } else if (entity === 'consumo_real') triggerDebounced('consumo_real', onConsumosRealesChange);
         else if (entity === 'herramienta') triggerDebounced('herramienta', onHerramientasChange);
         else if (entity === 'calendar_event') triggerDebounced('calendar_event', onCalendarEventsChange);
+        else if (entity === 'plantilla_mensaje') triggerDebounced('plantilla_mensaje', onPlantillasChange);
         else if (entity === 'tarea') triggerDebounced('tarea', onTareaChange);
         else if (entity === 'solicitud') triggerDebounced('solicitud', onSolicitudChange);
         else if (entity === 'personal' || entity === 'catalogo' || entity === 'maquina' || entity === 'insumo' || entity === 'resina' || entity === 'filamento' || entity === 'configuracion') {
@@ -3813,6 +3855,9 @@ export const CloudSyncService = {
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_events' }, () => {
         triggerDebounced('calendar_event', onCalendarEventsChange);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'plantillas_mensajes' }, () => {
+        triggerDebounced('plantilla_mensaje', onPlantillasChange);
       });
 
     let reconnectAttempt = 0;
@@ -4408,6 +4453,160 @@ export const CloudSyncService = {
     } catch (e) {
       console.warn('Exception in deleteCalendarEvent:', e);
       return false;
+    }
+  },
+
+  // =========================================================================
+  // 25. PLANTILLAS CENTRALIZADAS DE MENSAJERÍA (WHATSAPP + EMAIL) & AUDITORÍA
+  // =========================================================================
+  async fetchPlantillasMensajes(): Promise<PlantillaMensaje[] | null> {
+    if (!this.isAvailable()) return null;
+    try {
+      const { data, error } = await supabase!
+        .from('plantillas_mensajes')
+        .select('*')
+        .order('modulo_actividad', { ascending: true })
+        .order('nombre', { ascending: true });
+      if (error) {
+        console.warn('Error fetching plantillas_mensajes:', error.message);
+        return null;
+      }
+      return (data || []) as PlantillaMensaje[];
+    } catch (e) {
+      console.warn('Exception in fetchPlantillasMensajes:', e);
+      return null;
+    }
+  },
+
+  async savePlantillaMensaje(plantilla: PlantillaMensaje): Promise<PlantillaMensaje | null> {
+    if (!this.isAvailable()) return null;
+    try {
+      const cleanId = ensureValidUuid(plantilla.id);
+      const nowIso = new Date().toISOString();
+      const payload = {
+        id: cleanId,
+        clave: plantilla.clave,
+        nombre: plantilla.nombre,
+        descripcion: plantilla.descripcion || '',
+        audiencia: plantilla.audiencia || 'cliente',
+        modulo_actividad: plantilla.modulo_actividad || 'general',
+        modulos_adicionales: Array.isArray(plantilla.modulos_adicionales) ? plantilla.modulos_adicionales : [],
+        condicion_pago: plantilla.condicion_pago || 'cualquiera',
+        email_tipo: plantilla.email_tipo || 'alerta_equipo',
+        accent_tone: plantilla.accent_tone || 'cyan',
+        whatsapp_body: plantilla.whatsapp_body || '',
+        email_subject: plantilla.email_subject || '',
+        email_badge: plantilla.email_badge || 'WJGEEKS 3D PRO',
+        email_title: plantilla.email_title || '',
+        email_body: plantilla.email_body || '',
+        email_cta_label: plantilla.email_cta_label || '🔍 Ver Detalle en WJGEEKS 3D',
+        variables_sugeridas: Array.isArray(plantilla.variables_sugeridas) ? plantilla.variables_sugeridas : [],
+        variables_criticas: Array.isArray(plantilla.variables_criticas) ? plantilla.variables_criticas : [],
+        es_sistema: Boolean(plantilla.es_sistema),
+        activo: plantilla.activo ?? true,
+        orden: plantilla.orden ?? 100,
+        updated_by: plantilla.updated_by || 'Sistema',
+        updated_at: nowIso,
+      };
+      const { data, error } = await supabase!
+        .from('plantillas_mensajes')
+        .upsert(payload, { onConflict: 'clave' })
+        .select('*')
+        .single();
+      if (error) {
+        console.warn('Error saving plantilla_mensaje in Supabase:', error.message);
+        return null;
+      }
+      this.broadcastChange('plantilla_mensaje', 'upsert');
+      return data as PlantillaMensaje;
+    } catch (e) {
+      console.warn('Exception in savePlantillaMensaje:', e);
+      return null;
+    }
+  },
+
+  async savePlantillasMensajesBatch(plantillas: PlantillaMensaje[] = DEFAULT_MESSAGE_TEMPLATES): Promise<PlantillaMensaje[] | null> {
+    if (!this.isAvailable()) return null;
+    try {
+      const merged = mergeTemplatesWithDefaults(plantillas);
+      const nowIso = new Date().toISOString();
+      const rows = merged.map(p => ({
+        id: ensureValidUuid(p.id),
+        clave: p.clave,
+        nombre: p.nombre,
+        descripcion: p.descripcion || '',
+        audiencia: p.audiencia || 'cliente',
+        modulo_actividad: p.modulo_actividad || 'general',
+        modulos_adicionales: Array.isArray(p.modulos_adicionales) ? p.modulos_adicionales : [],
+        condicion_pago: p.condicion_pago || 'cualquiera',
+        email_tipo: p.email_tipo || 'alerta_equipo',
+        accent_tone: p.accent_tone || 'cyan',
+        whatsapp_body: p.whatsapp_body || '',
+        email_subject: p.email_subject || '',
+        email_badge: p.email_badge || 'WJGEEKS 3D PRO',
+        email_title: p.email_title || '',
+        email_body: p.email_body || '',
+        email_cta_label: p.email_cta_label || '🔍 Ver Detalle en WJGEEKS 3D',
+        variables_sugeridas: Array.isArray(p.variables_sugeridas) ? p.variables_sugeridas : [],
+        variables_criticas: Array.isArray(p.variables_criticas) ? p.variables_criticas : [],
+        es_sistema: Boolean(p.es_sistema),
+        activo: p.activo ?? true,
+        orden: p.orden ?? 100,
+        updated_by: p.updated_by || 'Sistema',
+        updated_at: p.updated_at || nowIso,
+      }));
+      const { data, error } = await supabase!
+        .from('plantillas_mensajes')
+        .upsert(rows, { onConflict: 'clave' })
+        .select('*');
+      if (error) {
+        console.warn('Error batch-upserting plantillas_mensajes:', error.message);
+        return null;
+      }
+      this.broadcastChange('plantilla_mensaje', 'upsert_batch');
+      return (data || []) as PlantillaMensaje[];
+    } catch (e) {
+      console.warn('Exception in savePlantillasMensajesBatch:', e);
+      return null;
+    }
+  },
+
+  async deletePlantillaMensaje(idOrClave: string): Promise<boolean> {
+    if (!this.isAvailable() || !idOrClave) return false;
+    try {
+      const isUuid = UUID_REGEX.test(idOrClave);
+      const query = supabase!.from('plantillas_mensajes').delete();
+      const { error } = isUuid
+        ? await query.eq('id', idOrClave)
+        : await query.eq('clave', idOrClave);
+      if (error) {
+        console.warn('Error deleting plantilla_mensaje in Supabase:', error.message);
+        return false;
+      }
+      this.broadcastChange('plantilla_mensaje', 'delete');
+      return true;
+    } catch (e) {
+      console.warn('Exception in deletePlantillaMensaje:', e);
+      return false;
+    }
+  },
+
+  async fetchNotificacionesAudit(limit = 100): Promise<NotificacionAuditRecord[]> {
+    if (!this.isAvailable()) return [];
+    try {
+      const { data, error } = await supabase!
+        .from('registro_notificaciones')
+        .select('id, idempotency_key, orden_trabajo_id, destinatario_nombre, destinatario_telefono, rol_destinatario, canal, plantilla_hsm, variables_plantilla, mensaje_plano, estado, intentos, ultimo_error, id_externo_meta, created_at, enviado_at, destinatario_correo, entidad_tipo, entidad_id, proveedor')
+        .order('created_at', { ascending: false })
+        .limit(limit);
+      if (error) {
+        console.warn('Error fetching registro_notificaciones audit:', error.message);
+        return [];
+      }
+      return (data || []) as NotificacionAuditRecord[];
+    } catch (e) {
+      console.warn('Exception in fetchNotificacionesAudit:', e);
+      return [];
     }
   }
 };

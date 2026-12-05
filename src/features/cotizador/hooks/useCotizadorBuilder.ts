@@ -25,7 +25,6 @@ import { generateCotizacionWhatsAppText } from '../../../services/whatsappServic
 import { processAndOptimizeImage } from '../../../services/imageService';
 import { detect3DPlatform, formatExternalUrl } from '../../../services/platformUtils';
 import { toast } from '../../../components/ui/ToastProvider';
-import { EmailNotificationService } from '../../../services/emailNotificationService';
 import { StorageService } from '../../../services/storageService';
 import { coincideBusquedaCliente, normalizarNitCc, normalizarCorreo } from '../../../utils/customerClassification';
 
@@ -570,10 +569,8 @@ export function useCotizadorBuilder({
       origin: { y: 0.6 }
     });
 
-    // Disparo dual por correo si el cliente tiene correo registrado
-    if (cotizacionFinal.cliente?.correo) {
-      EmailNotificationService.enviarCorreoCotizacion(cotizacionFinal);
-    }
+    // NOTA DE ARQUITECTURA: El correo al cliente NO se envía en silencio al guardar.
+    // Solo se despacha cuando el usuario confirma en ModalConfirmacionWhatsApp ("Enviar y Guardar").
 
     setCotizacionParaConfirmarWhatsApp(null);
   };

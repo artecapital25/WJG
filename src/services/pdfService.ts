@@ -4,6 +4,12 @@ import { Cotizacion, CuentaCobro, ConfiguracionTaller, PiezaCotizada, Personal, 
 import { VentaExpress } from '../types/pos';
 import { tarifaPerteneceACategoria } from '../features/tarifario/utils/tarifarioHelpers';
 import { LEYENDA_IVA_CERO } from '../features/cotizador/utils/pricingCalculator';
+import {
+  buildPdfTermsLines,
+  buildShortHabeasDataClause,
+  formatIdentidadLegalLine,
+  resolveLegalEmpresaInfo
+} from '../features/legal/legalContent';
 import { generateCotizacionWhatsAppUrl, generateCuentaCobroWhatsAppUrl } from './whatsappService';
 import { resolveOperatorDisplayName } from './cotizadorInternalShareService';
 
@@ -344,17 +350,32 @@ export function crearDocPDFCotizacion(
   doc.text('TOTAL:', totalsX, currentY + 7);
   doc.text(`$${cotizacion.total.toLocaleString('es-CO')} COP`, pageWidth - 17, currentY + 7, { align: 'right' });
 
-  // 5. Notes & Terms
+  // 5. Notes & Terms (Ley 1480/2011 & Ley 1581/2012)
+  const legalInfo = resolveLegalEmpresaInfo(config);
+  const termsLines = buildPdfTermsLines(config);
+  const habeasClause = buildShortHabeasDataClause(config);
+
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('CONDICIONES Y OBSERVACIONES:', 15, finalY);
+  doc.text('CONDICIONES COMERCIALES, GARANTÍAS Y OBSERVACIONES:', 15, finalY);
 
-  doc.setFontSize(8);
+  doc.setFontSize(7.6);
   doc.setTextColor(100, 116, 139);
-  doc.text('• Tiempo estimado de fabricación y entrega: ' + cotizacion.tiempo_entrega_estimado, 15, finalY + 5.5);
-  doc.text('• La orden entra en cola de impresión tras confirmar el 50% de anticipo.', 15, finalY + 10.5);
-  doc.text('• Cotización válida por 15 días a partir de la fecha de emisión.', 15, finalY + 15.5);
+  let currentNotaY = finalY + 5;
+
+  const drawWrappedBullet = (text: string) => {
+    const wrapped = doc.splitTextToSize(`• ${text}`, pageWidth - 30) as string[];
+    wrapped.forEach(wLine => {
+      if (currentNotaY < 252) {
+        doc.text(wLine, 15, currentNotaY);
+        currentNotaY += 3.8;
+      }
+    });
+  };
+
+  drawWrappedBullet(`Tiempo estimado de fabricación y entrega: ${cotizacion.tiempo_entrega_estimado}`);
+  termsLines.forEach(drawWrappedBullet);
 
   // Procesar notas personalizadas limpiando guiones repetidos ("--", "- -") y saltos de línea
   const notasRaw = cotizacion.notas?.trim() || 'No incluye transporte fuera del perímetro urbano.';
@@ -372,14 +393,20 @@ export function crearDocPDFCotizacion(
       return l.length > 0;
     });
 
-  let currentNotaY = finalY + 20.5;
   if (lineasNotas.length === 0) {
-    doc.text('• No incluye transporte fuera del perímetro urbano.', 15, currentNotaY);
+    drawWrappedBullet('No incluye transporte fuera del perímetro urbano.');
   } else {
-    lineasNotas.forEach(linea => {
-      if (currentNotaY < 255) {
-        doc.text(`• ${linea}`, 15, currentNotaY);
-        currentNotaY += 4.5;
+    lineasNotas.forEach(drawWrappedBullet);
+  }
+
+  if (currentNotaY < 252) {
+    doc.setFontSize(6.8);
+    doc.setTextColor(100, 116, 139);
+    const wrappedHabeas = doc.splitTextToSize(habeasClause, pageWidth - 30) as string[];
+    wrappedHabeas.forEach(hLine => {
+      if (currentNotaY < 257) {
+        doc.text(hLine, 15, currentNotaY);
+        currentNotaY += 3.3;
       }
     });
   }
@@ -387,9 +414,12 @@ export function crearDocPDFCotizacion(
   // 6. Footer
   doc.setFillColor(241, 245, 249);
   doc.rect(0, 260, pageWidth, 20, 'F');
+  doc.setTextColor(51, 65, 85);
+  doc.setFontSize(7.5);
+  doc.text(formatIdentidadLegalLine(legalInfo), pageWidth / 2, 267, { align: 'center' });
   doc.setTextColor(71, 85, 105);
-  doc.setFontSize(8);
-  doc.text(`Contacto: ${config.telefono_contacto} / ${config.telefono_contacto2} | Instagram: ${config.instagram}`, pageWidth / 2, 271, { align: 'center' });
+  doc.setFontSize(7.5);
+  doc.text(`WhatsApp: ${legalInfo.telefono_contacto}${config.telefono_contacto2 ? ` / ${config.telefono_contacto2}` : ''} | Correo: ${legalInfo.correo_habeas_data} | IG: ${legalInfo.instagram}`, pageWidth / 2, 272.5, { align: 'center' });
 
   return doc;
 }
@@ -749,10 +779,15 @@ export function crearDocPDFCuentaCobro(
   doc.setDrawColor(226, 232, 240);
   doc.roundedRect(15, 34, pageWidth - 30, 28, 3, 3, 'S');
 
+  const legalCuentaInfo = resolveLegalEmpresaInfo(config);
   doc.setTextColor(15, 23, 42);
   doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
-  doc.text('DEBE A: WJGEEKS 3D', 20, 42);
+  doc.text(
+    `DEBE A: ${legalCuentaInfo.razon_social}${legalCuentaInfo.nit_cc ? ` (NIT/CC: ${legalCuentaInfo.nit_cc})` : ''}`,
+    20,
+    42
+  );
 
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
@@ -860,16 +895,27 @@ export function crearDocPDFCuentaCobro(
   doc.setFontSize(8.5);
   doc.setTextColor(51, 65, 85);
   doc.text(`- Bre-B (Llave única): ${config.bre_b || '0090778625'}`, 20, finalY + 19);
-  doc.text(`- Nequi: ${config.nequi || '3202796115'} (${config.titular_cuenta || 'WJGEEKS 3D PRO'})`, 20, finalY + 26);
-  doc.text(`- Titular: ${config.titular_cuenta || 'WJGEEKS 3D PRO'}`, 20, finalY + 33);
-  doc.text(`- Régimen Tributario: ${LEYENDA_IVA_CERO}`, 20, finalY + 40);
+  doc.text(`- Nequi: ${config.nequi || '3202796115'} (${config.titular_cuenta || legalCuentaInfo.razon_social})`, 20, finalY + 26);
+  doc.text(`- Titular: ${config.titular_cuenta || legalCuentaInfo.razon_social}`, 20, finalY + 33);
+  doc.text(`- Régimen Tributario: ${legalCuentaInfo.regimen_tributario || LEYENDA_IVA_CERO}`, 20, finalY + 40);
+
+  doc.setFontSize(7);
+  doc.setTextColor(100, 116, 139);
+  const habeasCuentaLines = doc.splitTextToSize(buildShortHabeasDataClause(config), pageWidth - 40) as string[];
+  habeasCuentaLines.forEach((line, idx) => {
+    const yPos = finalY + 48 + idx * 3.5;
+    if (yPos < 257) doc.text(line, 20, yPos);
+  });
 
   // Footer
   doc.setFillColor(241, 245, 249);
   doc.rect(0, 260, pageWidth, 20, 'F');
+  doc.setTextColor(51, 65, 85);
+  doc.setFontSize(7.5);
+  doc.text(formatIdentidadLegalLine(legalCuentaInfo), pageWidth / 2, 267, { align: 'center' });
   doc.setTextColor(71, 85, 105);
-  doc.setFontSize(8);
-  doc.text(`Contacto: ${config.telefono_contacto} | Instagram: ${config.instagram}`, pageWidth / 2, 271, { align: 'center' });
+  doc.setFontSize(7.5);
+  doc.text(`Contacto: ${legalCuentaInfo.telefono_contacto} | Correo: ${legalCuentaInfo.correo_habeas_data} | Instagram: ${legalCuentaInfo.instagram}`, pageWidth / 2, 272.5, { align: 'center' });
 
   return doc;
 }

@@ -2,6 +2,12 @@ import { VentaExpress, AlertaCobroInfo, NivelAlertaPago, DeudorConsolidado } fro
 import { ConfiguracionTaller } from '../types';
 import { formatWhatsAppPhone } from './whatsappService';
 import { LEYENDA_IVA_CERO } from '../features/cotizador/utils/pricingCalculator';
+import {
+  buildContextFromVentaPOS,
+  getTemplateByKey,
+  renderPlantilla,
+  resolvePosReceiptTemplateKey
+} from '../features/messagingTemplates';
 
 export function calcularAlertaCobro(
   fechaPrometida?: string,
@@ -94,6 +100,12 @@ export function generarTextoComprobantePOS(
   venta: VentaExpress,
   config: ConfiguracionTaller
 ): string {
+  const tplKey = resolvePosReceiptTemplateKey(venta.abono || 0, venta.saldo_pendiente || 0);
+  const tpl = getTemplateByKey(tplKey);
+  if (tpl) {
+    return renderPlantilla(tpl, buildContextFromVentaPOS(venta, config)).whatsappText;
+  }
+
   const esPagado = venta.saldo_pendiente <= 0;
   const alerta = calcularAlertaCobro(venta.fecha_prometida_pago, venta.saldo_pendiente);
 
@@ -139,6 +151,11 @@ export function generarTextoRecordatorioCobro(
   venta: VentaExpress,
   config: ConfiguracionTaller
 ): string {
+  const tpl = getTemplateByKey('recordatorio_cobro');
+  if (tpl) {
+    return renderPlantilla(tpl, buildContextFromVentaPOS(venta, config)).whatsappText;
+  }
+
   const alerta = calcularAlertaCobro(venta.fecha_prometida_pago, venta.saldo_pendiente);
 
   return `👋 Hola *${venta.cliente_nombre}*, ¿cómo estás?

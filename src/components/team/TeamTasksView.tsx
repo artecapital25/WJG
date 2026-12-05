@@ -40,6 +40,7 @@ import {
   resolveTaskRecipients
 } from '../../services/messaging';
 import { WjgMessageDispatcherModal } from '../messaging/WjgMessageDispatcherModal';
+import { buildContextFromSolicitudInsumo } from '../../features/messagingTemplates';
 import { ModalEnviarTareaWhatsApp } from './ModalEnviarTareaWhatsApp';
 import { TareaCard } from './TareaCard';
 import { BitacoraTareaModal } from './BitacoraTareaModal';
@@ -1650,12 +1651,21 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
             title={`Notificar Orden S.O.S: ${sosParaNotificar.insumo_nombre}`}
             subtitle={`Encargado: ${sosParaNotificar.encargado_compra} • Cant: ${sosParaNotificar.cantidad} ${sosParaNotificar.unidad}`}
             context="sos_insumo"
+            moduloActividad="equipo_interno"
+            templateAudiencia="equipo"
+            templateContext={buildContextFromSolicitudInsumo(sosParaNotificar, builtSos.trackingUrl)}
+            initialTemplateKey={builtSos.templateKey}
             defaultGroupChannel="insumos"
             defaultTargetMode={sosParaNotificar.encargado_compra === 'Todos' ? 'grupo' : 'individual'}
             defaultAssigneeName={sosParaNotificar.encargado_compra}
             initialWhatsAppText={builtSos.whatsappText}
             initialEmailSubject={builtSos.emailSubject}
             emailType={builtSos.emailType}
+            initialEmailBadge={builtSos.emailBadge}
+            initialEmailTitle={builtSos.emailTitle}
+            initialEmailBody={builtSos.emailBody}
+            initialEmailCtaLabel={builtSos.emailCtaLabel}
+            accentTone={builtSos.accentTone}
             emailData={builtSos.emailData}
             trackingUrl={builtSos.trackingUrl}
             entidadTipo="solicitud_insumo"

@@ -1,20 +1,18 @@
 // @ts-nocheck
 /// <reference path="../deno.d.ts" />
 // ==============================================================================
-// Supabase Edge Function: google-calendar-sync (v2)
+// Supabase Edge Function: google-calendar-sync (v2 - Endurecida Ola 1A)
 // Soporta Modo Gratuito Google Apps Script ($0, sin Google Cloud) y OAuth 2.0
 // WJGEEKS 3D PRO
 // ==============================================================================
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
-
 const SCOPE_KEY = 'workshop_master';
 const SHARED_CALENDAR_SUMMARY = 'WJGEEKS 3D • Calendario Operativo';
 const DEFAULT_TIMEZONE = 'America/Bogota';
+
+const CAL_RATE_WINDOW_MS = 60_000;
+const MAX_CAL_REQ_PER_MIN = 60;
+const calRateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 const DEFAULT_ALERT_SETTINGS = {
   enabled: true,
@@ -27,11 +25,100 @@ const DEFAULT_ALERT_SETTINGS = {
   auto_close_resolved: true,
 };
 
-function jsonResponse(body: unknown, status = 200) {
+function getCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get('origin') || '';
+  const allowedEnv = (Deno.env.get('ALLOWED_ORIGINS') || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  let allowOrigin = '*';
+  if (origin) {
+    if (allowedEnv.length > 0) {
+      const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+      allowOrigin = allowedEnv.includes(origin) || isLocal ? origin : allowedEnv[0];
+    } else {
+      allowOrigin = origin;
+    }
+  }
+
+  return {
+    'Access-Control-Allow-Origin': allowOrigin,
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
+  };
+}
+
+function jsonResponse(req: Request, body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    headers: { ...getCorsHeaders(req), 'Content-Type': 'application/json' },
   });
+}
+
+function checkRateLimit(key: string): boolean {
+  const now = Date.now();
+  let b = calRateBuckets.get(key);
+  if (!b || now > b.resetAt) {
+    b = { count: 0, resetAt: now + CAL_RATE_WINDOW_MS };
+    calRateBuckets.set(key, b);
+  }
+  b.count += 1;
+  return b.count <= MAX_CAL_REQ_PER_MIN;
+}
+
+async function verifyStaffRequest(req: Request): Promise<{ ok: boolean; staffId?: string; error?: string; status?: number }> {
+  const strictMode = (Deno.env.get('STRICT_STAFF_AUTH') || '').toLowerCase() === 'true';
+  const authHeader = req.headers.get('authorization') || '';
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+  const anonKey = (Deno.env.get('SUPABASE_ANON_KEY') || '').trim();
+  const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').trim().replace(/\/$/, '');
+  const serviceRoleKey = (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '').trim();
+
+  if (!token || (anonKey && token === anonKey)) {
+    if (strictMode) {
+      return { ok: false, error: 'Autenticación de operador requerida.', status: 401 };
+    }
+    return { ok: true };
+  }
+
+  if (serviceRoleKey && token === serviceRoleKey) {
+    return { ok: true, staffId: 'service_role' };
+  }
+
+  try {
+    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: {
+        apikey: anonKey || serviceRoleKey,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    if (!userRes.ok) {
+      return strictMode ? { ok: false, error: 'Sesión inválida o expirada.', status: 401 } : { ok: true };
+    }
+    const authUser = await userRes.json().catch(() => null);
+    if (!authUser?.id) {
+      return strictMode ? { ok: false, error: 'Usuario no autenticado.', status: 401 } : { ok: true };
+    }
+    const staffRes = await fetch(
+      `${supabaseUrl}/rest/v1/usuarios_taller?auth_user_id=eq.${encodeURIComponent(authUser.id)}&select=id,activo&limit=1`,
+      {
+        headers: {
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+        },
+      }
+    );
+    const rows = await staffRes.json().catch(() => []);
+    const staff = Array.isArray(rows) ? rows[0] : null;
+    if (!staff || !staff.activo) {
+      return { ok: false, error: 'Operador inactivo o sin autorización.', status: 403 };
+    }
+    return { ok: true, staffId: staff.id };
+  } catch {
+    return strictMode ? { ok: false, error: 'No se pudo verificar la sesión.', status: 401 } : { ok: true };
+  }
 }
 
 function getEnvConfig() {
@@ -54,7 +141,7 @@ async function sbRest(
 ) {
   const { supabaseUrl, serviceRoleKey } = getEnvConfig();
   if (!supabaseUrl || !serviceRoleKey) {
-    throw new Error('Faltan variables internas SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY');
+    throw new Error('Configuración de servidor incompleta');
   }
   const url = `${supabaseUrl}/rest/v1/${path}`;
   const res = await fetch(url, {
@@ -75,7 +162,7 @@ async function sbRest(
     data = text;
   }
   if (!res.ok) {
-    throw new Error(data?.message || data?.error || `Supabase REST ${res.status}: ${text}`);
+    throw new Error(data?.message || data?.error || `Error consultando base de datos (${res.status})`);
   }
   return data;
 }
@@ -155,8 +242,8 @@ async function callAppsScript(appsScriptUrl: string, payload: Record<string, unk
         success: false,
         needsAppsScriptUpdate: true,
         error: raw.includes('<html') || raw.includes('<!DOCTYPE')
-          ? 'Google Apps Script devolvió una página HTML en vez de JSON. Verifica que la implementación tenga acceso "Cualquiera" y autoriza los permisos de Calendario.'
-          : 'Tu Google Apps Script publicado todavía está en la versión anterior (v3.1 sin módulo de Calendario). Pega el código v4.0 actualizado en script.google.com, ejecuta "autorizarPermisosCalendario" y publica una Nueva versión en "Administrar implementaciones" (o pega aquí la nueva URL /exec si creaste una nueva implementación).',
+          ? 'Google Apps Script devolvió una página HTML en vez de JSON.'
+          : 'El Google Apps Script publicado aún no incluye el módulo de Calendario actualizado.',
       };
     }
 
@@ -172,7 +259,7 @@ async function callAppsScript(appsScriptUrl: string, payload: Record<string, unk
       return {
         success: false,
         needsCalendarAuth: true,
-        error: 'Falta autorizar los permisos de Google Calendar en Apps Script. En script.google.com selecciona la función "autorizarPermisosCalendario", haz clic en ▶ Ejecutar, acepta los permisos y luego publica una Nueva versión.',
+        error: 'Falta autorizar los permisos de Google Calendar en Apps Script.',
       };
     }
 
@@ -185,10 +272,10 @@ async function callAppsScript(appsScriptUrl: string, payload: Record<string, unk
     }
 
     return parsed;
-  } catch (err: any) {
+  } catch {
     return {
       success: false,
-      error: err?.message || 'Error conectando con Google Apps Script.',
+      error: 'Error conectando con Google Apps Script.',
     };
   }
 }
@@ -204,10 +291,10 @@ async function ensureValidAccessToken(conn: any) {
   }
 
   if (!conn.refresh_token) {
-    throw new Error('La sesión de Google expiró y no tiene refresh_token. Reconecta Google Calendar.');
+    throw new Error('La sesión de Google expiró. Reconecta Google Calendar.');
   }
   if (!googleClientId || !googleClientSecret) {
-    throw new Error('Faltan GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET en Supabase Secrets.');
+    throw new Error('Faltan credenciales OAuth de Google en el servidor.');
   }
 
   const params = new URLSearchParams({
@@ -570,10 +657,20 @@ async function upsertPulledGoogleItems(items: any[], activeCalendarId: string): 
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders, status: 200 });
+    return new Response('ok', { headers: getCorsHeaders(req), status: 200 });
   }
 
   try {
+    const authCheck = await verifyStaffRequest(req);
+    if (!authCheck.ok) {
+      return jsonResponse(req, { success: false, error: authCheck.error }, authCheck.status || 401);
+    }
+
+    const rateKey = authCheck.staffId || req.headers.get('x-forwarded-for') || 'unknown';
+    if (!checkRateLimit(rateKey)) {
+      return jsonResponse(req, { success: false, error: 'Límite de solicitudes de calendario excedido.' }, 429);
+    }
+
     const body = await req.json().catch(() => ({}));
     const action = String(body?.action || 'status');
     const envCfg = getEnvConfig();
@@ -582,7 +679,7 @@ Deno.serve(async (req: Request) => {
       const conn = await getMasterConnection().catch(() => null);
       const isAppsScript = conn?.provider_mode === 'apps_script' && Boolean(conn?.apps_script_url);
       const isOauth = Boolean(conn?.refresh_token && conn?.google_email);
-      return jsonResponse({
+      return jsonResponse(req, {
         success: true,
         provider_mode: conn?.provider_mode || 'apps_script',
         apps_script_url: conn?.apps_script_url || null,
@@ -613,7 +710,7 @@ Deno.serve(async (req: Request) => {
         team_emails: teamEmails,
       });
       if (!gasRes?.success) {
-        return jsonResponse({
+        return jsonResponse(req, {
           success: false,
           needsAppsScriptUpdate: Boolean(gasRes?.needsAppsScriptUpdate),
           needsCalendarAuth: Boolean(gasRes?.needsCalendarAuth),
@@ -634,7 +731,7 @@ Deno.serve(async (req: Request) => {
         auto_accept_acl_emails: Array.isArray(gasRes.auto_accept_acl_emails) ? gasRes.auto_accept_acl_emails : [],
       });
 
-      return jsonResponse({
+      return jsonResponse(req, {
         success: true,
         connected: true,
         provider_mode: 'apps_script',
@@ -650,19 +747,19 @@ Deno.serve(async (req: Request) => {
 
     if (action === 'get_auth_url') {
       if (!envCfg.hasGoogleSecrets) {
-        return jsonResponse({
+        return jsonResponse(req, {
           success: false,
           needsSecrets: true,
           missingSecrets: [
             ...(!envCfg.googleClientId ? ['GOOGLE_OAUTH_CLIENT_ID'] : []),
             ...(!envCfg.googleClientSecret ? ['GOOGLE_OAUTH_CLIENT_SECRET'] : []),
           ],
-          error: 'Faltan los secretos GOOGLE_OAUTH_CLIENT_ID y GOOGLE_OAUTH_CLIENT_SECRET en Supabase Edge Function Secrets.',
+          error: 'Faltan las credenciales OAuth de Google en el servidor.',
         });
       }
       const redirectUri = String(body.redirect_uri || '').trim();
       if (!redirectUri) {
-        return jsonResponse({ success: false, error: 'redirect_uri es obligatorio.' }, 400);
+        return jsonResponse(req, { success: false, error: 'redirect_uri es obligatorio.' }, 400);
       }
 
       const authParams = new URLSearchParams({
@@ -680,7 +777,7 @@ Deno.serve(async (req: Request) => {
         state: 'wjg_gcal_oauth',
       });
 
-      return jsonResponse({
+      return jsonResponse(req, {
         success: true,
         auth_url: `https://accounts.google.com/o/oauth2/v2/auth?${authParams.toString()}`,
       });
@@ -688,12 +785,12 @@ Deno.serve(async (req: Request) => {
 
     if (action === 'exchange_code') {
       if (!envCfg.hasGoogleSecrets) {
-        return jsonResponse({ success: false, needsSecrets: true, error: 'Faltan secretos OAuth de Google.' });
+        return jsonResponse(req, { success: false, needsSecrets: true, error: 'Faltan secretos OAuth de Google.' });
       }
       const code = String(body.code || '').trim();
       const redirectUri = String(body.redirect_uri || '').trim();
       if (!code || !redirectUri) {
-        return jsonResponse({ success: false, error: 'Faltan code o redirect_uri.' }, 400);
+        return jsonResponse(req, { success: false, error: 'Faltan code o redirect_uri.' }, 400);
       }
 
       const tokenParams = new URLSearchParams({
@@ -711,7 +808,7 @@ Deno.serve(async (req: Request) => {
       });
       const tokenData = await tokenRes.json().catch(() => ({}));
       if (!tokenRes.ok || !tokenData.access_token) {
-        return jsonResponse({
+        return jsonResponse(req, {
           success: false,
           error: tokenData.error_description || tokenData.error || 'Error intercambiando código OAuth con Google.',
         });
@@ -741,7 +838,7 @@ Deno.serve(async (req: Request) => {
         auto_accept_acl_emails: aclEmails,
       });
 
-      return jsonResponse({
+      return jsonResponse(req, {
         success: true,
         connected: true,
         provider_mode: 'oauth',
@@ -756,7 +853,7 @@ Deno.serve(async (req: Request) => {
     if (action === 'save_settings') {
       const settings = { ...DEFAULT_ALERT_SETTINGS, ...(body.alert_settings || {}) };
       await upsertMasterConnection({ alert_settings: settings });
-      return jsonResponse({ success: true, alert_settings: settings });
+      return jsonResponse(req, { success: true, alert_settings: settings });
     }
 
     if (action === 'disconnect') {
@@ -770,7 +867,7 @@ Deno.serve(async (req: Request) => {
         sync_token: null,
         auto_accept_acl_emails: [],
       });
-      return jsonResponse({ success: true, connected: false });
+      return jsonResponse(req, { success: true, connected: false });
     }
 
     const conn = await getMasterConnection();
@@ -778,7 +875,7 @@ Deno.serve(async (req: Request) => {
     const isOauthMode = Boolean(conn?.refresh_token || conn?.access_token);
 
     if (!isAppsScriptMode && !isOauthMode) {
-      return jsonResponse({
+      return jsonResponse(req, {
         success: false,
         connected: false,
         error: 'Google Calendar no está conectado todavía.',
@@ -787,17 +884,14 @@ Deno.serve(async (req: Request) => {
 
     const activeCalendarId = String(body.calendar_id || conn.calendar_id || 'primary');
 
-    // =========================================================================
-    // RAMA A: MODO GRATUITO GOOGLE APPS SCRIPT ($0, SIN GOOGLE CLOUD)
-    // =========================================================================
     if (isAppsScriptMode) {
       const gasUrl = String(conn.apps_script_url);
 
       if (action === 'list_calendars') {
         const res = await callAppsScript(gasUrl, { action: 'calendar_list_calendars' });
-        if (!res.success) return jsonResponse(res);
+        if (!res.success) return jsonResponse(req, res);
         await upsertMasterConnection({ advanced_calendar_enabled: Boolean(res.advancedCalendarEnabled) });
-        return jsonResponse({ success: true, calendars: res.calendars || [], active_calendar_id: conn.calendar_id });
+        return jsonResponse(req, { success: true, calendars: res.calendars || [], active_calendar_id: conn.calendar_id });
       }
 
       if (action === 'select_calendar') {
@@ -810,7 +904,7 @@ Deno.serve(async (req: Request) => {
           create_shared_team_calendar: body.create_shared_team_calendar,
           team_emails: teamEmails,
         });
-        if (!res.success) return jsonResponse(res);
+        if (!res.success) return jsonResponse(req, res);
         await upsertMasterConnection({
           calendar_id: res.calendar_id,
           calendar_summary: res.calendar_summary,
@@ -818,7 +912,7 @@ Deno.serve(async (req: Request) => {
           advanced_calendar_enabled: Boolean(res.advancedCalendarEnabled),
           auto_accept_acl_emails: res.auto_accept_acl_emails || [],
         });
-        return jsonResponse(res);
+        return jsonResponse(req, res);
       }
 
       if (action === 'sync_team_acl') {
@@ -828,12 +922,12 @@ Deno.serve(async (req: Request) => {
           calendar_id: activeCalendarId,
           team_emails: teamEmails,
         });
-        if (!res.success) return jsonResponse(res);
+        if (!res.success) return jsonResponse(req, res);
         await upsertMasterConnection({
           advanced_calendar_enabled: Boolean(res.advancedCalendarEnabled),
           auto_accept_acl_emails: res.auto_accept_acl_emails || [],
         });
-        return jsonResponse(res);
+        return jsonResponse(req, res);
       }
 
       if (action === 'create_event' || action === 'update_event') {
@@ -845,7 +939,7 @@ Deno.serve(async (req: Request) => {
           event: body.event || {},
           resolve,
         });
-        if (!res.success) return jsonResponse(res);
+        if (!res.success) return jsonResponse(req, res);
 
         const nowIso = new Date().toISOString();
         if (typeof res.advancedCalendarEnabled === 'boolean') {
@@ -869,7 +963,7 @@ Deno.serve(async (req: Request) => {
           }).catch(() => null);
         }
 
-        return jsonResponse({
+        return jsonResponse(req, {
           success: true,
           google_event_id: res.google_event_id,
           google_calendar_id: res.google_calendar_id || activeCalendarId,
@@ -885,7 +979,7 @@ Deno.serve(async (req: Request) => {
           calendar_id: activeCalendarId,
           google_event_id: body.google_event_id,
         });
-        return jsonResponse(res);
+        return jsonResponse(req, res);
       }
 
       if (action === 'pull_events') {
@@ -898,28 +992,25 @@ Deno.serve(async (req: Request) => {
           time_min: timeMin,
           time_max: timeMax,
         });
-        if (!res.success) return jsonResponse(res);
+        if (!res.success) return jsonResponse(req, res);
 
         const syncedCount = await upsertPulledGoogleItems(Array.isArray(res.items) ? res.items : [], activeCalendarId);
-        return jsonResponse({
+        return jsonResponse(req, {
           success: true,
           synced_count: syncedCount,
           last_sync_at: new Date().toISOString(),
         });
       }
 
-      return jsonResponse({ success: false, error: `Acción no soportada: ${action}` }, 400);
+      return jsonResponse(req, { success: false, error: `Acción no soportada: ${action}` }, 400);
     }
 
-    // =========================================================================
-    // RAMA B: MODO OAUTH 2.0 (GOOGLE CLOUD)
-    // =========================================================================
     const accessToken = await ensureValidAccessToken(conn);
 
     if (action === 'list_calendars') {
       const listRes = await googleFetch(accessToken, 'https://www.googleapis.com/calendar/v3/users/me/calendarList');
       if (!listRes.ok) {
-        return jsonResponse({ success: false, error: listRes.data?.error?.message || 'No se pudieron listar los calendarios.' });
+        return jsonResponse(req, { success: false, error: listRes.data?.error?.message || 'No se pudieron listar los calendarios.' });
       }
       const items = (listRes.data?.items || [])
         .filter((c: any) => c.accessRole === 'owner' || c.accessRole === 'writer')
@@ -930,7 +1021,7 @@ Deno.serve(async (req: Request) => {
           accessRole: c.accessRole,
           backgroundColor: c.backgroundColor,
         }));
-      return jsonResponse({ success: true, calendars: items, active_calendar_id: conn.calendar_id });
+      return jsonResponse(req, { success: true, calendars: items, active_calendar_id: conn.calendar_id });
     }
 
     if (action === 'select_calendar') {
@@ -946,7 +1037,7 @@ Deno.serve(async (req: Request) => {
       }
 
       if (!targetId) {
-        return jsonResponse({ success: false, error: 'calendar_id requerido.' }, 400);
+        return jsonResponse(req, { success: false, error: 'calendar_id requerido.' }, 400);
       }
 
       const teamEmails = await getTeamEmailsFromDb(body.team_emails);
@@ -958,7 +1049,7 @@ Deno.serve(async (req: Request) => {
         auto_accept_acl_emails: aclEmails,
       });
 
-      return jsonResponse({
+      return jsonResponse(req, {
         success: true,
         calendar_id: targetId,
         calendar_summary: targetSummary || targetId,
@@ -971,7 +1062,7 @@ Deno.serve(async (req: Request) => {
       const teamEmails = await getTeamEmailsFromDb(body.team_emails);
       const aclEmails = await applyTeamAcl(accessToken, activeCalendarId, teamEmails, conn.google_email);
       await upsertMasterConnection({ auto_accept_acl_emails: aclEmails });
-      return jsonResponse({ success: true, auto_accept_acl_emails: aclEmails });
+      return jsonResponse(req, { success: true, auto_accept_acl_emails: aclEmails });
     }
 
     if (action === 'create_event') {
@@ -984,7 +1075,7 @@ Deno.serve(async (req: Request) => {
       });
 
       if (!gRes.ok) {
-        return jsonResponse({
+        return jsonResponse(req, {
           success: false,
           error: gRes.data?.error?.message || `Google Calendar rechazó la creación (HTTP ${gRes.status}).`,
         });
@@ -1010,7 +1101,7 @@ Deno.serve(async (req: Request) => {
         }).catch(() => null);
       }
 
-      return jsonResponse({
+      return jsonResponse(req, {
         success: true,
         google_event_id: gEv.id,
         google_calendar_id: activeCalendarId,
@@ -1023,7 +1114,7 @@ Deno.serve(async (req: Request) => {
     if (action === 'update_event') {
       const googleEventId = String(body.google_event_id || '').trim();
       if (!googleEventId) {
-        return jsonResponse({ success: false, error: 'google_event_id requerido.' }, 400);
+        return jsonResponse(req, { success: false, error: 'google_event_id requerido.' }, 400);
       }
       const ev = body.event || {};
       const resolve = Boolean(body.resolve);
@@ -1035,7 +1126,7 @@ Deno.serve(async (req: Request) => {
       });
 
       if (!gRes.ok) {
-        return jsonResponse({
+        return jsonResponse(req, {
           success: false,
           error: gRes.data?.error?.message || `Google Calendar rechazó la actualización (HTTP ${gRes.status}).`,
         });
@@ -1060,7 +1151,7 @@ Deno.serve(async (req: Request) => {
         }).catch(() => null);
       }
 
-      return jsonResponse({
+      return jsonResponse(req, {
         success: true,
         google_event_id: gEv.id,
         google_calendar_id: activeCalendarId,
@@ -1073,17 +1164,17 @@ Deno.serve(async (req: Request) => {
     if (action === 'delete_event') {
       const googleEventId = String(body.google_event_id || '').trim();
       if (!googleEventId) {
-        return jsonResponse({ success: true, deleted: true });
+        return jsonResponse(req, { success: true, deleted: true });
       }
       const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(activeCalendarId)}/events/${encodeURIComponent(googleEventId)}?sendUpdates=all`;
       const gRes = await googleFetch(accessToken, url, { method: 'DELETE' });
       if (!gRes.ok && gRes.status !== 404 && gRes.status !== 410) {
-        return jsonResponse({
+        return jsonResponse(req, {
           success: false,
           error: gRes.data?.error?.message || `No se pudo cancelar en Google Calendar (HTTP ${gRes.status}).`,
         });
       }
-      return jsonResponse({ success: true, deleted: true });
+      return jsonResponse(req, { success: true, deleted: true });
     }
 
     if (action === 'pull_events') {
@@ -1094,7 +1185,7 @@ Deno.serve(async (req: Request) => {
 
       const gRes = await googleFetch(accessToken, url);
       if (!gRes.ok) {
-        return jsonResponse({
+        return jsonResponse(req, {
           success: false,
           error: gRes.data?.error?.message || 'Error leyendo eventos desde Google Calendar.',
         });
@@ -1102,18 +1193,19 @@ Deno.serve(async (req: Request) => {
 
       const items = Array.isArray(gRes.data?.items) ? gRes.data.items : [];
       const syncedCount = await upsertPulledGoogleItems(items, activeCalendarId);
-      return jsonResponse({
+      return jsonResponse(req, {
         success: true,
         synced_count: syncedCount,
         last_sync_at: new Date().toISOString(),
       });
     }
 
-    return jsonResponse({ success: false, error: `Acción no soportada: ${action}` }, 400);
+    return jsonResponse(req, { success: false, error: `Acción no soportada: ${action}` }, 400);
   } catch (err: any) {
-    return jsonResponse({
+    console.error('[google-calendar-sync]', err);
+    return jsonResponse(req, {
       success: false,
-      error: err?.message || 'Error interno en google-calendar-sync',
+      error: 'Error interno en sincronización de calendario.',
     }, 200);
   }
 });

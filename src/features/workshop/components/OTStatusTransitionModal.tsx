@@ -1,22 +1,59 @@
-import React, { useState, useEffect } from 'react';
-import { Send, Check, ArrowRight, Activity, Mail, MessageCircle, Users } from 'lucide-react';
-import { OrdenTrabajo, EstadoOT } from '../../../types';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Send, Check, ArrowRight, Activity, Mail, MessageCircle, Users, Camera, Trash2 } from 'lucide-react';
+import { OrdenTrabajo, EstadoOT, ConfiguracionTaller, FotoAvanceOT } from '../../../types';
+import { processAndOptimizeImage } from '../../../services/imageService';
+import { evaluateOtAdvance50Rule } from '../../../services/operationalRulesService';
+import { toast } from '../../../components/ui/ToastProvider';
 import { HandoffConfig } from '../types/workshop.types';
-import { WjgBadge, WjgButton, WjgModal, WjgSwitch } from '../../../components/ui';
+import {
+  WjgAlertBanner,
+  WjgBadge,
+  WjgButton,
+  WjgModal,
+  WjgSelect,
+  WjgSwitch,
+  WjgTextArea,
+  WjgTextInput
+} from '../../../components/ui';
+import {
+  buildContextFromOT,
+  formatCop,
+  getTemplatesForActivity,
+  renderPlantilla
+} from '../../messagingTemplates';
+
+export interface OTHandoffOverrides {
+  whatsappText: string;
+  emailSubject?: string;
+  emailType?: string;
+  emailBadge?: string;
+  emailTitle?: string;
+  emailBody?: string;
+  emailCtaLabel?: string;
+  accentTone?: string;
+  templateKey?: string;
+  fotoAvance?: FotoAvanceOT;
+}
 
 interface OTStatusTransitionModalProps {
   isOpen: boolean;
   ot: OrdenTrabajo | null;
+  config?: ConfiguracionTaller;
   handoffConfig: HandoffConfig | null;
   siguienteEstado: EstadoOT | null;
   onClose: () => void;
-  onConfirmHandoff: (enviarWhatsApp: boolean, enviarCorreo?: boolean) => void;
+  onConfirmHandoff: (
+    enviarWhatsApp: boolean,
+    enviarCorreo?: boolean,
+    overrides?: OTHandoffOverrides
+  ) => void;
   onOpenConsumoReal?: (ot: OrdenTrabajo) => void;
 }
 
 export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = React.memo(({
   isOpen,
   ot,
+  config,
   handoffConfig,
   siguienteEstado,
   onClose,
@@ -25,14 +62,90 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
 }) => {
   const [enviarWhatsApp, setEnviarWhatsApp] = useState(true);
   const [enviarCorreo, setEnviarCorreo] = useState(true);
+  const [selectedTemplateKey, setSelectedTemplateKey] = useState('');
+  const [whatsappText, setWhatsappText] = useState('');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailType, setEmailType] = useState('');
+  const [emailBadge, setEmailBadge] = useState('');
+  const [emailTitle, setEmailTitle] = useState('');
+  const [emailBody, setEmailBody] = useState('');
+  const [emailCtaLabel, setEmailCtaLabel] = useState('');
+  const [accentTone, setAccentTone] = useState('');
+  const [fotoUrl, setFotoUrl] = useState('');
+  const [fotoNota, setFotoNota] = useState('');
+  const [isProcessingFoto, setIsProcessingFoto] = useState(false);
+  const fotoInputRef = useRef<HTMLInputElement>(null);
+
+  const availableTemplates = useMemo(() => {
+    if (!handoffConfig) return [];
+    return getTemplatesForActivity(
+      'taller_ot',
+      handoffConfig.isCliente ? 'cliente' : 'equipo'
+    );
+  }, [handoffConfig]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !handoffConfig) return;
     setEnviarWhatsApp(true);
-    setEnviarCorreo(handoffConfig?.isCliente ? Boolean(handoffConfig?.correo) : true);
+    setEnviarCorreo(handoffConfig.isCliente ? Boolean(handoffConfig.correo) : true);
+    setSelectedTemplateKey(handoffConfig.templateKey || '');
+    setWhatsappText(handoffConfig.mensaje || '');
+    setEmailSubject(handoffConfig.emailSubject || '');
+    setEmailType(handoffConfig.emailType || '');
+    setEmailBadge(handoffConfig.emailBadge || '');
+    setEmailTitle(handoffConfig.emailTitle || '');
+    setEmailBody(handoffConfig.emailBody || '');
+    setEmailCtaLabel(handoffConfig.emailCtaLabel || '');
+    setAccentTone(handoffConfig.accentTone || '');
+    setFotoUrl('');
+    setFotoNota('');
   }, [isOpen, handoffConfig]);
 
+  const handleUploadFotoAvance = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setIsProcessingFoto(true);
+      const optimized = await processAndOptimizeImage(file, 960, 960, 0.8);
+      setFotoUrl(optimized);
+    } catch {
+      toast.error('No se pudo procesar la fotografía de avance.');
+    } finally {
+      setIsProcessingFoto(false);
+      if (fotoInputRef.current) fotoInputRef.current.value = '';
+    }
+  };
+
+  const buildFotoAvancePayload = (): FotoAvanceOT | undefined => {
+    if (!fotoUrl) return undefined;
+    return {
+      id: `foto-${Date.now()}`,
+      url: fotoUrl,
+      nota: fotoNota.trim() || `Avance en fase: ${siguienteEstado || ot?.estado || 'Taller'}`,
+      fase: siguienteEstado || ot?.estado || 'Taller',
+      fecha: new Date().toISOString()
+    };
+  };
+
   if (!isOpen || !ot || !handoffConfig) return null;
+
+  const saldoPendiente = Number(ot.saldo_pendiente || 0);
+  const advanceRule = evaluateOtAdvance50Rule(ot, siguienteEstado, config);
+
+  const handleTemplateSwitch = (clave: string) => {
+    setSelectedTemplateKey(clave);
+    const tpl = availableTemplates.find(t => t.clave === clave);
+    if (!tpl) return;
+    const rendered = renderPlantilla(tpl, buildContextFromOT(ot, config));
+    setWhatsappText(rendered.whatsappText);
+    setEmailSubject(rendered.emailSubject);
+    setEmailType(rendered.emailType);
+    setEmailBadge(rendered.emailBadge);
+    setEmailTitle(rendered.emailTitle);
+    setEmailBody(rendered.emailBody);
+    setEmailCtaLabel(rendered.emailCtaLabel);
+    setAccentTone(rendered.accentTone);
+  };
 
   return (
     <WjgModal
@@ -41,7 +154,7 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
       title={handoffConfig.title}
       subtitle={`OT #${ot.numero_ot} • ${ot.item_nombre}`}
       icon={<span style={{ fontSize: '1.15rem' }}>{handoffConfig.icono}</span>}
-      maxWidth="520px"
+      maxWidth="560px"
       borderColor="rgba(56, 189, 248, 0.35)"
       footer={
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
@@ -68,7 +181,13 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
               variant="primary"
               size="sm"
               leftIcon={<Check size={14} />}
-              onClick={() => onConfirmHandoff(false, false)}
+              disabled={advanceRule.bloquea}
+              onClick={() =>
+                onConfirmHandoff(false, false, {
+                  whatsappText: '',
+                  fotoAvance: buildFotoAvancePayload()
+                })
+              }
             >
               Solo Avanzar Fase
             </WjgButton>
@@ -76,7 +195,21 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
               variant="whatsapp"
               size="sm"
               leftIcon={<Send size={14} />}
-              onClick={() => onConfirmHandoff(enviarWhatsApp, enviarCorreo)}
+              disabled={advanceRule.bloquea}
+              onClick={() =>
+                onConfirmHandoff(enviarWhatsApp, enviarCorreo, {
+                  whatsappText,
+                  emailSubject: emailSubject || undefined,
+                  emailType: emailType || undefined,
+                  emailBadge: emailBadge || undefined,
+                  emailTitle: emailTitle || undefined,
+                  emailBody: emailBody.trim() ? emailBody : undefined,
+                  emailCtaLabel: emailCtaLabel || undefined,
+                  accentTone: accentTone || undefined,
+                  templateKey: selectedTemplateKey || undefined,
+                  fotoAvance: buildFotoAvancePayload()
+                })
+              }
             >
               Notificar y Avanzar
             </WjgButton>
@@ -85,6 +218,34 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {advanceRule.bloquea && (
+          <WjgAlertBanner
+            tone="danger"
+            title="Anticipo del 50% requerido para iniciar impresión"
+          >
+            La orden tiene abonado {formatCop(advanceRule.abono)} ({advanceRule.porcentajePagado}%). Faltan{' '}
+            <strong>{formatCop(advanceRule.faltantePara50)}</strong> para completar el 50% mínimo ({formatCop(advanceRule.requerido50)}). Registra el abono primero o cambia la regla a Flexible en Configuración.
+          </WjgAlertBanner>
+        )}
+
+        {advanceRule.alertaFlexible && (
+          <WjgAlertBanner
+            tone="warning"
+            title={`Anticipo menor al 50% (${advanceRule.porcentajePagado}% pagado — modo flexible)`}
+          >
+            Abono actual: {formatCop(advanceRule.abono)} de {formatCop(advanceRule.requerido50)} sugerido para iniciar impresión. Puedes avanzar mientras el taller opere en modo flexible.
+          </WjgAlertBanner>
+        )}
+
+        {handoffConfig.isCliente && saldoPendiente > 0 && (
+          <WjgAlertBanner
+            tone="warning"
+            title={`Entrega con saldo pendiente: ${formatCop(saldoPendiente)}`}
+          >
+            El pedido aún tiene saldo por pagar. Se seleccionó la plantilla adecuada para no enviar confirmación de pago total por error.
+          </WjgAlertBanner>
+        )}
+
         <div
           style={{
             background: 'rgba(0, 0, 0, 0.3)',
@@ -132,6 +293,21 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
           </div>
         </div>
 
+        {availableTemplates.length > 0 && (
+          <div>
+            <label className="form-label">Plantilla del Aviso (opcional cambiar)</label>
+            <WjgSelect
+              value={selectedTemplateKey || availableTemplates[0]?.clave || ''}
+              onChange={handleTemplateSwitch}
+              options={availableTemplates.map(tpl => ({
+                value: tpl.clave,
+                label: tpl.nombre,
+                subtitle: tpl.descripcion || tpl.clave
+              }))}
+            />
+          </div>
+        )}
+
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '8px' }}>
           <WjgSwitch
             checked={enviarWhatsApp}
@@ -163,20 +339,108 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
           />
         </div>
 
+        {enviarCorreo && handoffConfig.isCliente && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <WjgTextInput
+              label="Asunto del Correo Electrónico"
+              value={emailSubject}
+              onChange={setEmailSubject}
+              placeholder="Asunto del correo al cliente..."
+            />
+            <WjgTextArea
+              label="Cuerpo del Correo HTML (Edición puntual)"
+              value={emailBody}
+              onChange={setEmailBody}
+              rows={3}
+              placeholder="Texto personalizado para el correo..."
+              style={{ fontSize: '0.8rem' }}
+            />
+          </div>
+        )}
+
+        <WjgTextArea
+          label="Mensaje WhatsApp (Edición puntual para esta transición)"
+          value={whatsappText}
+          onChange={setWhatsappText}
+          rows={5}
+          style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace', fontSize: '0.78rem' }}
+        />
+
+        {/* Foto Real de Avance para el Portal del Cliente */}
         <div
           style={{
-            background: 'rgba(34, 197, 94, 0.08)',
-            border: '1px solid rgba(34, 197, 94, 0.25)',
+            background: 'rgba(15, 23, 42, 0.55)',
+            border: '1px dashed rgba(56, 189, 248, 0.35)',
             borderRadius: '10px',
-            padding: '10px 12px',
-            fontSize: '0.76rem',
-            color: '#86efac'
+            padding: '12px'
           }}
         >
-          <div style={{ fontWeight: 700, marginBottom: '4px' }}>💬 Mensaje que se enviará:</div>
-          <p style={{ margin: 0, whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>
-            {handoffConfig.mensaje}
-          </p>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#e2e8f0', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Camera size={15} color="#38bdf8" />
+                <span>Foto Real de Avance (Visible en Portal del Cliente)</span>
+              </div>
+              <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
+                Opcional: adjunta una foto real del taller para generar confianza con tu cliente.
+              </div>
+            </div>
+            <input
+              ref={fotoInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleUploadFotoAvance}
+              style={{ display: 'none' }}
+            />
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <WjgButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                leftIcon={<Camera size={14} />}
+                disabled={isProcessingFoto}
+                onClick={() => fotoInputRef.current?.click()}
+              >
+                {isProcessingFoto ? 'Procesando...' : fotoUrl ? 'Cambiar Foto' : 'Adjuntar Foto'}
+              </WjgButton>
+              {fotoUrl && (
+                <WjgButton
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  leftIcon={<Trash2 size={14} />}
+                  onClick={() => setFotoUrl('')}
+                >
+                  Quitar
+                </WjgButton>
+              )}
+            </div>
+          </div>
+
+          {fotoUrl && (
+            <div style={{ marginTop: '10px', display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <img
+                src={fotoUrl}
+                alt="Vista previa de avance en taller"
+                style={{
+                  width: '72px',
+                  height: '72px',
+                  objectFit: 'cover',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(56, 189, 248, 0.4)'
+                }}
+              />
+              <div style={{ flex: 1, minWidth: '180px' }}>
+                <WjgTextInput
+                  label="Nota corta de la foto"
+                  value={fotoNota}
+                  onChange={setFotoNota}
+                  placeholder={`Ej. Pieza saliendo de ${siguienteEstado || 'taller'}`}
+                />
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </WjgModal>

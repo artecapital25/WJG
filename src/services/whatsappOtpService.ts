@@ -257,98 +257,18 @@ export const WhatsAppOtpService = {
     }
   },
 
-  // 6. Cambio Voluntario / Forzado de Contraseña en Sesión (Directorio de Taller y Sistema)
+  // 6. Cambio Voluntario / Forzado de Contraseña en Sesión (vía Supabase Auth Bridge)
   async updatePasswordInSession(
-    userIdOrEmail: string,
+    _userIdOrEmail: string,
     currentPassword: string,
     newPassword: string
   ): Promise<{ success: boolean; message: string }> {
-    if (!isSupabaseConfigured || !supabase) {
-      return { success: false, message: 'Base de datos no disponible.' };
+    const cleanNew = newPassword.trim();
+    const cleanCurr = currentPassword.trim();
+    if (cleanNew.length < 4) {
+      return { success: false, message: 'La nueva clave o PIN debe tener al menos 4 caracteres.' };
     }
-
-    try {
-      const cleanNew = newPassword.trim();
-      const cleanCurr = currentPassword.trim();
-      if (cleanNew.length < 4) {
-        return { success: false, message: 'La nueva clave o PIN debe tener al menos 4 caracteres.' };
-      }
-
-      const currentHash = await this.hashStringSha256(cleanCurr);
-      const newHash = await this.hashStringSha256(cleanNew);
-
-      // 6.1 Revisar primero en usuarios_taller
-      const cleanId = userIdOrEmail.trim().toLowerCase();
-      const cleanPhone = cleanId.replace(/\D/g, '');
-      let qTaller = supabase.from('usuarios_taller').select('*');
-      if (cleanPhone.length >= 7) {
-        qTaller = qTaller.or(`id.eq.${cleanId},email.ilike.%${cleanId}%,telefono.ilike.%${cleanPhone}%,nombre.ilike.%${cleanId}%`);
-      } else {
-        qTaller = qTaller.or(`id.eq.${cleanId},email.ilike.%${cleanId}%,nombre.ilike.%${cleanId}%`);
-      }
-      const { data: tallerUsers } = await qTaller.limit(1);
-
-      if (tallerUsers && tallerUsers.length > 0) {
-        const tUser = tallerUsers[0];
-        const isMatch = (tUser.pin_acceso && tUser.pin_acceso === cleanCurr) ||
-                        (tUser.password_hash && tUser.password_hash === currentHash) ||
-                        (tUser.pin_hash && tUser.pin_hash === currentHash) ||
-                        (await AuthSecurityService.verifyEmergencyPin(cleanCurr));
-
-        if (!isMatch) {
-          return { success: false, message: 'La contraseña o PIN actual no es correcta.' };
-        }
-
-        const { error: updErr } = await supabase
-          .from('usuarios_taller')
-          .update({
-            pin_acceso: cleanNew,
-            password_hash: newHash,
-            pin_hash: newHash,
-            must_change_password: false,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', tUser.id);
-
-        if (updErr) {
-          return { success: false, message: updErr.message };
-        }
-
-        return { success: true, message: '¡Clave de acceso actualizada exitosamente!' };
-      }
-
-      // 6.2 Fallback en usuarios_sistema si existiera
-      const { data: user, error: userErr } = await supabase
-        .from('usuarios_sistema')
-        .select('id, password_hash')
-        .or(`id.eq.${userIdOrEmail},email.eq.${userIdOrEmail.toLowerCase()}`)
-        .single();
-
-      if (userErr || !user) {
-        return { success: false, message: 'Usuario no encontrado.' };
-      }
-
-      if (user.password_hash !== currentHash) {
-        return { success: false, message: 'La contraseña actual no es correcta.' };
-      }
-
-      const { error: updateErr } = await supabase
-        .from('usuarios_sistema')
-        .update({
-          password_hash: newHash,
-          must_change_password: false,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', user.id);
-
-      if (updateErr) {
-        return { success: false, message: updateErr.message };
-      }
-
-      return { success: true, message: '¡Contraseña actualizada exitosamente!' };
-    } catch (e: any) {
-      return { success: false, message: e.message || 'Error al cambiar contraseña.' };
-    }
+    return AuthSecurityService.changePasswordWithBridge(cleanCurr, cleanNew);
   },
 
   // 7. Panel Administrativo: Consultar Todos los Usuarios

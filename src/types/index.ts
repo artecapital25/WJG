@@ -16,12 +16,14 @@ export type TabType =
   | 'marketing' 
   | 'herramientas' 
   | 'calendario' 
-  | 'usuarios';
+  | 'usuarios'
+  | 'plantillas';
 
 export * from './pos';
 export * from './tasks';
 export * from './calendar';
 export * from '../features/tarifario/types/tarifario.types';
+export * from '../features/messagingTemplates/types/templates.types';
 
 export type CategoriaHerramienta = 'ia_3d' | 'generadores' | 'stl_repos' | 'slicers' | 'pintura' | 'utilidades';
 
@@ -277,6 +279,21 @@ export interface ConfiguracionTaller {
   whatsapp_grupos_config?: MapaGruposWhatsApp;
   email_apps_script_url?: string;
   email_auto_send?: boolean;
+  // Identidad Legal, Habeas Data (Ley 1581) y Garantías (Ley 1480)
+  razon_social?: string;
+  nit_cc?: string;
+  regimen_tributario?: string;
+  ciudad?: string;
+  direccion_notificaciones?: string;
+  correo_habeas_data?: string;
+  sitio_web?: string;
+  dias_garantia_fabrica?: number;
+  dias_validez_cotizacion?: number;
+  notas_legales_adicionales?: string;
+  // Reglas Operativas (POS Stock Automático & Anticipo 50% en Taller)
+  pos_descuento_stock_default?: 'inmediato' | 'parcial_al_liquidar' | 'ninguno';
+  pos_bloquear_sin_descuento?: boolean;
+  ot_regla_anticipo_50?: 'flexible' | 'estricto';
 }
 
 export interface MaquinaInvolucrada {
@@ -583,6 +600,16 @@ export interface OrdenTrabajo {
   saldo_pendiente?: number;
   metodo_pago?: string;
   comprobante_pago?: string;
+  fotos_avance?: FotoAvanceOT[];
+}
+
+export interface FotoAvanceOT {
+  id: string;
+  url: string;
+  nota?: string;
+  fase?: string;
+  autor?: string;
+  fecha: string;
 }
 
 export interface CuentaCobro {

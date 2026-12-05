@@ -9,6 +9,12 @@ export interface VerifiedEmailRequest {
   asunto: string;
   tracking_url?: string;
   texto_plano?: string;
+  email_badge?: string;
+  email_title?: string;
+  email_body?: string;
+  email_cta_label?: string;
+  accent_tone?: string;
+  template_key?: string;
   datos?: Record<string, any>;
   tallerConfig?: ConfiguracionTaller | null;
 }
@@ -66,6 +72,12 @@ export async function sendVerifiedEmail(req: VerifiedEmailRequest): Promise<Veri
         asunto: req.asunto,
         tracking_url: req.tracking_url,
         texto_plano: req.texto_plano,
+        email_badge: req.email_badge,
+        email_title: req.email_title,
+        email_body: req.email_body,
+        email_cta_label: req.email_cta_label,
+        accent_tone: req.accent_tone,
+        template_key: req.template_key,
         datos: req.datos || {},
         apps_script_url: appsScriptUrl
       }

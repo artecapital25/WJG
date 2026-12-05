@@ -39,6 +39,16 @@ import { ModalConfirmarEliminarCobro, InfoCobroAEliminar } from '../common/Modal
 import { ModalVisualizadorDocumento } from '../common/ModalVisualizadorDocumento';
 import { CloudSyncService } from '../../services/cloudSyncService';
 import { WjgAlertBanner, WjgButton, WjgProgressBar, WjgSearchInput, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
+import { EmailTipo } from '../../services/messaging';
+import {
+  buildContextFromCuentaCobro,
+  buildContextFromDeudor,
+  buildContextFromOT,
+  buildContextFromVentaPOS,
+  getTemplateByKey,
+  renderPlantilla,
+  TemplateRenderContext
+} from '../../features/messagingTemplates';
 
 export * from './cuentasCobroUtils';
 import { 
@@ -141,6 +151,16 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
     resumenDetalle: Array<{ etiqueta: string; valor: string; destacado?: boolean }>;
     entidadTipo: string;
     entidadId?: string;
+    templateKey?: string;
+    templateContext?: TemplateRenderContext;
+    emailType?: EmailTipo;
+    emailBadge?: string;
+    emailTitle?: string;
+    emailBody?: string;
+    emailCtaLabel?: string;
+    accentTone?: string;
+    trackingUrl?: string;
+    saldoPendienteAlerta?: number;
   } | null>(null);
 
   const resolveCorreoCliente = (nombre?: string, telefono?: string, directo?: string): string => {
@@ -611,7 +631,7 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
       conceptos.push(`• ${it.codigo}: ${it.descripcion} — Saldo: $${it.saldo.toLocaleString('es-CO')} COP ${it.estado_taller ? `[${it.estado_taller}]` : ''}`);
     });
 
-    const mensaje = 
+    const mensajeFallback = 
 `👋 Hola *${deudor.cliente_nombre}*, un saludo desde *WJGEEKS 3D* 🚀
 
 Te compartimos el resumen oficial de tu saldo pendiente con nuestro taller:
@@ -629,20 +649,36 @@ ${conceptos.join('\n')}
 
 Agradecemos nos compartas el soporte una vez realizado el abono para actualizar tu saldo de inmediato. ¡Muchas gracias por tu apoyo a nuestro arte! ✨🎨`;
 
+    const ctxDeudor = buildContextFromDeudor(deudor, config);
+    const tplCobro = getTemplateByKey('recordatorio_cobro');
+    const rendered = tplCobro ? renderPlantilla(tplCobro, ctxDeudor) : null;
+    const whatsappText = rendered?.whatsappText || mensajeFallback;
+
     setCobroParaNotificar({
       titulo: `Estado de Cuenta • ${deudor.cliente_nombre}`,
       subtitulo: `Cobranza consolidada (${deudor.items.length} ítem(s) pendientes)`,
       clienteNombre: deudor.cliente_nombre,
       clienteTelefono: deudor.cliente_telefono,
       clienteCorreo: resolveCorreoCliente(deudor.cliente_nombre, deudor.cliente_telefono),
-      whatsappText: mensaje,
-      emailSubject: `💳 Estado de Cuenta Consolidado — WJGEEKS 3D ($${deudor.saldo_pendiente.toLocaleString('es-CO')} COP)`,
+      whatsappText,
+      emailSubject: rendered?.emailSubject || `💳 Estado de Cuenta Consolidado — WJGEEKS 3D ($${deudor.saldo_pendiente.toLocaleString('es-CO')} COP)`,
+      emailType: rendered?.emailType || 'cuenta_cobro',
+      emailBadge: rendered?.emailBadge,
+      emailTitle: rendered?.emailTitle,
+      emailBody: rendered?.emailBody,
+      emailCtaLabel: rendered?.emailCtaLabel,
+      accentTone: rendered?.accentTone,
+      trackingUrl: rendered?.trackingUrl,
+      templateKey: 'recordatorio_cobro',
+      templateContext: ctxDeudor,
+      saldoPendienteAlerta: deudor.saldo_pendiente,
       emailData: {
+        ...(rendered?.emailData || {}),
         numero_doc: `CARTERA-${deudor.items.length}`,
         total: deudor.total_deuda,
         abono: deudor.total_abonos,
         saldo_pendiente: deudor.saldo_pendiente,
-        mensaje_personalizado: mensaje
+        mensaje_personalizado: whatsappText
       },
       resumenDetalle: [
         { etiqueta: 'Cliente', valor: deudor.cliente_nombre },
@@ -1108,17 +1144,32 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                     <button 
                       type="button"
                       className="btn btn-whatsapp btn-sm"
-                      onClick={() =>
+                      onClick={() => {
+                        const ctxOt = buildContextFromOT(ot, config);
+                        const tplRec = getTemplateByKey('recordatorio_cobro');
+                        const rendered = tplRec ? renderPlantilla(tplRec, ctxOt) : null;
                         setCobroParaNotificar({
                           titulo: `Cobro OT ${ot.numero_ot}`,
                           subtitulo: `${ot.item_nombre} • ${ot.cliente_nombre}`,
                           clienteNombre: ot.cliente_nombre,
                           clienteTelefono: ot.cliente_telefono || '',
                           clienteCorreo: resolveCorreoCliente(ot.cliente_nombre, ot.cliente_telefono),
-                          whatsappText: generarTextoCobroOT(ot, config),
-                          emailSubject: `💳 Saldo Pendiente ${ot.numero_ot} — WJGEEKS 3D`,
+                          whatsappText: rendered?.whatsappText || generarTextoCobroOT(ot, config),
+                          emailSubject: rendered?.emailSubject || `💳 Saldo Pendiente ${ot.numero_ot} — WJGEEKS 3D`,
+                          emailType: rendered?.emailType || 'cuenta_cobro',
+                          emailBadge: rendered?.emailBadge,
+                          emailTitle: rendered?.emailTitle,
+                          emailBody: rendered?.emailBody,
+                          emailCtaLabel: rendered?.emailCtaLabel,
+                          accentTone: rendered?.accentTone,
+                          trackingUrl: rendered?.trackingUrl,
+                          templateKey: 'recordatorio_cobro',
+                          templateContext: ctxOt,
+                          saldoPendienteAlerta: saldoOT,
                           emailData: {
+                            ...(rendered?.emailData || {}),
                             numero_doc: ot.numero_ot,
+                            item_nombre: ot.item_nombre,
                             total: totalOT,
                             abono: ot.abono || 0,
                             saldo_pendiente: saldoOT
@@ -1131,8 +1182,8 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                           ],
                           entidadTipo: 'orden_trabajo',
                           entidadId: ot.id
-                        })
-                      }
+                        });
+                      }}
                       style={{ fontWeight: 700 }}
                     >
                       <Send size={14} />
@@ -1280,17 +1331,32 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                       <button
                         type="button"
                         className="btn btn-whatsapp btn-sm"
-                        onClick={() =>
+                        onClick={() => {
+                          const ctxPos = buildContextFromVentaPOS(v, config);
+                          const tplRec = getTemplateByKey('recordatorio_cobro');
+                          const rendered = tplRec ? renderPlantilla(tplRec, ctxPos) : null;
                           setCobroParaNotificar({
                             titulo: `Cobro POS ${v.numero_venta}`,
                             subtitulo: `${v.nombre_producto} • ${v.cliente_nombre}`,
                             clienteNombre: v.cliente_nombre,
                             clienteTelefono: v.cliente_telefono,
                             clienteCorreo: resolveCorreoCliente(v.cliente_nombre, v.cliente_telefono, v.cliente_correo),
-                            whatsappText: generarTextoRecordatorioCobro(v, config),
-                            emailSubject: `💳 Recordatorio de Pago ${v.numero_venta} — WJGEEKS 3D`,
+                            whatsappText: rendered?.whatsappText || generarTextoRecordatorioCobro(v, config),
+                            emailSubject: rendered?.emailSubject || `💳 Recordatorio de Pago ${v.numero_venta} — WJGEEKS 3D`,
+                            emailType: rendered?.emailType || 'cuenta_cobro',
+                            emailBadge: rendered?.emailBadge,
+                            emailTitle: rendered?.emailTitle,
+                            emailBody: rendered?.emailBody,
+                            emailCtaLabel: rendered?.emailCtaLabel,
+                            accentTone: rendered?.accentTone,
+                            trackingUrl: rendered?.trackingUrl,
+                            templateKey: 'recordatorio_cobro',
+                            templateContext: ctxPos,
+                            saldoPendienteAlerta: v.saldo_pendiente,
                             emailData: {
+                              ...(rendered?.emailData || {}),
                               numero_doc: v.numero_venta,
+                              item_nombre: v.nombre_producto,
                               total: v.total,
                               abono: v.abono,
                               saldo_pendiente: v.saldo_pendiente
@@ -1303,8 +1369,8 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                             ],
                             entidadTipo: 'venta_express',
                             entidadId: v.id
-                          })
-                        }
+                          });
+                        }}
                         title="Notificar cobro por WhatsApp y Correo"
                       >
                         <Send size={14} />
@@ -1399,16 +1465,30 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
 
                   <button 
                     className="btn btn-whatsapp btn-sm"
-                    onClick={() =>
+                    onClick={() => {
+                      const ctxCc = buildContextFromCuentaCobro(cuenta, config);
+                      const tplCc = getTemplateByKey('cuenta_cobro');
+                      const rendered = tplCc ? renderPlantilla(tplCc, ctxCc) : null;
                       setCobroParaNotificar({
                         titulo: `Cuenta de Cobro ${cuenta.numero_cc}`,
                         subtitulo: `${cuenta.cliente.nombre} • Ref: ${cuenta.cotizacion_numero}`,
                         clienteNombre: cuenta.cliente.nombre,
                         clienteTelefono: cuenta.cliente.telefono,
                         clienteCorreo: resolveCorreoCliente(cuenta.cliente.nombre, cuenta.cliente.telefono, cuenta.cliente.correo),
-                        whatsappText: generateCuentaCobroWhatsAppText(cuenta, config),
-                        emailSubject: `🧾 Cuenta de Cobro ${cuenta.numero_cc} — WJGEEKS 3D`,
+                        whatsappText: rendered?.whatsappText || generateCuentaCobroWhatsAppText(cuenta, config),
+                        emailSubject: rendered?.emailSubject || `🧾 Cuenta de Cobro ${cuenta.numero_cc} — WJGEEKS 3D`,
+                        emailType: rendered?.emailType || 'cuenta_cobro',
+                        emailBadge: rendered?.emailBadge,
+                        emailTitle: rendered?.emailTitle,
+                        emailBody: rendered?.emailBody,
+                        emailCtaLabel: rendered?.emailCtaLabel,
+                        accentTone: rendered?.accentTone,
+                        trackingUrl: rendered?.trackingUrl,
+                        templateKey: 'cuenta_cobro',
+                        templateContext: ctxCc,
+                        saldoPendienteAlerta: cuenta.saldo_pendiente,
                         emailData: {
+                          ...(rendered?.emailData || {}),
                           numero_doc: cuenta.numero_cc,
                           total: cuenta.total,
                           abono: cuenta.abono,
@@ -1422,8 +1502,8 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                         ],
                         entidadTipo: 'cuenta_cobro',
                         entidadId: cuenta.id
-                      })
-                    }
+                      });
+                    }}
                   >
                     <Send size={14} />
                     <span>Cobrar / Notificar</span>
@@ -1745,6 +1825,10 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
           title={cobroParaNotificar.titulo}
           subtitle={cobroParaNotificar.subtitulo}
           context="cobro"
+          moduloActividad="cobranzas"
+          templateAudiencia="cliente"
+          templateContext={cobroParaNotificar.templateContext}
+          initialTemplateKey={cobroParaNotificar.templateKey}
           defaultTargetMode="cliente"
           hideModeSelector={true}
           externalRecipient={{
@@ -1754,7 +1838,14 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
           }}
           initialWhatsAppText={cobroParaNotificar.whatsappText}
           initialEmailSubject={cobroParaNotificar.emailSubject}
-          emailType="cuenta_cobro"
+          emailType={cobroParaNotificar.emailType || 'cuenta_cobro'}
+          initialEmailBadge={cobroParaNotificar.emailBadge}
+          initialEmailTitle={cobroParaNotificar.emailTitle}
+          initialEmailBody={cobroParaNotificar.emailBody}
+          initialEmailCtaLabel={cobroParaNotificar.emailCtaLabel}
+          accentTone={cobroParaNotificar.accentTone}
+          trackingUrl={cobroParaNotificar.trackingUrl}
+          saldoPendienteAlerta={cobroParaNotificar.saldoPendienteAlerta}
           emailData={cobroParaNotificar.emailData}
           resumenDetalle={cobroParaNotificar.resumenDetalle}
           entidadTipo={cobroParaNotificar.entidadTipo}

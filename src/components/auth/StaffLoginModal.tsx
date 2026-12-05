@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Lock, User, ShieldCheck, X, Eye, EyeOff, LogOut, Smartphone } from 'lucide-react';
-import { supabase, isSupabaseConfigured } from '../../services/supabaseClient';
+import { isSupabaseConfigured } from '../../services/supabaseClient';
 import { AuthSecurityService } from '../../services/authSecurityService';
 import { toast } from '../ui/ToastProvider';
 
@@ -39,54 +39,26 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({
     const pass = password.trim();
 
     try {
-      // 1. Si Supabase Auth está configurado con usuarios
-      if (isSupabaseConfigured && supabase) {
-        let email = input;
-        if (input === 'german' || input === 'germán') email = 'german@wjgeeks.com';
-        if (input === 'wendy') email = 'wendy@wjgeeks.com';
-        if (input === 'juan') email = 'juan@wjgeeks.com';
-
-        if (email.includes('@')) {
-          const { data, error } = await supabase.auth.signInWithPassword({
-            email,
-            password: pass
-          });
-
-          if (!error && data?.user) {
-            const label = (data.user.email?.split('@')[0] || 'Staff').toUpperCase();
-            if (rememberDevice) {
-              AuthSecurityService.saveTrustedDevice(label);
-            } else {
-              sessionStorage.setItem('wjg_admin_unlocked', 'true');
-              localStorage.setItem('wjg_staff_user', label);
-            }
-            toast.success(`Bienvenido al sistema, ${label} 👋`);
-            onLoginSuccess(label);
-            onClose();
-            return;
+      if (isSupabaseConfigured) {
+        const res = await AuthSecurityService.loginWithBridge(input, pass);
+        if (res.success && res.user) {
+          const label = (res.user.nombre || 'Staff').toUpperCase();
+          if (rememberDevice) {
+            AuthSecurityService.saveTrustedDevice(label);
+          } else {
+            sessionStorage.setItem('wjg_admin_unlocked', 'true');
+            localStorage.setItem('wjg_staff_user', label);
           }
+          toast.success(`Bienvenido al sistema, ${label}`);
+          onLoginSuccess(label);
+          onClose();
+          return;
         }
-      }
-
-      // 2. Verificación criptográfica de PIN de Taller / Emergencia (Sin secretos en texto plano)
-      const isPinValid = (await AuthSecurityService.verifyEmergencyPin(pass)) || 
-                         (await AuthSecurityService.verifyEmergencyPin(input));
-
-      if (isPinValid) {
-        const staffName = input.includes('wendy') ? 'WENDY' : input.includes('juan') ? 'JUAN' : 'GERMÁN';
-        if (rememberDevice) {
-          AuthSecurityService.saveTrustedDevice(staffName);
-        } else {
-          sessionStorage.setItem('wjg_admin_unlocked', 'true');
-          localStorage.setItem('wjg_staff_user', staffName);
-        }
-        toast.success(`Acceso concedido (${staffName}) • Dispositivo verificado`);
-        onLoginSuccess(staffName);
-        onClose();
+        setErrorMessage(res.error || 'Credenciales no válidas. Verifica tu usuario y contraseña.');
         return;
       }
 
-      setErrorMessage('Credenciales no válidas. Verifica tu correo/usuario y contraseña.');
+      setErrorMessage('Autenticación en nube no configurada.');
     } catch (err: any) {
       setErrorMessage(err.message || 'Error al autenticar.');
     } finally {
@@ -95,14 +67,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({
   };
 
   const handleLogoutAction = async () => {
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase.auth.signOut();
-      } catch (e) {
-        // ignore
-      }
-    }
-    AuthSecurityService.revokeTrustedDevice();
+    await AuthSecurityService.signOutAndPurgeSensitiveCache();
     toast.info('Sesión de personal cerrada. Dispositivo revocado.');
     onLogout();
     onClose();

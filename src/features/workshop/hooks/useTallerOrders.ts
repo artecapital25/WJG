@@ -7,7 +7,8 @@ import {
   Cotizacion, 
   EstadoCotizacion, 
   DatosPagoRegistro,
-  TratamientoAbonoOT
+  TratamientoAbonoOT,
+  FotoAvanceOT
 } from '../../../types';
 import { toast } from '../../../components/ui/ToastProvider';
 import { openWhatsApp } from '../../../services/whatsappService';
@@ -15,8 +16,17 @@ import { processAndOptimizeImage } from '../../../services/imageService';
 import { StorageService } from '../../../services/storageService';
 import { detect3DPlatform, formatExternalUrl } from '../../../services/platformUtils';
 import { EmailNotificationService } from '../../../services/emailNotificationService';
-import { MessagingHubService } from '../../../services/messaging';
+import { EmailTipo, MessagingHubService } from '../../../services/messaging';
+import {
+  buildContextFromOT,
+  formatCop,
+  getTemplateByKey,
+  renderPlantilla,
+  resolveOTClientTemplateKey,
+  resolvePaymentReceiptTemplateKey
+} from '../../messagingTemplates';
 import { WorkOrdersPipelineProps, ModalLinkItem } from '../types/workshop.types';
+import { OTHandoffOverrides } from '../components/OTStatusTransitionModal';
 import { 
   getSiguienteEstado,
   getHandoffConfig, 
@@ -116,25 +126,78 @@ export function useTallerOrders({
     // Notificar por correo si hubo un incremento de pago (la reconciliación del Ledger se ejecuta en App.tsx -> handleActualizarOT)
     const delta = Math.max(0, datos.abono - (otParaPago.abono || 0));
     if (delta > 0) {
-      // Disparo de correo de recibo si el cliente tiene correo registrado
       const clienteMatch = clientes.find(c => c.nombre.toLowerCase().trim() === otParaPago.cliente_nombre.toLowerCase().trim());
       if (clienteMatch?.correo) {
-        EmailNotificationService.enviarCorreoAbono(
-          clienteMatch,
-          otParaPago.numero_ot,
-          delta,
-          datos.saldo_pendiente,
-          Number(otParaPago.precio_cobrado || (otParaPago.abono || 0) + (otParaPago.saldo_pendiente || 0)),
-          datos.metodo_pago
-        );
+        const pagoKey = resolvePaymentReceiptTemplateKey(datos.saldo_pendiente);
+        const tplPago = getTemplateByKey(pagoKey);
+        const totalDoc = Number(otParaPago.precio_cobrado || (otParaPago.abono || 0) + (otParaPago.saldo_pendiente || 0));
+        const baseCtx = buildContextFromOT(updatedOT, config);
+        const ctxPago = {
+          ...baseCtx,
+          abono: formatCop(delta),
+          abono_num: delta,
+          saldo_pendiente: formatCop(datos.saldo_pendiente),
+          saldo_num: datos.saldo_pendiente,
+          total: formatCop(totalDoc),
+          total_num: totalDoc,
+          metodo_pago: datos.metodo_pago || 'Bre-B'
+        };
+        const renderedPago = tplPago ? renderPlantilla(tplPago, ctxPago) : null;
+        if (renderedPago) {
+          EmailNotificationService.enviarCorreoTransaccional({
+            tipo: renderedPago.emailType,
+            destinatario_correo: clienteMatch.correo,
+            destinatario_nombre: updatedOT.cliente_nombre,
+            asunto: renderedPago.emailSubject,
+            tracking_url: renderedPago.trackingUrl,
+            texto_plano: renderedPago.whatsappText,
+            email_badge: renderedPago.emailBadge,
+            email_title: renderedPago.emailTitle,
+            email_body: renderedPago.emailBody,
+            email_cta_label: renderedPago.emailCtaLabel,
+            accent_tone: renderedPago.accentTone,
+            template_key: pagoKey,
+            datos: renderedPago.emailData
+          });
+        } else {
+          EmailNotificationService.enviarCorreoAbono(
+            clienteMatch,
+            otParaPago.numero_ot,
+            delta,
+            datos.saldo_pendiente,
+            totalDoc,
+            datos.metodo_pago
+          );
+        }
       }
     }
 
-    // Si la orden quedó 100% liquidada y en Listo para Entrega, notificar por correo
-    if (isTotalmentePagado && nuevoEstado === 'Listo para Entrega') {
+    // Si la orden quedó 100% liquidada y en Listo para Entrega sin incremento nuevo, notificar lista para entrega
+    if (delta === 0 && isTotalmentePagado && nuevoEstado === 'Listo para Entrega') {
       const clienteMatch = clientes.find(c => c.nombre.toLowerCase().trim() === otParaPago.cliente_nombre.toLowerCase().trim());
       if (clienteMatch?.correo) {
-        EmailNotificationService.enviarCorreoPiezaTerminada(updatedOT, clienteMatch.correo);
+        const listaKey = resolveOTClientTemplateKey('Listo para Entrega', updatedOT.abono || 0, updatedOT.saldo_pendiente || 0);
+        const tplLista = getTemplateByKey(listaKey);
+        const renderedLista = tplLista ? renderPlantilla(tplLista, buildContextFromOT(updatedOT, config)) : null;
+        if (renderedLista) {
+          EmailNotificationService.enviarCorreoTransaccional({
+            tipo: renderedLista.emailType,
+            destinatario_correo: clienteMatch.correo,
+            destinatario_nombre: updatedOT.cliente_nombre,
+            asunto: renderedLista.emailSubject,
+            tracking_url: renderedLista.trackingUrl,
+            texto_plano: renderedLista.whatsappText,
+            email_badge: renderedLista.emailBadge,
+            email_title: renderedLista.emailTitle,
+            email_body: renderedLista.emailBody,
+            email_cta_label: renderedLista.emailCtaLabel,
+            accent_tone: renderedLista.accentTone,
+            template_key: listaKey,
+            datos: renderedLista.emailData
+          });
+        } else {
+          EmailNotificationService.enviarCorreoPiezaTerminada(updatedOT, clienteMatch.correo);
+        }
       }
     }
 
@@ -142,7 +205,10 @@ export function useTallerOrders({
   };
 
   const handleCopyTrackingLink = (ot: OrdenTrabajo) => {
-    const trackingUrl = `${window.location.origin}/?portal=cliente&ot=${encodeURIComponent(ot.numero_ot)}`;
+    const queryParam = ot.tracking_token
+      ? `token=${encodeURIComponent(ot.tracking_token)}`
+      : `ot=${encodeURIComponent(ot.numero_ot)}`;
+    const trackingUrl = `${window.location.origin}/?portal=cliente&${queryParam}`;
     navigator.clipboard.writeText(trackingUrl).then(() => {
       setCopiedOtId(ot.id);
       setTimeout(() => setCopiedOtId(null), 2500);
@@ -150,8 +216,15 @@ export function useTallerOrders({
   };
 
   const handleNotificarCliente = (ot: OrdenTrabajo) => {
-    const trackingUrl = `${window.location.origin}/?portal=cliente&ot=${encodeURIComponent(ot.numero_ot)}`;
-    const mensaje = buildClienteNotificationMessage(ot, trackingUrl);
+    const queryParam = ot.tracking_token
+      ? `token=${encodeURIComponent(ot.tracking_token)}`
+      : `ot=${encodeURIComponent(ot.numero_ot)}`;
+    const trackingUrl = `${window.location.origin}/?portal=cliente&${queryParam}`;
+    const tplKey = resolveOTClientTemplateKey(ot.estado, ot.abono || 0, ot.saldo_pendiente || 0);
+    const tpl = getTemplateByKey(tplKey);
+    const ctx = buildContextFromOT(ot, config, trackingUrl);
+    const rendered = tpl ? renderPlantilla(tpl, ctx) : null;
+    const mensaje = rendered?.whatsappText || buildClienteNotificationMessage(ot, trackingUrl, config);
     const clienteMatch = clientes.find(
       c => c.nombre.toLowerCase().trim() === ot.cliente_nombre.toLowerCase().trim()
     );
@@ -164,12 +237,20 @@ export function useTallerOrders({
       clienteTelefono: ot.cliente_telefono,
       clienteCorreo: clienteMatch?.correo,
       whatsappText: mensaje,
-      emailSubject: `🛠️ Actualización OT ${ot.numero_ot} (${ot.estado}) — WJGEEKS 3D`,
-      emailType: 'pieza_terminada',
+      emailSubject: rendered?.emailSubject || `🛠️ Actualización OT ${ot.numero_ot} (${ot.estado}) — WJGEEKS 3D`,
+      emailType: rendered?.emailType || 'avance_ot',
+      emailBadge: rendered?.emailBadge,
+      emailTitle: rendered?.emailTitle,
+      emailBody: rendered?.emailBody,
+      emailCtaLabel: rendered?.emailCtaLabel,
+      accentTone: rendered?.accentTone,
+      templateKey: tplKey,
       emailData: {
+        ...(rendered?.emailData || {}),
         numero_doc: ot.numero_ot,
         item_nombre: ot.item_nombre,
         estado_ot: ot.estado,
+        abono: ot.abono || 0,
         saldo_pendiente: ot.saldo_pendiente || 0,
         mensaje_personalizado: mensaje
       },
@@ -208,6 +289,14 @@ export function useTallerOrders({
       isGrupoEquipo: configHandoff.isGrupoEquipo,
       isCliente: configHandoff.isCliente,
       whatsappText: configHandoff.mensaje,
+      emailSubject: configHandoff.emailSubject,
+      emailType: configHandoff.emailType as EmailTipo | undefined,
+      emailBadge: configHandoff.emailBadge,
+      emailTitle: configHandoff.emailTitle,
+      emailBody: configHandoff.emailBody,
+      emailCtaLabel: configHandoff.emailCtaLabel,
+      accentTone: configHandoff.accentTone,
+      templateKey: configHandoff.templateKey,
       config,
       usuarios
     })
@@ -224,9 +313,15 @@ export function useTallerOrders({
   const handleAbrirTransicionModal = (ot: OrdenTrabajo) => {
     const sig = getSiguienteEstado(ot.estado);
     const cfg = getHandoffConfig(ot, config, usuarios);
+    const clienteMatch = cfg.isCliente
+      ? clientes.find(c => c.nombre.toLowerCase().trim() === ot.cliente_nombre.toLowerCase().trim())
+      : undefined;
     setOtParaTransicion(ot);
     setSiguienteEstadoTransicion(sig);
-    setConfigHandoffTransicion(cfg);
+    setConfigHandoffTransicion({
+      ...cfg,
+      correo: cfg.isCliente ? (clienteMatch?.correo || cfg.correo) : cfg.correo
+    });
   };
 
   const handleCerrarTransicionModal = () => {
@@ -235,14 +330,22 @@ export function useTallerOrders({
     setConfigHandoffTransicion(null);
   };
 
-  const handleConfirmarTransicionModal = (enviarWhatsApp: boolean, enviarCorreo: boolean = true) => {
+  const handleConfirmarTransicionModal = (
+    enviarWhatsApp: boolean,
+    enviarCorreo: boolean = true,
+    overrides?: OTHandoffOverrides
+  ) => {
     if (!otParaTransicion || !siguienteEstadoTransicion) return;
 
     const otRef = otParaTransicion;
     const nextStage = siguienteEstadoTransicion;
     const handoff = configHandoffTransicion;
 
-    onUpdateEstado(otRef.id, nextStage);
+    const nextFotos = overrides?.fotoAvance
+      ? [...(Array.isArray(otRef.fotos_avance) ? otRef.fotos_avance : []), overrides.fotoAvance].slice(-6)
+      : undefined;
+
+    onUpdateEstado(otRef.id, nextStage, nextFotos ? { fotos_avance: nextFotos } : undefined);
     toast.success(`OT #${otRef.numero_ot} avanzada a "${nextStage}".`);
 
     if ((enviarWhatsApp || enviarCorreo) && handoff) {
@@ -257,7 +360,15 @@ export function useTallerOrders({
         destinatarioCorreo: handoff.isCliente ? clienteMatch?.correo : handoff.correo,
         isGrupoEquipo: handoff.isGrupoEquipo,
         isCliente: handoff.isCliente,
-        whatsappText: handoff.mensaje,
+        whatsappText: overrides?.whatsappText ?? handoff.mensaje,
+        emailSubject: overrides?.emailSubject ?? handoff.emailSubject,
+        emailType: (overrides?.emailType ?? handoff.emailType) as EmailTipo | undefined,
+        emailBadge: overrides?.emailBadge ?? handoff.emailBadge,
+        emailTitle: overrides?.emailTitle ?? handoff.emailTitle,
+        emailBody: overrides?.emailBody ?? handoff.emailBody,
+        emailCtaLabel: overrides?.emailCtaLabel ?? handoff.emailCtaLabel,
+        accentTone: overrides?.accentTone ?? handoff.accentTone,
+        templateKey: overrides?.templateKey ?? handoff.templateKey,
         whatsappEnabled: enviarWhatsApp,
         emailEnabled: enviarCorreo,
         config,

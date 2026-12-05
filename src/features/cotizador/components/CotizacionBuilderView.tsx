@@ -12,6 +12,11 @@ import { ModalConfirmacionWhatsApp } from '../../../components/common/ModalConfi
 import { ModalVisualizadorDocumento } from '../../../components/common/ModalVisualizadorDocumento';
 import { generateCotizacionWhatsAppText, openWhatsApp } from '../../../services/whatsappService';
 import { WjgSelect } from '../../../components/ui/WjgSelect';
+import {
+  buildContextFromCotizacion,
+  getTemplateByKey,
+  renderPlantilla
+} from '../../messagingTemplates';
 
 export const CotizacionBuilderView: React.FC<CotizacionBuilderProps> = (props) => {
   const b = useCotizadorBuilder(props);
@@ -333,42 +338,61 @@ export const CotizacionBuilderView: React.FC<CotizacionBuilderProps> = (props) =
       />
 
       {/* Modal de Confirmación y Despacho WhatsApp Corporativo */}
-      {b.cotizacionParaConfirmarWhatsApp && (
-        <ModalConfirmacionWhatsApp
-          isOpen={Boolean(b.cotizacionParaConfirmarWhatsApp)}
-          onClose={() => b.setCotizacionParaConfirmarWhatsApp(null)}
-          titulo={`Confirmar Cotización N° ${b.cotizacionParaConfirmarWhatsApp.numero_cot}`}
-          subtitulo="Valida las piezas y valores antes de despachar desde el WhatsApp corporativo."
-          clienteNombre={b.cotizacionParaConfirmarWhatsApp.cliente.nombre}
-          clienteTelefono={b.cotizacionParaConfirmarWhatsApp.cliente.telefono}
-          clienteCorreo={b.cotizacionParaConfirmarWhatsApp.cliente.correo}
-          mensajeWhatsApp={generateCotizacionWhatsAppText(b.cotizacionParaConfirmarWhatsApp, props.config)}
-          context="cotizacion"
-          emailType="cotizacion"
-          emailSubject={`📄 Cotización N° ${b.cotizacionParaConfirmarWhatsApp.numero_cot} — WJGEEKS 3D`}
-          emailData={{
-            numero_doc: b.cotizacionParaConfirmarWhatsApp.numero_cot,
-            total: b.cotizacionParaConfirmarWhatsApp.total,
-            abono: b.cotizacionParaConfirmarWhatsApp.abono || 0,
-            saldo_pendiente: b.cotizacionParaConfirmarWhatsApp.saldo_pendiente || 0,
-            tiempo_entrega: b.cotizacionParaConfirmarWhatsApp.tiempo_entrega_estimado,
-            fecha: b.cotizacionParaConfirmarWhatsApp.fecha
-          }}
-          entidadTipo="cotizacion"
-          entidadId={b.cotizacionParaConfirmarWhatsApp.id}
-          config={props.config}
-          resumenDetalle={[
-            { etiqueta: 'Cliente', valor: b.cotizacionParaConfirmarWhatsApp.cliente.nombre },
-            { etiqueta: 'Piezas Cotizadas', valor: `${b.cotizacionParaConfirmarWhatsApp.items.length} pieza(s)` },
-            { etiqueta: 'Total Cotizado', valor: `$${b.cotizacionParaConfirmarWhatsApp.total.toLocaleString('es-CO')} COP`, destacado: true },
-            { etiqueta: 'Abono Registrado', valor: `$${(b.cotizacionParaConfirmarWhatsApp.abono || 0).toLocaleString('es-CO')} COP` },
-            { etiqueta: 'Saldo Pendiente', valor: `$${(b.cotizacionParaConfirmarWhatsApp.saldo_pendiente || 0).toLocaleString('es-CO')} COP` },
-            { etiqueta: 'Tiempo de Entrega', valor: b.cotizacionParaConfirmarWhatsApp.tiempo_entrega_estimado }
-          ]}
-          onConfirmadoExitoso={() => b.ejecutarGuardadoFinalCotizacion(b.cotizacionParaConfirmarWhatsApp!)}
-          onConfirmarSinEnvio={() => b.ejecutarGuardadoFinalCotizacion(b.cotizacionParaConfirmarWhatsApp!)}
-        />
-      )}
+      {b.cotizacionParaConfirmarWhatsApp && (() => {
+        const cotRef = b.cotizacionParaConfirmarWhatsApp;
+        const ctxCot = buildContextFromCotizacion(cotRef, props.config);
+        const tplKey = cotRef.estado === 'Parcial' ? 'cotizacion_parcial' : 'cotizacion_oficial';
+        const tplObj = getTemplateByKey(tplKey);
+        const rendered = tplObj ? renderPlantilla(tplObj, ctxCot) : null;
+
+        return (
+          <ModalConfirmacionWhatsApp
+            isOpen={Boolean(cotRef)}
+            onClose={() => b.setCotizacionParaConfirmarWhatsApp(null)}
+            titulo={`Confirmar Cotización N° ${cotRef.numero_cot}`}
+            subtitulo="Valida las piezas, valores y plantilla antes de despachar por WhatsApp y Correo."
+            clienteNombre={cotRef.cliente.nombre}
+            clienteTelefono={cotRef.cliente.telefono}
+            clienteCorreo={cotRef.cliente.correo}
+            mensajeWhatsApp={rendered?.whatsappText || generateCotizacionWhatsAppText(cotRef, props.config)}
+            context="cotizacion"
+            moduloActividad="cotizaciones"
+            templateAudiencia="cliente"
+            templateContext={ctxCot}
+            initialTemplateKey={tplKey}
+            emailType={rendered?.emailType || 'cotizacion'}
+            emailSubject={rendered?.emailSubject || `📄 Cotización N° ${cotRef.numero_cot} — WJGEEKS 3D`}
+            initialEmailBadge={rendered?.emailBadge}
+            initialEmailTitle={rendered?.emailTitle}
+            initialEmailBody={rendered?.emailBody}
+            initialEmailCtaLabel={rendered?.emailCtaLabel}
+            accentTone={rendered?.accentTone}
+            trackingUrl={rendered?.trackingUrl}
+            emailData={{
+              ...(rendered?.emailData || {}),
+              numero_doc: cotRef.numero_cot,
+              total: cotRef.total,
+              abono: cotRef.abono || 0,
+              saldo_pendiente: cotRef.saldo_pendiente || 0,
+              tiempo_entrega: cotRef.tiempo_entrega_estimado,
+              fecha: cotRef.fecha
+            }}
+            entidadTipo="cotizacion"
+            entidadId={cotRef.id}
+            config={props.config}
+            resumenDetalle={[
+              { etiqueta: 'Cliente', valor: cotRef.cliente.nombre },
+              { etiqueta: 'Piezas Cotizadas', valor: `${cotRef.items.length} pieza(s)` },
+              { etiqueta: 'Total Cotizado', valor: `$${cotRef.total.toLocaleString('es-CO')} COP`, destacado: true },
+              { etiqueta: 'Abono Registrado', valor: `$${(cotRef.abono || 0).toLocaleString('es-CO')} COP` },
+              { etiqueta: 'Saldo Pendiente', valor: `$${(cotRef.saldo_pendiente || 0).toLocaleString('es-CO')} COP` },
+              { etiqueta: 'Tiempo de Entrega', valor: cotRef.tiempo_entrega_estimado }
+            ]}
+            onConfirmadoExitoso={() => b.ejecutarGuardadoFinalCotizacion(cotRef)}
+            onConfirmarSinEnvio={() => b.ejecutarGuardadoFinalCotizacion(cotRef)}
+          />
+        );
+      })()}
 
       {/* Modal Visualizador Universal de Documentos PDF y Texto Estructurado */}
       {b.cotizacionParaVisualizar && (() => {

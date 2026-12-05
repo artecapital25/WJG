@@ -22,8 +22,10 @@ import {
   ConsumoRealProduccion,
   ItemBacklogEmpresa,
   CalendarEvent,
-  GoogleCalendarAlertSettings
+  GoogleCalendarAlertSettings,
+  PlantillaMensaje
 } from '../types';
+import { mergeTemplatesWithDefaults } from '../features/messagingTemplates/utils/templateEngine';
 import {
   RESINAS_INICIALES,
   FILAMENTOS_INICIALES,
@@ -78,7 +80,8 @@ const STORAGE_KEYS = {
   BACKLOG_EMPRESA: 'wjg_company_backlog',
   CONSUMOS_REALES: 'wjg_consumos_reales_produccion',
   CALENDAR_EVENTS: 'wjg_calendar_events',
-  GOOGLE_CALENDAR_SETTINGS: 'wjg_google_calendar_settings'
+  GOOGLE_CALENDAR_SETTINGS: 'wjg_google_calendar_settings',
+  PLANTILLAS_MENSAJES: 'wjg_plantillas_mensajes'
 };
 
 export const BACKLOG_EMPRESA_INICIAL: ItemBacklogEmpresa[] = [
@@ -1053,6 +1056,27 @@ export const StorageService = {
       localStorage.setItem(STORAGE_KEYS.GOOGLE_CALENDAR_SETTINGS, JSON.stringify(settings));
     } catch (e) {
       console.warn('Error saving google calendar settings:', e);
+    }
+  },
+
+  getPlantillasMensajes: (): PlantillaMensaje[] => {
+    try {
+      if (typeof localStorage === 'undefined') return mergeTemplatesWithDefaults([]);
+      const raw = localStorage.getItem(STORAGE_KEYS.PLANTILLAS_MENSAJES);
+      if (!raw) return mergeTemplatesWithDefaults([]);
+      const parsed = JSON.parse(raw);
+      return mergeTemplatesWithDefaults(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      return mergeTemplatesWithDefaults([]);
+    }
+  },
+
+  savePlantillasMensajes: (plantillas: PlantillaMensaje[]) => {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(STORAGE_KEYS.PLANTILLAS_MENSAJES, JSON.stringify(plantillas));
+    } catch (e) {
+      console.warn('Error saving plantillas mensajes:', e);
     }
   }
 };

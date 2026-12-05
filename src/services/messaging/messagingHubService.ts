@@ -31,6 +31,12 @@ import {
 import { sendWhatsAppWithRetry } from './whatsappAdapter';
 import { sendVerifiedEmail } from './emailAdapter';
 import { WhatsAppGatewayService } from '../whatsappGatewayService';
+import {
+  buildContextFromOT,
+  getTemplateByKey,
+  renderPlantilla,
+  resolveOTClientTemplateKey
+} from '../../features/messagingTemplates';
 
 const STORAGE_LOCAL_AUDIT_KEY = 'wjg_messaging_audit_logs';
 
@@ -46,7 +52,7 @@ function mapRolDestinatario(label: string, isGroup: boolean): string {
 async function logDeliveryAudit(
   result: ChannelDeliveryResult,
   mensajePlano: string,
-  opts: { entidadTipo?: string; entidadId?: string }
+  opts: { entidadTipo?: string; entidadId?: string; plantillaHsm?: string }
 ): Promise<void> {
   const isGroup = result.channel === 'whatsapp_group';
   const isEmail = result.channel === 'email';
@@ -73,6 +79,7 @@ async function logDeliveryAudit(
         destinatario_correo: isEmail ? result.destination : null,
         rol_destinatario: mapRolDestinatario(result.targetLabel, isGroup),
         canal: canalEnum,
+        plantilla_hsm: opts.plantillaHsm || null,
         mensaje_plano: mensajePlano,
         estado: result.success ? 'ENVIADO' : 'FALLIDO',
         enviado_at: result.success ? new Date().toISOString() : null,
@@ -218,7 +225,8 @@ export const MessagingHubService = {
             };
             await logDeliveryAudit(result, request.whatsappText, {
               entidadTipo: request.entidadTipo,
-              entidadId: request.entidadId
+              entidadId: request.entidadId,
+              plantillaHsm: request.templateKey || request.emailType
             });
             return result;
           })()
@@ -237,6 +245,12 @@ export const MessagingHubService = {
               asunto: request.emailSubject,
               tracking_url: request.trackingUrl,
               texto_plano: request.whatsappText,
+              email_badge: request.emailBadge,
+              email_title: request.emailTitle,
+              email_body: request.emailBody,
+              email_cta_label: request.emailCtaLabel,
+              accent_tone: request.accentTone,
+              template_key: request.templateKey,
               datos: request.emailData,
               tallerConfig: request.tallerConfig
             });
@@ -256,7 +270,11 @@ export const MessagingHubService = {
             await logDeliveryAudit(
               result,
               `[EMAIL ${request.emailType.toUpperCase()}] ${request.emailSubject}\nPara: ${destStr}`,
-              { entidadTipo: request.entidadTipo, entidadId: request.entidadId }
+              {
+                entidadTipo: request.entidadTipo,
+                entidadId: request.entidadId,
+                plantillaHsm: request.templateKey || request.emailType
+              }
             );
             return result;
           })()
@@ -316,6 +334,12 @@ export const MessagingHubService = {
       whatsappText: built.whatsappText,
       emailSubject: built.emailSubject,
       emailType: built.emailType,
+      emailBadge: built.emailBadge,
+      emailTitle: built.emailTitle,
+      emailBody: built.emailBody,
+      emailCtaLabel: built.emailCtaLabel,
+      accentTone: built.accentTone,
+      templateKey: built.templateKey,
       emailData: built.emailData,
       trackingUrl: built.trackingUrl,
       tallerConfig: opts?.config,
@@ -350,6 +374,12 @@ export const MessagingHubService = {
       whatsappText: built.whatsappText,
       emailSubject: built.emailSubject,
       emailType: built.emailType,
+      emailBadge: built.emailBadge,
+      emailTitle: built.emailTitle,
+      emailBody: built.emailBody,
+      emailCtaLabel: built.emailCtaLabel,
+      accentTone: built.accentTone,
+      templateKey: built.templateKey,
       emailData: built.emailData,
       trackingUrl: built.trackingUrl,
       tallerConfig: opts?.config,
@@ -392,6 +422,12 @@ export const MessagingHubService = {
       whatsappText: built.whatsappText,
       emailSubject: built.emailSubject,
       emailType: built.emailType,
+      emailBadge: built.emailBadge,
+      emailTitle: built.emailTitle,
+      emailBody: built.emailBody,
+      emailCtaLabel: built.emailCtaLabel,
+      accentTone: built.accentTone,
+      templateKey: built.templateKey,
       emailData: built.emailData,
       trackingUrl: built.trackingUrl,
       tallerConfig: opts?.config,
@@ -430,6 +466,12 @@ export const MessagingHubService = {
       whatsappText: built.whatsappText,
       emailSubject: built.emailSubject,
       emailType: built.emailType,
+      emailBadge: built.emailBadge,
+      emailTitle: built.emailTitle,
+      emailBody: built.emailBody,
+      emailCtaLabel: built.emailCtaLabel,
+      accentTone: built.accentTone,
+      templateKey: built.templateKey,
       emailData: built.emailData,
       trackingUrl: built.trackingUrl,
       tallerConfig: opts?.config,
@@ -491,6 +533,7 @@ export const MessagingHubService = {
         whatsappText: built.whatsappText,
         emailSubject: built.emailSubject,
         emailType: 'prueba_conexion' as EmailTipo,
+        templateKey: built.templateKey,
         tallerConfig: params.config,
         usuarios: params.usuarios
       });
@@ -511,6 +554,12 @@ export const MessagingHubService = {
         whatsappText: built.whatsappText,
         emailSubject: built.emailSubject,
         emailType: 'prueba_conexion',
+        emailBadge: built.emailBadge,
+        emailTitle: built.emailTitle,
+        emailBody: built.emailBody,
+        emailCtaLabel: built.emailCtaLabel,
+        accentTone: built.accentTone,
+        templateKey: built.templateKey,
         emailData: built.emailData,
         trackingUrl: built.trackingUrl,
         tallerConfig: params.config,
@@ -553,6 +602,12 @@ export const MessagingHubService = {
     whatsappText: string;
     emailSubject: string;
     emailType: EmailTipo;
+    emailBadge?: string;
+    emailTitle?: string;
+    emailBody?: string;
+    emailCtaLabel?: string;
+    accentTone?: string;
+    templateKey?: string;
     emailData?: Record<string, any>;
     trackingUrl?: string;
     whatsappEnabled?: boolean;
@@ -588,6 +643,12 @@ export const MessagingHubService = {
       whatsappText: params.whatsappText,
       emailSubject: params.emailSubject,
       emailType: params.emailType,
+      emailBadge: params.emailBadge,
+      emailTitle: params.emailTitle,
+      emailBody: params.emailBody,
+      emailCtaLabel: params.emailCtaLabel,
+      accentTone: params.accentTone,
+      templateKey: params.templateKey,
       emailData: params.emailData,
       trackingUrl: params.trackingUrl,
       tallerConfig: params.config,
@@ -608,6 +669,13 @@ export const MessagingHubService = {
     isCliente?: boolean;
     whatsappText: string;
     emailSubject?: string;
+    emailType?: EmailTipo;
+    emailBadge?: string;
+    emailTitle?: string;
+    emailBody?: string;
+    emailCtaLabel?: string;
+    accentTone?: string;
+    templateKey?: string;
     trackingUrl?: string;
     whatsappEnabled?: boolean;
     emailEnabled?: boolean;
@@ -615,6 +683,18 @@ export const MessagingHubService = {
     usuarios?: UsuarioTaller[];
   }): Promise<DispatchSummary> {
     if (params.isCliente) {
+      const claveSugerida =
+        params.templateKey ||
+        resolveOTClientTemplateKey(
+          params.ot.estado,
+          params.ot.abono || 0,
+          params.ot.saldo_pendiente || 0
+        );
+      const tpl = getTemplateByKey(claveSugerida);
+      const rendered = tpl
+        ? renderPlantilla(tpl, buildContextFromOT(params.ot, params.config))
+        : null;
+
       return this.notifyExternalClient({
         context: 'ot',
         entidadTipo: 'orden_trabajo',
@@ -622,19 +702,29 @@ export const MessagingHubService = {
         clienteNombre: params.destinatarioNombre || params.ot.cliente_nombre,
         clienteTelefono: params.destinatarioTelefono || params.ot.cliente_telefono,
         clienteCorreo: params.destinatarioCorreo,
-        whatsappText: params.whatsappText,
+        whatsappText: params.whatsappText || rendered?.whatsappText || '',
         emailSubject:
           params.emailSubject ||
-          `🎉 Actualización de Pedido ${params.ot.numero_ot} — WJGEEKS 3D`,
-        emailType: 'pieza_terminada',
+          rendered?.emailSubject ||
+          `Actualización de Pedido ${params.ot.numero_ot} — WJGEEKS 3D`,
+        emailType: params.emailType || rendered?.emailType || 'avance_ot',
+        emailBadge: params.emailBadge || rendered?.emailBadge,
+        emailTitle: params.emailTitle || rendered?.emailTitle,
+        emailBody: params.emailBody || rendered?.emailBody,
+        emailCtaLabel: params.emailCtaLabel || rendered?.emailCtaLabel,
+        accentTone: params.accentTone || rendered?.accentTone,
+        templateKey: claveSugerida,
         emailData: {
+          ...(rendered?.emailData || {}),
           numero_doc: params.ot.numero_ot,
           item_nombre: params.ot.item_nombre,
           estado_ot: params.ot.estado,
+          abono: params.ot.abono || 0,
           saldo_pendiente: params.ot.saldo_pendiente || 0,
-          mensaje_personalizado: params.whatsappText
+          total: params.ot.precio_cobrado || ((params.ot.abono || 0) + (params.ot.saldo_pendiente || 0)),
+          mensaje_personalizado: params.whatsappText || rendered?.whatsappText || ''
         },
-        trackingUrl: params.trackingUrl,
+        trackingUrl: params.trackingUrl || rendered?.trackingUrl,
         whatsappEnabled: params.whatsappEnabled,
         emailEnabled: params.emailEnabled,
         config: params.config
@@ -682,7 +772,13 @@ export const MessagingHubService = {
       emailSubject:
         params.emailSubject ||
         `🛠️ Taller OT ${params.ot.numero_ot}: ${params.ot.item_nombre}`,
-      emailType: 'alerta_equipo',
+      emailType: params.emailType || 'alerta_equipo',
+      emailBadge: params.emailBadge,
+      emailTitle: params.emailTitle,
+      emailBody: params.emailBody,
+      emailCtaLabel: params.emailCtaLabel,
+      accentTone: params.accentTone,
+      templateKey: params.templateKey,
       emailData: {
         numero_doc: params.ot.numero_ot,
         titulo: `OT ${params.ot.numero_ot} — ${params.ot.item_nombre}`,

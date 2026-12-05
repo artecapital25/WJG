@@ -13,6 +13,11 @@ import {
   normalizeTextKey,
   resolveGroupDestination,
 } from './messaging';
+import {
+  buildContextFromCalendarEvent,
+  getTemplateByKey,
+  renderPlantilla,
+} from '../features/messagingTemplates';
 
 const EDGE_FUNCTION_NAME = 'google-calendar-sync';
 
@@ -147,6 +152,13 @@ export function buildMeetingNotificationPayload(
   if (event.descripcion) lines.push(`📝 *Detalle:* ${event.descripcion}`);
   lines.push(`\n_Enviado desde WJGEEKS 3D PRO_`);
 
+  const tplReunion = getTemplateByKey('reunion_calendario');
+  const ctxCal = buildContextFromCalendarEvent(
+    action === 'cancelled' ? { ...event, meet_link: '' } : event,
+    actionLabel
+  );
+  const rendered = tplReunion ? renderPlantilla(tplReunion, ctxCal) : null;
+
   return {
     context: 'general',
     entidadTipo: 'calendar_event',
@@ -155,10 +167,17 @@ export function buildMeetingNotificationPayload(
     emailEnabled: true,
     whatsappTargets,
     emailTargets: Array.from(invitadosEmails.values()),
-    whatsappText: lines.join('\n'),
-    emailSubject: `${actionLabel}: ${event.titulo}`,
-    emailType: 'alerta_equipo',
+    whatsappText: rendered?.whatsappText || lines.join('\n'),
+    emailSubject: rendered?.emailSubject || `${actionLabel}: ${event.titulo}`,
+    emailType: rendered?.emailType || 'alerta_equipo',
+    emailBadge: rendered?.emailBadge,
+    emailTitle: rendered?.emailTitle,
+    emailBody: rendered?.emailBody,
+    emailCtaLabel: rendered?.emailCtaLabel,
+    accentTone: rendered?.accentTone,
+    templateKey: 'reunion_calendario',
     emailData: {
+      ...(rendered?.emailData || {}),
       titulo: event.titulo,
       asignado_a: event.responsable || 'Todos',
       fecha: fechaTexto,
@@ -170,7 +189,7 @@ export function buildMeetingNotificationPayload(
         .filter(Boolean)
         .join('\n'),
     },
-    trackingUrl: event.meet_link || event.google_html_link || undefined,
+    trackingUrl: (action !== 'cancelled' ? event.meet_link : undefined) || event.google_html_link || undefined,
     tallerConfig: config,
     usuarios,
     allowWakeUpRetry: true,

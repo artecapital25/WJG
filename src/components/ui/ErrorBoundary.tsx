@@ -78,7 +78,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             Se interceptó un fallo en tiempo de ejecución para proteger el estado de la aplicación.
           </p>
 
-          {this.state.error && (
+          {import.meta.env.DEV && this.state.error ? (
             <div style={{
               background: 'rgba(0, 0, 0, 0.4)',
               border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -93,6 +93,18 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               maxHeight: '120px'
             }}>
               {this.state.error.message || String(this.state.error)}
+            </div>
+          ) : (
+            <div style={{
+              background: 'rgba(0, 0, 0, 0.3)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: '8px',
+              padding: '10px 14px',
+              marginBottom: '20px',
+              fontSize: '0.78rem',
+              color: '#94a3b8'
+            }}>
+              Puedes reintentar cargar esta sección o recargar la aplicación. Código de referencia: WJG-ERR-UI
             </div>
           )}
 

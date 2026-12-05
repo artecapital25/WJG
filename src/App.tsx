@@ -29,7 +29,9 @@ const GoogleCalendarConnectModal = React.lazy(() => import('./components/calenda
 const UsuariosManagerView = React.lazy(() => import('./components/admin/UsuariosManagerView').then(m => ({ default: m.UsuariosManagerView })));
 const DailyBriefingModal = React.lazy(() => import('./components/admin/DailyBriefingModal').then(m => ({ default: m.DailyBriefingModal })));
 const WhatsAppConnectModal = React.lazy(() => import('./components/whatsapp/WhatsAppConnectModal').then(m => ({ default: m.WhatsAppConnectModal })));
+const PlantillasManagerView = React.lazy(() => import('./features/messagingTemplates').then(m => ({ default: m.PlantillasManagerView })));
 import { AuthSecurityService } from './services/authSecurityService';
+import { supabase, isSupabaseConfigured } from './services/supabaseClient';
 import { WhatsAppNotificationService } from './services/whatsappNotificationService';
 import { useUsuariosTaller } from './hooks/useUsuariosTaller';
 import { useAuthorization } from './hooks/useAuthorization';
@@ -68,8 +70,14 @@ import {
   TratamientoAbonoOT,
   HerramientaLink,
   CalendarEvent,
-  GoogleCalendarStatus
+  GoogleCalendarStatus,
+  PlantillaMensaje
 } from './types';
+import {
+  DEFAULT_MESSAGE_TEMPLATES,
+  mergeTemplatesWithDefaults,
+  getDefaultTemplateByKey
+} from './features/messagingTemplates';
 import {
   type ItemDeudaConsolidado,
   otMatchesVenta,
@@ -115,7 +123,7 @@ export const App: React.FC = () => {
       const tabParam = params.get('tab') as TabType;
       const validTabs: TabType[] = [
         'cotizador', 'pos', 'workflow', 'cotizaciones', 'cuentas', 'catalogos', 'materiales', 'directorio',
-        'plan', 'stl', 'stock', 'seguimiento', 'finanzas', 'tareas', 'marketing', 'herramientas', 'calendario', 'usuarios'
+        'plan', 'stl', 'stock', 'seguimiento', 'finanzas', 'tareas', 'marketing', 'herramientas', 'calendario', 'usuarios', 'plantillas'
       ];
       if (tabParam && validTabs.includes(tabParam)) {
         return tabParam;
@@ -150,8 +158,90 @@ export const App: React.FC = () => {
   });
   const [showChangePinModal, setShowChangePinModal] = useState<boolean>(false);
 
-  // Hook de Usuarios de Taller y RBAC
-  const { usuarios: usuariosTaller, cambiarPin, recuperarPin } = useUsuariosTaller();
+  // Estado de verificación JWT real (Supabase Auth) y detección de Portal de Cliente
+  const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(() => isSupabaseConfigured);
+  const [hasSupabaseJwt, setHasSupabaseJwt] = useState<boolean>(false);
+  const [isClientPortalMode, setIsClientPortalMode] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const isExplicitPortal = params.get('portal') === 'cliente';
+      const hasTrackingParam = Boolean(params.get('ot') || params.get('cot') || params.get('token'));
+      const isExplicitAdmin = sessionStorage.getItem('wjg_admin_unlocked') === 'true' || AuthSecurityService.checkTrustedDevice().isTrusted;
+
+      if ((isExplicitPortal || hasTrackingParam) && !isExplicitAdmin) {
+        return true;
+      }
+    }
+    return false;
+  });
+
+  const [showStaffModal, setShowStaffModal] = useState<boolean>(false);
+
+  const [staffUser, setStaffUser] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      const trusted = AuthSecurityService.checkTrustedDevice();
+      if (trusted.isTrusted && trusted.staffUser) return trusted.staffUser;
+      return localStorage.getItem('wjg_staff_user');
+    }
+    return null;
+  });
+
+  const [isStaffAuthenticated, setIsStaffAuthenticated] = useState<boolean>(() => {
+    if (!isSupabaseConfigured && typeof window !== 'undefined') {
+      const trusted = AuthSecurityService.checkTrustedDevice();
+      if (trusted.isTrusted) return true;
+      return sessionStorage.getItem('wjg_admin_unlocked') === 'true';
+    }
+    return false;
+  });
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) {
+      setIsCheckingAuth(false);
+      return;
+    }
+
+    let mounted = true;
+    const applySession = (session: any | null) => {
+      if (!mounted) return;
+      const hasUser = Boolean(session?.user);
+      setHasSupabaseJwt(hasUser);
+      setIsStaffAuthenticated(hasUser);
+      if (hasUser) {
+        const metaName =
+          session.user?.user_metadata?.nombre ||
+          session.user?.email?.split('@')[0] ||
+          localStorage.getItem('wjg_staff_user') ||
+          'Operador';
+        const label = String(metaName).trim().toUpperCase();
+        setStaffUser(label);
+        setActiveOperator(String(metaName).trim());
+      } else {
+        setStaffUser(null);
+      }
+      setIsCheckingAuth(false);
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      applySession(data?.session || null);
+    }).catch(() => {
+      if (mounted) setIsCheckingAuth(false);
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      applySession(session || null);
+    });
+
+    return () => {
+      mounted = false;
+      authListener?.subscription?.unsubscribe();
+    };
+  }, []);
+
+  const canLoadStaffData = isStaffAuthenticated && !isClientPortalMode && (!isSupabaseConfigured || hasSupabaseJwt);
+
+  // Hook de Usuarios de Taller y RBAC (solo consulta cuando el operador está autenticado con JWT)
+  const { usuarios: usuariosTaller, cambiarPin, recuperarPin } = useUsuariosTaller(canLoadStaffData);
   const { currentUser, permisos, canAccessHub, canAccessTab } = useAuthorization(activeOperator, usuariosTaller);
 
   useEffect(() => {
@@ -207,8 +297,9 @@ export const App: React.FC = () => {
     }
   };
 
-  // Monitor periódico de salud de WhatsApp (+57 320 2796115) + keep-alive Gateway cada 8 min
+  // Monitor periódico de salud de WhatsApp (+57 320 2796115) + keep-alive Gateway cada 8 min (solo staff autenticado)
   useEffect(() => {
+    if (!canLoadStaffData) return;
     let isMounted = true;
     const checkWA = async () => {
       try {
@@ -230,61 +321,34 @@ export const App: React.FC = () => {
     checkWA();
     const intervalId = setInterval(checkWA, 8 * 60 * 1000); // Cada 8 minutos (< 15 min sleep de Render)
     const handleOpenWaModal = () => setShowWhatsAppModal(true);
+    const handleNavigateTab = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ hub?: HubType; tab?: TabType }>).detail;
+      if (detail?.hub) setActiveHub(detail.hub);
+      if (detail?.tab) setActiveTab(detail.tab);
+    };
     window.addEventListener('wjg:open-whatsapp-modal', handleOpenWaModal);
+    window.addEventListener('wjg:navigate-tab', handleNavigateTab);
     return () => {
       isMounted = false;
       clearInterval(intervalId);
       window.removeEventListener('wjg:open-whatsapp-modal', handleOpenWaModal);
+      window.removeEventListener('wjg:navigate-tab', handleNavigateTab);
     };
-  }, []);
-
-  // Detección de Modo Portal de Cliente Aislado / Público
-  const [isClientPortalMode, setIsClientPortalMode] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const isExplicitPortal = params.get('portal') === 'cliente';
-      const hasTrackingParam = Boolean(params.get('ot') || params.get('cot') || params.get('token'));
-      const isExplicitAdmin = sessionStorage.getItem('wjg_admin_unlocked') === 'true' || AuthSecurityService.checkTrustedDevice().isTrusted;
-
-      if ((isExplicitPortal || hasTrackingParam) && !isExplicitAdmin) {
-        return true;
-      }
-    }
-    return false;
-  });
-
-  const [showStaffModal, setShowStaffModal] = useState<boolean>(false);
-
-  // Autenticación Persistente ("Minuto Cero") y Dispositivos de Confianza
-  const [staffUser, setStaffUser] = useState<string | null>(() => {
-    if (typeof window !== 'undefined') {
-      const trusted = AuthSecurityService.checkTrustedDevice();
-      if (trusted.isTrusted && trusted.staffUser) return trusted.staffUser;
-      return localStorage.getItem('wjg_staff_user');
-    }
-    return null;
-  });
-
-  const [isStaffAuthenticated, setIsStaffAuthenticated] = useState<boolean>(() => {
-    if (typeof window !== 'undefined') {
-      const trusted = AuthSecurityService.checkTrustedDevice();
-      if (trusted.isTrusted) return true;
-      return sessionStorage.getItem('wjg_admin_unlocked') === 'true';
-    }
-    return false;
-  });
+  }, [canLoadStaffData]);
 
   const handleStaffLoginSuccess = (userLabel: string) => {
     setStaffUser(userLabel);
     setActiveOperator(userLabel);
+    setHasSupabaseJwt(true);
     setIsStaffAuthenticated(true);
     setIsClientPortalMode(false);
   };
 
-  const handleStaffLogout = () => {
+  const handleStaffLogout = async () => {
     setStaffUser(null);
+    setHasSupabaseJwt(false);
     setIsStaffAuthenticated(false);
-    AuthSecurityService.revokeTrustedDevice();
+    await AuthSecurityService.signOutAndPurgeSensitiveCache();
     const params = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     const isExplicitPortal = params?.get('portal') === 'cliente';
     const hasTrackingParam = Boolean(params?.get('ot') || params?.get('cot') || params?.get('token'));
@@ -409,6 +473,7 @@ export const App: React.FC = () => {
   const [consumosReales, setConsumosReales] = useState<ConsumoRealProduccion[]>(() => StorageService.getConsumosReales());
   const [herramientas, setHerramientas] = useState<HerramientaLink[]>(() => StorageService.getHerramientas());
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(() => StorageService.getCalendarEvents());
+  const [plantillasMensajes, setPlantillasMensajes] = useState<PlantillaMensaje[]>(() => StorageService.getPlantillasMensajes());
   const [googleCalendarStatus, setGoogleCalendarStatus] = useState<GoogleCalendarStatus | null>(null);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'connected' | 'syncing' | 'offline'>('syncing');
   const lastLocalMutationRef = React.useRef<number>(0);
@@ -416,8 +481,10 @@ export const App: React.FC = () => {
     lastLocalMutationRef.current = Date.now();
   };
 
-  // Cargar datos iniciales y sincronizar bidireccionalmente con Supabase
+  // Cargar datos iniciales y sincronizar bidireccionalmente con Supabase SOLO cuando el operador está autenticado
   useEffect(() => {
+    if (!canLoadStaffData) return;
+
     // 1. Carga local inmediata para rapidez y soporte offline
     setResinas(StorageService.getResinas());
     setFilamentos(StorageService.getFilamentos());
@@ -439,6 +506,7 @@ export const App: React.FC = () => {
     setSolicitudesInsumos(StorageService.getSolicitudesInsumos());
     setConsumosReales(StorageService.getConsumosReales());
     setCalendarEvents(StorageService.getCalendarEvents());
+    setPlantillasMensajes(StorageService.getPlantillasMensajes());
 
     if (!CloudSyncService.isAvailable()) {
       setCloudSyncStatus('offline');
@@ -479,6 +547,7 @@ export const App: React.FC = () => {
           cloudConsumosReales,
           cloudHerramientas,
           cloudCalendarEvents,
+          cloudPlantillas,
           gcalStatus
         ] = await Promise.all([
           CloudSyncService.fetchCotizaciones(),
@@ -503,6 +572,7 @@ export const App: React.FC = () => {
           CloudSyncService.fetchConsumosReales(),
           CloudSyncService.fetchHerramientas(),
           CloudSyncService.fetchCalendarEvents(),
+          CloudSyncService.fetchPlantillasMensajes(),
           GoogleCalendarService.getStatus()
         ]);
 
@@ -795,6 +865,19 @@ export const App: React.FC = () => {
           StorageService.saveCalendarEvents(cloudCalendarEvents);
         }
 
+        if (cloudPlantillas !== null) {
+          if (cloudPlantillas.length === 0) {
+            const seeded = await CloudSyncService.savePlantillasMensajesBatch(DEFAULT_MESSAGE_TEMPLATES);
+            const merged = mergeTemplatesWithDefaults(seeded || DEFAULT_MESSAGE_TEMPLATES);
+            setPlantillasMensajes(merged);
+            StorageService.savePlantillasMensajes(merged);
+          } else {
+            const merged = mergeTemplatesWithDefaults(cloudPlantillas);
+            setPlantillasMensajes(merged);
+            StorageService.savePlantillasMensajes(merged);
+          }
+        }
+
         if (gcalStatus) {
           setGoogleCalendarStatus(gcalStatus);
         }
@@ -1063,6 +1146,15 @@ export const App: React.FC = () => {
           StorageService.saveCalendarEvents(freshCalEvents);
           touchSyncTime();
         }
+      },
+      async () => {
+        const freshPlantillas = await CloudSyncService.fetchPlantillasMensajes();
+        if (freshPlantillas !== null) {
+          const merged = mergeTemplatesWithDefaults(freshPlantillas);
+          setPlantillasMensajes(merged);
+          StorageService.savePlantillasMensajes(merged);
+          touchSyncTime();
+        }
       }
     );
 
@@ -1163,7 +1255,7 @@ export const App: React.FC = () => {
       window.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       window.removeEventListener('focus', handleVisibilityOrFocus);
     };
-  }, []);
+  }, [canLoadStaffData]);
 
   // Helper para persistir de inmediato cualquier edición de pieza dentro de una cotización activa (en cualquier estado)
   const sincronizarPiezasEnCotizacionActiva = (nuevasPiezas: PiezaCotizada[]) => {
@@ -2165,7 +2257,7 @@ export const App: React.FC = () => {
   };
 
   // Actualizar Estado de OT con Descuento Automático de Inventario
-  const handleUpdateEstadoOT = (otId: string, nuevoEstado: EstadoOT) => {
+  const handleUpdateEstadoOT = (otId: string, nuevoEstado: EstadoOT, extraUpdates?: Partial<OrdenTrabajo>) => {
     markLocalMutation();
     const targetOT = ordenes.find(o => o.id === otId);
     if (!targetOT) return;
@@ -2303,6 +2395,7 @@ export const App: React.FC = () => {
       if (o.id === otId) {
         return {
           ...o,
+          ...(extraUpdates || {}),
           estado: nuevoEstado,
           inventario_descontado: o.inventario_descontado || discountApplied
         };
@@ -4141,6 +4234,92 @@ export const App: React.FC = () => {
     toast.success(`Evento "${event.titulo}" cancelado y eliminado.`);
   };
 
+  // Gestión Centralizada de Plantillas de Mensajería (WhatsApp + Correo HTML)
+  const handleSavePlantilla = async (plantilla: PlantillaMensaje) => {
+    markLocalMutation();
+    const stamped: PlantillaMensaje = {
+      ...plantilla,
+      updated_by: activeOperator || 'Sistema',
+      updated_at: new Date().toISOString()
+    };
+
+    setPlantillasMensajes(prev => {
+      const exists = prev.some(p => p.clave === stamped.clave);
+      const next = exists
+        ? prev.map(p => (p.clave === stamped.clave ? stamped : p))
+        : [stamped, ...prev];
+      StorageService.savePlantillasMensajes(next);
+      return next;
+    });
+
+    const saved = await CloudSyncService.savePlantillaMensaje(stamped);
+    if (saved) {
+      setPlantillasMensajes(prev => {
+        const next = mergeTemplatesWithDefaults(
+          prev.map(p => (p.clave === saved.clave ? saved : p))
+        );
+        StorageService.savePlantillasMensajes(next);
+        return next;
+      });
+      toast.success(`Plantilla "${stamped.nombre}" guardada y sincronizada en Supabase.`);
+    } else {
+      toast.warning(`Plantilla "${stamped.nombre}" guardada localmente (pendiente de sincronización).`);
+    }
+  };
+
+  const handleDeletePlantilla = async (plantilla: PlantillaMensaje) => {
+    if (plantilla.es_sistema) {
+      toast.warning('Las plantillas base del sistema no se eliminan; usa "Restaurar" o desactívala.');
+      return;
+    }
+    markLocalMutation();
+
+    setPlantillasMensajes(prev => {
+      const next = prev.filter(p => p.clave !== plantilla.clave);
+      StorageService.savePlantillasMensajes(next);
+      return next;
+    });
+
+    const ok = await CloudSyncService.deletePlantillaMensaje(plantilla.id || plantilla.clave);
+    toast.success(
+      ok
+        ? `Plantilla personalizada "${plantilla.nombre}" eliminada de la base de datos.`
+        : `Plantilla personalizada "${plantilla.nombre}" eliminada localmente.`
+    );
+  };
+
+  const handleRestoreDefaultPlantilla = async (clave: string) => {
+    const base = getDefaultTemplateByKey(clave);
+    if (!base) {
+      toast.error(`No existe plantilla base oficial para la clave "${clave}".`);
+      return;
+    }
+    const existing = plantillasMensajes.find(p => p.clave === clave);
+    const restored: PlantillaMensaje = {
+      ...base,
+      id: existing?.id || base.id,
+      updated_by: activeOperator || 'Sistema',
+      updated_at: new Date().toISOString()
+    };
+    markLocalMutation();
+
+    setPlantillasMensajes(prev => {
+      const exists = prev.some(p => p.clave === clave);
+      const next = exists
+        ? prev.map(p => (p.clave === clave ? restored : p))
+        : [...prev, restored];
+      StorageService.savePlantillasMensajes(next);
+      return next;
+    });
+
+    const saved = await CloudSyncService.savePlantillaMensaje(restored);
+    toast.success(
+      saved
+        ? `Plantilla "${restored.nombre}" restaurada a su versión oficial y sincronizada.`
+        : `Plantilla "${restored.nombre}" restaurada localmente.`
+    );
+  };
+
   const runAlertAutoCloseReconciliation = React.useCallback(
     async (overrides?: {
       cotizaciones?: Cotizacion[];
@@ -4219,18 +4398,30 @@ export const App: React.FC = () => {
 
   const pendingOTs = ordenes.filter(o => o.estado !== 'Listo para Entrega').length;
 
-  // Si estamos en Modo Portal de Cliente Aislado, NO mostrar barra de navegación ni opciones administrativas
+  // Si estamos en Modo Portal de Cliente Aislado, NO mostrar barra de navegación ni exponer datos internos
   if (isClientPortalMode) {
     return (
       <div className="app-container" style={{ minHeight: '100vh', background: 'var(--bg-main)' }}>
         <main className="main-content" style={{ padding: '24px 16px', maxWidth: '850px', margin: '0 auto' }}>
           <CustomerTrackingView
-            ordenes={ordenes}
-            cotizaciones={cotizaciones}
+            ordenes={[]}
+            cotizaciones={[]}
             config={config}
             isIsolatedMode={true}
           />
         </main>
+      </div>
+    );
+  }
+
+  // Verificación inicial de sesión JWT antes de renderizar el guardián o la app
+  if (isCheckingAuth) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#070a10', color: '#94a3b8', fontFamily: 'var(--font-body)' }}>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ width: '40px', height: '40px', borderRadius: '50%', border: '3px solid rgba(56,189,248,0.2)', borderTopColor: '#38bdf8', margin: '0 auto 12px auto', animation: 'spin 0.8s linear infinite' }} />
+          <div style={{ fontSize: '0.88rem', fontWeight: 600 }}>Verificando sesión segura...</div>
+        </div>
       </div>
     );
   }
@@ -4727,6 +4918,22 @@ export const App: React.FC = () => {
 
               {(activeTab === 'usuarios' || (activeTab as string) === 'personal') && (
                 <UsuariosManagerView />
+              )}
+
+              {activeTab === 'plantillas' && (
+                <PlantillasManagerView
+                  plantillas={plantillasMensajes}
+                  config={config}
+                  usuarios={usuariosTaller}
+                  cotizaciones={cotizaciones}
+                  ventasExpress={ventasExpress}
+                  ordenes={ordenes}
+                  cuentas={cuentas}
+                  activeOperator={activeOperator}
+                  onSavePlantilla={handleSavePlantilla}
+                  onDeletePlantilla={handleDeletePlantilla}
+                  onRestoreDefaultPlantilla={handleRestoreDefaultPlantilla}
+                />
               )}
             </React.Suspense>
           </ErrorBoundary>

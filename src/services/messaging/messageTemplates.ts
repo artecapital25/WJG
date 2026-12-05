@@ -1,10 +1,23 @@
 import { SolicitudInsumo, TareaEquipo } from '../../types';
 import { EmailTipo } from './messagingTypes';
+import {
+  buildContextFromSolicitudInsumo,
+  buildContextFromStockBajoBatch,
+  buildContextFromTarea,
+  getTemplateByKey,
+  renderPlantilla,
+} from '../../features/messagingTemplates';
 
 export interface BuiltUnifiedMessage {
   whatsappText: string;
   emailSubject: string;
   emailType: EmailTipo;
+  emailBadge?: string;
+  emailTitle?: string;
+  emailBody?: string;
+  emailCtaLabel?: string;
+  accentTone?: string;
+  templateKey?: string;
   emailData: Record<string, any>;
   trackingUrl: string;
 }
@@ -21,52 +34,20 @@ export function buildTareaMessage(
   evento: 'asignada' | 'actualizada' | 'completada' = 'asignada',
   opts?: { destinatarioSaludo?: string }
 ): BuiltUnifiedMessage {
-  const prioridadTexto =
-    tarea.prioridad === 'urgente'
-      ? '🔥 URGENTE'
-      : tarea.prioridad === 'alta'
-      ? '⚠️ ALTA'
-      : tarea.prioridad === 'baja'
-      ? '🟢 Baja'
-      : '📌 Normal';
-
   const tipoTexto =
     tarea.tipo === 'periodica'
       ? `🔄 Rutina ${tarea.frecuencia || 'periódica'}`
       : '🎯 Tarea Puntual';
 
-  const encabezado =
-    evento === 'completada'
-      ? '✅ *TAREA COMPLETADA*'
-      : evento === 'actualizada'
-      ? '✏️ *TAREA ACTUALIZADA*'
-      : tarea.asignado_a === 'Todos'
-      ? '👥 *NUEVA TAREA GRUPAL (EQUIPO)*'
-      : '📋 *NUEVA TAREA ASIGNADA*';
-
-  const saludo = opts?.destinatarioSaludo
-    ? `👋 ¡Hola *${opts.destinatarioSaludo}*!`
-    : tarea.asignado_a === 'Todos'
-    ? '👋 ¡Hola *Equipo WJGEEKS 3D*!'
-    : `👋 ¡Hola *${tarea.asignado_a}*!`;
-
   const trackingUrl = `${getAppOrigin()}/?tab=tareas`;
+  const tplKey =
+    evento === 'completada'
+      ? 'tarea_completada'
+      : evento === 'actualizada'
+      ? 'tarea_actualizada'
+      : 'tarea_asignada';
 
-  const lines = [
-    saludo,
-    `${encabezado} en *WJGEEKS 3D*:`,
-    ``,
-    `📌 *Título:* ${tarea.titulo}`,
-    `👤 *Responsable:* ${tarea.asignado_a}`,
-    `🚦 *Prioridad:* ${prioridadTexto}`,
-    `🏷️ *Tipo:* ${tipoTexto}`,
-    ...(tarea.fecha_limite ? [`📅 *Fecha límite:* ${tarea.fecha_limite}`] : []),
-    ...(tarea.descripcion ? [`📝 *Detalles:* ${tarea.descripcion}`] : []),
-    ``,
-    `📲 Gestionar en el panel: ${trackingUrl}`
-  ];
-
-  const emailSubject =
+  const emailSubjectFallback =
     evento === 'completada'
       ? `✅ Tarea Completada: ${tarea.titulo}`
       : evento === 'actualizada'
@@ -82,12 +63,26 @@ export function buildTareaMessage(
       ? 'tarea_actualizada'
       : 'tarea_asignada';
 
+  const tpl = getTemplateByKey(tplKey);
+  const ctx = buildContextFromTarea(tarea, undefined, trackingUrl, opts?.destinatarioSaludo);
+  const rendered = tpl ? renderPlantilla(tpl, ctx) : null;
+
   return {
-    whatsappText: lines.join('\n'),
-    emailSubject,
-    emailType,
+    whatsappText: rendered?.whatsappText || `📋 *${tarea.titulo}* (${tarea.asignado_a}) — ${trackingUrl}`,
+    emailSubject:
+      evento === 'asignada' && tarea.asignado_a === 'Todos'
+        ? emailSubjectFallback
+        : rendered?.emailSubject || emailSubjectFallback,
+    emailType: rendered?.emailType || emailType,
+    emailBadge: rendered?.emailBadge,
+    emailTitle: rendered?.emailTitle,
+    emailBody: rendered?.emailBody,
+    emailCtaLabel: rendered?.emailCtaLabel,
+    accentTone: rendered?.accentTone,
+    templateKey: tplKey,
     trackingUrl,
     emailData: {
+      ...(rendered?.emailData || {}),
       numero_doc: tarea.id,
       titulo: tarea.titulo,
       descripcion: tarea.descripcion || '',
@@ -96,8 +91,8 @@ export function buildTareaMessage(
       tipo_tarea: tipoTexto,
       fecha_limite: tarea.fecha_limite || '',
       fecha: tarea.fecha_creacion,
-      mensaje_personalizado: tarea.descripcion || `Tarea ${tipoTexto} asignada a ${tarea.asignado_a}.`
-    }
+      mensaje_personalizado: tarea.descripcion || `Tarea ${tipoTexto} asignada a ${tarea.asignado_a}.`,
+    },
   };
 }
 
@@ -106,31 +101,35 @@ export function buildTareaAvanceMessage(
   avance: { nota: string; porcentaje: number; autor: string }
 ): BuiltUnifiedMessage {
   const trackingUrl = `${getAppOrigin()}/?tab=tareas`;
-  const lines = [
-    `📈 *NUEVO AVANCE EN TAREA — WJGEEKS 3D*`,
-    `📌 *Tarea:* ${tarea.titulo}`,
-    `👤 *Responsable:* ${tarea.asignado_a}`,
-    `✍️ *Reportó:* ${avance.autor}`,
-    `📊 *Progreso:* *${avance.porcentaje}%*`,
-    `📝 *Nota:* ${avance.nota}`,
-    ``,
-    `📲 Ver bitácora: ${trackingUrl}`
-  ];
+  const tpl = getTemplateByKey('tarea_avance');
+  const ctx = buildContextFromTarea(tarea, avance, trackingUrl);
+  const rendered = tpl ? renderPlantilla(tpl, ctx) : null;
 
   return {
-    whatsappText: lines.join('\n'),
-    emailSubject: `📈 Avance ${avance.porcentaje}% en "${tarea.titulo}" (${avance.autor})`,
-    emailType: 'tarea_avance',
+    whatsappText:
+      rendered?.whatsappText ||
+      `📈 *NUEVO AVANCE EN TAREA*: ${tarea.titulo} (${avance.porcentaje}%) — ${avance.nota}`,
+    emailSubject:
+      rendered?.emailSubject ||
+      `📈 Avance ${avance.porcentaje}% en "${tarea.titulo}" (${avance.autor})`,
+    emailType: rendered?.emailType || 'tarea_avance',
+    emailBadge: rendered?.emailBadge,
+    emailTitle: rendered?.emailTitle,
+    emailBody: rendered?.emailBody,
+    emailCtaLabel: rendered?.emailCtaLabel,
+    accentTone: rendered?.accentTone,
+    templateKey: 'tarea_avance',
     trackingUrl,
     emailData: {
+      ...(rendered?.emailData || {}),
       numero_doc: tarea.id,
       titulo: tarea.titulo,
       asignado_a: tarea.asignado_a,
       progreso: avance.porcentaje,
       autor_avance: avance.autor,
       mensaje_personalizado: avance.nota,
-      fecha: new Date().toLocaleString('es-CO')
-    }
+      fecha: new Date().toLocaleString('es-CO'),
+    },
   };
 }
 
@@ -138,42 +137,32 @@ export function buildSOSInsumoMessage(
   solicitud: SolicitudInsumo,
   evento: 'creada' | 'seguimiento' = 'creada'
 ): BuiltUnifiedMessage {
-  const urgenciaTexto =
-    solicitud.urgencia === 'taller_detenido'
-      ? '🚨 ¡TALLER DETENIDO!'
-      : solicitud.urgencia === 'urgente'
-      ? '⚠️ URGENTE'
-      : '📦 Normal';
-
   const trackingUrl = `${getAppOrigin()}/?tab=tareas`;
-  const tituloHeader =
-    evento === 'seguimiento'
-      ? '🔎 *SEGUIMIENTO DE ORDEN DE INSUMO*'
-      : '🚨 *S.O.S INSUMOS — NUEVA ORDEN DE COMPRA*';
+  const tplKey = evento === 'seguimiento' ? 'sos_insumo_seguimiento' : 'sos_insumo_creada';
+  const tpl = getTemplateByKey(tplKey);
+  const ctx = buildContextFromSolicitudInsumo(solicitud, trackingUrl);
+  const rendered = tpl ? renderPlantilla(tpl, ctx) : null;
 
-  const lines = [
-    tituloHeader,
-    `🛒 *Insumo:* ${solicitud.insumo_nombre}`,
-    `🔢 *Cantidad:* ${solicitud.cantidad} ${solicitud.unidad}`,
-    `🚦 *Urgencia:* ${urgenciaTexto}`,
-    `👤 *Solicita:* ${solicitud.solicitado_por}`,
-    `💼 *Encargado compra:* ${solicitud.encargado_compra}`,
-    ...(solicitud.numero_guia ? [`📦 *Guía:* ${solicitud.numero_guia}`] : []),
-    ...(solicitud.enlace_compra ? [`🔗 *Enlace compra:* ${solicitud.enlace_compra}`] : []),
-    ...(solicitud.notas ? [`📝 *Notas:* ${solicitud.notas}`] : []),
-    ``,
-    `📲 Gestionar orden: ${trackingUrl}`
-  ];
+  const fallbackSubject =
+    evento === 'seguimiento'
+      ? `🔎 Seguimiento Insumo: ${solicitud.insumo_nombre}`
+      : `🚨 S.O.S Insumo (${(solicitud.urgencia || 'urgente').toUpperCase()}): ${solicitud.insumo_nombre}`;
 
   return {
-    whatsappText: lines.join('\n'),
-    emailSubject:
-      evento === 'seguimiento'
-        ? `🔎 Seguimiento Insumo: ${solicitud.insumo_nombre}`
-        : `🚨 S.O.S Insumo (${(solicitud.urgencia || 'urgente').toUpperCase()}): ${solicitud.insumo_nombre}`,
-    emailType: 'sos_insumo',
+    whatsappText:
+      rendered?.whatsappText ||
+      `🚨 *S.O.S Insumo:* ${solicitud.insumo_nombre} (${solicitud.cantidad} ${solicitud.unidad})`,
+    emailSubject: rendered?.emailSubject || fallbackSubject,
+    emailType: rendered?.emailType || 'sos_insumo',
+    emailBadge: rendered?.emailBadge,
+    emailTitle: rendered?.emailTitle,
+    emailBody: rendered?.emailBody,
+    emailCtaLabel: rendered?.emailCtaLabel,
+    accentTone: rendered?.accentTone,
+    templateKey: tplKey,
     trackingUrl,
     emailData: {
+      ...(rendered?.emailData || {}),
       numero_doc: solicitud.id,
       item_nombre: solicitud.insumo_nombre,
       cantidad: solicitud.cantidad,
@@ -184,8 +173,8 @@ export function buildSOSInsumoMessage(
       mensaje_personalizado:
         solicitud.notas ||
         `Solicitado por ${solicitud.solicitado_por}. Cantidad: ${solicitud.cantidad} ${solicitud.unidad}.`,
-      fecha: solicitud.fecha_solicitud
-    }
+      fecha: solicitud.fecha_solicitud,
+    },
   };
 }
 
@@ -197,55 +186,70 @@ export function buildStockBajoBatchMessage(solicitudes: SolicitudInsumo[]): Buil
         s.urgencia === 'taller_detenido' ? '🚨 AGOTADO' : '⚠️ Stock bajo'
       }`
   );
-
-  const lines = [
-    `⚠️ *ALERTA AUTOMÁTICA DE BODEGA — WJGEEKS 3D*`,
-    `Se generaron *${solicitudes.length}* orden(es) de reposición S.O.S por stock mínimo:`,
-    ``,
-    ...itemsLines,
-    ``,
-    `💼 *Encargado sugerido:* ${solicitudes[0]?.encargado_compra || 'Wendy'}`,
-    `📲 Revisar en S.O.S Insumos: ${trackingUrl}`
-  ];
+  const tpl = getTemplateByKey('stock_bajo_batch');
+  const ctx = buildContextFromStockBajoBatch(solicitudes, trackingUrl);
+  const rendered = tpl ? renderPlantilla(tpl, ctx) : null;
 
   return {
-    whatsappText: lines.join('\n'),
-    emailSubject: `⚠️ Alerta Stock Bajo (${solicitudes.length} ítem${solicitudes.length > 1 ? 's' : ''}) — WJGEEKS 3D`,
-    emailType: 'stock_bajo',
+    whatsappText:
+      rendered?.whatsappText ||
+      `⚠️ *ALERTA AUTOMÁTICA DE BODEGA*\n${itemsLines.join('\n')}`,
+    emailSubject:
+      rendered?.emailSubject ||
+      `⚠️ Alerta Stock Bajo (${solicitudes.length} ítem${solicitudes.length > 1 ? 's' : ''}) — WJGEEKS 3D`,
+    emailType: rendered?.emailType || 'stock_bajo',
+    emailBadge: rendered?.emailBadge,
+    emailTitle: rendered?.emailTitle,
+    emailBody: rendered?.emailBody,
+    emailCtaLabel: rendered?.emailCtaLabel,
+    accentTone: rendered?.accentTone,
+    templateKey: 'stock_bajo_batch',
     trackingUrl,
     emailData: {
+      ...(rendered?.emailData || {}),
       numero_doc: solicitudes.map(s => s.insumo_nombre).join(', ').slice(0, 60),
       titulo: `Reposición automática requerida (${solicitudes.length} ítem(s))`,
       asignado_a: solicitudes[0]?.encargado_compra || 'Wendy',
       urgencia: solicitudes.some(s => s.urgencia === 'taller_detenido') ? 'taller_detenido' : 'urgente',
       mensaje_personalizado: itemsLines.join('\n'),
-      fecha: new Date().toLocaleString('es-CO')
-    }
+      fecha: new Date().toLocaleString('es-CO'),
+    },
   };
 }
 
 export function buildTestConnectionMessage(destinatarioNombre: string = 'Equipo WJGEEKS'): BuiltUnifiedMessage {
   const trackingUrl = getAppOrigin();
   const hora = new Date().toLocaleTimeString('es-CO');
-  const lines = [
-    `🧪 *WJGEEKS 3D PRO — Prueba de Canal Oficial*`,
-    ``,
-    `¡Hola *${destinatarioNombre}*! Esta es una verificación en vivo del motor centralizado de mensajería (+57 320 2796115).`,
-    `🕒 Hora: ${hora}`,
-    ``,
-    `_Enviado automáticamente desde WJGEEKS 3D PRO._`
-  ];
+  const tpl = getTemplateByKey('prueba_conexion');
+  const rendered = tpl
+    ? renderPlantilla(tpl, {
+        destinatario_nombre: destinatarioNombre,
+        hora_actual: hora,
+        link_rastreo: trackingUrl,
+      })
+    : null;
 
   return {
-    whatsappText: lines.join('\n'),
-    emailSubject: `🧪 Verificación de Correo WJGEEKS 3D (wjgeeks3d@gmail.com)`,
-    emailType: 'prueba_conexion',
+    whatsappText:
+      rendered?.whatsappText ||
+      `🧪 *WJGEEKS 3D PRO — Prueba de Canal Oficial* (${destinatarioNombre} - ${hora})`,
+    emailSubject:
+      rendered?.emailSubject ||
+      '🧪 Verificación de Correo WJGEEKS 3D (wjgeeks3d@gmail.com)',
+    emailType: rendered?.emailType || 'prueba_conexion',
+    emailBadge: rendered?.emailBadge,
+    emailTitle: rendered?.emailTitle,
+    emailBody: rendered?.emailBody,
+    emailCtaLabel: rendered?.emailCtaLabel,
+    accentTone: rendered?.accentTone,
+    templateKey: 'prueba_conexion',
     trackingUrl,
     emailData: {
+      ...(rendered?.emailData || {}),
       numero_doc: `TEST-${Date.now().toString().slice(-4)}`,
       mensaje_personalizado:
         'Este correo certifica la entrega real y verificada desde WJGEEKS 3D PRO sin falsos positivos.',
-      fecha: new Date().toLocaleString('es-CO')
-    }
+      fecha: new Date().toLocaleString('es-CO'),
+    },
   };
 }

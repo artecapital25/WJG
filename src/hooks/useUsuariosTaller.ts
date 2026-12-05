@@ -17,62 +17,9 @@ export function inferAreaResponsabilidad(nombre?: string, current?: string | nul
   return 'Operador Multifunción';
 }
 
-const DEFAULT_USERS_SEED: UsuarioTaller[] = [
-  {
-    id: '08c6c49a-0422-414b-813e-8f58fa651bd5',
-    nombre: 'Germán',
-    rol: 'ADMIN_COBRANZAS',
-    area_responsabilidad: 'Aplicación, Backoffice, Ventas y Redes',
-    costo_hora: 10000,
-    costo_minuto: 166.67,
-    aplica_mano_obra: true,
-    telefono: '3503443140',
-    telefono_notificaciones: '573503443140',
-    email: 'german@wjgeeks.com',
-    cedula: '1098765432',
-    permisos_areas: ALL_AREAS,
-    pin_acceso: '1234',
-    activo: true,
-    must_change_password: false
-  },
-  {
-    id: '4485aa21-3896-4510-b693-fc68e947372d',
-    nombre: 'Wendy',
-    rol: 'ADMIN_COBRANZAS',
-    area_responsabilidad: 'Pintura, Acabados y Redes',
-    costo_hora: 10000,
-    costo_minuto: 166.67,
-    aplica_mano_obra: true,
-    telefono: '3204814702',
-    telefono_notificaciones: '573204814702',
-    email: 'wendy@wjgeeks.com',
-    cedula: '1098765433',
-    permisos_areas: ALL_AREAS,
-    pin_acceso: '1234',
-    activo: true,
-    must_change_password: false
-  },
-  {
-    id: 'a48df7ca-8b06-4bab-bfa4-3b058912b06f',
-    nombre: 'Juan',
-    rol: 'ADMIN_COBRANZAS',
-    area_responsabilidad: 'Encargado del Taller (Impresión 3D y Mantenimiento)',
-    costo_hora: 10000,
-    costo_minuto: 166.67,
-    aplica_mano_obra: true,
-    telefono: '3217273025',
-    telefono_notificaciones: '573217273025',
-    email: 'juan@wjgeeks.com',
-    cedula: '1098765434',
-    permisos_areas: ALL_AREAS,
-    pin_acceso: '1234',
-    activo: true,
-    must_change_password: false
-  }
-];
-
-export function useUsuariosTaller() {
+export function useUsuariosTaller(enabled: boolean = true) {
   const [usuarios, setUsuarios] = useState<UsuarioTaller[]>(() => {
+    if (!enabled) return [];
     if (typeof window !== 'undefined') {
       try {
         const cached = localStorage.getItem(LOCAL_STORAGE_USERS_KEY);
@@ -90,7 +37,7 @@ export function useUsuariosTaller() {
         // fallback
       }
     }
-    return DEFAULT_USERS_SEED;
+    return [];
   });
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -107,8 +54,13 @@ export function useUsuariosTaller() {
     }
   };
 
-  // 1. Fetch de Usuarios con Supabase Single Source of Truth
+  // 1. Fetch de Usuarios con Supabase Single Source of Truth (solo cuando está habilitado/autenticado)
   const fetchUsuarios = useCallback(async () => {
+    if (!enabled) {
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
     setIsError(false);
     setErrorMessage(null);
@@ -119,8 +71,8 @@ export function useUsuariosTaller() {
     }
 
     try {
-      const selectWithExtended = 'id, nombre, rol, area_responsabilidad, costo_hora, costo_minuto, aplica_mano_obra, telefono, telefono_notificaciones, email, cedula, permisos_areas, activo, pin_acceso, password_hash, must_change_password, ultimo_acceso, dispositivo_info, created_at';
-      const selectBase = 'id, nombre, rol, costo_hora, costo_minuto, telefono, telefono_notificaciones, email, cedula, permisos_areas, activo, pin_acceso, password_hash, must_change_password, ultimo_acceso, dispositivo_info, created_at';
+      const selectWithExtended = 'id, nombre, rol, area_responsabilidad, costo_hora, costo_minuto, aplica_mano_obra, telefono, telefono_notificaciones, email, cedula, permisos_areas, activo, must_change_password, ultimo_acceso, dispositivo_info, created_at';
+      const selectBase = 'id, nombre, rol, costo_hora, costo_minuto, telefono, telefono_notificaciones, email, cedula, permisos_areas, activo, must_change_password, ultimo_acceso, dispositivo_info, created_at';
 
       let { data, error } = await supabase
         .from('usuarios_taller')
@@ -183,8 +135,6 @@ export function useUsuariosTaller() {
               if (upgErr) console.warn('Aviso actualizando permisos_areas universales:', upgErr.message);
             });
         }
-      } else {
-        await autoSeedMiembrosOficiales();
       }
     } catch (err: any) {
       console.error('Fallo de conexión al cargar usuarios:', err);
@@ -193,38 +143,16 @@ export function useUsuariosTaller() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
-
-  // Si la tabla está vacía en BD, se asegura de insertar a Juan, Wendy y Germán
-  const autoSeedMiembrosOficiales = async () => {
-    if (!supabase) return;
-    try {
-      const { data: inserted, error } = await supabase
-        .from('usuarios_taller')
-        .insert(DEFAULT_USERS_SEED.map(u => ({
-          nombre: u.nombre,
-          rol: u.rol,
-          telefono: u.telefono,
-          telefono_notificaciones: u.telefono_notificaciones,
-          email: u.email,
-          cedula: u.cedula,
-          permisos_areas: u.permisos_areas,
-          pin_acceso: u.pin_acceso || '1234',
-          activo: true
-        })))
-        .select();
-
-      if (!error && inserted && inserted.length > 0) {
-        persistCache(inserted as UsuarioTaller[]);
-      }
-    } catch (e) {
-      console.warn('Autoseed no ejecutado:', e);
-    }
-  };
+  }, [enabled]);
 
   useEffect(() => {
-    fetchUsuarios();
-  }, [fetchUsuarios]);
+    if (enabled) {
+      fetchUsuarios();
+    } else {
+      setUsuarios([]);
+      setIsLoading(false);
+    }
+  }, [enabled, fetchUsuarios]);
 
   // 2. Verificación Reactiva de Duplicados en Tiempo Real (Debounced en el formulario)
   const verificarDuplicado = async (
@@ -308,7 +236,10 @@ export function useUsuariosTaller() {
       cleanNotif = `57${cleanNotif}`;
     }
 
-    const pin = (input.pin_acceso || '1234').trim();
+    const pin = (input.pin_acceso || '').trim();
+    if (pin.length < 4) {
+      return { success: false, message: 'Define una clave o PIN inicial de al menos 4 caracteres.' };
+    }
     let pinHash = '';
     try {
       pinHash = await AuthSecurityService.sha256(pin);
@@ -333,7 +264,7 @@ export function useUsuariosTaller() {
       email: input.email?.trim().toLowerCase() || null,
       cedula: input.cedula?.trim() || null,
       permisos_areas: input.permisos_areas && input.permisos_areas.length > 0 ? input.permisos_areas : ALL_AREAS,
-      pin_acceso: pin,
+      pin_acceso: null,
       password_hash: pinHash,
       pin_hash: pinHash,
       activo: input.activo !== undefined ? input.activo : true,
@@ -383,6 +314,16 @@ export function useUsuariosTaller() {
           costo_minuto: Number((data as any)?.costo_minuto) || costoMinuto,
           aplica_mano_obra: (data as any)?.aplica_mano_obra !== undefined ? Boolean((data as any).aplica_mano_obra) : aplicaMO
         };
+        if (newUser.email && pin) {
+          await AuthSecurityService.adminSyncAuthUser({
+            usuario_id: newUser.id,
+            email: newUser.email,
+            nombre: newUser.nombre,
+            rol: newUser.rol,
+            password: pin,
+            activo: newUser.activo
+          }).catch(() => {});
+        }
         const updated = [...usuarios, newUser];
         persistCache(updated);
         notifyPersonalChange();
@@ -425,10 +366,11 @@ export function useUsuariosTaller() {
 
     if (updates.pin_acceso && updates.pin_acceso.trim()) {
       const cleanKey = updates.pin_acceso.trim();
-      payload.pin_acceso = cleanKey;
+      payload.pin_acceso = null;
       try {
         const hash = await AuthSecurityService.sha256(cleanKey);
         payload.password_hash = hash;
+        payload.pin_hash = hash;
       } catch {
         // ignore hash error
       }
@@ -461,6 +403,18 @@ export function useUsuariosTaller() {
 
         if (error) {
           return { success: false, message: handlePostgresError(error) };
+        }
+
+        const effectiveEmail = payload.email || target?.email;
+        if (effectiveEmail && (updates.pin_acceso || updates.activo !== undefined || updates.email)) {
+          await AuthSecurityService.adminSyncAuthUser({
+            usuario_id: target?.id || id,
+            email: effectiveEmail,
+            nombre: payload.nombre || target?.nombre || 'Operador',
+            rol: payload.rol || target?.rol || 'ADMIN_COBRANZAS',
+            password: updates.pin_acceso?.trim() || undefined,
+            activo: updates.activo !== undefined ? updates.activo : target?.activo
+          }).catch(() => {});
         }
 
         const updated = usuarios.map(u => (u.id === id || (u.nombre && target && u.nombre === target.nombre)) ? { ...u, ...payload } : u);
@@ -533,7 +487,7 @@ export function useUsuariosTaller() {
     return true;
   };
 
-  // 6. Cambio de Clave / PIN dentro de la App (Permite PIN numérico o Contraseña Compleja)
+  // 6. Cambio de Clave / PIN dentro de la App vía Supabase Auth Bridge (JWT)
   const cambiarPin = async (id: string, pinActual: string, pinNuevo: string): Promise<{ success: boolean; message: string }> => {
     const cleanNuevo = (pinNuevo || '').trim();
     const cleanActual = (pinActual || '').trim();
@@ -543,78 +497,21 @@ export function useUsuariosTaller() {
     }
 
     if (isSupabaseConfigured && supabase) {
-      try {
-        const newHash = await AuthSecurityService.sha256(cleanNuevo);
-        const actualHash = await AuthSecurityService.sha256(cleanActual);
-
-        // Intento 1: RPC fn_cambiar_pin_usuario si está disponible
-        try {
-          const { data: rpcRes, error: rpcErr } = await supabase.rpc('fn_cambiar_pin_usuario', {
-            p_usuario_id: id,
-            p_pin_actual: cleanActual,
-            p_pin_nuevo: cleanNuevo,
-            p_es_recuperacion: false
-          });
-
-          if (!rpcErr && rpcRes && rpcRes.success) {
-            await fetchUsuarios();
-            return { success: true, message: rpcRes.message || '¡Clave actualizada con éxito!' };
-          }
-        } catch {
-          // continuar a fallback directo
-        }
-
-        // Intento 2: Fallback directo a UPDATE con verificación exhaustiva
-        const isUUID = (str: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str || '');
-        const target = usuarios.find(u => u.id === id || (u.nombre && u.nombre.toLowerCase() === id.toLowerCase()));
-        if (target) {
-          const isActualValid = (target.pin_acceso && target.pin_acceso === cleanActual) ||
-                                (target.password_hash && target.password_hash === actualHash) ||
-                                (target.pin_hash && target.pin_hash === actualHash) ||
-                                (await AuthSecurityService.verifyEmergencyPin(cleanActual));
-
-          if (!isActualValid) {
-            return { success: false, message: 'La clave o PIN actual no coincide.' };
-          }
-        }
-
-        const updateData: Record<string, any> = {
-          pin_acceso: cleanNuevo,
-          password_hash: newHash,
-          must_change_password: false,
-          updated_at: new Date().toISOString()
-        };
-
-        let query = supabase.from('usuarios_taller').update(updateData);
-        if (isUUID(id)) {
-          query = query.eq('id', id);
-        } else if (target && isUUID(target.id)) {
-          query = query.eq('id', target.id);
-        } else if (target) {
-          query = query.ilike('nombre', `%${target.nombre}%`);
-        } else {
-          query = query.eq('id', id);
-        }
-
-        const { error: updErr } = await query;
-
-        if (updErr) return { success: false, message: updErr.message };
-
+      const res = await AuthSecurityService.changePasswordWithBridge(cleanActual, cleanNuevo);
+      if (res.success) {
         await fetchUsuarios();
-        return { success: true, message: '¡Clave de acceso o PIN actualizado con éxito!' };
-      } catch (err: any) {
-        return { success: false, message: err.message || 'Error al cambiar clave o PIN.' };
       }
-    } else {
-      // Modo Local Offline
-      const newHash = await AuthSecurityService.sha256(cleanNuevo);
-      const updated = usuarios.map(u => u.id === id ? { ...u, pin_acceso: cleanNuevo, password_hash: newHash, pin_hash: newHash } : u);
-      persistCache(updated);
-      return { success: true, message: 'Clave de acceso actualizada en almacenamiento local.' };
+      return res;
     }
+
+    // Modo Local Offline (sin Supabase configurado)
+    const newHash = await AuthSecurityService.sha256(cleanNuevo);
+    const updated = usuarios.map(u => u.id === id ? { ...u, password_hash: newHash, pin_hash: newHash } : u);
+    persistCache(updated);
+    return { success: true, message: 'Clave de acceso actualizada en almacenamiento local.' };
   };
 
-  // 7. Recuperación de Clave / PIN desde Login (Cédula + Teléfono)
+  // 7. Recuperación de Clave / PIN desde Login (Cédula + Teléfono) vía Bridge seguro
   const recuperarPin = async (cedula: string, telefono: string, pinNuevo: string): Promise<{ success: boolean; message: string }> => {
     const cleanNuevo = (pinNuevo || '').trim();
     if (!cleanNuevo || cleanNuevo.length < 4) {
@@ -625,76 +522,17 @@ export function useUsuariosTaller() {
     const cleanPhone = telefono.replace(/\D/g, '');
 
     if (isSupabaseConfigured && supabase) {
-      try {
-        const newHash = await AuthSecurityService.sha256(cleanNuevo);
-
-        // Intento 1: RPC fn_cambiar_pin_usuario
-        try {
-          const { data: rpcRes, error: rpcErr } = await supabase.rpc('fn_cambiar_pin_usuario', {
-            p_es_recuperacion: true,
-            p_cedula_verificacion: cleanCedula,
-            p_telefono_verificacion: cleanPhone,
-            p_pin_nuevo: cleanNuevo
-          });
-
-          if (!rpcErr && rpcRes && rpcRes.success) {
-            await fetchUsuarios();
-            return { success: true, message: rpcRes.message || '¡Clave restablecida con éxito!' };
-          }
-        } catch {
-          // continuar a fallback directo
-        }
-
-        // Intento 2: Fallback directo consultando cédula y teléfono
-        const { data: users, error: qErr } = await supabase
-          .from('usuarios_taller')
-          .select('*')
-          .eq('cedula', cleanCedula);
-
-        if (qErr || !users || users.length === 0) {
-          return { success: false, message: 'Documento de cédula no encontrado en el sistema.' };
-        }
-
-        const match = users.find(u => {
-          const p1 = (u.telefono || '').replace(/\D/g, '');
-          const p2 = (u.telefono_notificaciones || '').replace(/\D/g, '');
-          return (p1.length >= 7 && p1.includes(cleanPhone)) || 
-                 (p2.length >= 7 && p2.includes(cleanPhone)) ||
-                 (cleanPhone.length >= 7 && (cleanPhone.includes(p1) || cleanPhone.includes(p2)));
-        });
-
-        if (!match) {
-          return { success: false, message: 'El número de teléfono no coincide con la cédula registrada.' };
-        }
-
-        const { error: updErr } = await supabase
-          .from('usuarios_taller')
-          .update({
-            pin_acceso: cleanNuevo,
-            password_hash: newHash,
-            pin_hash: newHash,
-            must_change_password: false,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', match.id);
-
-        if (updErr) return { success: false, message: updErr.message };
-
-        await fetchUsuarios();
-        return { success: true, message: `¡Clave de acceso restablecida con éxito para ${match.nombre}!` };
-      } catch (err: any) {
-        return { success: false, message: err.message || 'Error recuperando clave.' };
-      }
-    } else {
-      // Local fallback
-      const target = usuarios.find(u => (u.cedula || '').trim() === cleanCedula);
-      if (!target) return { success: false, message: 'Cédula no registrada localmente.' };
-
-      const newHash = await AuthSecurityService.sha256(cleanNuevo);
-      const updated = usuarios.map(u => u.id === target.id ? { ...u, pin_acceso: cleanNuevo, password_hash: newHash, pin_hash: newHash } : u);
-      persistCache(updated);
-      return { success: true, message: `Clave restablecida localmente para ${target.nombre}.` };
+      return AuthSecurityService.recoverPinByCedulaWithBridge(cleanCedula, cleanPhone, cleanNuevo);
     }
+
+    // Fallback offline
+    const target = usuarios.find(u => (u.cedula || '').trim() === cleanCedula);
+    if (!target) return { success: false, message: 'Cédula no registrada localmente.' };
+
+    const newHash = await AuthSecurityService.sha256(cleanNuevo);
+    const updated = usuarios.map(u => u.id === target.id ? { ...u, password_hash: newHash, pin_hash: newHash } : u);
+    persistCache(updated);
+    return { success: true, message: `Clave restablecida localmente para ${target.nombre}.` };
   };
 
   const marcarDispositivoSeguro = async (usuarioId: string, fingerprint: string) => {
