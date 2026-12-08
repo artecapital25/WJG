@@ -220,6 +220,11 @@ export const App: React.FC = () => {
     const applySession = (session: any | null) => {
       if (!mounted) return;
       const hasUser = Boolean(session?.user);
+      if (hasUser && session?.access_token && supabase?.realtime) {
+        try {
+          supabase.realtime.setAuth(session.access_token);
+        } catch {}
+      }
       setHasSupabaseJwt(hasUser);
       setIsStaffAuthenticated(hasUser);
       if (hasUser) {
@@ -491,10 +496,50 @@ export const App: React.FC = () => {
   const [plantillasMensajes, setPlantillasMensajes] = useState<PlantillaMensaje[]>(() => StorageService.getPlantillasMensajes());
   const [googleCalendarStatus, setGoogleCalendarStatus] = useState<GoogleCalendarStatus | null>(null);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'connected' | 'syncing' | 'offline'>('syncing');
+  const [realtimeStatus, setRealtimeStatus] = useState<'live' | 'reconnecting' | 'offline'>(() =>
+    CloudSyncService.isAvailable() ? 'reconnecting' : 'offline'
+  );
+  const [pendingOutboxCount, setPendingOutboxCount] = useState<number>(() =>
+    CloudSyncService.getOutboxQueue().length
+  );
+  const realtimeStatusRef = React.useRef<'live' | 'reconnecting' | 'offline'>(realtimeStatus);
+  realtimeStatusRef.current = realtimeStatus;
   const lastLocalMutationRef = React.useRef<number>(0);
-  const markLocalMutation = () => {
-    lastLocalMutationRef.current = Date.now();
+  const lastEntityMutationRef = React.useRef<Record<string, number>>({});
+  const lastActivityToastRef = React.useRef<Record<string, number>>({});
+  const markLocalMutation = (entity: string = 'global') => {
+    const now = Date.now();
+    lastLocalMutationRef.current = now;
+    lastEntityMutationRef.current[entity] = now;
+    lastEntityMutationRef.current['global'] = now;
   };
+
+  useEffect(() => {
+    CloudSyncService.setActiveActor(activeOperator);
+  }, [activeOperator]);
+
+  useEffect(() => {
+    const handleOutboxUpdated = (ev: Event) => {
+      const detailCount = (ev as CustomEvent)?.detail?.count;
+      setPendingOutboxCount(
+        typeof detailCount === 'number' ? detailCount : CloudSyncService.getOutboxQueue().length
+      );
+    };
+    const handleOutboxDiscarded = (ev: Event) => {
+      const details = (ev as CustomEvent)?.detail?.details;
+      if (Array.isArray(details) && details.length > 0) {
+        toast.warning(
+          `Se limpiaron ${details.length} pendiente(s) rechazado(s) por la nube (ej. ${details[0].ref}: ${details[0].reason}).`
+        );
+      }
+    };
+    window.addEventListener('wjg:outbox-updated', handleOutboxUpdated);
+    window.addEventListener('wjg:outbox-discarded', handleOutboxDiscarded);
+    return () => {
+      window.removeEventListener('wjg:outbox-updated', handleOutboxUpdated);
+      window.removeEventListener('wjg:outbox-discarded', handleOutboxDiscarded);
+    };
+  }, []);
 
   // Cargar datos iniciales y sincronizar bidireccionalmente con Supabase SOLO cuando el operador está autenticado
   useEffect(() => {
@@ -783,12 +828,12 @@ export const App: React.FC = () => {
         }
 
         // Sincronización Canónica (SSOT): Supabase es la única fuente oficial de verdad
-        if (cloudMaquinas !== null && cloudMaquinas.length > 0) {
+        if (cloudMaquinas !== null) {
           const localMaquinas = StorageService.getMaquinas();
           const localMap = new Map(localMaquinas.map(m => [m.id, m]));
           const mergedMaquinas = cloudMaquinas.map(serverM => {
             const localM = localMap.get(serverM.id);
-            if (localM && Array.isArray(localM.repuestos) && localM.repuestos.length > 0) {
+            if ((!serverM.repuestos || serverM.repuestos.length === 0) && localM && Array.isArray(localM.repuestos) && localM.repuestos.length > 0) {
               return { ...serverM, repuestos: localM.repuestos };
             }
             return serverM;
@@ -797,7 +842,7 @@ export const App: React.FC = () => {
           StorageService.saveMaquinas(mergedMaquinas);
         }
 
-        if (cloudInsumos !== null && cloudInsumos.length > 0) {
+        if (cloudInsumos !== null) {
           const localInsumos = StorageService.getInsumos();
           const localInsMap = new Map(localInsumos.map(i => [i.id, i]));
           const mergedInsumos = cloudInsumos.map(serverI => {
@@ -813,17 +858,17 @@ export const App: React.FC = () => {
           StorageService.saveInsumos(mergedInsumos);
         }
 
-        if (cloudResinas !== null && cloudResinas.length > 0) {
+        if (cloudResinas !== null) {
           setResinas(cloudResinas);
           StorageService.saveResinas(cloudResinas);
         }
 
-        if (cloudFilamentos !== null && cloudFilamentos.length > 0) {
+        if (cloudFilamentos !== null) {
           setFilamentos(cloudFilamentos);
           StorageService.saveFilamentos(cloudFilamentos);
         }
 
-        if (cloudProducciones !== null && cloudProducciones.length > 0) {
+        if (cloudProducciones !== null) {
           setProduccionesInternas(cloudProducciones);
           StorageService.saveProduccionesInternas(cloudProducciones);
         }
@@ -918,8 +963,11 @@ export const App: React.FC = () => {
 
     syncCloudData();
 
-    // 3. Suscripción reactiva en tiempo real a cambios de taller entre todos los dispositivos
-    const isInMutationGracePeriod = () => Date.now() - lastLocalMutationRef.current < 8000;
+    // 3. Suscripción reactiva en tiempo real a cambios de taller entre todos los dispositivos (con ventana de gracia por entidad de 1.5s)
+    const isEntityInGracePeriod = (entity: string = 'global') =>
+      Date.now() - (lastEntityMutationRef.current[entity] || 0) < 1500;
+    const isInMutationGracePeriod = () =>
+      Date.now() - lastLocalMutationRef.current < 1500;
 
     const mergeCotizacionesConLocales = (freshCots: Cotizacion[]) => {
       const pendingCotNums = new Set(
@@ -1022,7 +1070,7 @@ export const App: React.FC = () => {
 
     const channel = CloudSyncService.subscribeRealtime(
       async () => {
-        if (isInMutationGracePeriod()) return;
+        if (isEntityInGracePeriod('cotizacion')) return;
         const freshCots = await CloudSyncService.fetchCotizaciones();
         if (freshCots !== null) {
           mergeCotizacionesConLocales(freshCots);
@@ -1030,7 +1078,7 @@ export const App: React.FC = () => {
         }
       },
       async () => {
-        if (isInMutationGracePeriod()) return;
+        if (isEntityInGracePeriod('orden')) return;
         const freshOTs = await CloudSyncService.fetchOrdenes();
         if (freshOTs !== null) {
           mergeOrdenesConLocales(freshOTs);
@@ -1038,7 +1086,7 @@ export const App: React.FC = () => {
         }
       },
       async () => {
-        if (isInMutationGracePeriod()) return;
+        if (isEntityInGracePeriod('cuenta') && isEntityInGracePeriod('orden')) return;
         const freshCCs = await CloudSyncService.fetchCuentas();
         if (freshCCs !== null) {
           mergeCuentasConLocales(freshCCs);
@@ -1046,7 +1094,7 @@ export const App: React.FC = () => {
         }
       },
       async () => {
-        if (isInMutationGracePeriod()) return;
+        if (isEntityInGracePeriod('venta_express')) return;
         const freshVentas = await CloudSyncService.fetchVentasExpress();
         if (freshVentas !== null) {
           mergeVentasConLocales(freshVentas);
@@ -1070,7 +1118,7 @@ export const App: React.FC = () => {
         }
       },
       async () => {
-        if (isInMutationGracePeriod()) return;
+        if (isEntityInGracePeriod('payment') && isEntityInGracePeriod('orden') && isEntityInGracePeriod('venta_express')) return;
         const [cots, ots, ccs, vts] = await Promise.all([
           CloudSyncService.fetchCotizaciones(),
           CloudSyncService.fetchOrdenes(),
@@ -1102,7 +1150,7 @@ export const App: React.FC = () => {
         }
       },
       async () => {
-        // Sincronización en tiempo real de todos los catálogos maestros entre colaboradores
+        // Sincronización en tiempo real de todos los catálogos maestros e insumos entre colaboradores
         const [freshMaq, freshIns, freshRes, freshFil, freshProd, freshCfg, freshPer, freshProv, freshCatTar, freshTar] = await Promise.all([
           CloudSyncService.fetchMaquinas(),
           CloudSyncService.fetchInsumos(),
@@ -1122,13 +1170,13 @@ export const App: React.FC = () => {
         if (freshProd !== null) { setProduccionesInternas(freshProd); StorageService.saveProduccionesInternas(freshProd); }
         if (freshCfg !== null) { setConfig(freshCfg); StorageService.saveConfig(freshCfg); }
         if (freshPer !== null && freshPer.length > 0) { setPersonal(freshPer); StorageService.savePersonal(freshPer); }
-        if (freshProv !== null && freshProv.length > 0) { setProveedores(freshProv); StorageService.saveProveedores(freshProv); }
+        if (freshProv !== null) { setProveedores(freshProv); StorageService.saveProveedores(freshProv); }
         if (freshCatTar !== null && freshCatTar.length > 0) { setTarifarioCategorias(freshCatTar); StorageService.saveTarifarioCategorias(freshCatTar); }
         if (freshTar !== null && freshTar.length > 0) { setTarifasTamanos(freshTar); StorageService.saveTarifasTamanos(freshTar); }
         touchSyncTime();
       },
       async () => {
-        if (isInMutationGracePeriod()) return;
+        if (isEntityInGracePeriod('cliente')) return;
         const freshClis = await CloudSyncService.fetchClientes();
         if (freshClis !== null) {
           setClientes(freshClis);
@@ -1138,7 +1186,7 @@ export const App: React.FC = () => {
       },
       undefined,
       async () => {
-        if (isInMutationGracePeriod()) return;
+        if (isEntityInGracePeriod('consumo_real')) return;
         const freshConsumos = await CloudSyncService.fetchConsumosReales();
         if (freshConsumos !== null) {
           setConsumosReales(freshConsumos);
@@ -1169,6 +1217,41 @@ export const App: React.FC = () => {
           setPlantillasMensajes(merged);
           StorageService.savePlantillasMensajes(merged);
           touchSyncTime();
+        }
+      },
+      {
+        onStatusChange: (status) => {
+          setRealtimeStatus(status);
+        },
+        onFinanceLedgerChange: () => {
+          touchSyncTime();
+        },
+        onRemoteActivity: ({ entity, actor }) => {
+          if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+          if (isEntityInGracePeriod(entity) || isEntityInGracePeriod('global')) return;
+          const now = Date.now();
+          const lastAt = lastActivityToastRef.current[entity] || 0;
+          if (now - lastAt < 4000) return;
+          const labels: Record<string, string> = {
+            orden: 'Órdenes de Trabajo',
+            cotizacion: 'Cotizaciones',
+            venta_express: 'POS Express',
+            payment: 'Pagos / Abonos',
+            egreso: 'Egresos',
+            insumo: 'Insumos',
+            resina: 'Resinas',
+            filamento: 'Filamentos',
+            stock: 'Stock',
+            bi_chart: 'Gráficas BI',
+            consumo_real: 'Consumos Reales',
+            tarea: 'Tareas',
+            solicitud: 'Solicitudes S.O.S',
+            cliente: 'Clientes',
+          };
+          const label = labels[entity];
+          if (!label) return;
+          lastActivityToastRef.current[entity] = now;
+          toast.info(`🔄 ${actor || 'Equipo'} actualizó ${label}`);
         }
       }
     );
@@ -1241,9 +1324,9 @@ export const App: React.FC = () => {
     };
     window.addEventListener('wjg:ledger-updated', handleLedgerResyncEntities);
 
-    // Detección de visibilidad y foco: sincronizar datos al regresar a la app en celular o PC (respetando 15s tras mutaciones locales)
+    // Detección de visibilidad y foco: sincronizar datos al regresar a la app en celular o PC (ventana corta de 2s)
     const handleVisibilityOrFocus = () => {
-      if (Date.now() - lastLocalMutationRef.current < 15000) return;
+      if (Date.now() - lastLocalMutationRef.current < 2000) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'visible' && CloudSyncService.isAvailable()) {
         syncCloudData();
       }
@@ -1251,14 +1334,17 @@ export const App: React.FC = () => {
     window.addEventListener('visibilitychange', handleVisibilityOrFocus);
     window.addEventListener('focus', handleVisibilityOrFocus);
 
-    // Respaldo periódico silencioso cada 20 segundos cuando la pestaña está activa y sin mutación local reciente
+    // Respaldo periódico silencioso cada 15s (o 8s si el socket Realtime está reconectando)
+    let pollingTick = 0;
     const pollingIntervalId = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       if (isInMutationGracePeriod()) return;
-      if (CloudSyncService.isAvailable()) {
+      pollingTick += 1;
+      const shouldPoll = realtimeStatusRef.current !== 'live' || pollingTick % 2 === 0;
+      if (shouldPoll && CloudSyncService.isAvailable()) {
         syncCloudData();
       }
-    }, 20000);
+    }, 8000);
 
     return () => {
       clearInterval(pollingIntervalId);
@@ -1726,10 +1812,12 @@ export const App: React.FC = () => {
 
     // Sincronizar en la nube Supabase con notificación operativa
     const ok = await CloudSyncService.saveCotizacion(cotizacion);
-    markLocalMutation();
+    markLocalMutation('cotizacion');
     if (!ok) {
       toast.warning(`Cotización ${cotizacion.numero_cot} guardada localmente. Sincronización en la nube pendiente.`);
     } else {
+      StorageService.clearEntityMutation('cotizacion', cotizacion.numero_cot);
+      StorageService.clearEntityMutation('cotizacion', cotizacion.id);
       toast.success(`Cotización ${cotizacion.numero_cot} guardada y sincronizada.`);
     }
 
@@ -2302,9 +2390,10 @@ export const App: React.FC = () => {
     }
   };
 
-  // Actualizar Estado de OT con Descuento Automático de Inventario
+  // Actualizar Estado de OT con Descuento Automático de Inventario y Rollback ante rechazo DB
   const handleUpdateEstadoOT = (otId: string, nuevoEstado: EstadoOT, extraUpdates?: Partial<OrdenTrabajo>) => {
-    markLocalMutation();
+    markLocalMutation('orden');
+    const prevOrdenes = ordenes;
     const targetOT = ordenes.find(o => o.id === otId);
     if (!targetOT) return;
 
@@ -2457,11 +2546,79 @@ export const App: React.FC = () => {
     const updatedTargetOT = updated.find(o => o.id === otId);
     if (updatedTargetOT) {
       StorageService.markEntityMutated('orden', updatedTargetOT.numero_ot, updatedTargetOT);
-      CloudSyncService.saveOrdenTrabajo(updatedTargetOT).then(() => markLocalMutation());
-      if (nuevoEstado === 'Entregado') {
-        toast.success(`🎉 Orden ${updatedTargetOT.numero_ot} entregada y archivada en el historial.`);
-        runAlertAutoCloseReconciliation({ ordenes: updated });
+
+      // Si se autorizó paso a Fiado / Crédito desde Taller, propagarlo a la cotización, cuenta y venta POS vinculadas
+      if (extraUpdates?.estado_pago === 'Fiado / Crédito') {
+        if (updatedTargetOT.cotizacion_id || updatedTargetOT.cotizacion_numero) {
+          const cotMatch = cotizaciones.find(
+            c =>
+              (updatedTargetOT.cotizacion_id && c.id === updatedTargetOT.cotizacion_id) ||
+              (updatedTargetOT.cotizacion_numero && c.numero_cot === updatedTargetOT.cotizacion_numero)
+          );
+          if (cotMatch && cotMatch.estado_pago !== 'Pagado Total' && cotMatch.estado_pago !== 'Fiado / Crédito') {
+            const cotUpd: Cotizacion = {
+              ...cotMatch,
+              estado_pago: 'Fiado / Crédito',
+              ultima_actividad_at: new Date().toISOString()
+            };
+            const nextCots = cotizaciones.map(c => (c.id === cotMatch.id ? cotUpd : c));
+            setCotizaciones(nextCots);
+            StorageService.saveCotizaciones(nextCots);
+            StorageService.markEntityMutated('cotizacion', cotUpd.numero_cot, cotUpd);
+            CloudSyncService.saveCotizacion(cotUpd);
+          }
+        }
+
+        const ccMatch = cuentas.find(
+          cc =>
+            cc.id === updatedTargetOT.id ||
+            (updatedTargetOT.cotizacion_numero && cc.cotizacion_numero === updatedTargetOT.cotizacion_numero)
+        );
+        if (ccMatch && ccMatch.estado_pago !== 'Pagado Total' && ccMatch.estado_pago !== 'Fiado / Crédito') {
+          const ccUpd: CuentaCobro = { ...ccMatch, estado_pago: 'Fiado / Crédito' };
+          const nextCCs = cuentas.map(c => (c.id === ccMatch.id ? ccUpd : c));
+          setCuentas(nextCCs);
+          StorageService.saveCuentas(nextCCs);
+          CloudSyncService.saveCuentaCobro(ccUpd);
+        }
+
+        if (updatedTargetOT.pos_venta_id) {
+          const posMatch = ventasExpress.find(v => v.id === updatedTargetOT.pos_venta_id);
+          if (posMatch && posMatch.estado_pago !== 'Pagado Total' && posMatch.estado_pago !== 'Fiado / Crédito') {
+            const posUpd: VentaExpress = {
+              ...posMatch,
+              es_fiado: true,
+              estado_pago: 'Fiado / Crédito',
+              ultima_actividad_at: new Date().toISOString()
+            };
+            const nextVentas = ventasExpress.map(v => (v.id === posMatch.id ? posUpd : v));
+            setVentasExpress(nextVentas);
+            StorageService.saveVentasExpress(nextVentas);
+            CloudSyncService.saveVentaExpress(posUpd);
+          }
+        }
       }
+
+      CloudSyncService.saveOrdenTrabajoDetailed(updatedTargetOT).then(res => {
+        if (res.success) {
+          StorageService.clearEntityMutation('orden', updatedTargetOT.numero_ot);
+          StorageService.clearEntityMutation('orden', updatedTargetOT.id);
+          markLocalMutation('orden');
+          if (nuevoEstado === 'Entregado') {
+            toast.success(`🎉 Orden ${updatedTargetOT.numero_ot} entregada y archivada en el historial.`);
+            runAlertAutoCloseReconciliation({ ordenes: updated });
+          }
+        } else if (res.isBusinessError) {
+          setOrdenes(prevOrdenes);
+          StorageService.saveOrdenes(prevOrdenes);
+          StorageService.clearEntityMutation('orden', updatedTargetOT.numero_ot);
+          StorageService.clearEntityMutation('orden', updatedTargetOT.id);
+          toast.error(`⛔ No se pudo avanzar ${updatedTargetOT.numero_ot}: ${res.error || 'Bloqueado por regla de pago'}`);
+        } else {
+          markLocalMutation('orden');
+          toast.warning(`⚠️ ${updatedTargetOT.numero_ot} guardada localmente; se sincronizará al recuperar señal.`);
+        }
+      });
     }
   };
 
@@ -3224,10 +3381,12 @@ export const App: React.FC = () => {
     }
 
     const res = await CloudSyncService.saveVentaExpress(ventaFinal);
-    markLocalMutation();
+    markLocalMutation('venta_express');
     if (res && !res.success && res.error) {
       toast.warning(`Venta guardada localmente. Pendiente en nube: ${res.error}`);
     } else {
+      StorageService.clearEntityMutation('venta', ventaFinal.id);
+      StorageService.clearEntityMutation('venta', ventaFinal.numero_venta);
       toast.success(`Venta ${ventaFinal.numero_venta} registrada correctamente.`);
     }
   };
@@ -3548,10 +3707,12 @@ export const App: React.FC = () => {
       await CloudSyncService.saveOrdenTrabajo(otMod);
     }
     const res = await CloudSyncService.saveVentaExpress(ventaFinal);
-    markLocalMutation();
+    markLocalMutation('venta_express');
     if (res && !res.success && res.error) {
       toast.warning(`Cambios guardados localmente. Sincronización pendiente: ${res.error}`);
     } else {
+      StorageService.clearEntityMutation('venta', ventaFinal.id);
+      StorageService.clearEntityMutation('venta', ventaFinal.numero_venta);
       toast.success(`Venta ${ventaFinal.numero_venta} actualizada y sincronizada.`);
     }
     runAlertAutoCloseReconciliation({ ventasExpress: updated });
@@ -4884,6 +5045,14 @@ export const App: React.FC = () => {
       {/* Header Minimalista Mobile-First */}
       <HeaderMinimal
         cloudStatus={cloudSyncStatus}
+        realtimeStatus={realtimeStatus}
+        pendingOutboxCount={pendingOutboxCount}
+        onClearFailedOutbox={() => {
+          CloudSyncService.clearOutboxQueue();
+          setPendingOutboxCount(0);
+          toast.info('Cola local pendiente limpiada. Sincronizando datos oficiales desde Supabase...');
+          handleManualSyncNow();
+        }}
         activeOperator={activeOperator}
         lastSyncAt={lastSyncAt}
         onManualSync={handleManualSyncNow}

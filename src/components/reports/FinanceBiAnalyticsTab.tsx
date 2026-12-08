@@ -108,14 +108,20 @@ export const FinanceBiAnalyticsTab: React.FC<FinanceBiAnalyticsTabProps> = ({
 
   useEffect(() => {
     let active = true;
-    CloudSyncService.fetchBiSavedCharts().then(remote => {
-      if (active && remote.length > 0) {
-        setSavedCharts(remote);
-        StorageService.saveBiSavedCharts(remote);
-      }
-    });
+    const loadRemoteCharts = () => {
+      CloudSyncService.fetchBiSavedCharts().then(remote => {
+        if (active && remote.length > 0) {
+          setSavedCharts(remote);
+          StorageService.saveBiSavedCharts(remote);
+        }
+      });
+    };
+    loadRemoteCharts();
+    const handleLedgerUpdate = () => loadRemoteCharts();
+    window.addEventListener('wjg:ledger-updated', handleLedgerUpdate);
     return () => {
       active = false;
+      window.removeEventListener('wjg:ledger-updated', handleLedgerUpdate);
     };
   }, []);
 

@@ -97,14 +97,42 @@ export interface OutboxSyncTask {
   payload: any;
   created_at: number;
   retries: number;
+  lastError?: string;
 }
 
 const OUTBOX_STORAGE_KEY = 'wjg_sync_outbox';
 const CLIENT_INSTANCE_ID = `wjg-${Math.random().toString(36).slice(2, 8)}`;
 let activeRealtimeChannel: any = null;
+let activeActorName = 'Equipo';
+const lastOrderSaveErrorMap = new Map<string, { error: string; isBusinessError: boolean }>();
+
+export function isPermanentDbError(error: any): boolean {
+  if (!error) return false;
+  const code = String(error.code || '').toUpperCase().trim();
+  const status = Number(error.status || error.statusCode || 0);
+  const message = String(error.message || error.details || error.hint || error || '');
+
+  if (code === 'P0001' || code === 'PGRST204' || code === '42501') return true;
+  if (code.startsWith('42') || code.startsWith('23') || code.startsWith('22')) return true;
+  if (status === 400 || status === 401 || status === 403 || status === 422) return true;
+  if (/Operaci[oó]n Bloqueada|violates|row-level security|invalid input|can only be updated|does not exist/i.test(message)) {
+    return true;
+  }
+  return false;
+}
+
+const emitOutboxUpdated = (count: number) => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('wjg:outbox-updated', { detail: { count } }));
+  }
+};
 
 export const CloudSyncService = {
   isAvailable: () => isSupabaseConfigured && supabase !== null,
+
+  setActiveActor(name?: string): void {
+    activeActorName = (name || 'Equipo').trim() || 'Equipo';
+  },
 
   broadcastChange(entity: string, action: string = 'upsert'): void {
     try {
@@ -115,6 +143,7 @@ export const CloudSyncService = {
         payload: {
           entity,
           action,
+          actor: activeActorName,
           senderId: CLIENT_INSTANCE_ID,
           ts: Date.now()
         }
@@ -157,6 +186,7 @@ export const CloudSyncService = {
 
       filtered.push(newTask);
       localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(filtered));
+      emitOutboxUpdated(filtered.length);
     } catch (e) {
       console.warn('Error enqueuing outbox task:', e);
     }
@@ -168,27 +198,54 @@ export const CloudSyncService = {
       const queue = this.getOutboxQueue();
       const updated = queue.filter(item => item.id !== id);
       localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(updated));
+      emitOutboxUpdated(updated.length);
     } catch (e) {
       console.warn('Error dequeuing outbox task:', e);
     }
   },
 
-  async flushOutboxQueue(): Promise<{ synced: number; remaining: number }> {
-    if (!this.isAvailable()) return { synced: 0, remaining: this.getOutboxQueue().length };
+  clearOutboxQueue(): void {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.removeItem(OUTBOX_STORAGE_KEY);
+      emitOutboxUpdated(0);
+    } catch (e) {
+      console.warn('Error clearing outbox queue:', e);
+    }
+  },
+
+  async flushOutboxQueue(): Promise<{ synced: number; remaining: number; discarded?: number }> {
+    if (!this.isAvailable()) return { synced: 0, remaining: this.getOutboxQueue().length, discarded: 0 };
     const queue = this.getOutboxQueue();
-    if (queue.length === 0) return { synced: 0, remaining: 0 };
+    if (queue.length === 0) return { synced: 0, remaining: 0, discarded: 0 };
 
     let synced = 0;
+    let discarded = 0;
+    const discardedDetails: Array<{ type: string; ref: string; reason: string }> = [];
+
     for (const task of queue) {
       try {
         let success = false;
+        let permanentErrMsg: string | null = null;
+
         if (task.type === 'cotizacion') {
           success = await this.saveCotizacion(task.payload, true);
         } else if (task.type === 'venta_express') {
           const res = await this.saveVentaExpress(task.payload, true);
           success = Boolean(res.success);
+          if (!success && res.error && isPermanentDbError(res.error)) {
+            permanentErrMsg = res.error;
+          }
         } else if (task.type === 'orden') {
+          const otKey = task.payload?.numero_ot || task.payload?.id || '';
+          if (otKey) lastOrderSaveErrorMap.delete(otKey);
           success = await this.saveOrdenTrabajo(task.payload, true);
+          if (!success && otKey) {
+            const errInfo = lastOrderSaveErrorMap.get(otKey);
+            if (errInfo?.isBusinessError) {
+              permanentErrMsg = errInfo.error;
+            }
+          }
         } else if (task.type === 'cuenta') {
           success = await this.saveCuentaCobro(task.payload, true);
         }
@@ -196,17 +253,48 @@ export const CloudSyncService = {
         if (success) {
           this.dequeueOutboxTask(task.id);
           synced++;
+        } else if (permanentErrMsg || (task.retries || 0) >= 3) {
+          const refLabel =
+            task.payload?.numero_ot ||
+            task.payload?.numero_cot ||
+            task.payload?.numero_venta ||
+            task.payload?.numero_cc ||
+            task.id;
+          const reason = permanentErrMsg || task.lastError || 'Máximo de reintentos alcanzado';
+          this.dequeueOutboxTask(task.id);
+          discarded++;
+          discardedDetails.push({ type: task.type, ref: refLabel, reason });
+        } else if (typeof localStorage !== 'undefined') {
+          const curQueue = this.getOutboxQueue();
+          const bumped = curQueue.map(it =>
+            it.id === task.id
+              ? { ...it, retries: (it.retries || 0) + 1, lastError: task.lastError }
+              : it
+          );
+          localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(bumped));
         }
-      } catch (e) {
+      } catch (e: any) {
         console.warn(`Error flushing outbox task ${task.id}:`, e);
+        if ((task.retries || 0) >= 3) {
+          this.dequeueOutboxTask(task.id);
+          discarded++;
+        }
       }
     }
+
+    const remaining = this.getOutboxQueue().length;
+    emitOutboxUpdated(remaining);
 
     if (synced > 0 && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('wjg:outbox-flushed', { detail: { synced } }));
     }
+    if (discarded > 0 && typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('wjg:outbox-discarded', { detail: { discarded, details: discardedDetails } })
+      );
+    }
 
-    return { synced, remaining: this.getOutboxQueue().length };
+    return { synced, remaining, discarded };
   },
 
   initReconnectionListener(onSyncedCallback?: () => void): () => void {
@@ -853,7 +941,6 @@ export const CloudSyncService = {
         iva_monto: Number(cot.iva_monto) || 0,
         descuento_monto: Number(cot.descuento_monto) || 0,
         abono: abonoCot,
-        saldo_pendiente: saldoCot,
         estado_pago: payloadSnapshot.estado_pago,
         metodo_pago: payloadSnapshot.metodo_pago,
         comprobante_pago: cot.comprobante_pago || null,
@@ -923,16 +1010,24 @@ export const CloudSyncService = {
     }
   },
 
-  // 6. Guardar o Actualizar una Orden de Trabajo (OT) en Supabase (Core V3 Compatible + Metadatos anti-cruce)
-  async saveOrdenTrabajo(ot: OrdenTrabajo, isFlushingQueue: boolean = false): Promise<boolean> {
+  // 6. Guardar o Actualizar una Orden de Trabajo (OT) en Supabase (Core V3 + Exención POS/Fiado + Diagnóstico de error)
+  async saveOrdenTrabajoDetailed(
+    ot: OrdenTrabajo,
+    isFlushingQueue: boolean = false
+  ): Promise<{ success: boolean; error?: string; isBusinessError?: boolean }> {
+    const otKey = ot.numero_ot || ot.id || '';
     if (!this.isAvailable()) {
       if (!isFlushingQueue) this.enqueueOutboxTask({ type: 'orden', payload: ot });
-      return false;
+      return { success: false, error: 'Sin conexión a Supabase.', isBusinessError: false };
     }
     try {
       const totalOtCalc = Number(ot.precio_cobrado || (ot.abono || 0) + (ot.saldo_pendiente || 0) || 0);
       const totalAbonadoCalc = Math.max(0, Number(ot.abono ?? 0));
       const saldoCalc = ot.saldo_pendiente !== undefined ? Math.max(0, Number(ot.saldo_pendiente)) : Math.max(0, totalOtCalc - totalAbonadoCalc);
+      const esExentaCredito =
+        Boolean(ot.pos_venta_id) ||
+        Boolean(ot.cotizacion_numero?.toUpperCase().startsWith('POS-')) ||
+        /fiado|cr[eé]dito/i.test(ot.estado_pago || '');
 
       const estadoMap: Record<string, string> = {
         'En Cola': 'EN_COLA_OT',
@@ -946,8 +1041,8 @@ export const CloudSyncService = {
       };
 
       let estadoDb = estadoMap[ot.estado] || 'EN_COLA_OT';
-      // Regla de integridad DB: solo pasar a ENTREGADO si el saldo pendiente está liquidado
-      if (estadoDb === 'ENTREGADO' && saldoCalc > 0) {
+      // Regla de integridad DB (Opción B): solo restringir ENTREGADO si NO es POS ni Fiado / Crédito
+      if (estadoDb === 'ENTREGADO' && saldoCalc > 0 && !esExentaCredito) {
         estadoDb = 'CONTROL_CALIDAD';
       }
 
@@ -1030,7 +1125,7 @@ export const CloudSyncService = {
         fotos_avance: Array.isArray(ot.fotos_avance) ? ot.fotos_avance.slice(0, 6) : []
       };
 
-      // Intento en Core V3 (con columnas extendidas y fallback limpio)
+      // Intento en Core V3 (con columnas extendidas y fallback limpio ante columnas faltantes)
       let { error: errV3 } = await supabase!
         .from('ordenes_trabajo')
         .upsert(payloadV3Extended, { onConflict: 'numero_ot' });
@@ -1043,11 +1138,20 @@ export const CloudSyncService = {
       }
 
       if (!errV3) {
+        if (otKey) lastOrderSaveErrorMap.delete(otKey);
         this.broadcastChange('orden', 'upsert');
-        return true;
+        return { success: true };
       }
 
-      // Fallback para esquema legado (sin saldo_pendiente generado)
+      // Si Supabase rechazó por regla de negocio / RLS / validación, NO reintentar ni encolar en Outbox
+      if (isPermanentDbError(errV3)) {
+        const errMsg = errV3.message || 'Operación rechazada por la base de datos.';
+        if (otKey) lastOrderSaveErrorMap.set(otKey, { error: errMsg, isBusinessError: true });
+        console.warn('[saveOrdenTrabajo] Error permanente de negocio/esquema:', errMsg);
+        return { success: false, error: errMsg, isBusinessError: true };
+      }
+
+      // Fallback para esquema legado solo si el fallo NO fue de negocio
       const payloadLegacy: any = {
         numero_ot: ot.numero_ot,
         cliente_nombre: ot.cliente_nombre,
@@ -1070,16 +1174,32 @@ export const CloudSyncService = {
         .from('ordenes_trabajo')
         .upsert(payloadLegacy, { onConflict: 'numero_ot' });
 
-      if (errLegacy && !isFlushingQueue) {
+      if (!errLegacy) {
+        if (otKey) lastOrderSaveErrorMap.delete(otKey);
+        this.broadcastChange('orden', 'upsert');
+        return { success: true };
+      }
+
+      if (isPermanentDbError(errLegacy)) {
+        const errMsg = errLegacy.message || errV3.message || 'Operación rechazada por la base de datos.';
+        if (otKey) lastOrderSaveErrorMap.set(otKey, { error: errMsg, isBusinessError: true });
+        return { success: false, error: errMsg, isBusinessError: true };
+      }
+
+      if (!isFlushingQueue) {
         this.enqueueOutboxTask({ type: 'orden', payload: ot });
       }
-      if (!errLegacy) this.broadcastChange('orden', 'upsert');
-      return !errLegacy;
-    } catch (e) {
+      return { success: false, error: errLegacy.message || errV3.message, isBusinessError: false };
+    } catch (e: any) {
       console.warn('Exception saving OT to cloud:', e);
       if (!isFlushingQueue) this.enqueueOutboxTask({ type: 'orden', payload: ot });
-      return false;
+      return { success: false, error: e?.message || 'Error de conexión guardando OT', isBusinessError: false };
     }
+  },
+
+  async saveOrdenTrabajo(ot: OrdenTrabajo, isFlushingQueue: boolean = false): Promise<boolean> {
+    const res = await this.saveOrdenTrabajoDetailed(ot, isFlushingQueue);
+    return res.success;
   },
 
   // 6.1 Eliminar una Orden de Trabajo (OT) de Supabase
@@ -1135,6 +1255,7 @@ export const CloudSyncService = {
         if (error && !isFlushingQueue) {
           this.enqueueOutboxTask({ type: 'cuenta', payload: cc });
         }
+        if (!error) this.broadcastChange('cuenta', 'upsert');
         return !error;
       }
 
@@ -1146,10 +1267,12 @@ export const CloudSyncService = {
         if (error && !isFlushingQueue) {
           this.enqueueOutboxTask({ type: 'cuenta', payload: cc });
         }
+        if (!error) this.broadcastChange('cuenta', 'upsert');
         return !error;
       }
 
       // Cuenta de cobro independiente sin OT específica: no sobrescribir órdenes ajenas
+      this.broadcastChange('cuenta', 'upsert');
       return true;
     } catch (e) {
       console.warn('Exception saving CC to cloud:', e);
@@ -1192,6 +1315,8 @@ export const CloudSyncService = {
 
           if (updErr) {
             console.warn('Error updating existing cliente in Supabase:', updErr);
+          } else {
+            this.broadcastChange('cliente', 'upsert');
           }
         }
         return exactMatch.id;
@@ -1212,6 +1337,7 @@ export const CloudSyncService = {
         console.warn('Error saving cliente in Supabase:', error);
         return null;
       }
+      this.broadcastChange('cliente', 'upsert');
       return data?.id || null;
     } catch (e) {
       console.warn('Exception saving cliente in Supabase:', e);
@@ -1251,6 +1377,7 @@ export const CloudSyncService = {
         console.warn('Error deleting cliente in Supabase:', error.message);
         return false;
       }
+      this.broadcastChange('cliente', 'delete');
       return true;
     } catch (e) {
       console.warn('Exception deleting cliente in Supabase:', e);
@@ -2360,6 +2487,7 @@ export const CloudSyncService = {
         notas: reg.notas || null
       };
       const { error } = await supabase!.from('produccion_interna').upsert(payload, { onConflict: 'id' });
+      if (!error) this.broadcastChange('produccion_interna', 'upsert');
       return !error;
     } catch (e) {
       return false;
@@ -2409,6 +2537,7 @@ export const CloudSyncService = {
         console.warn('Error deleting produccion_interna:', error.message);
         return false;
       }
+      this.broadcastChange('produccion_interna', 'delete');
       return true;
     } catch {
       return false;
@@ -2976,6 +3105,7 @@ export const CloudSyncService = {
         enlace_web: pr.enlace_web || null
       };
       const { error } = await supabase!.from('proveedores').upsert(payload, { onConflict: 'id' });
+      if (!error) this.broadcastChange('catalogo', 'upsert');
       return !error;
     } catch (e) {
       return false;
@@ -2987,6 +3117,7 @@ export const CloudSyncService = {
     if (!this.isAvailable()) return false;
     try {
       const { error } = await supabase!.from('proveedores').delete().eq('id', id);
+      if (!error) this.broadcastChange('catalogo', 'delete');
       return !error;
     } catch (e) {
       return false;
@@ -3229,6 +3360,7 @@ export const CloudSyncService = {
         return false;
       }
 
+      this.broadcastChange('payment', 'insert');
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
       }
@@ -3355,6 +3487,7 @@ export const CloudSyncService = {
         const idsToDelete = matchingRows.map(r => r.id).filter(Boolean);
         if (idsToDelete.length > 0) {
           await supabase!.from('abonos_pagos').delete().in('id', idsToDelete);
+          this.broadcastChange('payment', 'delete');
         }
         if (nuevoAbono <= 0) {
           if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
@@ -3483,7 +3616,6 @@ export const CloudSyncService = {
             .update({
               total_abonado: nuevoAbono,
               abono: nuevoAbono,
-              saldo_pendiente: nuevoSaldo,
               estado_pago: nuevoEstado,
               updated_at: new Date().toISOString()
             })
@@ -3491,6 +3623,7 @@ export const CloudSyncService = {
         }
       }
 
+      this.broadcastChange('payment', 'delete');
       return {
         success: true,
         message: 'Cobro duplicado eliminado y saldos recalculados correctamente'
@@ -3668,7 +3801,6 @@ export const CloudSyncService = {
           .from('cotizaciones')
           .update({
             abono: suma,
-            saldo_pendiente: saldo,
             estado_pago,
           })
           .eq('id', refs.cotizacion_id);
@@ -3725,6 +3857,7 @@ export const CloudSyncService = {
       if (refsRow) {
         await this.syncParentEntitiesFromAbonos(refsRow);
       }
+      this.broadcastChange('payment', 'upsert');
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('wjg:ledger-updated', { detail: { resyncEntities: true } }));
       }
@@ -3755,6 +3888,7 @@ export const CloudSyncService = {
       if (refsRow) {
         await this.syncParentEntitiesFromAbonos(refsRow);
       }
+      this.broadcastChange('payment', 'delete');
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('wjg:ledger-updated', { detail: { resyncEntities: true } }));
       }
@@ -3827,6 +3961,7 @@ export const CloudSyncService = {
         console.warn('Error saving egreso:', error.message);
         return false;
       }
+      this.broadcastChange('egreso', 'upsert');
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
       return true;
     } catch {
@@ -3839,6 +3974,7 @@ export const CloudSyncService = {
     try {
       const { error } = await supabase!.from('egresos_taller').delete().eq('id', id);
       if (error) return false;
+      this.broadcastChange('egreso', 'delete');
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
       return true;
     } catch {
@@ -3899,6 +4035,7 @@ export const CloudSyncService = {
         console.warn('Error saving bi_saved_chart:', error.message);
         return false;
       }
+      this.broadcastChange('bi_chart', 'upsert');
       return true;
     } catch {
       return false;
@@ -3909,13 +4046,14 @@ export const CloudSyncService = {
     if (!this.isAvailable() || !id) return false;
     try {
       const { error } = await supabase!.from('bi_saved_charts').delete().eq('id', id);
+      if (!error) this.broadcastChange('bi_chart', 'delete');
       return !error;
     } catch {
       return false;
     }
   },
 
-  // 22. Escucha en tiempo real para sincronización entre dispositivos móviles y PCs (Postgres Changes + Broadcast + Auto-Reconexión)
+  // 22. Escucha en tiempo real para sincronización entre dispositivos móviles y PCs (Postgres Changes + Broadcast + Reconexión con canal nuevo)
   subscribeRealtime(
     onCotizacionChange: () => void, 
     onOTChange: () => void, 
@@ -3932,19 +4070,19 @@ export const CloudSyncService = {
     onConsumosRealesChange?: () => void,
     onHerramientasChange?: () => void,
     onCalendarEventsChange?: () => void,
-    onPlantillasChange?: () => void
+    onPlantillasChange?: () => void,
+    options?: {
+      onStatusChange?: (status: 'live' | 'reconnecting' | 'offline') => void;
+      onRemoteActivity?: (info: { entity: string; actor?: string; action?: string }) => void;
+      onFinanceLedgerChange?: () => void;
+    }
   ) {
-    if (!this.isAvailable()) return null;
+    if (!this.isAvailable()) {
+      options?.onStatusChange?.('offline');
+      return null;
+    }
 
-    // Remover canal previo si existe para evitar advertencias de canal duplicado
-    try {
-      const existing = supabase!.getChannels().find(c => c.topic === 'realtime:wjgeeks_live_sync');
-      if (existing) {
-        supabase!.removeChannel(existing);
-      }
-    } catch {}
-
-    // Debounce por entidad (300ms) para evitar tormentas de refetch al guardar lotes o ítems
+    // Debounce por entidad (200ms) para propagación ágil evitando tormentas de refetch al guardar lotes o ítems
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
     const triggerDebounced = (key: string, fn?: () => void) => {
       if (!fn) return;
@@ -3955,165 +4093,283 @@ export const CloudSyncService = {
         setTimeout(() => {
           timers.delete(key);
           fn();
-        }, 300)
+        }, 200)
       );
     };
 
-    const channel = supabase!.channel('wjgeeks_live_sync', {
-      config: { broadcast: { self: false } }
-    })
-      .on('broadcast', { event: 'wjg_entity_changed' }, (msg: any) => {
-        const payload = msg?.payload;
-        if (!payload || payload.senderId === CLIENT_INSTANCE_ID) return;
-        const entity = String(payload.entity || '');
-        if (entity === 'cotizacion') triggerDebounced('cotizacion', onCotizacionChange);
-        else if (entity === 'orden') {
-          triggerDebounced('orden', onOTChange);
-          triggerDebounced('cuenta', onCuentaChange);
-        } else if (entity === 'cuenta') triggerDebounced('cuenta', onCuentaChange);
-        else if (entity === 'venta_express') triggerDebounced('venta_express', onVentaExpressChange);
-        else if (entity === 'stock') triggerDebounced('stock', onStockChange);
-        else if (entity === 'cliente') {
-          triggerDebounced('cliente', onClientesChange);
-          triggerDebounced('catalogo', onCatalogChange);
-        } else if (entity === 'consumo_real') triggerDebounced('consumo_real', onConsumosRealesChange);
-        else if (entity === 'herramienta') triggerDebounced('herramienta', onHerramientasChange);
-        else if (entity === 'calendar_event') triggerDebounced('calendar_event', onCalendarEventsChange);
-        else if (entity === 'plantilla_mensaje') triggerDebounced('plantilla_mensaje', onPlantillasChange);
-        else if (entity === 'tarea') triggerDebounced('tarea', onTareaChange);
-        else if (entity === 'solicitud') triggerDebounced('solicitud', onSolicitudChange);
-        else if (entity === 'personal' || entity === 'catalogo' || entity === 'maquina' || entity === 'insumo' || entity === 'resina' || entity === 'filamento' || entity === 'configuracion') {
-          if (entity === 'maquina') triggerDebounced('maquina', onMaquinaChange);
-          triggerDebounced('catalogo', onCatalogChange);
+    const emitLedgerRefresh = () => {
+      triggerDebounced('ledger_refresh', () => {
+        options?.onFinanceLedgerChange?.();
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('wjg:ledger-updated', { detail: { source: 'realtime' } }));
         }
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'cotizaciones' }, () => {
-        triggerDebounced('cotizacion', onCotizacionChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'ordenes_trabajo' }, () => {
-        triggerDebounced('orden', onOTChange);
-        triggerDebounced('cuenta', onCuentaChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'cuentas_cobro' }, () => {
-        triggerDebounced('cuenta', onCuentaChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'abonos_pagos' }, () => {
-        triggerDebounced('orden', onOTChange);
-        triggerDebounced('cuenta', onCuentaChange);
-        triggerDebounced('payment', onPaymentChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'ventas_express' }, () => {
-        triggerDebounced('venta_express', onVentaExpressChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tareas_equipo' }, () => {
-        triggerDebounced('tarea', onTareaChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'solicitudes_insumos' }, () => {
-        triggerDebounced('solicitud', onSolicitudChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'productos_stock' }, () => {
-        triggerDebounced('stock', onStockChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'maquinas' }, () => {
-        triggerDebounced('maquina', onMaquinaChange);
-        triggerDebounced('catalogo', onCatalogChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'insumos' }, () => {
-        triggerDebounced('catalogo', onCatalogChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'resinas' }, () => {
-        triggerDebounced('catalogo', onCatalogChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'filamentos' }, () => {
-        triggerDebounced('catalogo', onCatalogChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'produccion_interna' }, () => {
-        triggerDebounced('catalogo', onCatalogChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'configuracion_taller' }, () => {
-        triggerDebounced('catalogo', onCatalogChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'usuarios_taller' }, () => {
-        triggerDebounced('catalogo', onCatalogChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'proveedores' }, () => {
-        triggerDebounced('catalogo', onCatalogChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tarifas_tamanos' }, () => {
-        triggerDebounced('catalogo', onCatalogChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tarifario_categorias' }, () => {
-        triggerDebounced('catalogo', onCatalogChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tarifario_receta_insumos' }, () => {
-        triggerDebounced('catalogo', onCatalogChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'clientes' }, () => {
-        triggerDebounced('cliente', onClientesChange);
-        triggerDebounced('catalogo', onCatalogChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'backlog_mejoras_empresa' }, () => {
-        triggerDebounced('backlog', onBacklogChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'consumos_reales_produccion' }, () => {
-        triggerDebounced('consumo_real', onConsumosRealesChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'herramientas_links' }, () => {
-        triggerDebounced('herramienta', onHerramientasChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_events' }, () => {
-        triggerDebounced('calendar_event', onCalendarEventsChange);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'plantillas_mensajes' }, () => {
-        triggerDebounced('plantilla_mensaje', onPlantillasChange);
       });
+    };
 
     let reconnectAttempt = 0;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let isManuallyUnsubscribed = false;
+    let currentChannel: any = null;
 
-    const attachSubscription = (targetChannel: any) => {
-      targetChannel.subscribe((status: string) => {
+    const cleanupChannelInstance = (ch: any) => {
+      if (!ch) return;
+      try {
+        supabase!.removeChannel(ch);
+      } catch {
+        try {
+          ch.unsubscribe?.();
+        } catch {}
+      }
+    };
+
+    const scheduleReconnect = () => {
+      if (isManuallyUnsubscribed || reconnectTimer) return;
+      options?.onStatusChange?.('reconnecting');
+      const delay = Math.min(20000, Math.round(1500 * Math.pow(2, reconnectAttempt)));
+      reconnectAttempt += 1;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (!isManuallyUnsubscribed) {
+          buildAndSubscribeChannel();
+        }
+      }, delay);
+    };
+
+    const buildAndSubscribeChannel = () => {
+      if (isManuallyUnsubscribed) return;
+
+      // Limpiar cualquier canal previo con el mismo topic o instancia anterior
+      try {
+        const existing = supabase!.getChannels().find(c => c.topic === 'realtime:wjgeeks_live_sync');
+        if (existing) supabase!.removeChannel(existing);
+      } catch {}
+      if (currentChannel) {
+        cleanupChannelInstance(currentChannel);
+        currentChannel = null;
+      }
+
+      const ch = supabase!.channel('wjgeeks_live_sync', {
+        config: { broadcast: { self: false } }
+      })
+        .on('broadcast', { event: 'wjg_entity_changed' }, (msg: any) => {
+          const payload = msg?.payload;
+          if (!payload || payload.senderId === CLIENT_INSTANCE_ID) return;
+          const entity = String(payload.entity || '');
+          const actor = payload.actor ? String(payload.actor) : undefined;
+          const action = payload.action ? String(payload.action) : undefined;
+
+          if (entity === 'cotizacion') {
+            triggerDebounced('cotizacion', onCotizacionChange);
+            emitLedgerRefresh();
+          } else if (entity === 'orden') {
+            triggerDebounced('orden', onOTChange);
+            triggerDebounced('cuenta', onCuentaChange);
+            emitLedgerRefresh();
+          } else if (entity === 'cuenta') {
+            triggerDebounced('cuenta', onCuentaChange);
+            emitLedgerRefresh();
+          } else if (entity === 'venta_express') {
+            triggerDebounced('venta_express', onVentaExpressChange);
+            emitLedgerRefresh();
+          } else if (entity === 'payment' || entity === 'egreso' || entity === 'bi_chart') {
+            triggerDebounced('payment', onPaymentChange);
+            emitLedgerRefresh();
+          } else if (entity === 'stock') {
+            triggerDebounced('stock', onStockChange);
+          } else if (entity === 'cliente') {
+            triggerDebounced('cliente', onClientesChange);
+            triggerDebounced('catalogo', onCatalogChange);
+          } else if (entity === 'consumo_real') {
+            triggerDebounced('consumo_real', onConsumosRealesChange);
+            emitLedgerRefresh();
+          } else if (entity === 'herramienta') {
+            triggerDebounced('herramienta', onHerramientasChange);
+          } else if (entity === 'calendar_event') {
+            triggerDebounced('calendar_event', onCalendarEventsChange);
+          } else if (entity === 'plantilla_mensaje') {
+            triggerDebounced('plantilla_mensaje', onPlantillasChange);
+          } else if (entity === 'tarea') {
+            triggerDebounced('tarea', onTareaChange);
+          } else if (entity === 'solicitud') {
+            triggerDebounced('solicitud', onSolicitudChange);
+          } else if (
+            entity === 'personal' ||
+            entity === 'catalogo' ||
+            entity === 'maquina' ||
+            entity === 'insumo' ||
+            entity === 'resina' ||
+            entity === 'filamento' ||
+            entity === 'produccion_interna' ||
+            entity === 'proveedor' ||
+            entity === 'tarifa' ||
+            entity === 'configuracion'
+          ) {
+            if (entity === 'maquina') triggerDebounced('maquina', onMaquinaChange);
+            triggerDebounced('catalogo', onCatalogChange);
+          }
+
+          options?.onRemoteActivity?.({ entity, actor, action });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'cotizaciones' }, (p: any) => {
+          triggerDebounced('cotizacion', onCotizacionChange);
+          emitLedgerRefresh();
+          options?.onRemoteActivity?.({ entity: 'cotizacion', action: p?.eventType });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'cotizacion_items' }, () => {
+          triggerDebounced('cotizacion', onCotizacionChange);
+          emitLedgerRefresh();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'ordenes_trabajo' }, (p: any) => {
+          triggerDebounced('orden', onOTChange);
+          triggerDebounced('cuenta', onCuentaChange);
+          emitLedgerRefresh();
+          options?.onRemoteActivity?.({ entity: 'orden', action: p?.eventType });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'historial_estados_ot' }, () => {
+          triggerDebounced('orden', onOTChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'abonos_pagos' }, (p: any) => {
+          triggerDebounced('orden', onOTChange);
+          triggerDebounced('cuenta', onCuentaChange);
+          triggerDebounced('payment', onPaymentChange);
+          emitLedgerRefresh();
+          options?.onRemoteActivity?.({ entity: 'payment', action: p?.eventType });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'egresos_taller' }, () => {
+          emitLedgerRefresh();
+          options?.onRemoteActivity?.({ entity: 'egreso' });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'bi_saved_charts' }, () => {
+          emitLedgerRefresh();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'ventas_express' }, (p: any) => {
+          triggerDebounced('venta_express', onVentaExpressChange);
+          emitLedgerRefresh();
+          options?.onRemoteActivity?.({ entity: 'venta_express', action: p?.eventType });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tareas_equipo' }, () => {
+          triggerDebounced('tarea', onTareaChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'solicitudes_insumos' }, () => {
+          triggerDebounced('solicitud', onSolicitudChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'productos_stock' }, () => {
+          triggerDebounced('stock', onStockChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'maquinas' }, () => {
+          triggerDebounced('maquina', onMaquinaChange);
+          triggerDebounced('catalogo', onCatalogChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'insumos' }, () => {
+          triggerDebounced('catalogo', onCatalogChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'resinas' }, () => {
+          triggerDebounced('catalogo', onCatalogChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'filamentos' }, () => {
+          triggerDebounced('catalogo', onCatalogChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'produccion_interna' }, () => {
+          triggerDebounced('catalogo', onCatalogChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'configuracion_taller' }, () => {
+          triggerDebounced('catalogo', onCatalogChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'usuarios_taller' }, () => {
+          triggerDebounced('catalogo', onCatalogChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'proveedores' }, () => {
+          triggerDebounced('catalogo', onCatalogChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tarifas_tamanos' }, () => {
+          triggerDebounced('catalogo', onCatalogChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tarifario_categorias' }, () => {
+          triggerDebounced('catalogo', onCatalogChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'tarifario_receta_insumos' }, () => {
+          triggerDebounced('catalogo', onCatalogChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'clientes' }, () => {
+          triggerDebounced('cliente', onClientesChange);
+          triggerDebounced('catalogo', onCatalogChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'backlog_mejoras_empresa' }, () => {
+          triggerDebounced('backlog', onBacklogChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'consumos_reales_produccion' }, () => {
+          triggerDebounced('consumo_real', onConsumosRealesChange);
+          emitLedgerRefresh();
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'herramientas_links' }, () => {
+          triggerDebounced('herramienta', onHerramientasChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_events' }, () => {
+          triggerDebounced('calendar_event', onCalendarEventsChange);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'plantillas_mensajes' }, () => {
+          triggerDebounced('plantilla_mensaje', onPlantillasChange);
+        });
+
+      currentChannel = ch;
+      activeRealtimeChannel = ch;
+
+      ch.subscribe((status: string) => {
+        if (isManuallyUnsubscribed) return;
         if (status === 'SUBSCRIBED') {
           reconnectAttempt = 0;
-          activeRealtimeChannel = targetChannel;
-        } else if (
-          !isManuallyUnsubscribed &&
-          (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED')
-        ) {
-          if (reconnectTimer) return;
-          const delay = Math.min(30000, 2000 * Math.pow(2, reconnectAttempt));
-          reconnectAttempt += 1;
-          reconnectTimer = setTimeout(() => {
-            reconnectTimer = null;
-            if (isManuallyUnsubscribed) return;
-            try {
-              targetChannel.subscribe();
-            } catch (_) {}
-          }, delay);
+          activeRealtimeChannel = ch;
+          options?.onStatusChange?.('live');
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          scheduleReconnect();
         }
       });
     };
 
-    attachSubscription(channel);
-    activeRealtimeChannel = channel;
-
-    const origUnsubscribe = channel.unsubscribe.bind(channel);
-    channel.unsubscribe = async () => {
-      isManuallyUnsubscribed = true;
+    const handleBrowserOnline = () => {
+      if (isManuallyUnsubscribed) return;
+      reconnectAttempt = 0;
       if (reconnectTimer) {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;
       }
-      timers.forEach(t => clearTimeout(t));
-      timers.clear();
-      if (activeRealtimeChannel === channel) {
-        activeRealtimeChannel = null;
-      }
-      return origUnsubscribe();
+      buildAndSubscribeChannel();
     };
 
-    return channel;
+    const handleBrowserOffline = () => {
+      if (!isManuallyUnsubscribed) {
+        options?.onStatusChange?.('offline');
+      }
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', handleBrowserOnline);
+      window.addEventListener('offline', handleBrowserOffline);
+    }
+
+    buildAndSubscribeChannel();
+
+    return {
+      unsubscribe: async () => {
+        isManuallyUnsubscribed = true;
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        timers.forEach(t => clearTimeout(t));
+        timers.clear();
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('online', handleBrowserOnline);
+          window.removeEventListener('offline', handleBrowserOffline);
+        }
+        const chToClose = currentChannel;
+        currentChannel = null;
+        if (activeRealtimeChannel === chToClose) {
+          activeRealtimeChannel = null;
+        }
+        cleanupChannelInstance(chToClose);
+      }
+    };
   },
 
   // 23. Encolar Notificación Oficial en la DB para Despacho Asíncrono desde la Línea Central (+57 320 2796115)

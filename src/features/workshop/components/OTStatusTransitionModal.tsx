@@ -33,6 +33,8 @@ export interface OTHandoffOverrides {
   accentTone?: string;
   templateKey?: string;
   fotoAvance?: FotoAvanceOT;
+  autorizarFiado?: boolean;
+  notaAutorizacionFiado?: string;
 }
 
 interface OTStatusTransitionModalProps {
@@ -41,6 +43,8 @@ interface OTStatusTransitionModalProps {
   config?: ConfiguracionTaller;
   handoffConfig: HandoffConfig | null;
   siguienteEstado: EstadoOT | null;
+  activeOperator?: string;
+  onOpenPago?: (ot: OrdenTrabajo) => void;
   onClose: () => void;
   onConfirmHandoff: (
     enviarWhatsApp: boolean,
@@ -56,6 +60,8 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
   config,
   handoffConfig,
   siguienteEstado,
+  activeOperator = 'Equipo',
+  onOpenPago,
   onClose,
   onConfirmHandoff,
   onOpenConsumoReal
@@ -74,6 +80,7 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
   const [fotoUrl, setFotoUrl] = useState('');
   const [fotoNota, setFotoNota] = useState('');
   const [isProcessingFoto, setIsProcessingFoto] = useState(false);
+  const [notaAuthFiado, setNotaAuthFiado] = useState('');
   const fotoInputRef = useRef<HTMLInputElement>(null);
 
   const availableTemplates = useMemo(() => {
@@ -99,7 +106,8 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
     setAccentTone(handoffConfig.accentTone || '');
     setFotoUrl('');
     setFotoNota('');
-  }, [isOpen, handoffConfig]);
+    setNotaAuthFiado(`Autorizado por ${activeOperator || 'Taller'}`);
+  }, [isOpen, handoffConfig, activeOperator]);
 
   const handleUploadFotoAvance = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -177,42 +185,80 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
             <WjgButton variant="secondary" size="sm" onClick={onClose}>
               Cancelar
             </WjgButton>
-            <WjgButton
-              variant="primary"
-              size="sm"
-              leftIcon={<Check size={14} />}
-              disabled={advanceRule.bloquea}
-              onClick={() =>
-                onConfirmHandoff(false, false, {
-                  whatsappText: '',
-                  fotoAvance: buildFotoAvancePayload()
-                })
-              }
-            >
-              Solo Avanzar Fase
-            </WjgButton>
-            <WjgButton
-              variant="whatsapp"
-              size="sm"
-              leftIcon={<Send size={14} />}
-              disabled={advanceRule.bloquea}
-              onClick={() =>
-                onConfirmHandoff(enviarWhatsApp, enviarCorreo, {
-                  whatsappText,
-                  emailSubject: emailSubject || undefined,
-                  emailType: emailType || undefined,
-                  emailBadge: emailBadge || undefined,
-                  emailTitle: emailTitle || undefined,
-                  emailBody: emailBody.trim() ? emailBody : undefined,
-                  emailCtaLabel: emailCtaLabel || undefined,
-                  accentTone: accentTone || undefined,
-                  templateKey: selectedTemplateKey || undefined,
-                  fotoAvance: buildFotoAvancePayload()
-                })
-              }
-            >
-              Notificar y Avanzar
-            </WjgButton>
+            {advanceRule.bloquea ? (
+              <>
+                {onOpenPago && (
+                  <WjgButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onOpenPago(ot)}
+                    style={{ borderColor: 'rgba(56, 189, 248, 0.45)', color: '#38bdf8' }}
+                  >
+                    💳 Registrar Pago
+                  </WjgButton>
+                )}
+                <WjgButton
+                  variant="warning"
+                  size="sm"
+                  leftIcon={<Check size={14} />}
+                  onClick={() =>
+                    onConfirmHandoff(enviarWhatsApp, enviarCorreo, {
+                      whatsappText,
+                      emailSubject: emailSubject || undefined,
+                      emailType: emailType || undefined,
+                      emailBadge: emailBadge || undefined,
+                      emailTitle: emailTitle || undefined,
+                      emailBody: emailBody.trim() ? emailBody : undefined,
+                      emailCtaLabel: emailCtaLabel || undefined,
+                      accentTone: accentTone || undefined,
+                      templateKey: selectedTemplateKey || undefined,
+                      fotoAvance: buildFotoAvancePayload(),
+                      autorizarFiado: true,
+                      notaAutorizacionFiado: notaAuthFiado.trim() || `Autorizado por ${activeOperator || 'Taller'}`
+                    })
+                  }
+                >
+                  🤝 Autorizar y Pasar a Fiado
+                </WjgButton>
+              </>
+            ) : (
+              <>
+                <WjgButton
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<Check size={14} />}
+                  onClick={() =>
+                    onConfirmHandoff(false, false, {
+                      whatsappText: '',
+                      fotoAvance: buildFotoAvancePayload()
+                    })
+                  }
+                >
+                  Solo Avanzar Fase
+                </WjgButton>
+                <WjgButton
+                  variant="whatsapp"
+                  size="sm"
+                  leftIcon={<Send size={14} />}
+                  onClick={() =>
+                    onConfirmHandoff(enviarWhatsApp, enviarCorreo, {
+                      whatsappText,
+                      emailSubject: emailSubject || undefined,
+                      emailType: emailType || undefined,
+                      emailBadge: emailBadge || undefined,
+                      emailTitle: emailTitle || undefined,
+                      emailBody: emailBody.trim() ? emailBody : undefined,
+                      emailCtaLabel: emailCtaLabel || undefined,
+                      accentTone: accentTone || undefined,
+                      templateKey: selectedTemplateKey || undefined,
+                      fotoAvance: buildFotoAvancePayload()
+                    })
+                  }
+                >
+                  Notificar y Avanzar
+                </WjgButton>
+              </>
+            )}
           </div>
         </div>
       }
@@ -221,19 +267,37 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
         {advanceRule.bloquea && (
           <WjgAlertBanner
             tone="danger"
-            title="Anticipo del 50% requerido para iniciar impresión"
+            title={
+              advanceRule.esEntregaSinPagoCompleto
+                ? 'Entrega bloqueada: pedido con saldo pendiente'
+                : `No se puede pasar a ${siguienteEstado || 'Impresión'} sin anticipo`
+            }
           >
-            La orden tiene abonado {formatCop(advanceRule.abono)} ({advanceRule.porcentajePagado}%). Faltan{' '}
-            <strong>{formatCop(advanceRule.faltantePara50)}</strong> para completar el 50% mínimo ({formatCop(advanceRule.requerido50)}). Registra el abono primero o cambia la regla a Flexible en Configuración.
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div>
+                {advanceRule.motivoBloqueo ||
+                  `La orden tiene abonado ${formatCop(advanceRule.abono)} (${advanceRule.porcentajePagado}%) de ${formatCop(advanceRule.total)}.`}
+              </div>
+              <div style={{ fontSize: '0.78rem', opacity: 0.92 }}>
+                Para continuar puedes <strong>registrar el pago</strong> o solicitar/confirmar autorización para pasar la orden a{' '}
+                <strong>Fiado / Crédito</strong>.
+              </div>
+              <WjgTextInput
+                label="Nota de autorización / quién autoriza"
+                value={notaAuthFiado}
+                onChange={setNotaAuthFiado}
+                placeholder={`Autorizado por ${activeOperator || 'Taller'}`}
+              />
+            </div>
           </WjgAlertBanner>
         )}
 
         {advanceRule.alertaFlexible && (
           <WjgAlertBanner
             tone="warning"
-            title={`Anticipo menor al 50% (${advanceRule.porcentajePagado}% pagado — modo flexible)`}
+            title={`Pedido exento por POS / Fiado (${advanceRule.porcentajePagado}% pagado)`}
           >
-            Abono actual: {formatCop(advanceRule.abono)} de {formatCop(advanceRule.requerido50)} sugerido para iniciar impresión. Puedes avanzar mientras el taller opere en modo flexible.
+            Abono actual: {formatCop(advanceRule.abono)} de {formatCop(advanceRule.total)}. Puede avanzar a {siguienteEstado || 'siguiente fase'} sin bloqueo de anticipo.
           </WjgAlertBanner>
         )}
 

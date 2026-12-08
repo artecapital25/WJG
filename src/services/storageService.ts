@@ -842,7 +842,7 @@ export const StorageService = {
     }
   },
 
-  // Registro persistente de mutaciones locales recientes (<90s) para proteger ediciones en móvil ante Realtime o recarga al volver de cámara/WhatsApp
+  // Registro persistente de mutaciones locales recientes (<6s) para proteger ediciones inmediatas ante Realtime o recarga breve
   markEntityMutated: (
     type: 'cotizacion' | 'venta' | 'orden' | 'cuenta',
     idOrCode: string,
@@ -853,9 +853,9 @@ export const StorageService = {
       const now = Date.now();
       const raw = localStorage.getItem(STORAGE_KEYS.RECENT_MUTATIONS);
       const map: Record<string, { timestamp: number; data: any }> = raw ? JSON.parse(raw) : {};
-      // Purgar entradas expiradas (> 2 minutos) para mantener almacenamiento ligero
+      // Purgar entradas expiradas (> 30 segundos) para mantener almacenamiento ligero y permitir reflejo en vivo
       Object.keys(map).forEach(k => {
-        if (!map[k] || now - map[k].timestamp > 120000) {
+        if (!map[k] || now - map[k].timestamp > 30000) {
           delete map[k];
         }
       });
@@ -865,10 +865,26 @@ export const StorageService = {
       console.warn('Error marking entity mutation:', e);
     }
   },
+  clearEntityMutation: (
+    type: 'cotizacion' | 'venta' | 'orden' | 'cuenta',
+    idOrCode?: string
+  ): void => {
+    try {
+      if (typeof localStorage === 'undefined' || !idOrCode) return;
+      const raw = localStorage.getItem(STORAGE_KEYS.RECENT_MUTATIONS);
+      if (!raw) return;
+      const map: Record<string, { timestamp: number; data: any }> = JSON.parse(raw);
+      const key = `${type}:${idOrCode}`;
+      if (map[key]) {
+        delete map[key];
+        localStorage.setItem(STORAGE_KEYS.RECENT_MUTATIONS, JSON.stringify(map));
+      }
+    } catch {}
+  },
   getRecentMutation: <T = any>(
     type: 'cotizacion' | 'venta' | 'orden' | 'cuenta',
     idOrCode: string,
-    maxAgeMs: number = 90000
+    maxAgeMs: number = 6000
   ): T | null => {
     try {
       if (typeof localStorage === 'undefined' || !idOrCode) return null;

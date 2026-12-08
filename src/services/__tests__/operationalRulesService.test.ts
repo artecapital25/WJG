@@ -31,49 +31,85 @@ describe('operationalRulesService (Ola 3)', () => {
     });
   });
 
-  describe('OT 50% advance rule', () => {
-    const lowAdvanceOt = {
+  describe('OT 50% advance rule & POS/Fiado exemption (Opción B)', () => {
+    const lowAdvanceStandardOt = {
       estado: 'En Cola' as const,
       precio_cobrado: 100000,
-      abono: 20000,
-      saldo_pendiente: 80000
+      abono: 0,
+      saldo_pendiente: 100000,
+      estado_pago: 'Pendiente' as const
     };
 
-    it('returns alertaFlexible without blocking in flexible mode when paid < 50% on En Cola -> Imprimiendo', () => {
-      const evalRes = evaluateOtAdvance50Rule(lowAdvanceOt, 'Imprimiendo', {
-        ot_regla_anticipo_50: 'flexible'
-      });
-      expect(evalRes.aplica).toBe(true);
-      expect(evalRes.cumple50).toBe(false);
-      expect(evalRes.alertaFlexible).toBe(true);
-      expect(evalRes.bloquea).toBe(false);
-      expect(evalRes.requerido50).toBe(50000);
-      expect(evalRes.faltantePara50).toBe(30000);
-      expect(evalRes.porcentajePagado).toBe(20);
+    it('bloquea y solicita autorización a Fiado cuando una OT estándar con $0 intenta pasar a Imprimiendo/Curado/Pintura', () => {
+      for (const stage of ['Imprimiendo', 'Curado', 'Pintura y Armado'] as const) {
+        const evalRes = evaluateOtAdvance50Rule(lowAdvanceStandardOt, stage);
+        expect(evalRes.aplica).toBe(true);
+        expect(evalRes.cumple50).toBe(false);
+        expect(evalRes.exentaPorPosOFia).toBe(false);
+        expect(evalRes.requiereAutorizacionFiado).toBe(true);
+        expect(evalRes.bloquea).toBe(true);
+        expect(evalRes.requerido50).toBe(50000);
+        expect(evalRes.faltantePara50).toBe(50000);
+        expect(evalRes.porcentajePagado).toBe(0);
+      }
     });
 
-    it('blocks in estricto mode when paid < 50% and passes when >= 50% or on later transitions', () => {
-      const blocked = evaluateOtAdvance50Rule(lowAdvanceOt, 'Imprimiendo', {
-        ot_regla_anticipo_50: 'estricto'
-      });
-      expect(blocked.bloquea).toBe(true);
-      expect(blocked.alertaFlexible).toBe(false);
-
+    it('permite avanzar una OT estándar a Imprimiendo cuando tiene >= 50% abonado', () => {
       const paidOk = evaluateOtAdvance50Rule(
-        { estado: 'En Cola', precio_cobrado: 100000, abono: 50000, saldo_pendiente: 50000 },
-        'Imprimiendo',
-        { ot_regla_anticipo_50: 'estricto' }
+        {
+          estado: 'En Cola',
+          precio_cobrado: 100000,
+          abono: 50000,
+          saldo_pendiente: 50000,
+          estado_pago: 'Abono Parcial'
+        },
+        'Imprimiendo'
       );
       expect(paidOk.cumple50).toBe(true);
+      expect(paidOk.requiereAutorizacionFiado).toBe(false);
       expect(paidOk.bloquea).toBe(false);
+    });
 
-      const laterStage = evaluateOtAdvance50Rule(
-        { estado: 'Imprimiendo', precio_cobrado: 100000, abono: 0, saldo_pendiente: 100000 },
-        'Curado',
-        { ot_regla_anticipo_50: 'estricto' }
+    it('exime del bloqueo a OTs originadas en POS o autorizadas como Fiado / Crédito incluso con $0', () => {
+      const posOt = {
+        ...lowAdvanceStandardOt,
+        pos_venta_id: 'pos-123',
+        cotizacion_numero: 'POS-0045'
+      };
+      for (const stage of ['Imprimiendo', 'Curado', 'Pintura y Armado', 'Entregado'] as const) {
+        const resPos = evaluateOtAdvance50Rule(posOt, stage);
+        expect(resPos.exentaPorPosOFia).toBe(true);
+        expect(resPos.bloquea).toBe(false);
+        expect(resPos.requiereAutorizacionFiado).toBe(false);
+        expect(resPos.esEntregaSinPagoCompleto).toBe(false);
+      }
+
+      const fiadoOt = {
+        ...lowAdvanceStandardOt,
+        estado_pago: 'Fiado / Crédito' as const
+      };
+      for (const stage of ['Imprimiendo', 'Curado', 'Pintura y Armado', 'Entregado'] as const) {
+        const resFiado = evaluateOtAdvance50Rule(fiadoOt, stage);
+        expect(resFiado.exentaPorPosOFia).toBe(true);
+        expect(resFiado.bloquea).toBe(false);
+        expect(resFiado.alertaFlexible).toBe(true);
+      }
+    });
+
+    it('bloquea entrega de OT estándar con saldo pendiente solicitando pago o pase a Fiado', () => {
+      const deliveryBlocked = evaluateOtAdvance50Rule(
+        {
+          estado: 'Control de Calidad',
+          precio_cobrado: 100000,
+          abono: 50000,
+          saldo_pendiente: 50000,
+          estado_pago: 'Abono Parcial'
+        },
+        'Entregado'
       );
-      expect(laterStage.aplica).toBe(false);
-      expect(laterStage.bloquea).toBe(false);
+      expect(deliveryBlocked.esEntregaSinPagoCompleto).toBe(true);
+      expect(deliveryBlocked.bloquea).toBe(true);
+      expect(deliveryBlocked.motivoBloqueo).toMatch(/Entregado/i);
     });
   });
 });

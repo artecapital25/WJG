@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Kanban, Plus, Trash2, Clock, LayoutGrid, List, Radar } from 'lucide-react';
+import { Kanban, Plus, Trash2, Clock, LayoutGrid, List, Radar, ShieldAlert, CreditCard, Handshake } from 'lucide-react';
 import { EstadoOT, OrdenTrabajo } from '../../types';
 import { WorkOrdersPipelineProps } from './types/workshop.types';
 import { useTallerOrders } from './hooks/useTallerOrders';
@@ -16,7 +16,7 @@ import { ModalEditarEnlacesOT } from './components/ModalEditarEnlacesOT';
 import { ModalConsumoRealOT } from './components/ModalConsumoRealOT';
 import { ModalRegistrarPago } from '../../components/common/ModalRegistrarPago';
 import { ModalEliminarOT } from '../../components/common/ModalEliminarOT';
-import { WjgButton } from '../../components/ui';
+import { WjgAlertBanner, WjgButton, WjgModal, WjgTextInput } from '../../components/ui';
 
 export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => {
   const taller = useTallerOrders(props);
@@ -185,7 +185,7 @@ export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => 
                 onOpenConsumoReal={setOtParaConsumoReal}
                 colorBorder={etapa === 'Entregado' ? 'rgba(16, 185, 129, 0.4)' : undefined}
                 badgeBg={etapa === 'Entregado' ? 'rgba(16, 185, 129, 0.15)' : undefined}
-                onUpdateEstado={props.onUpdateEstado}
+                onUpdateEstado={taller.handleSolicitarAvanceOT}
                 onGenerarCuentaCobro={props.onGenerarCuentaCobro}
                 onOpenCotizacionModal={taller.handleOpenCotizacionModal}
                 onOpenLinksModal={taller.handleOpenLinksModal}
@@ -214,7 +214,7 @@ export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => 
               copiedLinkId={taller.copiedLinkId}
               consumosRealesCount={(props.consumosReales || []).filter(c => c.orden_trabajo_id === ot.id).length}
               onOpenConsumoReal={setOtParaConsumoReal}
-              onUpdateEstado={props.onUpdateEstado}
+              onUpdateEstado={taller.handleSolicitarAvanceOT}
               onGenerarCuentaCobro={props.onGenerarCuentaCobro}
               onOpenCotizacionModal={taller.handleOpenCotizacionModal}
               onOpenLinksModal={taller.handleOpenLinksModal}
@@ -237,10 +237,123 @@ export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => 
         config={props.config}
         handoffConfig={taller.configHandoffTransicion}
         siguienteEstado={taller.siguienteEstadoTransicion}
+        activeOperator={props.activeOperator}
+        onOpenPago={(ot) => {
+          taller.handleCerrarTransicionModal();
+          taller.setOtParaPago(ot);
+        }}
         onOpenConsumoReal={setOtParaConsumoReal}
         onClose={taller.handleCerrarTransicionModal}
         onConfirmHandoff={taller.handleConfirmarTransicionModal}
       />
+
+      {/* Modal Autorización a Fiado cuando falta pago */}
+      <WjgModal
+        isOpen={Boolean(taller.otPendienteAutorizacionFiado)}
+        onClose={taller.handleCerrarAutorizacionFiado}
+        title="Autorización requerida para avanzar"
+        subtitle={
+          taller.otPendienteAutorizacionFiado
+            ? `${taller.otPendienteAutorizacionFiado.ot.numero_ot} • ${taller.otPendienteAutorizacionFiado.ot.item_nombre}`
+            : undefined
+        }
+        icon={<ShieldAlert size={20} color="#f59e0b" />}
+        maxWidth="480px"
+        borderColor="rgba(245, 158, 11, 0.45)"
+        footer={
+          <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap', width: '100%' }}>
+            <WjgButton variant="secondary" size="sm" onClick={taller.handleCerrarAutorizacionFiado}>
+              Cancelar
+            </WjgButton>
+            {taller.otPendienteAutorizacionFiado && (
+              <WjgButton
+                variant="secondary"
+                size="sm"
+                leftIcon={<CreditCard size={14} />}
+                style={{ borderColor: 'rgba(56, 189, 248, 0.45)', color: '#38bdf8' }}
+                onClick={() => {
+                  const ot = taller.otPendienteAutorizacionFiado!.ot;
+                  taller.handleCerrarAutorizacionFiado();
+                  taller.setOtParaPago(ot);
+                }}
+              >
+                Registrar Pago
+              </WjgButton>
+            )}
+            <WjgButton
+              variant="warning"
+              size="sm"
+              leftIcon={<Handshake size={14} />}
+              onClick={taller.handleConfirmarAutorizacionFiado}
+            >
+              Autorizar y Pasar a Fiado
+            </WjgButton>
+          </div>
+        }
+      >
+        {taller.otPendienteAutorizacionFiado && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <WjgAlertBanner
+              tone="danger"
+              title={`No se puede pasar a "${taller.otPendienteAutorizacionFiado.nuevoEstado}" sin pago`}
+            >
+              {taller.otPendienteAutorizacionFiado.motivo}
+            </WjgAlertBanner>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gap: '8px',
+                background: 'rgba(15, 23, 42, 0.55)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: '10px',
+                padding: '10px 12px',
+                fontSize: '0.78rem'
+              }}
+            >
+              <div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.68rem' }}>Total OT</div>
+                <strong style={{ color: '#f8fafc' }}>
+                  ${Number(taller.otPendienteAutorizacionFiado.ot.precio_cobrado || 0).toLocaleString('es-CO')}
+                </strong>
+              </div>
+              <div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.68rem' }}>Abonado</div>
+                <strong style={{ color: '#fbbf24' }}>
+                  ${Number(taller.otPendienteAutorizacionFiado.ot.abono || 0).toLocaleString('es-CO')}
+                </strong>
+              </div>
+              <div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.68rem' }}>Saldo pendiente</div>
+                <strong style={{ color: '#f87171' }}>
+                  ${Number(
+                    taller.otPendienteAutorizacionFiado.ot.saldo_pendiente ??
+                      Math.max(
+                        0,
+                        Number(taller.otPendienteAutorizacionFiado.ot.precio_cobrado || 0) -
+                          Number(taller.otPendienteAutorizacionFiado.ot.abono || 0)
+                      )
+                  ).toLocaleString('es-CO')}
+                </strong>
+              </div>
+            </div>
+
+            <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-subtle)' }}>
+              Si cuentas con autorización del equipo para imprimir o entregar contra entrega/crédito, confirma abajo para marcar la orden automáticamente como{' '}
+              <strong style={{ color: '#d8b4fe' }}>Fiado / Crédito</strong> y avanzar a{' '}
+              <strong>{taller.otPendienteAutorizacionFiado.nuevoEstado}</strong>.
+            </p>
+
+            <WjgTextInput
+              label="Nota de autorización / quién autoriza"
+              value={taller.notaAuthFiado}
+              onChange={taller.setNotaAuthFiado}
+              placeholder={`Autorizado por ${props.activeOperator || 'Taller'}`}
+            />
+          </div>
+        )}
+      </WjgModal>
 
       {/* Modal Registro de Consumos Reales (Taller y Pintor) */}
       <ModalConsumoRealOT

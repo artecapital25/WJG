@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Sun, ShieldCheck, KeyRound, LogOut, Database, MessageSquare, ChevronDown, RefreshCw, Calendar } from 'lucide-react';
+import { Sun, ShieldCheck, KeyRound, LogOut, Database, MessageSquare, ChevronDown, RefreshCw, Calendar, Trash2 } from 'lucide-react';
 import { WhatsAppGatewayService } from '../../services/whatsappGatewayService';
 
 interface HeaderMinimalProps {
   cloudStatus?: 'connected' | 'syncing' | 'offline';
+  realtimeStatus?: 'live' | 'reconnecting' | 'offline';
+  pendingOutboxCount?: number;
+  onClearFailedOutbox?: () => void;
   activeOperator?: string;
   lastSyncAt?: string | null;
   onManualSync?: () => void;
@@ -20,6 +23,9 @@ interface HeaderMinimalProps {
 
 export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
   cloudStatus = 'connected',
+  realtimeStatus,
+  pendingOutboxCount = 0,
+  onClearFailedOutbox,
   activeOperator = 'Juan',
   lastSyncAt = null,
   onManualSync,
@@ -102,6 +108,47 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
     if (cb) cb();
   };
 
+  const resolvedRealtime: 'live' | 'reconnecting' | 'offline' =
+    realtimeStatus ||
+    (cloudStatus === 'offline' ? 'offline' : cloudStatus === 'syncing' ? 'reconnecting' : 'live');
+
+  const liveBadge = React.useMemo(() => {
+    if (pendingOutboxCount > 0) {
+      return {
+        color: '#f87171',
+        bg: 'rgba(239, 68, 68, 0.16)',
+        border: 'rgba(239, 68, 68, 0.45)',
+        shortText: `${pendingOutboxCount} sin subir`,
+        fullText: `${pendingOutboxCount} cambio(s) pendiente(s) o rechazados en este dispositivo`,
+      };
+    }
+    if (resolvedRealtime === 'live' && cloudStatus !== 'syncing') {
+      return {
+        color: '#34d399',
+        bg: 'rgba(16, 185, 129, 0.12)',
+        border: 'rgba(16, 185, 129, 0.35)',
+        shortText: 'En vivo',
+        fullText: 'En vivo (WebSocket activo)',
+      };
+    }
+    if (resolvedRealtime === 'reconnecting' || cloudStatus === 'syncing') {
+      return {
+        color: '#fbbf24',
+        bg: 'rgba(245, 158, 11, 0.14)',
+        border: 'rgba(245, 158, 11, 0.35)',
+        shortText: 'Reconectando',
+        fullText: 'Reconectando tiempo real...',
+      };
+    }
+    return {
+      color: '#f87171',
+      bg: 'rgba(239, 68, 68, 0.14)',
+      border: 'rgba(239, 68, 68, 0.35)',
+      shortText: 'Offline',
+      fullText: 'Sin conexión en vivo (Modo Local)',
+    };
+  }, [pendingOutboxCount, resolvedRealtime, cloudStatus]);
+
   return (
     <header className="header-minimal">
       {/* Identidad de Marca Limpia */}
@@ -111,20 +158,30 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
           alt="WJGEEKS Logo" 
           className="header-brand-logo"
         />
-        <div style={{ lineHeight: 1.1, display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <div style={{ lineHeight: 1.1, display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
           <span className="header-brand-title">
             WJGEEKS
           </span>
           <span className="header-brand-badge">
             3D PRO
           </span>
-          <span
-            className="header-status-dot"
-            title={cloudStatus === 'connected' ? 'Supabase Online en vivo' : 'Modo Local'}
+          <button
+            type="button"
+            className="header-status-pill"
+            onClick={() => setMenuOpen(true)}
+            title={liveBadge.fullText}
             style={{
-              color: cloudStatus === 'connected' ? '#34d399' : '#fbbf24'
+              backgroundColor: liveBadge.bg,
+              border: `1px solid ${liveBadge.border}`,
+              color: liveBadge.color,
+              cursor: 'pointer',
+              fontSize: '0.64rem',
+              padding: '2px 7px',
             }}
-          />
+          >
+            <span className="header-status-dot" style={{ color: liveBadge.color }} />
+            <span>{liveBadge.shortText}</span>
+          </button>
         </div>
       </div>
 
@@ -161,14 +218,14 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
             <div className="header-operator-menu-status">
               <span
                 className="header-status-dot"
-                style={{ color: cloudStatus === 'connected' ? '#34d399' : '#fbbf24' }}
+                style={{ color: liveBadge.color }}
               />
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', minWidth: 0 }}>
                 <span style={{ color: '#f8fafc', fontWeight: 700, fontSize: '0.78rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {displayName}
                 </span>
-                <span style={{ color: '#94a3b8', fontSize: '0.68rem' }}>
-                  {cloudStatus === 'connected' ? 'Supabase Online en vivo' : 'Modo Local (Offline)'}
+                <span style={{ color: liveBadge.color === '#34d399' ? '#94a3b8' : liveBadge.color, fontSize: '0.68rem', fontWeight: 600 }}>
+                  {liveBadge.fullText}
                   {lastSyncAt ? ` • ${lastSyncAt}` : ''}
                 </span>
               </div>
@@ -182,7 +239,19 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
                 onClick={() => handleAction(onManualSync)}
               >
                 <RefreshCw size={15} color="#38bdf8" />
-                <span>Sincronizar Ahora</span>
+                <span>{pendingOutboxCount > 0 ? 'Sincronizar / Reintentar Ahora' : 'Sincronizar Ahora'}</span>
+              </button>
+            )}
+
+            {pendingOutboxCount > 0 && onClearFailedOutbox && (
+              <button
+                type="button"
+                role="menuitem"
+                className="header-operator-menu-item danger"
+                onClick={() => handleAction(onClearFailedOutbox)}
+              >
+                <Trash2 size={15} color="#f87171" />
+                <span>Limpiar cola atascada ({pendingOutboxCount})</span>
               </button>
             )}
 

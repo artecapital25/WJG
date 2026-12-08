@@ -63,7 +63,7 @@ if (typeof (globalThis as any).window === 'undefined') {
   };
 }
 
-import { CloudSyncService } from '../cloudSyncService';
+import { CloudSyncService, isPermanentDbError } from '../cloudSyncService';
 import { Cotizacion, OrdenTrabajo, CuentaCobro, VentaExpress } from '../../types';
 
 describe('Auditoría de Resiliencia Offline y Vaciado de Cola Outbox (360°)', () => {
@@ -241,5 +241,20 @@ describe('Auditoría de Resiliencia Offline y Vaciado de Cola Outbox (360°)', (
     expect(syncedCallbackTriggered).toBe(true);
 
     unsubscribe();
+  });
+
+  it('7. isPermanentDbError detecta errores de negocio/RLS/esquema y excluye fallos de red transitorios', () => {
+    expect(isPermanentDbError({ code: 'P0001', message: 'Operación Bloqueada: La orden OT-0041 requiere mínimo el 50%' })).toBe(true);
+    expect(isPermanentDbError({ status: 400, message: 'Bad Request' })).toBe(true);
+    expect(isPermanentDbError({ code: '42501', message: 'new row violates row-level security policy' })).toBe(true);
+    expect(isPermanentDbError({ message: 'Failed to fetch' })).toBe(false);
+    expect(isPermanentDbError({ message: 'NetworkError when attempting to fetch resource' })).toBe(false);
+  });
+
+  it('8. clearOutboxQueue vacía inmediatamente tareas atascadas y emite evento', () => {
+    CloudSyncService.enqueueOutboxTask({ type: 'orden', payload: { numero_ot: 'OT-ERR-1' } });
+    expect(CloudSyncService.getOutboxQueue().length).toBe(1);
+    CloudSyncService.clearOutboxQueue();
+    expect(CloudSyncService.getOutboxQueue().length).toBe(0);
   });
 });

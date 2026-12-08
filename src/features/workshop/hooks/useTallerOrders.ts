@@ -41,6 +41,7 @@ import {
   resolveSaleOwnerForOT
 } from '../../../utils/salesOwnership';
 import { STALE_DAYS_THRESHOLD, calcularDiasSinActividad } from '../../../utils/processRadarHelper';
+import { evaluateOtAdvance50Rule } from '../../../services/operationalRulesService';
 
 export function useTallerOrders({
   ordenes,
@@ -68,6 +69,15 @@ export function useTallerOrders({
   const [otParaTransicion, setOtParaTransicion] = useState<OrdenTrabajo | null>(null);
   const [configHandoffTransicion, setConfigHandoffTransicion] = useState<any>(null);
   const [siguienteEstadoTransicion, setSiguienteEstadoTransicion] = useState<EstadoOT | null>(null);
+
+  // Modal de Autorización a Fiado cuando falta pago / anticipo
+  const [otPendienteAutorizacionFiado, setOtPendienteAutorizacionFiado] = useState<{
+    ot: OrdenTrabajo;
+    nuevoEstado: EstadoOT;
+    extraUpdates?: Partial<OrdenTrabajo>;
+    motivo: string;
+  } | null>(null);
+  const [notaAuthFiado, setNotaAuthFiado] = useState<string>('');
 
   // Modal Proyecto Rápido (Tarifario Express)
   const [showModalRapido, setShowModalRapido] = useState(false);
@@ -357,8 +367,25 @@ export function useTallerOrders({
       ? [...(Array.isArray(otRef.fotos_avance) ? otRef.fotos_avance : []), overrides.fotoAvance].slice(-6)
       : undefined;
 
-    onUpdateEstado(otRef.id, nextStage, nextFotos ? { fotos_avance: nextFotos } : undefined);
-    toast.success(`OT #${otRef.numero_ot} avanzada a "${nextStage}".`);
+    const extraTransicion: Partial<OrdenTrabajo> = {};
+    if (nextFotos) extraTransicion.fotos_avance = nextFotos;
+    if (overrides?.autorizarFiado) {
+      const fechaAuth = new Date().toLocaleDateString('es-CO');
+      const authMark = `[🤝 Autorizado a Fiado (${fechaAuth}) por ${activeOperator || 'Taller'}: ${overrides.notaAutorizacionFiado || 'Sin nota'}]`;
+      extraTransicion.estado_pago = 'Fiado / Crédito';
+      extraTransicion.detalles_tecnicos = [otRef.detalles_tecnicos, authMark].filter(Boolean).join('\n');
+    }
+
+    onUpdateEstado(
+      otRef.id,
+      nextStage,
+      Object.keys(extraTransicion).length > 0 ? extraTransicion : undefined
+    );
+    if (overrides?.autorizarFiado) {
+      toast.warning(`🤝 OT #${otRef.numero_ot} autorizada como Fiado / Crédito y avanzada a "${nextStage}".`);
+    } else {
+      toast.success(`OT #${otRef.numero_ot} avanzada a "${nextStage}".`);
+    }
 
     if ((enviarWhatsApp || enviarCorreo) && handoff) {
       const clienteMatch = handoff.isCliente
@@ -691,6 +718,53 @@ export function useTallerOrders({
     return ordenes.filter(o => o.es_proyecto_rapido).length;
   }, [ordenes]);
 
+  const handleSolicitarAvanceOT = (
+    otId: string,
+    nuevoEstado: EstadoOT,
+    extraUpdates?: Partial<OrdenTrabajo>
+  ) => {
+    const ot = ordenes.find(o => o.id === otId);
+    if (!ot) return;
+    if (extraUpdates?.estado_pago === 'Fiado / Crédito') {
+      onUpdateEstado(otId, nuevoEstado, extraUpdates);
+      return;
+    }
+    const rule = evaluateOtAdvance50Rule(ot, nuevoEstado, config);
+    if (rule.bloquea) {
+      setNotaAuthFiado(`Autorizado por ${activeOperator || 'Taller'}`);
+      setOtPendienteAutorizacionFiado({
+        ot,
+        nuevoEstado,
+        extraUpdates,
+        motivo:
+          rule.motivoBloqueo ||
+          `No se puede pasar a "${nuevoEstado}" porque la orden no tiene pago suficiente.`
+      });
+      return;
+    }
+    onUpdateEstado(otId, nuevoEstado, extraUpdates);
+  };
+
+  const handleConfirmarAutorizacionFiado = () => {
+    if (!otPendienteAutorizacionFiado) return;
+    const { ot, nuevoEstado, extraUpdates } = otPendienteAutorizacionFiado;
+    const fechaAuth = new Date().toLocaleDateString('es-CO');
+    const authMark = `[🤝 Autorizado a Fiado (${fechaAuth}) por ${activeOperator || 'Taller'}: ${notaAuthFiado.trim() || 'Sin nota'}]`;
+    const detallesConAuth = [ot.detalles_tecnicos, authMark].filter(Boolean).join('\n');
+
+    onUpdateEstado(ot.id, nuevoEstado, {
+      ...(extraUpdates || {}),
+      estado_pago: 'Fiado / Crédito',
+      detalles_tecnicos: detallesConAuth
+    });
+    toast.warning(`🤝 ${ot.numero_ot} autorizada como Fiado / Crédito y avanzada a "${nuevoEstado}".`);
+    setOtPendienteAutorizacionFiado(null);
+  };
+
+  const handleCerrarAutorizacionFiado = () => {
+    setOtPendienteAutorizacionFiado(null);
+  };
+
   return {
     filtroEstado,
     setFiltroEstado,
@@ -710,6 +784,12 @@ export function useTallerOrders({
     handleAbrirTransicionModal,
     handleConfirmarTransicionModal,
     handleCerrarTransicionModal,
+    otPendienteAutorizacionFiado,
+    notaAuthFiado,
+    setNotaAuthFiado,
+    handleSolicitarAvanceOT,
+    handleConfirmarAutorizacionFiado,
+    handleCerrarAutorizacionFiado,
     showModalRapido,
     setShowModalRapido,
     fotoUrlRapida,
