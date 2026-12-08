@@ -12,6 +12,7 @@ import {
   ConsumoRealProduccion,
   ModoMargen
 } from '../../../types';
+import type { UsuarioTaller } from '../../../types/usuarios.types';
 
 export interface ItemPinturaForm {
   tempId: string;
@@ -104,6 +105,9 @@ export interface CotizacionBuilderProps {
   onSaveCotizacion: (cotizacion: import('../../../types').Cotizacion) => void;
   onAddCliente: (cliente: import('../../../types').Cliente, opciones?: { allowShorterName?: boolean }) => import('../../../types').Cliente | void;
   onLoadPieceToCalculator?: (item: PiezaCotizada) => void;
+  activeOperator?: string;
+  activeOperatorId?: string;
+  usuarios?: UsuarioTaller[];
 }
 
 export interface CotizadorItemListProps {
@@ -152,6 +156,7 @@ export interface CotizadorTotalsSummaryProps {
   setTipoEstado: (tipo: EstadoCotizacion) => void;
   vendedorNombre: string;
   setVendedorNombre: (nombre: string) => void;
+  usuarios?: UsuarioTaller[];
   notas: string;
   setNotas: (notas: string) => void;
   diasEntrega?: number;

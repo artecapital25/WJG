@@ -19,11 +19,17 @@ import {
   TarifarioCategoria
 } from '../../types';
 import {
-  EstadoDisenoPOS,
   EstadoPagoExpress,
   ModoDescuentoStockPOS,
-  VentaExpress
+  VentaExpress,
+  VentaExpressItem
 } from '../../types/pos';
+import {
+  normalizeVentaItems,
+  resolveEstadoPagoPOS,
+  summarizeVentaItems
+} from '../../utils/posItemsHelper';
+import { POSItemsCartEditor } from './POSItemsCartEditor';
 import {
   TEMATICAS_SUGERIDAS,
   TarifaSelectionPayload,
@@ -33,7 +39,7 @@ import { LEYENDA_IVA_CERO } from '../../features/cotizador/utils/pricingCalculat
 import { calcularAlertaCobro } from '../../services/posService';
 import { resolveModoDescuentoStockPOS, ventaTieneStockDescontado } from '../../services/inventoryDeductionHelper';
 import { normalizarCorreo, normalizarNitCc } from '../../utils/customerClassification';
-import { ImageUploadField } from '../common/ImageUploadField';
+import { getAssignableOwners, normalizeOwnerName } from '../../utils/salesOwnership';
 import {
   WjgBadge,
   WjgButton,
@@ -82,11 +88,9 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
   onGuardarCambios,
   onEliminarVenta
 }) => {
-  // Todos los hooks SIEMPRE arriba (cumplimiento estricto de Rules of Hooks)
-  const [nombreProducto, setNombreProducto] = useState('');
+  const [itemsForm, setItemsForm] = useState<VentaExpressItem[]>([]);
   const [tematicaOcasion, setTematicaOcasion] = useState('');
-  const [tarifaId, setTarifaId] = useState<string>('');
-  const [fotoUrl, setFotoUrl] = useState('');
+  const [tarifarioTargetIndex, setTarifarioTargetIndex] = useState(0);
 
   const [clienteId, setClienteId] = useState('');
   const [clienteNombre, setClienteNombre] = useState('');
@@ -94,32 +98,26 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
   const [clienteNitCc, setClienteNitCc] = useState('');
   const [clienteCorreo, setClienteCorreo] = useState('');
 
-  const [productoStockId, setProductoStockId] = useState('');
-  const [cantidadVendida, setCantidadVendida] = useState<number>(1);
   const [modoDescuentoStock, setModoDescuentoStock] = useState<ModoDescuentoStockPOS>('ninguno');
 
   const [total, setTotal] = useState<number>(0);
   const [abono, setAbono] = useState<number>(0);
+  const [esFiado, setEsFiado] = useState<boolean>(false);
   const [ivaPorcentaje, setIvaPorcentaje] = useState<number>(0);
   const [fechaVenta, setFechaVenta] = useState(new Date().toISOString().slice(0, 10));
   const [fechaPrometida, setFechaPrometida] = useState('');
   const [metodoPago, setMetodoPago] = useState('Bre-B');
+  const [creadoPor, setCreadoPor] = useState('');
   const [notas, setNotas] = useState('');
-
-  const [requiereOT, setRequiereOT] = useState(false);
-  const [estadoDiseno, setEstadoDiseno] = useState<EstadoDisenoPOS>('ya_realizado');
-  const [enlaceDiseno, setEnlaceDiseno] = useState('');
-  const [notasDiseno, setNotasDiseno] = useState('');
 
   const [showTarifarioPicker, setShowTarifarioPicker] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   useEffect(() => {
     if (!venta) return;
-    setNombreProducto(venta.nombre_producto || '');
+    setItemsForm(normalizeVentaItems(venta));
     setTematicaOcasion(venta.tematica_ocasion || '');
-    setTarifaId(venta.tarifa_id || '');
-    setFotoUrl(venta.foto_url || '');
+    setTarifarioTargetIndex(0);
 
     setClienteId(venta.cliente_id || '');
     setClienteNombre(venta.cliente_nombre || '');
@@ -127,22 +125,17 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
     setClienteNitCc(venta.cliente_nit_cc || '');
     setClienteCorreo(venta.cliente_correo || '');
 
-    setProductoStockId(venta.producto_stock_id || '');
-    setCantidadVendida(Math.max(1, Number(venta.cantidad_vendida) || 1));
     setModoDescuentoStock(resolveModoDescuentoStockPOS(venta));
 
     setTotal(Number(venta.total) || 0);
     setAbono(Number(venta.abono) || 0);
+    setEsFiado(Boolean(venta.es_fiado || venta.estado_pago === 'Fiado / Crédito'));
     setIvaPorcentaje(Number(venta.iva_porcentaje) || 0);
     setFechaVenta(venta.fecha_venta || new Date().toISOString().slice(0, 10));
     setFechaPrometida(venta.fecha_prometida_pago || '');
     setMetodoPago(venta.metodo_pago || 'Bre-B');
+    setCreadoPor(normalizeOwnerName(venta.creado_por) || '');
     setNotas(venta.notas || '');
-
-    setRequiereOT(Boolean(venta.requiere_ot));
-    setEstadoDiseno(venta.estado_diseno || 'ya_realizado');
-    setEnlaceDiseno(venta.enlace_diseno || '');
-    setNotasDiseno(venta.notas_diseno || '');
 
     setConfirmDeleteOpen(false);
   }, [venta, isOpen]);
@@ -162,17 +155,7 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
     return opts;
   }, [clientes]);
 
-  const stockOptions = useMemo(() => {
-    const opts = [{ value: '', label: 'Personalizado / Sin vínculo a vitrina', subtitle: 'No afecta productos_stock' }];
-    productosStock.forEach(p => {
-      opts.push({
-        value: p.id,
-        label: p.nombre,
-        subtitle: `Stock: ${p.stock_actual ?? 0} ud(s) • $${Number(p.precio_unitario || 0).toLocaleString('es-CO')}`
-      });
-    });
-    return opts;
-  }, [productosStock]);
+  const itemsSummary = useMemo(() => summarizeVentaItems(itemsForm), [itemsForm]);
 
   if (!isOpen || !venta) return null;
 
@@ -181,12 +164,11 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
   const saldoPendiente = Math.max(0, totalNum - abonoNum);
   const subtotalCalc = ivaPorcentaje > 0 ? Math.round(totalNum / (1 + ivaPorcentaje / 100)) : totalNum;
   const ivaMontoCalc = totalNum - subtotalCalc;
-  const estadoPagoCalculado: EstadoPagoExpress =
-    saldoPendiente <= 0 && totalNum > 0
-      ? 'Pagado Total'
-      : abonoNum > 0
-        ? 'Abono Parcial'
-        : 'Pendiente';
+  const estadoPagoCalculado: EstadoPagoExpress = resolveEstadoPagoPOS({
+    total: totalNum,
+    abono: abonoNum,
+    esFiado
+  });
 
   const alerta = calcularAlertaCobro(fechaPrometida, saldoPendiente);
   const stockYaDescontado = ventaTieneStockDescontado(venta);
@@ -203,34 +185,34 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
     }
   };
 
-  const handleSelectStock = (prodId: string) => {
-    setProductoStockId(prodId);
-    if (!prodId) {
-      setModoDescuentoStock('ninguno');
-      return;
-    }
-    const prod = productosStock.find(p => p.id === prodId);
-    if (prod) {
-      if (!nombreProducto.trim()) setNombreProducto(prod.nombre);
-      if (!fotoUrl && prod.imagen_url) setFotoUrl(prod.imagen_url);
-      if (modoDescuentoStock === 'ninguno') {
-        setModoDescuentoStock(saldoPendiente > 0 ? 'parcial_al_liquidar' : 'inmediato');
-      }
+  const handleItemsChange = (nextItems: VentaExpressItem[]) => {
+    setItemsForm(nextItems);
+    const sum = summarizeVentaItems(nextItems);
+    if (sum.totalBruto > 0) {
+      setTotal(sum.totalBruto);
+      if (abono > sum.totalBruto) setAbono(sum.totalBruto);
     }
   };
 
   const handleAplicarTarifa = (tarifa: TarifaTamano, extras?: TarifaSelectionPayload) => {
     const nombreBase = extras?.nombreFinal?.trim() || tarifa.nombre || `Producto ${tarifa.altura_cm ?? ''} cm`;
-    setNombreProducto(nombreBase);
-    setTematicaOcasion(extras?.tematicaOcasion ?? tarifa.tematica_sugerida ?? '');
-    setTarifaId(tarifa.id);
-    if (!fotoUrl && tarifa.imagen_url) {
-      setFotoUrl(tarifa.imagen_url);
+    const unitPrice = Math.max(0, Number(tarifa.precio_sugerido) || 0);
+    const next = [...itemsForm];
+    const target = next[tarifarioTargetIndex];
+    if (target) {
+      const unitFinal = unitPrice > 0 ? unitPrice : target.precio_unitario;
+      next[tarifarioTargetIndex] = {
+        ...target,
+        nombre_producto: nombreBase,
+        tarifa_id: tarifa.id,
+        foto_url: target.foto_url || tarifa.imagen_url || undefined,
+        precio_unitario: unitFinal,
+        subtotal: unitFinal * Math.max(1, target.cantidad)
+      };
+      handleItemsChange(next);
     }
-    const nuevoTotal = Math.max(0, Number(tarifa.precio_sugerido) || 0) * Math.max(1, cantidadVendida);
-    if (nuevoTotal > 0) {
-      setTotal(nuevoTotal);
-      if (abono > nuevoTotal) setAbono(nuevoTotal);
+    if (extras?.tematicaOcasion || tarifa.tematica_sugerida) {
+      setTematicaOcasion(extras?.tematicaOcasion ?? tarifa.tematica_sugerida ?? '');
     }
     toast.success(`Tarifa aplicada: ${nombreBase}`);
   };
@@ -243,29 +225,47 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nombreProducto.trim() || !clienteNombre.trim() || totalNum <= 0) {
-      toast.warning('Completa el nombre del artículo, el cliente y un valor total mayor a $0.');
+    if (itemsForm.length === 0 || itemsForm.some(it => !it.nombre_producto.trim())) {
+      toast.warning('Todos los productos del carrito deben tener nombre.');
       return;
     }
-    if (requiereOT && !estadoDiseno) {
-      toast.warning('Selecciona el estado del diseño 3D antes de guardar.');
+    if (!clienteNombre.trim() || totalNum <= 0) {
+      toast.warning('Completa el cliente y un valor total mayor a $0.');
+      return;
+    }
+    if (esFiado && saldoPendiente > 0 && !fechaPrometida) {
+      toast.warning('En Fiado / Crédito debes definir la fecha pactada de pago.');
       return;
     }
 
-    const modoFinal: ModoDescuentoStockPOS = productoStockId ? modoDescuentoStock : 'ninguno';
+    const itemsNorm = normalizeVentaItems({ items: itemsForm });
+    const summary = summarizeVentaItems(itemsNorm);
+    const primerItemOT = itemsNorm.find(it => it.requiere_ot);
+    const singleStockItem = itemsNorm.length === 1 ? itemsNorm.find(it => Boolean(it.producto_stock_id)) : undefined;
+    const modoFinal: ModoDescuentoStockPOS = singleStockItem
+      ? (modoDescuentoStock === 'parcial_al_liquidar' ? 'parcial_al_liquidar' : 'inmediato')
+      : itemsNorm.some(it => Boolean(it.producto_stock_id))
+        ? 'inmediato'
+        : 'ninguno';
+
     const ventaActualizada: VentaExpress = {
       ...venta,
-      nombre_producto: nombreProducto.trim(),
+      nombre_producto: summary.nombreResumen,
       tematica_ocasion: tematicaOcasion.trim() || undefined,
-      tarifa_id: tarifaId || undefined,
-      foto_url: fotoUrl || undefined,
+      tarifa_id: itemsNorm.length === 1 ? itemsNorm[0].tarifa_id : undefined,
+      foto_url: summary.primeraFoto,
+      items: itemsNorm,
+      estado_entrega: summary.estadoEntregaGlobal,
+      cantidad_entregada_total: summary.cantidadEntregadaTotal,
+      cantidad_pendiente_total: summary.cantidadPendienteTotal,
+      es_fiado: esFiado && saldoPendiente > 0,
       cliente_id: clienteId || venta.cliente_id || undefined,
       cliente_nombre: clienteNombre.trim(),
       cliente_telefono: clienteTelefono.trim(),
       cliente_nit_cc: normalizarNitCc(clienteNitCc) || undefined,
       cliente_correo: normalizarCorreo(clienteCorreo) || undefined,
-      producto_stock_id: productoStockId || undefined,
-      cantidad_vendida: Math.max(1, Number(cantidadVendida) || 1),
+      producto_stock_id: singleStockItem?.producto_stock_id || itemsNorm.find(it => it.producto_stock_id)?.producto_stock_id || undefined,
+      cantidad_vendida: summary.cantidadTotal,
       modo_descuento_stock: modoFinal,
       descontar_stock: modoFinal !== 'ninguno',
       subtotal: subtotalCalc,
@@ -279,11 +279,12 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
       fecha_venta: fechaVenta,
       fecha_prometida_pago: saldoPendiente > 0 ? (fechaPrometida || undefined) : undefined,
       metodo_pago: metodoPago,
+      creado_por: normalizeOwnerName(creadoPor) || '',
       notas: notas.trim(),
-      requiere_ot: requiereOT,
-      estado_diseno: requiereOT ? estadoDiseno : undefined,
-      enlace_diseno: requiereOT && enlaceDiseno.trim() ? enlaceDiseno.trim() : undefined,
-      notas_diseno: requiereOT && notasDiseno.trim() ? notasDiseno.trim() : undefined
+      requiere_ot: summary.requiereOT,
+      estado_diseno: primerItemOT?.estado_diseno,
+      enlace_diseno: primerItemOT?.enlace_diseno,
+      notas_diseno: primerItemOT?.notas_diseno
     };
 
     onGuardarCambios(ventaActualizada);
@@ -326,7 +327,7 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
         }
       >
         <form id="pos-edit-form" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 }}>
-          {/* SECCIÓN 1: PRODUCTO, FOTO Y TARIFARIO */}
+          {/* SECCIÓN 1 & 2: PRODUCTOS DEL PEDIDO POS 2.0, ENTREGAS Y STOCK */}
           <div
             style={{
               padding: '12px',
@@ -339,53 +340,41 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
               minWidth: 0
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Tag size={14} />
-                ARTÍCULO, FOTO Y TEMÁTICA
-              </span>
-              {tarifasTamanos.length > 0 && (
-                <WjgButton
-                  type="button"
-                  variant="cyan"
-                  size="sm"
-                  leftIcon={<Sparkles size={13} />}
-                  onClick={() => setShowTarifarioPicker(true)}
-                >
-                  Cambiar desde Tarifario
-                </WjgButton>
-              )}
-            </div>
-
-            <ImageUploadField
-              label="Fotografía del Producto / Kit"
-              helperText="Se incluirá en el comprobante PDF y WhatsApp."
-              value={fotoUrl}
-              onChange={setFotoUrl}
+            <POSItemsCartEditor
+              items={itemsForm}
+              onChange={handleItemsChange}
+              productosStock={productosStock}
+              tarifasTamanos={tarifasTamanos}
+              config={config}
+              onOpenTarifarioForIndex={(idx) => {
+                setTarifarioTargetIndex(idx);
+                setShowTarifarioPicker(true);
+              }}
             />
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
-              <div style={{ minWidth: 0 }}>
-                <WjgTextInput
-                  label="Nombre de la Figura / Kit *"
-                  value={nombreProducto}
-                  onChange={setNombreProducto}
-                  placeholder="Ej: Kit de Pintura 5 cm — Navidad"
-                  required
-                />
+            {itemsForm.length === 1 && itemsForm[0]?.producto_stock_id && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', padding: '8px', borderRadius: '8px', background: 'rgba(56, 189, 248, 0.05)', border: '1px solid rgba(56, 189, 248, 0.2)' }}>
+                <div style={{ minWidth: '200px', flex: 1 }}>
+                  <label className="form-label">Modalidad de Descuento de Stock (Vitrina)</label>
+                  <WjgSelect
+                    value={modoDescuentoStock}
+                    onChange={(val) => setModoDescuentoStock(val as ModoDescuentoStockPOS)}
+                    options={[
+                      { value: 'inmediato', label: 'Descontar unidades entregadas (Inmediato)', subtitle: 'Ajusta productos_stock según entrega' },
+                      { value: 'parcial_al_liquidar', label: 'Crédito / Al liquidar 100%', subtitle: 'Descuenta stock cuando saldo llegue a $0' },
+                      { value: 'ninguno', label: 'Sin descuento automático', subtitle: 'Solo registro contable POS' }
+                    ]}
+                  />
+                </div>
+                <WjgBadge variant={stockYaDescontado ? 'success' : modoDescuentoStock === 'parcial_al_liquidar' ? 'warning' : 'neutral'}>
+                  {stockYaDescontado
+                    ? 'Stock descontado en bodega'
+                    : modoDescuentoStock === 'parcial_al_liquidar'
+                      ? 'En crédito — descuenta al liquidar 100%'
+                      : 'Ajuste automático según entrega'}
+                </WjgBadge>
               </div>
-              <div style={{ minWidth: 0 }}>
-                <WjgNumberInput
-                  label="Cantidad Vendida"
-                  value={cantidadVendida}
-                  onChange={(v) => setCantidadVendida(Math.max(1, Math.round(v || 1)))}
-                  min={1}
-                  step="1"
-                  unit="und"
-                  required
-                />
-              </div>
-            </div>
+            )}
 
             <div style={{ minWidth: 0 }}>
               <WjgTextInput
@@ -420,64 +409,6 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
               </div>
             </div>
           </div>
-
-          {/* SECCIÓN 2: STOCK FÍSICO Y ENTREGA A CRÉDITO */}
-          {productosStock.length > 0 && (
-            <div
-              style={{
-                padding: '12px',
-                borderRadius: '10px',
-                background: 'rgba(15, 23, 42, 0.5)',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '10px',
-                minWidth: 0
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Boxes size={14} />
-                  INVENTARIO DE VITRINA Y CRÉDITO
-                </span>
-                {productoStockId && (
-                  <WjgBadge variant={stockYaDescontado ? 'success' : modoDescuentoStock === 'parcial_al_liquidar' ? 'warning' : 'neutral'}>
-                    {stockYaDescontado
-                      ? 'Stock descontado en bodega'
-                      : modoDescuentoStock === 'parcial_al_liquidar'
-                        ? 'En crédito — descuenta al liquidar 100%'
-                        : 'No descuenta vitrina'}
-                  </WjgBadge>
-                )}
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
-                <div style={{ minWidth: 0 }}>
-                  <label className="form-label">Producto en Vitrina (opcional)</label>
-                  <WjgSelect
-                    value={productoStockId}
-                    onChange={handleSelectStock}
-                    options={stockOptions}
-                    searchPlaceholder="Buscar en stock físico..."
-                  />
-                </div>
-                {productoStockId && (
-                  <div style={{ minWidth: 0 }}>
-                    <label className="form-label">Modalidad de Descuento de Stock</label>
-                    <WjgSelect
-                      value={modoDescuentoStock}
-                      onChange={(val) => setModoDescuentoStock(val as ModoDescuentoStockPOS)}
-                      options={[
-                        { value: 'ninguno', label: 'Sin descuento automático', subtitle: 'Solo registro contable POS' },
-                        { value: 'inmediato', label: 'Descontar ahora (Inmediato)', subtitle: 'Resta de productos_stock al guardar' },
-                        { value: 'parcial_al_liquidar', label: 'Crédito / Al liquidar 100%', subtitle: 'Descuenta stock cuando saldo llegue a $0' }
-                      ]}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
 
           {/* SECCIÓN 3: CLIENTE / COMPRADOR */}
           <div
@@ -648,17 +579,35 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
                   required
                 />
               </div>
+              <div style={{ minWidth: 0 }}>
+                <label className="form-label">Responsable de la Venta</label>
+                <WjgSelect
+                  value={creadoPor}
+                  onChange={setCreadoPor}
+                  options={[
+                    { value: '', label: '⚠️ Sin asignar (Histórico)' },
+                    ...getAssignableOwners().map(o => ({ value: o.name, label: `👤 ${o.name}` }))
+                  ]}
+                />
+              </div>
             </div>
 
             {saldoPendiente > 0 && (
-              <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
+                <WjgSwitch
+                  checked={esFiado}
+                  onChange={setEsFiado}
+                  label="Venta Fiada / a Crédito"
+                  description="Identifica este saldo como Fiado / Crédito con fecha pactada de pago en POS y Cartera."
+                />
                 <WjgTextInput
-                  label="Fecha Prometida de Pago (Saldo Pendiente)"
+                  label={esFiado ? 'Fecha Pactada de Pago (Fiado / Crédito) *' : 'Fecha Prometida de Pago (Saldo Pendiente)'}
                   type="date"
                   value={fechaPrometida}
                   onChange={setFechaPrometida}
+                  required={esFiado}
                 />
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' }}>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                   {[3, 5, 7, 15].map(dias => (
                     <WjgButton
                       key={dias}
@@ -675,13 +624,13 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
             )}
           </div>
 
-          {/* SECCIÓN 5: ORDEN DE TRABAJO Y DISEÑO */}
+          {/* SECCIÓN 5: RESUMEN AUTOMÁTICO DE OTs Y NOTAS */}
           <div
             style={{
               padding: '12px',
               borderRadius: '10px',
-              background: requiereOT ? 'rgba(56, 189, 248, 0.05)' : 'rgba(15, 23, 42, 0.45)',
-              border: requiereOT ? '1px solid rgba(56, 189, 248, 0.25)' : '1px solid rgba(255, 255, 255, 0.08)',
+              background: itemsSummary.requiereOT ? 'rgba(56, 189, 248, 0.05)' : 'rgba(15, 23, 42, 0.45)',
+              border: itemsSummary.requiereOT ? '1px solid rgba(56, 189, 248, 0.25)' : '1px solid rgba(255, 255, 255, 0.08)',
               display: 'flex',
               flexDirection: 'column',
               gap: '10px',
@@ -689,51 +638,18 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <WjgSwitch
-                checked={requiereOT}
-                onChange={setRequiereOT}
-                label="Vincular con Orden de Trabajo (Taller)"
-                description="Actívalo si esta venta requiere fabricación o diseño 3D."
-              />
-              {venta.ot_numero && (
-                <WjgBadge variant="cyan" icon={<Wrench size={11} />}>
-                  {venta.ot_numero}
+              <span style={{ fontSize: '0.78rem', fontWeight: 800, color: itemsSummary.requiereOT ? '#38bdf8' : '#34d399', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Wrench size={14} />
+                {itemsSummary.requiereOT
+                  ? `TALLER: ${itemsSummary.cantidadPendienteTotal} UND. EN PRODUCCIÓN`
+                  : 'ENTREGA COMPLETA (SIN PENDIENTES EN TALLER)'}
+              </span>
+              {(venta.ot_numeros?.length ? venta.ot_numeros : venta.ot_numero ? [venta.ot_numero] : []).map(otNum => (
+                <WjgBadge key={otNum} variant="cyan" icon={<Wrench size={11} />}>
+                  {otNum}
                 </WjgBadge>
-              )}
+              ))}
             </div>
-
-            {requiereOT && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', minWidth: 0 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
-                  <div style={{ minWidth: 0 }}>
-                    <label className="form-label">Estado del Diseño 3D</label>
-                    <WjgSelect
-                      value={estadoDiseno}
-                      onChange={(val) => setEstadoDiseno(val as EstadoDisenoPOS)}
-                      options={[
-                        { value: 'ya_realizado', label: 'Diseño Listo / En Catálogo', subtitle: 'Pasa directo a cola de impresión' },
-                        { value: 'requiere_nuevo', label: 'Requiere Diseño / Modelado (Germán)', subtitle: 'Pasa a etapa de diseño 3D' }
-                      ]}
-                    />
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <WjgTextInput
-                      label="Enlace de Archivo / Referencia"
-                      value={enlaceDiseno}
-                      onChange={setEnlaceDiseno}
-                      placeholder="https://drive.google.com/..."
-                    />
-                  </div>
-                </div>
-                <WjgTextArea
-                  label="Observaciones Técnicas / Acabado"
-                  value={notasDiseno}
-                  onChange={setNotasDiseno}
-                  rows={2}
-                  placeholder="Indicaciones de escala, colores, caja o pintura..."
-                />
-              </div>
-            )}
 
             <WjgTextArea
               label="Notas Generales de la Venta"

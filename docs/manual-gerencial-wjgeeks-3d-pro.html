@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Manual Gerencial y Flujos Dinámicos — WJGEEKS 3D PRO (2026-12-08)</title>
+<style>
+  body { margin: 0; font-family: 'Inter', system-ui, sans-serif; background: #070a10; color: #f8fafc; line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
+  header { background: linear-gradient(135deg, #0d131f 0%, #131c2e 100%); border: 1px solid rgba(56,189,248,0.35); border-radius: 16px; padding: 24px; margin-bottom: 20px; }
+  h1 { margin: 0 0 6px; font-size: 1.65rem; color: #fff; }
+  h2 { margin: 0 0 8px; font-size: 1.2rem; color: #38bdf8; }
+  .muted { color: #94a3b8; font-size: 0.9rem; margin: 0 0 12px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .kpi { background: #131c2e; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 14px; }
+  .kpi-label { font-size: 0.74rem; color: #94a3b8; text-transform: uppercase; font-weight: 700; }
+  .kpi-val { font-size: 1.4rem; font-weight: 800; margin: 4px 0; }
+  .card { background: #0d131f; border: 1px solid rgba(255,255,255,0.09); border-radius: 14px; padding: 20px; margin-bottom: 18px; page-break-inside: avoid; }
+  .svg-wrap { overflow-x: auto; background: #070a10; border-radius: 10px; padding: 10px; border: 1px solid rgba(255,255,255,0.06); }
+  .steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 12px; }
+  .step-box { background: #131c2e; border-radius: 10px; padding: 12px; font-size: 0.84rem; }
+  .step-head { font-size: 0.75rem; color: #cbd5e1; margin-bottom: 4px; }
+  .step-title { font-weight: 800; color: #fff; font-size: 0.95rem; margin-bottom: 4px; }
+  .branch { background: rgba(56,189,248,0.08); border: 1px solid rgba(56,189,248,0.25); border-radius: 8px; padding: 6px 8px; font-size: 0.76rem; margin: 6px 0; color: #e2e8f0; }
+  .meta-line { font-size: 0.72rem; color: #94a3b8; margin-top: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.84rem; margin-top: 8px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.08); text-align: left; }
+  th { color: #38bdf8; font-size: 0.75rem; text-transform: uppercase; }
+  @media print {
+    body { background: #fff; color: #0f172a; }
+    .card, .kpi, header { background: #fff; color: #0f172a; border-color: #cbd5e1; }
+    .step-box { background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; }
+    .step-title, h1 { color: #0f172a; }
+    .muted, .meta-line { color: #475569; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>📘 Manual Gerencial, Flujos Dinámicos &amp; KPIs — WJGEEKS 3D PRO</h1>
+      <p class="muted">Corte al <strong>2026-12-08</strong> • Bre-B Oficial: <strong>0090778625</strong> • Contacto: +57 320 2796115</p>
+    </header>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Facturado Acumulado</div><div class="kpi-val" style="color:#38bdf8">$0</div><div class="muted">Recaudo: 100% ($0)</div></div>
+      <div class="kpi"><div class="kpi-label">Cartera &amp; Fiados</div><div class="kpi-val" style="color:#fbbf24">$0</div><div class="muted">Fiados: $0 (0) • Vencidos: 0</div></div>
+      <div class="kpi"><div class="kpi-label">Taller &amp; Faltantes</div><div class="kpi-val" style="color:#a855f7">0 en Cola</div><div class="muted">Faltantes POS: 0 und. • Estancadas &gt;3d: 0 OTs</div></div>
+      <div class="kpi"><div class="kpi-label">Stock &amp; Materiales</div><div class="kpi-val" style="color:#34d399">$0</div><div class="muted">Agotados vitrina: 0 • Resinas críticas: 0 • S.O.S: 0</div></div>
+    </div>
+
+    
+      <section class="card">
+        <h2>1. Cotización ➔ Taller ➔ Cartera ➔ Caja</h2>
+        <p class="muted">Ruta completa de un pedido personalizado desde que se cotiza hasta el cobro final — <strong>Meta gerencial:</strong> Evitar cotizaciones huérfanas, garantizar el 50% de anticipo antes de gastar resina y cerrar el recaudo en Cartera.</p>
+        <div class="svg-wrap"><svg viewBox="0 0 1118 148" width="100%" style="max-width:1118px;height:auto;display:block;margin:8px 0;" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrow-cotizacion_a_caja" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="#38bdf8" />
+      </marker>
+    </defs>
+    
+        <g>
+          <rect x="12" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#38bdf8" stroke-width="2" />
+          <rect x="12" y="16" width="190" height="24" rx="10" fill="#38bdf8" fill-opacity="0.2" />
+          <text x="22" y="32" fill="#38bdf8" font-size="10" font-weight="800" font-family="Inter, sans-serif">PASO 1 • Germán</text>
+          <text x="22" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Crear Cotización 3D</text>
+          <text x="22" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Se asigna dueño automático al us</text>
+          <text x="22" y="104" fill="#38bdf8" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Tasa de conversión de cotiza</text>
+        </g>
+        <line x1="202" y1="68" x2="232" y2="68" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow-cotizacion_a_caja)" />
+      
+        <g>
+          <rect x="238" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#34d399" stroke-width="2" />
+          <rect x="238" y="16" width="190" height="24" rx="10" fill="#34d399" fill-opacity="0.2" />
+          <text x="248" y="32" fill="#34d399" font-size="10" font-weight="800" font-family="Inter, sans-serif">PASO 2 • Wendy</text>
+          <text x="248" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Aprobación &amp; Anticipo 50%</text>
+          <text x="248" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Bloquea financiamiento propio co</text>
+          <text x="248" y="104" fill="#34d399" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Tasa de recaudo anticipado (</text>
+        </g>
+        <line x1="428" y1="68" x2="458" y2="68" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow-cotizacion_a_caja)" />
+      
+        <g>
+          <rect x="464" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#a855f7" stroke-width="2" />
+          <rect x="464" y="16" width="190" height="24" rx="10" fill="#a855f7" fill-opacity="0.2" />
+          <text x="474" y="32" fill="#a855f7" font-size="10" font-weight="800" font-family="Inter, sans-serif">PASO 3 • Juan</text>
+          <text x="474" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Generación de OTs en Talle</text>
+          <text x="474" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Responsable planta: Juan • STL: </text>
+          <text x="474" y="104" fill="#a855f7" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Cola de impresión (OTs) y cu</text>
+        </g>
+        <line x1="654" y1="68" x2="684" y2="68" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow-cotizacion_a_caja)" />
+      
+        <g>
+          <rect x="690" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#a855f7" stroke-width="2" />
+          <rect x="690" y="16" width="190" height="24" rx="10" fill="#a855f7" fill-opacity="0.2" />
+          <text x="700" y="32" fill="#a855f7" font-size="10" font-weight="800" font-family="Inter, sans-serif">PASO 4 • Wendy</text>
+          <text x="700" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Acabados, Pintura y Calida</text>
+          <text x="700" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Lavado/Curado ➔ Pintura (Wendy) </text>
+          <text x="700" y="104" fill="#a855f7" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Consumo real vs estimado y a</text>
+        </g>
+        <line x1="880" y1="68" x2="910" y2="68" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow-cotizacion_a_caja)" />
+      
+        <g>
+          <rect x="916" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#fbbf24" stroke-width="2" />
+          <rect x="916" y="16" width="190" height="24" rx="10" fill="#fbbf24" fill-opacity="0.2" />
+          <text x="926" y="32" fill="#fbbf24" font-size="10" font-weight="800" font-family="Inter, sans-serif">PASO 5 • Wendy</text>
+          <text x="926" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Cartera &amp; Liquidación Fina</text>
+          <text x="926" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Cobro del saldo 50% al entregar </text>
+          <text x="926" y="104" fill="#fbbf24" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Cartera vencida (COP) y rota</text>
+        </g>
+        
+      
+  </svg></div>
+        <div class="steps-grid">
+          
+            <div class="step-box" style="border-left:4px solid #38bdf8">
+              <div class="step-head"><span style="color:#38bdf8">PASO 1</span> • <strong>Germán</strong></div>
+              <div class="step-title">Crear Cotización 3D</div>
+              <p>Toda cotización calcula costos reales 3DPCC (resina/filamento, energía, repuestos, pintura) y queda registrada a nombre del vendedor activo para seguimiento.</p>
+              <div class="branch">🔀 <strong>¿Cliente aprueba en &lt;= 3 días?</strong><br/>✅ Sí: Pasa a Anticipo 50% y Taller (Paso 2)<br/>⚠️ No: Semáforo 🔴 en Radar &gt;3d y seguimiento WhatsApp</div>
+              <div class="meta-line">📊 KPI: Tasa de conversión de cotizaciones (%) • 🗄️ cotizaciones, cotizacion_items, clientes</div>
+            </div>
+            <div class="step-box" style="border-left:4px solid #34d399">
+              <div class="step-head"><span style="color:#34d399">PASO 2</span> • <strong>Wendy</strong></div>
+              <div class="step-title">Aprobación &amp; Anticipo 50%</div>
+              <p>Antes de consumir material, el cliente abona idealmente 50% por Bre-B (0090778625) o Nequi. El sistema registra el recaudo en abonos_pagos sin duplicados.</p>
+              
+              <div class="meta-line">📊 KPI: Tasa de recaudo anticipado (%) y flujo de caja operativo • 🗄️ abonos_pagos, cuentas_cobro, cotizaciones</div>
+            </div>
+            <div class="step-box" style="border-left:4px solid #a855f7">
+              <div class="step-head"><span style="color:#a855f7">PASO 3</span> • <strong>Juan</strong></div>
+              <div class="step-title">Generación de OTs en Taller</div>
+              <p>Cada pieza crea su Orden de Trabajo (OT) asignada a Juan en &quot;En Cola&quot;. Si falta archivo 3D, Germán aparece en Modelado Pendiente.</p>
+              
+              <div class="meta-line">📊 KPI: Cola de impresión (OTs) y cumplimiento de tiempos • 🗄️ ordenes_trabajo, consumos_reales_produccion</div>
+            </div>
+            <div class="step-box" style="border-left:4px solid #a855f7">
+              <div class="step-head"><span style="color:#a855f7">PASO 4</span> • <strong>Wendy</strong></div>
+              <div class="step-title">Acabados, Pintura y Calidad</div>
+              <p>Se registran consumos reales de resina/filamento para descontar bodega con exactitud y comparar utilidad estimada vs utilidad real.</p>
+              
+              <div class="meta-line">📊 KPI: Consumo real vs estimado y alertas de material &lt;= 200g • 🗄️ resinas, filamentos, insumos, ordenes_trabajo</div>
+            </div>
+            <div class="step-box" style="border-left:4px solid #fbbf24">
+              <div class="step-head"><span style="color:#fbbf24">PASO 5</span> • <strong>Wendy</strong></div>
+              <div class="step-title">Cartera &amp; Liquidación Final</div>
+              <p>Si queda saldo pendiente, aparece en Cuentas de Cobro con trazabilidad unificada (sin duplicar deuda entre Cotización, OT y Cuenta). Al cobrar se liquida en el ledger.</p>
+              
+              <div class="meta-line">📊 KPI: Cartera vencida (COP) y rotación de cobro • 🗄️ cuentas_cobro, abonos_pagos, ordenes_trabajo</div>
+            </div>
+        </div>
+      </section>
+      <section class="card">
+        <h2>2. POS 2.0: Multi-Producto, Parciales y Fiado</h2>
+        <p class="muted">Ventas rápidas con varios productos, stock inmediato y producción enlazada — <strong>Meta gerencial:</strong> Entregar al cliente lo que hay en vitrina hoy, mandar a producir solo lo faltante en OTs hermanas y controlar Fiados con fecha exacta.</p>
+        <div class="svg-wrap"><svg viewBox="0 0 1118 148" width="100%" style="max-width:1118px;height:auto;display:block;margin:8px 0;" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrow-pos_2_0" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="#38bdf8" />
+      </marker>
+    </defs>
+    
+        <g>
+          <rect x="12" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#38bdf8" stroke-width="2" />
+          <rect x="12" y="16" width="190" height="24" rx="10" fill="#38bdf8" fill-opacity="0.2" />
+          <text x="22" y="32" fill="#38bdf8" font-size="10" font-weight="800" font-family="Inter, sans-serif">PASO 1 • Wendy</text>
+          <text x="22" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Carrito Multi-Producto</text>
+          <text x="22" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Varios productos con foto y prec</text>
+          <text x="22" y="104" fill="#38bdf8" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Ticket promedio POS y Top Pr</text>
+        </g>
+        <line x1="202" y1="68" x2="232" y2="68" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow-pos_2_0)" />
+      
+        <g>
+          <rect x="238" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#22d3ee" stroke-width="2" />
+          <rect x="238" y="16" width="190" height="24" rx="10" fill="#22d3ee" fill-opacity="0.2" />
+          <text x="248" y="32" fill="#22d3ee" font-size="10" font-weight="800" font-family="Inter, sans-serif">PASO 2 • Juan</text>
+          <text x="248" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Entrega Total, Parcial o P</text>
+          <text x="248" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Ejemplo Cascanueces: 2 vendidos </text>
+          <text x="248" y="104" fill="#22d3ee" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Exactitud de inventario físi</text>
+        </g>
+        <line x1="428" y1="68" x2="458" y2="68" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow-pos_2_0)" />
+      
+        <g>
+          <rect x="464" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#a855f7" stroke-width="2" />
+          <rect x="464" y="16" width="190" height="24" rx="10" fill="#a855f7" fill-opacity="0.2" />
+          <text x="474" y="32" fill="#a855f7" font-size="10" font-weight="800" font-family="Inter, sans-serif">PASO 3 • Juan</text>
+          <text x="474" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">OTs Enlazadas en Taller</text>
+          <text x="474" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Mismo lote visible: Lote POS-XXX</text>
+          <text x="474" y="104" fill="#a855f7" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Unidades faltantes por entre</text>
+        </g>
+        <line x1="654" y1="68" x2="684" y2="68" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow-pos_2_0)" />
+      
+        <g>
+          <rect x="690" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#fbbf24" stroke-width="2" />
+          <rect x="690" y="16" width="190" height="24" rx="10" fill="#fbbf24" fill-opacity="0.2" />
+          <text x="700" y="32" fill="#fbbf24" font-size="10" font-weight="800" font-family="Inter, sans-serif">PASO 4 • Germán</text>
+          <text x="700" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Pago Completo, Abono o Fia</text>
+          <text x="700" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Modalidad Fiado exige fecha pact</text>
+          <text x="700" y="104" fill="#fbbf24" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Cartera Fiada (COP) y cobros</text>
+        </g>
+        <line x1="880" y1="68" x2="910" y2="68" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow-pos_2_0)" />
+      
+        <g>
+          <rect x="916" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#34d399" stroke-width="2" />
+          <rect x="916" y="16" width="190" height="24" rx="10" fill="#34d399" fill-opacity="0.2" />
+          <text x="926" y="32" fill="#34d399" font-size="10" font-weight="800" font-family="Inter, sans-serif">PASO 5 • Equipo / Sistema</text>
+          <text x="926" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">PDF Detallado o Rollback S</text>
+          <text x="926" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Recibo Carta/80mm + Devolución í</text>
+          <text x="926" y="104" fill="#34d399" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Integridad contable y cero s</text>
+        </g>
+        
+      
+  </svg></div>
+        <div class="steps-grid">
+          
+            <div class="step-box" style="border-left:4px solid #38bdf8">
+              <div class="step-head"><span style="color:#38bdf8">PASO 1</span> • <strong>Wendy</strong></div>
+              <div class="step-title">Carrito Multi-Producto</div>
+              <p>Un cliente puede comprar 2 Cascanueces + 1 Llavero + 1 Figura en una sola venta POS, cada uno con foto, precio y vínculo opcional a vitrina.</p>
+              
+              <div class="meta-line">📊 KPI: Ticket promedio POS y Top Productos • 🗄️ ventas_express, clientes</div>
+            </div>
+            <div class="step-box" style="border-left:4px solid #22d3ee">
+              <div class="step-head"><span style="color:#22d3ee">PASO 2</span> • <strong>Juan</strong></div>
+              <div class="step-title">Entrega Total, Parcial o Pendiente</div>
+              <p>Si vendes 2 y tienes 1 en vitrina: el sistema descuenta exactamente 1 del stock físico y envía 1 unidad faltante a Taller automáticamente.</p>
+              <div class="branch">🔀 <strong>¿Quedan unidades pendientes por fabricar?</strong><br/>✅ Sí: Crea 1 OT separada por cada ítem faltante, enlazadas al mismo lote<br/>⚠️ No: Cierre directo en mostrador sin cola en Taller</div>
+              <div class="meta-line">📊 KPI: Exactitud de inventario físico y rotación de vitrina • 🗄️ productos_stock, ventas_express</div>
+            </div>
+            <div class="step-box" style="border-left:4px solid #a855f7">
+              <div class="step-head"><span style="color:#a855f7">PASO 3</span> • <strong>Juan</strong></div>
+              <div class="step-title">OTs Enlazadas en Taller</div>
+              <p>Producción ve qué pieza va en cada OT pero sabe que pertenecen al mismo pedido del cliente para coordinar pintura y empaque conjunto.</p>
+              
+              <div class="meta-line">📊 KPI: Unidades faltantes por entregar y OTs enlazadas • 🗄️ ordenes_trabajo</div>
+            </div>
+            <div class="step-box" style="border-left:4px solid #fbbf24">
+              <div class="step-head"><span style="color:#fbbf24">PASO 4</span> • <strong>Germán</strong></div>
+              <div class="step-title">Pago Completo, Abono o Fiado / Crédito</div>
+              <p>Cuando se fía a un cliente de confianza, queda marcado en púrpura (🤝 Fiado / Crédito) con su fecha pactada tanto en POS como en Cartera.</p>
+              
+              <div class="meta-line">📊 KPI: Cartera Fiada (COP) y cobros vencidos • 🗄️ ventas_express, abonos_pagos</div>
+            </div>
+            <div class="step-box" style="border-left:4px solid #34d399">
+              <div class="step-head"><span style="color:#34d399">PASO 5</span> • <strong>Equipo / Sistema</strong></div>
+              <div class="step-title">PDF Detallado o Rollback Seguro</div>
+              <p>El recibo muestra producto por producto lo ya entregado y lo que sigue en taller. Si el cliente cancela, el modal de rollback devuelve stock entregado, cancela OTs hermanas y registra devolución si hubo abono.</p>
+              
+              <div class="meta-line">📊 KPI: Integridad contable y cero stock fantasma • 🗄️ ventas_express, productos_stock, ordenes_trabajo, egresos_taller</div>
+            </div>
+        </div>
+      </section>
+      <section class="card">
+        <h2>3. Cómo Usar la Cartera a Nuestro Favor</h2>
+        <p class="muted">Estrategia financiera para financiar inventario, evitar morosidad y proteger caja — <strong>Meta gerencial:</strong> Convertir Cuentas de Cobro y Fiados en capital de trabajo predecible sin frenar ventas ni descapitalizar el taller.</p>
+        <div class="svg-wrap"><svg viewBox="0 0 1118 148" width="100%" style="max-width:1118px;height:auto;display:block;margin:8px 0;" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrow-cartera_a_favor" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="#38bdf8" />
+      </marker>
+    </defs>
+    
+        <g>
+          <rect x="12" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#34d399" stroke-width="2" />
+          <rect x="12" y="16" width="190" height="24" rx="10" fill="#34d399" fill-opacity="0.2" />
+          <text x="22" y="32" fill="#34d399" font-size="10" font-weight="800" font-family="Inter, sans-serif">REGLA 1 • Germán</text>
+          <text x="22" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Anticipo 50% Paga Material</text>
+          <text x="22" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">El taller nunca financia resina/</text>
+          <text x="22" y="104" fill="#34d399" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Tasa de recaudo inicial &gt;= 5</text>
+        </g>
+        <line x1="202" y1="68" x2="232" y2="68" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow-cartera_a_favor)" />
+      
+        <g>
+          <rect x="238" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#fbbf24" stroke-width="2" />
+          <rect x="238" y="16" width="190" height="24" rx="10" fill="#fbbf24" fill-opacity="0.2" />
+          <text x="248" y="32" fill="#fbbf24" font-size="10" font-weight="800" font-family="Inter, sans-serif">REGLA 2 • Wendy</text>
+          <text x="248" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Crédito / Fiado Solo con F</text>
+          <text x="248" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Sin fecha no hay control ni reco</text>
+          <text x="248" y="104" fill="#fbbf24" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Cartera en Fiado vs Tope de </text>
+        </g>
+        <line x1="428" y1="68" x2="458" y2="68" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow-cartera_a_favor)" />
+      
+        <g>
+          <rect x="464" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#38bdf8" stroke-width="2" />
+          <rect x="464" y="16" width="190" height="24" rx="10" fill="#38bdf8" fill-opacity="0.2" />
+          <text x="474" y="32" fill="#38bdf8" font-size="10" font-weight="800" font-family="Inter, sans-serif">REGLA 3 • Wendy</text>
+          <text x="474" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Cobro Preventivo (Antes de</text>
+          <text x="474" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Recordatorio Bre-B 0090778625 co</text>
+          <text x="474" y="104" fill="#38bdf8" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Reducción de cobros vencidos</text>
+        </g>
+        <line x1="654" y1="68" x2="684" y2="68" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow-cartera_a_favor)" />
+      
+        <g>
+          <rect x="690" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#f87171" stroke-width="2" />
+          <rect x="690" y="16" width="190" height="24" rx="10" fill="#f87171" fill-opacity="0.2" />
+          <text x="700" y="32" fill="#f87171" font-size="10" font-weight="800" font-family="Inter, sans-serif">REGLA 4 • Juan</text>
+          <text x="700" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Retención de Entrega si Ha</text>
+          <text x="700" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Validar pago 100% antes de despa</text>
+          <text x="700" y="104" fill="#f87171" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Cero fugas en entregas prese</text>
+        </g>
+        <line x1="880" y1="68" x2="910" y2="68" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow-cartera_a_favor)" />
+      
+        <g>
+          <rect x="916" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#22d3ee" stroke-width="2" />
+          <rect x="916" y="16" width="190" height="24" rx="10" fill="#22d3ee" fill-opacity="0.2" />
+          <text x="926" y="32" fill="#22d3ee" font-size="10" font-weight="800" font-family="Inter, sans-serif">REGLA 5 • Germán</text>
+          <text x="926" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Reinversión en Stock Rotat</text>
+          <text x="926" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Usar liquidez recaudada para vit</text>
+          <text x="926" y="104" fill="#22d3ee" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Valor inventario en vitrina </text>
+        </g>
+        
+      
+  </svg></div>
+        <div class="steps-grid">
+          
+            <div class="step-box" style="border-left:4px solid #34d399">
+              <div class="step-head"><span style="color:#34d399">REGLA 1</span> • <strong>Germán</strong></div>
+              <div class="step-title">Anticipo 50% Paga Materiales</div>
+              <p>Con costos típicos entre 30% y 45% del precio final, cobrar 50% de anticipo cubre 100% de materiales y energía antes de encender la impresora.</p>
+              
+              <div class="meta-line">📊 KPI: Tasa de recaudo inicial &gt;= 50% • 🗄️ cotizaciones, abonos_pagos</div>
+            </div>
+            <div class="step-box" style="border-left:4px solid #fbbf24">
+              <div class="step-head"><span style="color:#fbbf24">REGLA 2</span> • <strong>Wendy</strong></div>
+              <div class="step-title">Crédito / Fiado Solo con Fecha Pactada</div>
+              <p>Todo saldo fiado queda con fecha límite acordada. El sistema lo agrupa por deudor para saber exactamente cuánto debe cada cliente antes de darle otro pedido.</p>
+              
+              <div class="meta-line">📊 KPI: Cartera en Fiado vs Tope de crédito saludable • 🗄️ ventas_express, cuentas_cobro</div>
+            </div>
+            <div class="step-box" style="border-left:4px solid #38bdf8">
+              <div class="step-head"><span style="color:#38bdf8">REGLA 3</span> • <strong>Wendy</strong></div>
+              <div class="step-title">Cobro Preventivo (Antes de Vencer)</div>
+              <p>Al revisar las alertas amarillas (&quot;Próximo a vencer&quot;) y rojas (&quot;Hoy / Vencido&quot;) en Cuentas de Cobro, se envía el recordatorio formal por WhatsApp + Correo antes de acumular mora.</p>
+              
+              <div class="meta-line">📊 KPI: Reducción de cobros vencidos &gt; 0 días • 🗄️ registro_notificaciones, cuentas_cobro</div>
+            </div>
+            <div class="step-box" style="border-left:4px solid #f87171">
+              <div class="step-head"><span style="color:#f87171">REGLA 4</span> • <strong>Juan</strong></div>
+              <div class="step-title">Retención de Entrega si Hay Saldo Alto</div>
+              <p>La tarjeta OT en Taller muestra en rojo/amarillo o púrpura cuánto resta por pagar. Si no es Fiado aprobado, se solicita comprobante antes de entregar.</p>
+              
+              <div class="meta-line">📊 KPI: Cero fugas en entregas presenciales • 🗄️ ordenes_trabajo</div>
+            </div>
+            <div class="step-box" style="border-left:4px solid #22d3ee">
+              <div class="step-head"><span style="color:#22d3ee">REGLA 5</span> • <strong>Germán</strong></div>
+              <div class="step-title">Reinversión en Stock Rotativo</div>
+              <p>El Balance de Finanzas cruza ingresos recaudados vs Top Productos del POS para producir más unidades de lo que más rota (ej. Cascanueces) en tiempos libres de impresora.</p>
+              
+              <div class="meta-line">📊 KPI: Valor inventario en vitrina y margen neto real • 🗄️ productos_stock, produccion_interna</div>
+            </div>
+        </div>
+      </section>
+      <section class="card">
+        <h2>4. Radar &gt;3 Días, Cola Juan &amp; Briefing 7:00 AM</h2>
+        <p class="muted">Eliminación de pedidos huérfanos mediante semáforo visual y WhatsApp automático — <strong>Meta gerencial:</strong> Ninguna cotización, POS ni orden de taller pasa más de 3 días sin movimiento sin alertar a su responsable y al grupo.</p>
+        <div class="svg-wrap"><svg viewBox="0 0 892 148" width="100%" style="max-width:892px;height:auto;display:block;margin:8px 0;" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arrow-radar_taller_7am" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="#38bdf8" />
+      </marker>
+    </defs>
+    
+        <g>
+          <rect x="12" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#22d3ee" stroke-width="2" />
+          <rect x="12" y="16" width="190" height="24" rx="10" fill="#22d3ee" fill-opacity="0.2" />
+          <text x="22" y="32" fill="#22d3ee" font-size="10" font-weight="800" font-family="Inter, sans-serif">PASO 1 • Equipo / Sistema</text>
+          <text x="22" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Tracking Automático de Act</text>
+          <text x="22" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Triggers en Supabase actualizan </text>
+          <text x="22" y="104" fill="#22d3ee" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Trazabilidad real de envejec</text>
+        </g>
+        <line x1="202" y1="68" x2="232" y2="68" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow-radar_taller_7am)" />
+      
+        <g>
+          <rect x="238" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#f87171" stroke-width="2" />
+          <rect x="238" y="16" width="190" height="24" rx="10" fill="#f87171" fill-opacity="0.2" />
+          <text x="248" y="32" fill="#f87171" font-size="10" font-weight="800" font-family="Inter, sans-serif">PASO 2 • Juan</text>
+          <text x="248" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Semáforo Visual en Kanban </text>
+          <text x="248" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">🟢 0-1d • 🟡 2-3d/Diseño • 🔴 &gt;3</text>
+          <text x="248" y="104" fill="#f87171" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: OTs estancadas &gt;3 días y bac</text>
+        </g>
+        <line x1="428" y1="68" x2="458" y2="68" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow-radar_taller_7am)" />
+      
+        <g>
+          <rect x="464" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#a855f7" stroke-width="2" />
+          <rect x="464" y="16" width="190" height="24" rx="10" fill="#a855f7" fill-opacity="0.2" />
+          <text x="474" y="32" fill="#a855f7" font-size="10" font-weight="800" font-family="Inter, sans-serif">PASO 3 • Equipo / Sistema</text>
+          <text x="474" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Briefing Automático 7:00 A</text>
+          <text x="474" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Supabase pg_cron (12:00 UTC) dis</text>
+          <text x="474" y="104" fill="#a855f7" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Cumplimiento diario de segui</text>
+        </g>
+        <line x1="654" y1="68" x2="684" y2="68" stroke="#38bdf8" stroke-width="2.5" marker-end="url(#arrow-radar_taller_7am)" />
+      
+        <g>
+          <rect x="690" y="16" width="190" height="106" rx="12" fill="#131c2e" stroke="#34d399" stroke-width="2" />
+          <rect x="690" y="16" width="190" height="24" rx="10" fill="#34d399" fill-opacity="0.2" />
+          <text x="700" y="32" fill="#34d399" font-size="10" font-weight="800" font-family="Inter, sans-serif">PASO 4 • Germán</text>
+          <text x="700" y="60" fill="#ffffff" font-size="11.5" font-weight="800" font-family="Outfit, sans-serif">Ejecución Diaria sin Huérf</text>
+          <text x="700" y="78" fill="#94a3b8" font-size="9.5" font-family="Inter, sans-serif">Cada integrante gestiona su list</text>
+          <text x="700" y="104" fill="#34d399" font-size="9" font-weight="700" font-family="Inter, sans-serif">KPI: Conversión comercial y veloc</text>
+        </g>
+        
+      
+  </svg></div>
+        <div class="steps-grid">
+          
+            <div class="step-box" style="border-left:4px solid #22d3ee">
+              <div class="step-head"><span style="color:#22d3ee">PASO 1</span> • <strong>Equipo / Sistema</strong></div>
+              <div class="step-title">Tracking Automático de Actividad</div>
+              <p>Cada edición, abono o cambio de etapa actualiza automáticamente ultima_actividad_at en cotizaciones, ventas_express y ordenes_trabajo.</p>
+              
+              <div class="meta-line">📊 KPI: Trazabilidad real de envejecimiento de cola • 🗄️ cotizaciones, ventas_express, ordenes_trabajo</div>
+            </div>
+            <div class="step-box" style="border-left:4px solid #f87171">
+              <div class="step-head"><span style="color:#f87171">PASO 2</span> • <strong>Juan</strong></div>
+              <div class="step-title">Semáforo Visual en Kanban y Radar</div>
+              <p>En Taller -&gt; &quot;Radar &amp; Cola&quot;, Juan ve exactamente qué le falta imprimir y Germán ve sus modelados pendientes y cotizaciones huérfanas con alertas rojas.</p>
+              
+              <div class="meta-line">📊 KPI: OTs estancadas &gt;3 días y backlog de impresión • 🗄️ ordenes_trabajo, cotizaciones, ventas_express</div>
+            </div>
+            <div class="step-box" style="border-left:4px solid #a855f7">
+              <div class="step-head"><span style="color:#a855f7">PASO 3</span> • <strong>Equipo / Sistema</strong></div>
+              <div class="step-title">Briefing Automático 7:00 AM (Cron)</div>
+              <p>Todos los días a las 7:00 AM hora Colombia se envían 3 mensajes privados (Germán, Wendy, Juan) y 2 resúmenes grupales (General y Taller) con cartera, &gt;3d y cola de impresión.</p>
+              
+              <div class="meta-line">📊 KPI: Cumplimiento diario de seguimiento &lt; 24h • 🗄️ registro_notificaciones, usuarios_taller, configuracion_taller</div>
+            </div>
+            <div class="step-box" style="border-left:4px solid #34d399">
+              <div class="step-head"><span style="color:#34d399">PASO 4</span> • <strong>Germán</strong></div>
+              <div class="step-title">Ejecución Diaria sin Huérfanos</div>
+              <p>Al cerrar las alertas rojas &gt;3d se recupera venta perdida en cotizaciones, se acelera la entrega de OTs pendientes y mejora la rotación de caja.</p>
+              
+              <div class="meta-line">📊 KPI: Conversión comercial y velocidad de entrega (Lead Time) • 🗄️ tareas_equipo, registro_notificaciones</div>
+            </div>
+        </div>
+      </section>
+
+    <section class="card">
+      <h2>👥 Responsabilidades por Integrante (Germán, Wendy y Juan)</h2>
+      <div class="steps-grid">
+        <div class="step-box" style="border-left:4px solid #38bdf8"><div class="step-title" style="color:#38bdf8">Germán (Dirección, Modelado 3D &amp; Ventas)</div><ul><li>Modelar y validar archivos STL de OTs marcadas en &quot;Modelado Pendiente&quot;.</li><li>Revisar cotizaciones propias &gt;3 días sin actividad y hacer cierre comercial.</li><li>Aprobar Control de Calidad antes de pasar a &quot;Listo para Entrega&quot;.</li><li>Supervisar Balance Financiero, márgenes reales 3DPCC y aprobación de Fiados altos.</li></ul></div><div class="step-box" style="border-left:4px solid #fbbf24"><div class="step-title" style="color:#fbbf24">Wendy (Pintura, Acabados, Compras S.O.S &amp; Cartera)</div><ul><li>Ejecutar Pintura y Armado de piezas curadas en taller.</li><li>Registrar ventas POS Express (entregas completas/parciales) y cotizaciones asignadas.</li><li>Gestionar Cartera diaria: cobros vencidos, Fiados con fecha pactada y conciliación Bre-B/Nequi.</li><li>Gestionar órdenes S.O.S de Insumos cuando resinas/filamentos bajen de 200g o insumos de 2 und.</li></ul></div><div class="step-box" style="border-left:4px solid #a855f7"><div class="step-title" style="color:#a855f7">Juan (Jefe de Taller, Impresión 3D &amp; Vitrina)</div><ul><li>Revisar cada mañana la pestaña Taller -&gt; &quot;Radar &amp; Cola&quot; y el mensaje de 7:00 AM.</li><li>Imprimir todas las OTs con STL listo (&quot;En Cola&quot; -&gt; &quot;Imprimiendo&quot; -&gt; &quot;Lavado y Curado&quot;).</li><li>Registrar consumos reales al terminar cada impresión para descontar resina/filamento exactos.</li><li>Mantener surtida la vitrina de Stock Físico y validar entregas en mostrador.</li></ul></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>📊 Diccionario Gerencial de KPIs &amp; Toma de Decisiones</h2>
+      <table>
+        <thead><tr><th>KPI</th><th>Fórmula</th><th>Meta Saludable</th><th>Decisión si está en Alerta</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Tasa de Recaudo (%)</strong></td><td>(Total Recaudado / Total Facturado) x 100</td><td>&gt;= 70% saludable (50% anticipo + 50% entrega)</td><td>Frenar nuevos fiados sin fecha y lanzar campaña de cobro Bre-B en Cuentas de Cobro.</td></tr><tr><td><strong>Cartera en Fiado / Crédito (COP)</strong></td><td>Suma de saldo_pendiente donde es_fiado = true</td><td>&lt;= 20% de las ventas mensuales</td><td>Priorizar recordatorio con link/recibo PDF y exigir abono 50% en próximos encargos.</td></tr><tr><td><strong>Procesos Estancados (&gt; 3 días)</strong></td><td>Cotizaciones Borrador/Enviada + POS activos + OTs activas con &gt; 3 días sin ultima_actividad_at</td><td>0 estancados en rojo 🔴</td><td>Reasignar dueño o cerrar/descartar cotizaciones frías; desbloquear STL en taller.</td></tr><tr><td><strong>Cola de Impresión Pendiente (Juan)</strong></td><td>OTs activas en &quot;En Cola&quot; o &quot;Imprimiendo&quot; con archivo STL listo</td><td>Flujo continuo sin piezas &gt; 3 días en En Cola</td><td>Reprogramar máquinas SLA/FDM o emitir S.O.S Insumos urgente a Wendy.</td></tr><tr><td><strong>Entregas Parciales y Faltantes POS</strong></td><td>Suma de unidades vendidas aún pendientes de fabricación (cantidad - cantidad_entregada)</td><td>100% con OT enlazada en Taller</td><td>Priorizar OTs hermanas vinculadas al mismo POS para completar pedido del cliente.</td></tr><tr><td><strong>Salud de Inventario y Bodega</strong></td><td>Productos vitrina en 0, resinas/filamentos &lt;= 200g e insumos &lt;= 2</td><td>0 agotados en productos de alta rotación (Top Productos)</td><td>Producir lote interno de reposición de los Top 5 productos en tiempos libres.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>🏆 Top Productos y Top Deudores al Corte</h2>
+      <div class="steps-grid">
+        <div>
+          <h3>Top Productos</h3>
+          <table>
+            <thead><tr><th>Producto</th><th>Und.</th><th>Ingresos</th><th>Faltan</th></tr></thead>
+            <tbody>
+              <tr><td colspan="4">Sin ventas registradas aún</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h3>Cartera Prioritaria (Top Deudores)</h3>
+          <table>
+            <thead><tr><th>Cliente</th><th>Saldo</th><th>Modalidad / Docs</th></tr></thead>
+            <tbody>
+              <tr><td colspan="3">Sin cartera pendiente</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

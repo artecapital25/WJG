@@ -17,7 +17,8 @@ export type TabType =
   | 'herramientas' 
   | 'calendario' 
   | 'usuarios'
-  | 'plantillas';
+  | 'plantillas'
+  | 'manual';
 
 export * from './pos';
 export * from './tasks';
@@ -485,7 +486,7 @@ export interface RegistroProduccionInterna {
 
 export type EstadoCotizacion = 'Borrador' | 'Enviada' | 'Aceptada' | 'Rechazada' | 'Facturada' | 'Parcial';
 
-export type EstadoPago = 'Pendiente' | 'Abono Parcial' | 'Pagado Total';
+export type EstadoPago = 'Pendiente' | 'Abono Parcial' | 'Fiado / Crédito' | 'Pagado Total';
 
 export interface DatosPagoRegistro {
   estado_pago: EstadoPago;
@@ -530,6 +531,8 @@ export interface Cotizacion {
   estado_revision?: import('../features/tarifario/types/tarifario.types').EstadoRevisionDocumento;
   revisado_por?: string;
   revisado_at?: string;
+  creado_por_id?: string;
+  ultima_actividad_at?: string;
 }
 
 export type EstadoOT = 'En Cola' | 'Imprimiendo' | 'Curado' | 'Pintura y Armado' | 'Control de Calidad' | 'Listo para Entrega' | 'Entregado';
@@ -594,6 +597,10 @@ export interface OrdenTrabajo {
   precio_cobrado?: number;
   es_proyecto_rapido?: boolean;
   pos_venta_id?: string;
+  pos_item_id?: string;
+  grupo_vinculado_id?: string;
+  grupo_vinculado_indice?: number;
+  grupo_vinculado_total?: number;
 
   // Estado Financiero y Pago
   estado_pago?: EstadoPago;
@@ -602,6 +609,9 @@ export interface OrdenTrabajo {
   metodo_pago?: string;
   comprobante_pago?: string;
   fotos_avance?: FotoAvanceOT[];
+  vendedor_responsable?: string;
+  vendedor_responsable_id?: string;
+  ultima_actividad_at?: string;
 }
 
 export interface FotoAvanceOT {
@@ -633,6 +643,8 @@ export interface CuentaCobro {
   estado_pago: EstadoPago;
   metodo_pago?: string;
   comprobante_url?: string;
+  vendedor_responsable?: string;
+  ultima_actividad_at?: string;
 }
 
 export interface PaymentRecord {

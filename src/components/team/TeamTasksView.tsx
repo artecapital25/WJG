@@ -31,8 +31,13 @@ import {
   Insumo,
   Resina,
   Filamento,
-  ConfiguracionTaller
+  ConfiguracionTaller,
+  Cotizacion,
+  OrdenTrabajo,
+  TabType
 } from '../../types';
+import type { VentaExpress } from '../../types/pos';
+import { STALE_DAYS_THRESHOLD, buildProcessRadarSnapshot } from '../../utils/processRadarHelper';
 import { UsuarioTaller } from '../../types/usuarios.types';
 import {
   MessagingHubService,
@@ -62,6 +67,11 @@ interface TeamTasksViewProps {
   onEliminarSolicitudInsumo?: (id: string) => void;
   activeOperator?: string;
   currentUser?: { id?: string; nombre: string; rol?: string };
+  cotizaciones?: Cotizacion[];
+  ventasExpress?: VentaExpress[];
+  ordenes?: OrdenTrabajo[];
+  onNavigateTab?: (tab: TabType) => void;
+  onOpenDailyBriefing?: () => void;
 }
 
 const INTEGRANTES: IntegranteEquipo[] = ['Germán', 'Wendy', 'Juan', 'Todos'];
@@ -129,8 +139,17 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
   onActualizarSolicitudInsumo,
   onEliminarSolicitudInsumo,
   activeOperator = 'Juan',
-  currentUser
+  currentUser,
+  cotizaciones = [],
+  ventasExpress = [],
+  ordenes = [],
+  onNavigateTab,
+  onOpenDailyBriefing
 }) => {
+  const radarSnapshot = useMemo(
+    () => buildProcessRadarSnapshot({ cotizaciones, ventasExpress, ordenes }),
+    [cotizaciones, ventasExpress, ordenes]
+  );
   const [activeTab, setActiveTab] = useState<IntegranteEquipo | 'periodicas' | 'sos'>(() => {
     if (activeOperator === 'Juan' || activeOperator === 'Wendy' || activeOperator === 'Germán') {
       return activeOperator;
@@ -651,6 +670,76 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
                 Abrir WhatsApp Web
               </WjgButton>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Radar de Carga por Integrante (> 3 días sin actividad y Cola de Impresión) */}
+      {(cotizaciones.length > 0 || ventasExpress.length > 0 || ordenes.length > 0) && (
+        <div
+          className="glass-card"
+          style={{
+            margin: '0 0 18px 0',
+            padding: '14px 16px',
+            border: '1px solid rgba(56, 189, 248, 0.28)',
+            background: 'rgba(15, 23, 42, 0.55)'
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#fff' }}>
+                📡 Radar de Procesos Estancados (&gt;{STALE_DAYS_THRESHOLD} días) &amp; Cola de Taller
+              </h3>
+              <p style={{ margin: '2px 0 0 0', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                Cola impresión Juan: <strong style={{ color: '#38bdf8' }}>{radarSnapshot.colaImpresion.length}</strong> • Modelados Germán:{' '}
+                <strong style={{ color: '#fbbf24' }}>{radarSnapshot.modeladoPendiente.length}</strong> • Huérfanos &gt;3d:{' '}
+                <strong style={{ color: radarSnapshot.cotizacionesEstancadas.length + radarSnapshot.posEstancadas.length > 0 ? '#f87171' : '#34d399' }}>
+                  {radarSnapshot.cotizacionesEstancadas.length + radarSnapshot.posEstancadas.length}
+                </strong>
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {onNavigateTab && (
+                <WjgButton variant="cyan" size="sm" onClick={() => onNavigateTab('workflow')}>
+                  Abrir Radar en Taller
+                </WjgButton>
+              )}
+              {onOpenDailyBriefing && (
+                <WjgButton variant="whatsapp" size="sm" leftIcon={<Send size={13} />} onClick={onOpenDailyBriefing}>
+                  Briefing 7:00 AM
+                </WjgButton>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
+            {(['Germán', 'Wendy', 'Juan'] as const).map(nombre => {
+              const sum = radarSnapshot.porResponsable[nombre];
+              const huerfanos = sum.cotizacionesEstancadas + sum.posEstancadas + sum.otsEstancadas;
+              return (
+                <div
+                  key={nombre}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    background: huerfanos > 0 ? 'rgba(239, 68, 68, 0.08)' : 'rgba(255, 255, 255, 0.03)',
+                    border: `1px solid ${huerfanos > 0 ? 'rgba(239, 68, 68, 0.35)' : 'rgba(255, 255, 255, 0.08)'}`
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <strong style={{ color: '#fff', fontSize: '0.86rem' }}>👤 {nombre}</strong>
+                    <span style={{ fontSize: '0.7rem', fontWeight: 800, color: huerfanos > 0 ? '#f87171' : '#34d399' }}>
+                      {huerfanos > 0 ? `🔴 ${huerfanos} >3d` : '🟢 Al día'}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '0.73rem', color: '#cbd5e1', lineHeight: 1.45 }}>
+                    • Cotizaciones: <strong>{sum.cotizacionesTotal}</strong> ({sum.cotizacionesEstancadas} &gt;3d)<br />
+                    • POS activas: <strong>{sum.posTotal}</strong> ({sum.posEstancadas} &gt;3d)<br />
+                    • OTs asignadas: <strong>{sum.otsTotal}</strong> ({sum.otsEstancadas} &gt;3d)
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

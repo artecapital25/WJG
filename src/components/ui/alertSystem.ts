@@ -339,6 +339,14 @@ export function resolvePaymentAlert(params: {
     );
   }
 
+  if (params.estadoPago === 'Fiado / Crédito') {
+    return buildResolvedState(
+      'purple',
+      abonoVal > 0 ? 'Fiado (Con Abono)' : 'Fiado / Crédito',
+      { shortLabel: 'Fiado', percent }
+    );
+  }
+
   if (abonoVal <= 0) {
     return buildResolvedState('danger', 'Sin Pago ($0)', { shortLabel: 'Sin Pago', percent: 0 });
   }

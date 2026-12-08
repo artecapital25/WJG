@@ -2,6 +2,7 @@ import { VentaExpress, AlertaCobroInfo, NivelAlertaPago, DeudorConsolidado } fro
 import { ConfiguracionTaller } from '../types';
 import { formatWhatsAppPhone } from './whatsappService';
 import { LEYENDA_IVA_CERO } from '../features/cotizador/utils/pricingCalculator';
+import { buildResumenEntregaTexto } from '../utils/posItemsHelper';
 import {
   buildContextFromVentaPOS,
   getTemplateByKey,
@@ -107,10 +108,13 @@ export function generarTextoComprobantePOS(
   }
 
   const esPagado = venta.saldo_pendiente <= 0;
+  const esFiado = (Boolean(venta.es_fiado) || venta.estado_pago === 'Fiado / Crédito') && !esPagado;
   const alerta = calcularAlertaCobro(venta.fecha_prometida_pago, venta.saldo_pendiente);
+  const detalleEntrega = buildResumenEntregaTexto(venta);
+  const otsTexto = venta.ot_numeros?.length ? venta.ot_numeros.join(', ') : (venta.ot_numero || 'En Proceso');
 
   const bloqueOT = venta.requiere_ot ? `
-🛠️ *Orden de Trabajo:* ${venta.ot_numero || 'En Proceso'}
+🛠️ *Orden(es) de Trabajo:* ${otsTexto}
 🎨 *Estado de Diseño:* ${venta.estado_diseno === 'requiere_nuevo' ? '⏳ Requiere Modelado Nuevo (Germán)' : '🟢 Diseño Listo (Para Producción)'}` : '';
 
   const subtotalVenta = venta.subtotal || venta.total;
@@ -121,16 +125,17 @@ export function generarTextoComprobantePOS(
 Te compartimos el comprobante de tu compra en *WJGEEKS 3D*:
 
 🏷️ *Recibo N°:* ${venta.numero_venta}
-🛠️ *Figura / Producto:* ${venta.nombre_producto}
+🛠️ *Detalle del Pedido:*
+${detalleEntrega}
 📅 *Fecha:* ${venta.fecha_venta}${bloqueOT}
 
 ━━━━━━━━━━━━━━━━━━━━
 💰 *Subtotal:* $${subtotalVenta.toLocaleString('es-CO')} COP
 ${ivaPct > 0 ? `🏛️ *IVA (${ivaPct}%):* +$${ivaMonto.toLocaleString('es-CO')} COP\n` : `🏛️ *IVA (0%):* $0 COP _(${LEYENDA_IVA_CERO})_\n`}💵 *Total:* $${venta.total.toLocaleString('es-CO')} COP
 ✅ *Abonado:* $${venta.abono.toLocaleString('es-CO')} COP
-${esPagado ? '🎉 *ESTADO:* ¡PAGADO TOTAL!' : `⏳ *SALDO PENDIENTE:* $${venta.saldo_pendiente.toLocaleString('es-CO')} COP`}
+${esPagado ? '🎉 *ESTADO:* ¡PAGADO TOTAL!' : esFiado ? `🤝 *MODALIDAD:* FIADO / CRÉDITO • SALDO: $${venta.saldo_pendiente.toLocaleString('es-CO')} COP` : `⏳ *SALDO PENDIENTE:* $${venta.saldo_pendiente.toLocaleString('es-CO')} COP`}
 ━━━━━━━━━━━━━━━━━━━━
-${!esPagado && venta.fecha_prometida_pago ? `\n📌 *Fecha límite acordada:* ${venta.fecha_prometida_pago} (${alerta.texto})\n` : ''}
+${!esPagado && venta.fecha_prometida_pago ? `\n📌 *${esFiado ? 'Fecha pactada de pago (Fiado)' : 'Fecha límite acordada'}:* ${venta.fecha_prometida_pago} (${alerta.texto})\n` : ''}
 ${!esPagado ? `💳 *Medios de Pago Oficiales:*
 • *Bre-B (Llave única):* ${config.bre_b || '0090778625'}
 • *Nequi:* ${config.nequi} (${config.titular_cuenta})

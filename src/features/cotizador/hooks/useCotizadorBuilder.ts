@@ -27,6 +27,7 @@ import { detect3DPlatform, formatExternalUrl } from '../../../services/platformU
 import { toast } from '../../../components/ui/ToastProvider';
 import { StorageService } from '../../../services/storageService';
 import { coincideBusquedaCliente, normalizarNitCc, normalizarCorreo } from '../../../utils/customerClassification';
+import { normalizeOwnerName, resolveOwnerId } from '../../../utils/salesOwnership';
 
 export function useCotizadorBuilder({
   items,
@@ -43,14 +44,18 @@ export function useCotizadorBuilder({
   onUpdatePiece,
   onUpdatePieceImage,
   onSaveCotizacion,
-  onAddCliente
+  onAddCliente,
+  activeOperator,
+  activeOperatorId,
+  usuarios = []
 }: CotizacionBuilderProps) {
   const [clienteId, setClienteId] = useState<string>(() => {
     return cotizacionEnEdicion?.cliente?.id || clientes[0]?.id || '';
   });
   const [vendedorNombre, setVendedorNombre] = useState<string>(() => {
-    return cotizacionEnEdicion?.vendedor || 'Wendy';
+    return normalizeOwnerName(cotizacionEnEdicion?.vendedor) || normalizeOwnerName(activeOperator) || '';
   });
+  const [vendedorModificadoManual, setVendedorModificadoManual] = useState<boolean>(false);
   const [descuentoPorcentaje, setDescuentoPorcentaje] = useState<number>(() => {
     return cotizacionEnEdicion?.descuento_porcentaje || 0;
   });
@@ -159,7 +164,8 @@ export function useCotizadorBuilder({
 
   const resetearConstructorABlanco = () => {
     setClienteId(clientes[0]?.id || '');
-    setVendedorNombre('Wendy');
+    setVendedorNombre(normalizeOwnerName(activeOperator) || '');
+    setVendedorModificadoManual(false);
     setDescuentoPorcentaje(0);
     setIvaPorcentaje(0);
     setNotas('No incluye transporte fuera del perímetro urbano.');
@@ -172,15 +178,24 @@ export function useCotizadorBuilder({
     setComprobantePagoInicial('');
   };
 
+  // Sincronizar vendedor automático con el usuario logueado en cotizaciones nuevas
+  useEffect(() => {
+    if (!cotizacionEnEdicion && !vendedorModificadoManual) {
+      const autoOwner = normalizeOwnerName(activeOperator) || '';
+      if (autoOwner && autoOwner !== vendedorNombre) {
+        setVendedorNombre(autoOwner);
+      }
+    }
+  }, [activeOperator, cotizacionEnEdicion, vendedorModificadoManual, vendedorNombre]);
+
   // Precargar datos si viene una cotización en edición o limpiar al volver a nueva cotización
   useEffect(() => {
     if (cotizacionEnEdicion) {
       if (cotizacionEnEdicion.cliente?.id) {
         setClienteId(cotizacionEnEdicion.cliente.id);
       }
-      if (cotizacionEnEdicion.vendedor) {
-        setVendedorNombre(cotizacionEnEdicion.vendedor);
-      }
+      setVendedorNombre(normalizeOwnerName(cotizacionEnEdicion.vendedor) || '');
+      setVendedorModificadoManual(false);
       setDescuentoPorcentaje(cotizacionEnEdicion.descuento_porcentaje || 0);
       setIvaPorcentaje(cotizacionEnEdicion.iva_porcentaje || 0);
       setNotas(limpiarNotasObservaciones(cotizacionEnEdicion.notas || ''));
@@ -515,11 +530,16 @@ export function useCotizadorBuilder({
   const construirCotizacionFinal = (estadoOverride?: any): Cotizacion | null => {
     if (!clienteSeleccionado || items.length === 0) return null;
 
+    const ownerCanonico = normalizeOwnerName(vendedorNombre) || normalizeOwnerName(activeOperator) || '';
+    const ownerId = resolveOwnerId(ownerCanonico, usuarios) || (!vendedorModificadoManual ? activeOperatorId : undefined);
+
     return {
       id: cotizacionIdFinal,
       numero_cot: numeroCotFinal,
       cliente: clienteSeleccionado,
-      vendedor: vendedorNombre,
+      vendedor: ownerCanonico,
+      creado_por_id: ownerId,
+      ultima_actividad_at: new Date().toISOString(),
       fecha: cotizacionFechaFinal,
       estado: estadoOverride || tipoEstado,
       items: [...items],
@@ -791,7 +811,10 @@ export function useCotizadorBuilder({
     clienteId,
     setClienteId,
     vendedorNombre,
-    setVendedorNombre,
+    setVendedorNombre: (nombre: string) => {
+      setVendedorModificadoManual(true);
+      setVendedorNombre(nombre);
+    },
     descuentoPorcentaje,
     setDescuentoPorcentaje,
     notas,

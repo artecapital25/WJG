@@ -10,6 +10,7 @@ import {
 } from '../../../types';
 import { VentaExpress } from '../../../types/pos';
 import { LEYENDA_IVA_CERO } from '../../cotizador/utils/pricingCalculator';
+import { buildResumenEntregaTexto, normalizeVentaItems } from '../../../utils/posItemsHelper';
 import { DEFAULT_MESSAGE_TEMPLATES } from '../data/defaultTemplates';
 import {
   PlantillaMensaje,
@@ -417,38 +418,45 @@ export function buildContextFromVentaPOS(
   const abono = Math.max(0, Number(venta.abono) || 0);
   const subtotalVenta = venta.subtotal || venta.total;
   const alertaTexto = formatDueDateAlertLabel(venta.fecha_prometida_pago, saldo);
+  const itemsNorm = normalizeVentaItems(venta);
+  const esFiado = (Boolean(venta.es_fiado) || venta.estado_pago === 'Fiado / Crédito') && saldo > 0;
+  const otsTexto = venta.ot_numeros?.length ? venta.ot_numeros.join(', ') : (venta.ot_numero || 'En Proceso');
+  const itemsDetalle = buildResumenEntregaTexto(venta);
+  const cantidadTotal = itemsNorm.reduce((acc, it) => acc + (it.cantidad || 1), 0) || venta.cantidad_vendida || 1;
 
-  const bloqueOT = venta.requiere_ot
-    ? `\n🛠️ *Orden de Trabajo:* ${venta.ot_numero || 'En Proceso'}\n🎨 *Estado de Diseño:* ${
+  const bloqueOT = (venta.requiere_ot || itemsNorm.some(it => it.cantidad - it.cantidad_entregada > 0))
+    ? `\n🛠️ *Orden(es) de Trabajo:* ${otsTexto}\n🎨 *Estado de Diseño:* ${
         venta.estado_diseno === 'requiere_nuevo'
           ? '⏳ Requiere Modelado Nuevo (Germán)'
           : '🟢 Diseño Listo (Para Producción)'
       }`
-    : '';
+    : '\n📦 *Entrega:* Completa en mostrador';
 
   const bloqueFechaLimite =
     saldo > 0 && venta.fecha_prometida_pago
-      ? `\n📌 *Fecha límite acordada:* ${venta.fecha_prometida_pago} (${alertaTexto})\n`
+      ? `\n📌 *${esFiado ? 'Modalidad Fiado / Crédito — Fecha pactada' : 'Fecha límite acordada'}:* ${venta.fecha_prometida_pago} (${alertaTexto})\n`
       : '';
 
   const saludoTiempoCobro = `Te recordamos cordialmente que tienes un saldo pendiente${
+    esFiado ? ' (Fiado / Crédito)' : ''
+  }${
     venta.fecha_prometida_pago ? ` (Fecha acordada: ${venta.fecha_prometida_pago} — ${alertaTexto})` : ''
   }`;
 
   return {
     cliente_nombre: venta.cliente_nombre || 'Cliente',
     numero_doc: venta.numero_venta,
-    numero_ot: venta.ot_numero || '',
-    item_nombre: venta.nombre_producto,
-    items_detalle: `${venta.nombre_producto} (x${venta.cantidad_vendida || 1})`,
-    cantidad: venta.cantidad_vendida || 1,
+    numero_ot: venta.ot_numeros?.join(', ') || venta.ot_numero || '',
+    item_nombre: itemsNorm.length > 1 ? `${venta.nombre_producto}\n${itemsDetalle}` : venta.nombre_producto,
+    items_detalle: itemsDetalle,
+    cantidad: cantidadTotal,
     subtotal: formatCop(subtotalVenta),
     iva_texto: buildIvaLine(venta.iva_porcentaje, venta.iva_monto),
     total: formatCop(venta.total),
     abono: formatCop(abono),
     saldo_pendiente: formatCop(saldo),
     estado_pago:
-      saldo <= 0 ? 'Pagado Total' : abono > 0 ? 'Abono Parcial' : 'Sin Pago ($0)',
+      saldo <= 0 ? 'Pagado Total' : esFiado ? '🤝 Fiado / Crédito' : abono > 0 ? 'Abono Parcial' : 'Sin Pago ($0)',
     metodo_pago: venta.metodo_pago || 'Bre-B',
     fecha: venta.fecha_venta,
     fecha_limite: venta.fecha_prometida_pago || 'Por acordar',

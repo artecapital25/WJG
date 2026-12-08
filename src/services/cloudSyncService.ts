@@ -43,7 +43,8 @@ import {
   HerramientaLink,
   CalendarEvent,
   PlantillaMensaje,
-  NotificacionAuditRecord
+  NotificacionAuditRecord,
+  TratamientoAbonoOT
 } from '../types';
 import { DEFAULT_MESSAGE_TEMPLATES } from '../features/messagingTemplates/data/defaultTemplates';
 import { mergeTemplatesWithDefaults } from '../features/messagingTemplates/utils/templateEngine';
@@ -53,6 +54,10 @@ import {
   buscarCoincidenciasCliente,
   enriquecerClienteExistente
 } from '../utils/customerClassification';
+import {
+  normalizeOwnerName,
+  DEFAULT_WORKSHOP_OPERATOR
+} from '../utils/salesOwnership';
 
 // Interfaz canónica para el Balance Financiero Consolidado
 export const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -380,6 +385,8 @@ export const CloudSyncService = {
           estado_revision?: EstadoRevisionDocumento;
           revisado_por?: string;
           revisado_at?: string;
+          creado_por_id?: string;
+          ultima_actividad_at?: string;
         } = {};
         if (row.notas && row.notas.includes('<!-- WJ_ITEMS_SNAPSHOT:')) {
           try {
@@ -416,7 +423,9 @@ export const CloudSyncService = {
                   utilidad_neta_estimada: parsed.utilidad_neta_estimada,
                   estado_revision: parsed.estado_revision,
                   revisado_por: parsed.revisado_por,
-                  revisado_at: parsed.revisado_at
+                  revisado_at: parsed.revisado_at,
+                  creado_por_id: parsed.creado_por_id,
+                  ultima_actividad_at: parsed.ultima_actividad_at
                 };
               }
               notasLimpia = row.notas.replace(/<!-- WJ_ITEMS_SNAPSHOT:[\s\S]*?:WJ_ITEMS_SNAPSHOT -->/g, '').trim();
@@ -448,7 +457,9 @@ export const CloudSyncService = {
           id: row.id,
           numero_cot: row.numero_cot,
           cliente: clienteMapeado,
-          vendedor: metaFinanciera.vendedor || row.vendedor_nombre || 'Equipo WJGEEKS',
+          vendedor: normalizeOwnerName(metaFinanciera.vendedor || row.vendedor_nombre) || '',
+          creado_por_id: metaFinanciera.creado_por_id || row.creado_por_id || undefined,
+          ultima_actividad_at: row.ultima_actividad_at || metaFinanciera.ultima_actividad_at || row.updated_at || row.created_at || undefined,
           fecha: metaFinanciera.fecha || row.fecha_emision || row.fecha || new Date().toISOString().slice(0, 10),
           estado: metaFinanciera.estado_ui || normalizarEstadoDbParaUI(row.estado),
           items: (itemsRestaurados && itemsRestaurados.length > 0) ? itemsRestaurados : itemsMapeados,
@@ -611,6 +622,11 @@ export const CloudSyncService = {
 
         const estadoPagoFinal: any = meta.estado_pago || row.estado_pago || (saldo <= 0 && total > 0 ? 'Pagado Total' : (abono > 0 ? 'Abono Parcial' : 'Pendiente'));
 
+        const rawOperador = String(row.operador_asignado || '').trim();
+        const operadorNormalizado = !rawOperador || ['Operador 3D', 'Juan (Taller)'].includes(rawOperador)
+          ? DEFAULT_WORKSHOP_OPERATOR
+          : rawOperador;
+
         return {
           id: row.id,
           numero_ot: row.numero_ot,
@@ -622,7 +638,10 @@ export const CloudSyncService = {
           item_nombre: row.item_nombre || descParsed.clean || 'Pieza 3D',
           cantidad: Number(row.cantidad) || 1,
           estado: estadoFinal,
-          operador_asignado: row.operador_asignado || 'Operador 3D',
+          operador_asignado: operadorNormalizado,
+          vendedor_responsable: normalizeOwnerName(meta.vendedor_responsable || row.vendedor_responsable) || undefined,
+          vendedor_responsable_id: meta.vendedor_responsable_id || row.vendedor_responsable_id || undefined,
+          ultima_actividad_at: row.ultima_actividad_at || meta.ultima_actividad_at || row.updated_at || row.created_at || undefined,
           tracking_token: row.tracking_token || undefined,
           stl_url: row.stl_url || undefined,
           fecha_creacion: row.created_at || new Date().toISOString(),
@@ -640,6 +659,10 @@ export const CloudSyncService = {
           tiene_empaque: Boolean(meta.tiene_empaque),
           detalles_tecnicos: descParsed.clean || obsParsed.clean || '',
           pos_venta_id: meta.pos_venta_id || row.pos_venta_id || undefined,
+          pos_item_id: meta.pos_item_id || row.pos_item_id || undefined,
+          grupo_vinculado_id: meta.grupo_vinculado_id || row.grupo_vinculado_id || undefined,
+          grupo_vinculado_indice: meta.grupo_vinculado_indice ?? row.grupo_vinculado_indice ?? undefined,
+          grupo_vinculado_total: meta.grupo_vinculado_total ?? row.grupo_vinculado_total ?? undefined,
           precio_cobrado: total,
           abono,
           saldo_pendiente: saldo,
@@ -719,7 +742,9 @@ export const CloudSyncService = {
             saldo_pendiente: saldo,
             estado_pago: (meta.estado_pago as any) || (row.estado_pago as any) || (saldo <= 0 && total > 0 ? 'Pagado Total' : (abono > 0 ? 'Abono Parcial' : 'Pendiente')),
             metodo_pago: meta.metodo_pago || row.metodo_pago || 'Bre-B',
-            comprobante_url: row.comprobante_pago || undefined
+            comprobante_url: row.comprobante_pago || undefined,
+            vendedor_responsable: normalizeOwnerName(meta.vendedor_responsable || row.vendedor_responsable) || undefined,
+            ultima_actividad_at: row.ultima_actividad_at || meta.ultima_actividad_at || row.updated_at || row.created_at || undefined
           };
         });
       }
@@ -768,6 +793,8 @@ export const CloudSyncService = {
         }
         return it;
       });
+      const vendedorCanonico = normalizeOwnerName(cot.vendedor) || '';
+      const nowIso = new Date().toISOString();
       const payloadSnapshot = {
         items: itemsParaSnapshot,
         iva_porcentaje: cot.iva_porcentaje || 0,
@@ -778,7 +805,9 @@ export const CloudSyncService = {
         subtotal: Number(cot.subtotal) || 0,
         total: totalCot,
         estado_ui: cot.estado,
-        vendedor: cot.vendedor || 'Equipo WJGEEKS',
+        vendedor: vendedorCanonico,
+        creado_por_id: cot.creado_por_id || undefined,
+        ultima_actividad_at: cot.ultima_actividad_at || nowIso,
         fecha: cot.fecha || new Date().toISOString().slice(0, 10),
         tiempo_entrega_estimado: cot.tiempo_entrega_estimado || '(3) Días hábiles',
         estado_pago: cot.estado_pago || (saldoCot <= 0 && totalCot > 0 ? 'Pagado Total' : abonoCot > 0 ? 'Abono Parcial' : 'Pendiente'),
@@ -816,7 +845,9 @@ export const CloudSyncService = {
 
       const extendedPayload = {
         ...canonicalPayload,
-        vendedor_nombre: cot.vendedor || 'Equipo WJGEEKS',
+        vendedor_nombre: vendedorCanonico || null,
+        creado_por_id: (cot.creado_por_id && UUID_REGEX.test(cot.creado_por_id)) ? cot.creado_por_id : null,
+        ultima_actividad_at: cot.ultima_actividad_at || nowIso,
         iva_porcentaje: Number(cot.iva_porcentaje) || 0,
         iva_monto: Number(cot.iva_monto) || 0,
         descuento_monto: Number(cot.descuento_monto) || 0,
@@ -919,11 +950,24 @@ export const CloudSyncService = {
         estadoDb = 'CONTROL_CALIDAD';
       }
 
+      const vendedorRespCanonico = normalizeOwnerName(ot.vendedor_responsable);
+      const operadorOt = !ot.operador_asignado || ['Operador 3D', 'Juan (Taller)'].includes(ot.operador_asignado)
+        ? DEFAULT_WORKSHOP_OPERATOR
+        : ot.operador_asignado;
+      const nowIsoOt = new Date().toISOString();
+
       const rawDesc = (ot.detalles_tecnicos || ot.item_nombre || 'Pieza 3D').replace(/<!-- WJ_OT_META:[\s\S]*?:WJ_OT_META -->/g, '').trim();
       const otMeta = {
         cotizacion_id: ot.cotizacion_id || '',
         cotizacion_numero: ot.cotizacion_numero || '',
         pos_venta_id: ot.pos_venta_id || '',
+        pos_item_id: ot.pos_item_id || undefined,
+        grupo_vinculado_id: ot.grupo_vinculado_id || undefined,
+        grupo_vinculado_indice: ot.grupo_vinculado_indice ?? undefined,
+        grupo_vinculado_total: ot.grupo_vinculado_total ?? undefined,
+        vendedor_responsable: vendedorRespCanonico || undefined,
+        vendedor_responsable_id: ot.vendedor_responsable_id || undefined,
+        ultima_actividad_at: ot.ultima_actividad_at || nowIsoOt,
         total: totalOtCalc,
         abono: totalAbonadoCalc,
         saldo_pendiente: saldoCalc,
@@ -972,6 +1016,14 @@ export const CloudSyncService = {
 
       const payloadV3Extended = {
         ...payloadV3,
+        operador_asignado: operadorOt,
+        vendedor_responsable: vendedorRespCanonico || null,
+        vendedor_responsable_id: (ot.vendedor_responsable_id && UUID_REGEX.test(ot.vendedor_responsable_id)) ? ot.vendedor_responsable_id : null,
+        ultima_actividad_at: ot.ultima_actividad_at || nowIsoOt,
+        pos_item_id: ot.pos_item_id || null,
+        grupo_vinculado_id: ot.grupo_vinculado_id || null,
+        grupo_vinculado_indice: ot.grupo_vinculado_indice ?? null,
+        grupo_vinculado_total: ot.grupo_vinculado_total ?? null,
         inventario_descontado: Boolean(ot.inventario_descontado),
         costo_real_acumulado: Number(ot.costo_real_acumulado) || 0,
         fotos_avance: Array.isArray(ot.fotos_avance) ? ot.fotos_avance.slice(0, 6) : []
@@ -1002,7 +1054,7 @@ export const CloudSyncService = {
         item_nombre: ot.item_nombre,
         cantidad: ot.cantidad,
         estado: ot.estado,
-        operador_asignado: ot.operador_asignado || 'Operador 3D',
+        operador_asignado: operadorOt,
         observaciones: descConMeta,
         cotizacion_id: (ot.cotizacion_id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ot.cotizacion_id)) ? ot.cotizacion_id : null,
         pos_venta_id: ot.pos_venta_id || null,
@@ -1364,7 +1416,9 @@ export const CloudSyncService = {
           fecha_prometida_pago: snapshotMeta.fecha_prometida_pago !== undefined ? (snapshotMeta.fecha_prometida_pago || undefined) : (row.fecha_prometida_pago || undefined),
           notas: notasLimpia,
           metodo_pago: snapshotMeta.metodo_pago || row.metodo_pago || 'Bre-B',
-          creado_por: row.creado_por || 'Equipo WJGEEKS',
+          creado_por: normalizeOwnerName(snapshotMeta.creado_por ?? row.creado_por) || '',
+          creado_por_id: snapshotMeta.creado_por_id || row.creado_por_id || undefined,
+          ultima_actividad_at: row.ultima_actividad_at || snapshotMeta.ultima_actividad_at || row.updated_at || row.created_at || undefined,
           requiere_ot: snapshotMeta.requiere_ot !== undefined ? Boolean(snapshotMeta.requiere_ot) : Boolean(row.requiere_ot),
           estado_diseno: snapshotMeta.estado_diseno !== undefined ? (snapshotMeta.estado_diseno || undefined) : (row.estado_diseno || undefined),
           ot_id: snapshotMeta.ot_id !== undefined ? (snapshotMeta.ot_id || undefined) : (row.ot_id || undefined),
@@ -1382,7 +1436,24 @@ export const CloudSyncService = {
           tarifa_id: snapshotMeta.tarifa_id || row.tarifa_id || undefined,
           estado_revision: (snapshotMeta.estado_revision || row.estado_revision || 'pendiente') as EstadoRevisionDocumento,
           revisado_por: snapshotMeta.revisado_por || row.revisado_por || undefined,
-          revisado_at: snapshotMeta.revisado_at || row.revisado_at || undefined
+          revisado_at: snapshotMeta.revisado_at || row.revisado_at || undefined,
+          items: Array.isArray(row.items_detalle) && row.items_detalle.length > 0
+            ? row.items_detalle
+            : (Array.isArray(snapshotMeta.items) && snapshotMeta.items.length > 0 ? snapshotMeta.items : undefined),
+          estado_entrega: snapshotMeta.estado_entrega || row.estado_entrega || undefined,
+          cantidad_entregada_total: snapshotMeta.cantidad_entregada_total !== undefined
+            ? Number(snapshotMeta.cantidad_entregada_total)
+            : (row.cantidad_entregada_total !== undefined && row.cantidad_entregada_total !== null ? Number(row.cantidad_entregada_total) : undefined),
+          cantidad_pendiente_total: snapshotMeta.cantidad_pendiente_total !== undefined
+            ? Number(snapshotMeta.cantidad_pendiente_total)
+            : (row.cantidad_pendiente_total !== undefined && row.cantidad_pendiente_total !== null ? Number(row.cantidad_pendiente_total) : undefined),
+          es_fiado: snapshotMeta.es_fiado !== undefined ? Boolean(snapshotMeta.es_fiado) : Boolean(row.es_fiado),
+          ot_ids: Array.isArray(row.ot_ids) && row.ot_ids.length > 0
+            ? row.ot_ids
+            : (Array.isArray(snapshotMeta.ot_ids) && snapshotMeta.ot_ids.length > 0 ? snapshotMeta.ot_ids : undefined),
+          ot_numeros: Array.isArray(row.ot_numeros) && row.ot_numeros.length > 0
+            ? row.ot_numeros
+            : (Array.isArray(snapshotMeta.ot_numeros) && snapshotMeta.ot_numeros.length > 0 ? snapshotMeta.ot_numeros : undefined)
         };
       });
     } catch (e) {
@@ -1399,6 +1470,17 @@ export const CloudSyncService = {
     }
 
     try {
+      const creadorCanonico = normalizeOwnerName(venta.creado_por) || '';
+      const nowIsoPos = new Date().toISOString();
+
+      const itemsParaSnapshot = Array.isArray(venta.items) && venta.items.length > 0
+        ? venta.items.map(it =>
+            it.foto_url && it.foto_url.startsWith('data:image/') && it.foto_url.length > 350000
+              ? { ...it, foto_url: undefined }
+              : it
+          )
+        : undefined;
+
       const snapshotPrefix = '<!-- WJ_POS_FISCAL:';
       const snapshotSuffix = ':WJ_POS_FISCAL -->';
       const rawNotas = (venta.notas || '').replace(/<!-- WJ_POS_FISCAL:[\s\S]*?:WJ_POS_FISCAL -->/g, '').trim();
@@ -1412,6 +1494,9 @@ export const CloudSyncService = {
         saldo_pendiente: Number(venta.saldo_pendiente) || 0,
         estado_pago: venta.estado_pago,
         metodo_pago: venta.metodo_pago || 'Bre-B',
+        creado_por: creadorCanonico,
+        creado_por_id: venta.creado_por_id || undefined,
+        ultima_actividad_at: venta.ultima_actividad_at || nowIsoPos,
         fecha_venta: venta.fecha_venta,
         fecha_prometida_pago: venta.fecha_prometida_pago || null,
         nombre_producto: venta.nombre_producto,
@@ -1430,7 +1515,14 @@ export const CloudSyncService = {
         stock_descontado_definitivo: Boolean(venta.stock_descontado_definitivo),
         estado_revision: venta.estado_revision || 'pendiente',
         revisado_por: venta.revisado_por || null,
-        revisado_at: venta.revisado_at || null
+        revisado_at: venta.revisado_at || null,
+        items: itemsParaSnapshot,
+        estado_entrega: venta.estado_entrega || undefined,
+        cantidad_entregada_total: venta.cantidad_entregada_total,
+        cantidad_pendiente_total: venta.cantidad_pendiente_total,
+        es_fiado: Boolean(venta.es_fiado),
+        ot_ids: venta.ot_ids,
+        ot_numeros: venta.ot_numeros
       };
       const notasConFiscal = `${rawNotas}\n${snapshotPrefix}${encodeURIComponent(JSON.stringify(fiscalData))}${snapshotSuffix}`;
 
@@ -1449,7 +1541,7 @@ export const CloudSyncService = {
         fecha_prometida_pago: venta.fecha_prometida_pago || null,
         notas: notasConFiscal,
         metodo_pago: venta.metodo_pago || 'Bre-B',
-        creado_por: venta.creado_por || 'Equipo WJGEEKS',
+        creado_por: creadorCanonico,
         requiere_ot: Boolean(venta.requiere_ot),
         estado_diseno: venta.estado_diseno || null,
         ot_id: venta.ot_id || null,
@@ -1480,7 +1572,16 @@ export const CloudSyncService = {
         estado_revision: venta.estado_revision || 'pendiente',
         revisado_por: venta.revisado_por || null,
         revisado_at: venta.revisado_at || null,
-        updated_at: new Date().toISOString()
+        creado_por_id: (venta.creado_por_id && UUID_REGEX.test(venta.creado_por_id)) ? venta.creado_por_id : null,
+        ultima_actividad_at: venta.ultima_actividad_at || nowIsoPos,
+        items_detalle: Array.isArray(venta.items) ? venta.items : [],
+        estado_entrega: venta.estado_entrega || (venta.requiere_ot ? 'no_entregado' : 'entregado'),
+        cantidad_entregada_total: venta.cantidad_entregada_total ?? (venta.requiere_ot ? 0 : (venta.cantidad_vendida || 1)),
+        cantidad_pendiente_total: venta.cantidad_pendiente_total ?? (venta.requiere_ot ? (venta.cantidad_vendida || 1) : 0),
+        es_fiado: Boolean(venta.es_fiado),
+        ot_ids: Array.isArray(venta.ot_ids) ? venta.ot_ids : (venta.ot_id ? [venta.ot_id] : []),
+        ot_numeros: Array.isArray(venta.ot_numeros) ? venta.ot_numeros : (venta.ot_numero ? [venta.ot_numero] : []),
+        updated_at: nowIsoPos
       };
 
       let { error } = await supabase!
@@ -1509,39 +1610,73 @@ export const CloudSyncService = {
     }
   },
 
-  // Eliminar Venta Express en Supabase (con purga estricta de abonos contables y OTs asociadas)
-  async deleteVentaExpress(id: string, numero_venta?: string, ot_id?: string, ot_numero?: string): Promise<{ success: boolean; error?: string }> {
+  // Eliminar Venta Express en Supabase (con rollback configurable de abonos contables y OTs vinculadas)
+  async deleteVentaExpress(
+    id: string,
+    numero_venta?: string,
+    ot_id?: string,
+    ot_numero?: string,
+    opciones?: {
+      cancelarOTs?: boolean;
+      tratamientoAbono?: TratamientoAbonoOT;
+      otIds?: string[];
+      otNumeros?: string[];
+    }
+  ): Promise<{ success: boolean; error?: string }> {
     if (!this.isAvailable()) return { success: false, error: 'Offline' };
 
+    const tratamiento: TratamientoAbonoOT = opciones?.tratamientoAbono || 'purgar_prueba';
+    const cancelarOTs = opciones?.cancelarOTs !== false;
+    const allOtIds = Array.from(new Set([ot_id, ...(opciones?.otIds || [])].filter((v): v is string => Boolean(v))));
+    const allOtNums = Array.from(new Set([ot_numero, ...(opciones?.otNumeros || [])].filter((v): v is string => Boolean(v))));
+
     try {
-      // 1. Purgar abonos del Ledger Contable Inmutable (abonos_pagos) asociados a esta venta o su OT
+      // 1. Tratamiento de abonos en el Ledger Contable (abonos_pagos)
       try {
-        let abonosQuery = supabase!.from('abonos_pagos').delete();
         const conds: string[] = [`pos_venta_id.eq.${id}`];
         if (numero_venta) conds.push(`pos_venta_id.eq.${numero_venta}`);
-        if (ot_id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ot_id)) {
-          conds.push(`orden_trabajo_id.eq.${ot_id}`);
-        }
-        await abonosQuery.or(conds.join(','));
+        allOtIds.forEach(oid => {
+          if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(oid)) {
+            conds.push(`orden_trabajo_id.eq.${oid}`);
+          }
+        });
 
-        if (numero_venta) {
-          await supabase!.from('abonos_pagos').delete().ilike('nota', `%${numero_venta}%`);
+        if (tratamiento === 'purgar_prueba') {
+          await supabase!.from('abonos_pagos').delete().or(conds.join(','));
+          if (numero_venta) {
+            await supabase!.from('abonos_pagos').delete().ilike('nota', `%${numero_venta}%`);
+          }
+        } else if (tratamiento === 'retener_abono') {
+          await supabase!
+            .from('abonos_pagos')
+            .update({ tipo_movimiento: 'RETENIDO_CANCELACION', pos_venta_id: null, orden_trabajo_id: null })
+            .or(conds.join(','));
+        } else {
+          // devolver_abono: desvincula de la venta eliminada para conservar el historial contable de ingreso + egreso
+          await supabase!
+            .from('abonos_pagos')
+            .update({ pos_venta_id: null, orden_trabajo_id: null })
+            .or(conds.join(','));
         }
       } catch (eLedger) {
-        console.warn('[deleteVentaExpress] Advertencia limpiando abonos contables:', eLedger);
+        console.warn('[deleteVentaExpress] Advertencia tratando abonos contables:', eLedger);
       }
 
-      // 2. Purgar u Orden de Trabajo asociada para que no quede huérfana en el taller ni en cobranzas
-      try {
-        let otQuery = supabase!.from('ordenes_trabajo').delete();
-        const otConds: string[] = [`pos_venta_id.eq.${id}`];
-        if (ot_numero) otConds.push(`numero_ot.eq.${ot_numero}`);
-        if (ot_id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ot_id)) {
-          otConds.push(`id.eq.${ot_id}`);
+      // 2. Eliminar OTs asociadas (todas las del grupo POS) si cancelarOTs es true
+      if (cancelarOTs) {
+        try {
+          const otConds: string[] = [`pos_venta_id.eq.${id}`];
+          if (numero_venta) otConds.push(`grupo_vinculado_id.eq.${numero_venta}`);
+          allOtNums.forEach(num => otConds.push(`numero_ot.eq.${num}`));
+          allOtIds.forEach(oid => {
+            if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(oid)) {
+              otConds.push(`id.eq.${oid}`);
+            }
+          });
+          await supabase!.from('ordenes_trabajo').delete().or(otConds.join(','));
+        } catch (eOT) {
+          console.warn('[deleteVentaExpress] Advertencia limpiando OTs asociadas:', eOT);
         }
-        await otQuery.or(otConds.join(','));
-      } catch (eOT) {
-        console.warn('[deleteVentaExpress] Advertencia limpiando OT asociada:', eOT);
       }
 
       // 3. Eliminar la venta de la tabla ventas_express
@@ -1555,6 +1690,7 @@ export const CloudSyncService = {
         return { success: false, error: error.message };
       }
       this.broadcastChange('venta_express', 'delete');
+      this.broadcastChange('orden', 'delete');
       return { success: true };
     } catch (e: any) {
       console.warn('Exception in deleteVentaExpress:', e);

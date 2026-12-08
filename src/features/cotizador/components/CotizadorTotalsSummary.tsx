@@ -2,6 +2,8 @@ import React from 'react';
 import { Save, Send, FileDown, X, Clock, Calendar, Check, Plus, Lock, AlertTriangle } from 'lucide-react';
 import { CotizadorTotalsSummaryProps } from '../types/cotizador.types';
 import { NOTAS_RAPIDAS_SUGERIDAS, toggleNotaRapida } from '../../../utils/businessDays';
+import { WjgSelect } from '../../../components/ui/WjgSelect';
+import { getAssignableOwners, normalizeOwnerName } from '../../../utils/salesOwnership';
 
 export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = React.memo(({
   subtotal,
@@ -26,6 +28,7 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
   setTipoEstado,
   vendedorNombre,
   setVendedorNombre,
+  usuarios = [],
   notas,
   setNotas,
   diasEntrega = 3,
@@ -201,13 +204,18 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
 
       {/* Vendedor / Asesor */}
       <div className="form-group" style={{ marginBottom: '14px' }}>
-        <label className="form-label">Vendedor / Asesor Comercial</label>
-        <input 
-          type="text" 
-          className="form-input" 
-          value={vendedorNombre}
-          onChange={e => setVendedorNombre(e.target.value)}
-          placeholder="Nombre del asesor"
+        <label className="form-label">Responsable / Asesor Comercial</label>
+        <WjgSelect
+          value={normalizeOwnerName(vendedorNombre) || ''}
+          onChange={(val) => setVendedorNombre(val)}
+          options={[
+            { value: '', label: '⚠️ Sin asignar (Histórico)' },
+            ...getAssignableOwners(usuarios).map(o => ({
+              value: o.name,
+              label: `👤 ${o.name}`
+            }))
+          ]}
+          placeholder="Seleccionar responsable..."
         />
       </div>
 

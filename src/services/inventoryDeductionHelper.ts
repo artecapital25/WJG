@@ -1,4 +1,5 @@
 import type { EgresoTaller, PaymentRecord, VentaExpress, ModoDescuentoStockPOS } from '../types';
+import { calcularAjustesStockMultiItemPOS, normalizePosItem } from '../utils/posItemsHelper';
 
 export interface MetodoCajaResumen {
   metodo: 'BRE_B' | 'NEQUI' | 'EFECTIVO' | 'OTROS';
@@ -222,6 +223,19 @@ export function debeDescontarStockDefinitivo(venta: Partial<VentaExpress>): bool
 export function calcularUnidadesComprometidasCredito(ventas: VentaExpress[]): Map<string, number> {
   const map = new Map<string, number>();
   for (const v of ventas) {
+    if (Array.isArray(v.items) && v.items.length > 0) {
+      if (Number(v.saldo_pendiente ?? 0) <= 0) continue;
+      for (const rawIt of v.items) {
+        const it = normalizePosItem(rawIt);
+        if (!it.producto_stock_id || it.cantidad_entregada <= 0) continue;
+        const modoItem = it.modo_descuento_stock || v.modo_descuento_stock || 'ninguno';
+        if (modoItem === 'parcial_al_liquidar' && !v.stock_descontado_definitivo) {
+          map.set(it.producto_stock_id, (map.get(it.producto_stock_id) || 0) + it.cantidad_entregada);
+        }
+      }
+      continue;
+    }
+
     if (!v.producto_stock_id) continue;
     const modo = resolveModoDescuentoStockPOS(v);
     if (modo === 'parcial_al_liquidar' && Number(v.saldo_pendiente ?? 0) > 0 && !v.stock_descontado_definitivo) {
@@ -240,6 +254,14 @@ export function calcularAjusteStockEdicionPOS(
   prevVenta: Partial<VentaExpress> | undefined,
   nuevaVenta: Partial<VentaExpress>
 ): Array<{ productoId: string; deltaStock: number }> {
+  const hasMultiItems =
+    (Array.isArray(prevVenta?.items) && prevVenta!.items.length > 0) ||
+    (Array.isArray(nuevaVenta?.items) && nuevaVenta.items.length > 0);
+
+  if (hasMultiItems) {
+    return calcularAjustesStockMultiItemPOS(prevVenta, nuevaVenta);
+  }
+
   const prevActive = ventaTieneStockDescontado(prevVenta);
   const newActive = debeDescontarStockDefinitivo(nuevaVenta);
   const prevQty = Math.max(1, Number(prevVenta?.cantidad_vendida) || 1);

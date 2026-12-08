@@ -1,13 +1,16 @@
 import React from 'react';
 import { OrdenTrabajo, EstadoOT, ConfiguracionTaller, Cotizacion, ConsumoRealProduccion } from '../../../types';
+import { VentaExpress } from '../../../types/pos';
 import { OTCardItem } from './OTCardItem';
 
 interface OTKanbanColumnProps {
   titulo: string;
   estado: EstadoOT | 'todos' | 'con_saldo';
   ordenes: OrdenTrabajo[];
+  todasLasOrdenes?: OrdenTrabajo[];
   config: ConfiguracionTaller;
   cotizaciones?: Cotizacion[];
+  ventasExpress?: VentaExpress[];
   consumosReales?: ConsumoRealProduccion[];
   copiedOtId: string | null;
   copiedLinkId: string | null;
@@ -30,8 +33,10 @@ interface OTKanbanColumnProps {
 export const OTKanbanColumn: React.FC<OTKanbanColumnProps> = React.memo(({
   titulo,
   ordenes,
+  todasLasOrdenes = [],
   config,
   cotizaciones = [],
+  ventasExpress = [],
   consumosReales = [],
   copiedOtId,
   copiedLinkId,
@@ -105,8 +110,10 @@ export const OTKanbanColumn: React.FC<OTKanbanColumnProps> = React.memo(({
             <OTCardItem
               key={ot.id}
               ot={ot}
+              todasLasOrdenes={todasLasOrdenes}
               config={config}
               cotizaciones={cotizaciones}
+              ventasExpress={ventasExpress}
               copiedOtId={copiedOtId}
               copiedLinkId={copiedLinkId}
               consumosRealesCount={consumosReales.filter(c => c.orden_trabajo_id === ot.id).length}

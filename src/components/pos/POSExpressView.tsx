@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   Camera, 
   DollarSign, 
@@ -24,7 +24,13 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { WjgBadge, WjgButton, WjgProgressBar, WjgSearchInput, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
-import { VentaExpress, EstadoPagoExpress, EstadoDisenoPOS, ModoDescuentoStockPOS } from '../../types/pos';
+import {
+  VentaExpress,
+  EstadoPagoExpress,
+  ModoDescuentoStockPOS,
+  VentaExpressItem,
+  CancelacionPOSOptions
+} from '../../types/pos';
 import {
   CalendarEvent,
   Cliente,
@@ -43,16 +49,22 @@ import {
   TarifarioPickerModal
 } from '../../features/tarifario';
 import { resolveModoDescuentoStockPOS, ventaTieneStockDescontado } from '../../services/inventoryDeductionHelper';
-import { isPosNoDeductionAllowed, resolveDefaultPosStockMode } from '../../services/operationalRulesService';
+import {
+  createEmptyPosItem,
+  normalizeVentaItems,
+  resolveEstadoPagoPOS,
+  summarizeVentaItems
+} from '../../utils/posItemsHelper';
+import { POSItemsCartEditor } from './POSItemsCartEditor';
+import { ModalCancelarVentaPOS } from './ModalCancelarVentaPOS';
 import { UsuarioTaller } from '../../types/usuarios.types';
 import { ModuleAlertBar } from '../alerts/ModuleAlertBar';
 import { evaluateVentasPosAlerts } from '../../services/operationalAlertsService';
-import { processAndOptimizeImage } from '../../services/imageService';
-import { 
-  calcularAlertaCobro, 
-  generarConsecutivoPOS, 
+import {
+  calcularAlertaCobro,
+  generarConsecutivoPOS,
   generarTextoComprobantePOS,
-  generarWhatsAppComprobantePOS, 
+  generarWhatsAppComprobantePOS,
   generarTextoRecordatorioCobro
 } from '../../services/posService';
 import { openWhatsApp } from '../../services/whatsappService';
@@ -78,6 +90,13 @@ import {
   normalizarNitCc,
   normalizarCorreo
 } from '../../utils/customerClassification';
+import { OwnerBadgeSelector } from '../common/OwnerBadgeSelector';
+import {
+  getOwnerFilterOptions,
+  matchesOwnerFilter,
+  normalizeOwnerName,
+  resolveOwnerId
+} from '../../utils/salesOwnership';
 
 interface POSExpressViewProps {
   ventas: VentaExpress[];
@@ -91,7 +110,8 @@ interface POSExpressViewProps {
   insumos?: Insumo[];
   onGuardarVenta: (nuevaVenta: VentaExpress) => void;
   onActualizarVenta: (ventaActualizada: VentaExpress, opciones?: { origen?: 'edicion' | 'abono' | 'revision' }) => void;
-  onEliminarVenta?: (ventaId: string) => void;
+  onReasignarResponsable?: (ventaId: string, nuevoResponsable: string | null) => void;
+  onEliminarVenta?: (ventaId: string, opciones?: CancelacionPOSOptions) => void;
   onCrearCliente?: (cliente: Cliente, opciones?: { allowShorterName?: boolean }) => Cliente | void;
   onNavigateTab?: (tab: TabType) => void;
   usuarios?: UsuarioTaller[];
@@ -104,18 +124,11 @@ interface POSExpressViewProps {
 
 const PRECIOS_RAPIDOS = [50000, 60000, 70000, 80000, 100000, 120000];
 
-const PRODUCTOS_SUGERIDOS = [
-  'Figura Personalizada en Resina',
-  'Miniatura Pintada a Mano',
-  'Estatua Coleccionable',
-  'Diorama / Escenario',
-  'Llavero / Accesorio Geek'
-];
-
 export const POSExpressView: React.FC<POSExpressViewProps> = ({
   ventas,
   clientes,
   config,
+  ordenes = [],
   productosStock = [],
   cotizaciones = [],
   tarifasTamanos = [],
@@ -123,6 +136,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
   insumos = [],
   onGuardarVenta,
   onActualizarVenta,
+  onReasignarResponsable,
   onEliminarVenta,
   onCrearCliente,
   onNavigateTab,
@@ -134,16 +148,14 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
   onAlertEventSaved
 }) => {
   const posSinPagarAlerts = useMemo(() => evaluateVentasPosAlerts(ventas), [ventas]);
-  // Form State
-  const [fotoUrl, setFotoUrl] = useState<string>('');
-  const [isProcessingImg, setIsProcessingImg] = useState<boolean>(false);
-  const [nombreProducto, setNombreProducto] = useState<string>('');
+  // Form State (POS 2.0 multi-producto)
+  const [itemsForm, setItemsForm] = useState<VentaExpressItem[]>(() => [
+    createEmptyPosItem({ precio_unitario: 80000, estado_entrega: 'no_entregado', estado_diseno: 'ya_realizado' })
+  ]);
   const [tematicaOcasion, setTematicaOcasion] = useState<string>('');
-  const [tarifaId, setTarifaId] = useState<string>('');
   const [showTarifarioPicker, setShowTarifarioPicker] = useState<boolean>(false);
-  const [productoStockId, setProductoStockId] = useState<string>('');
-  const [modoDescuentoStock, setModoDescuentoStock] = useState<ModoDescuentoStockPOS>('ninguno');
-  const [cantidadVender, setCantidadVender] = useState<number>(1);
+  const [tarifarioTargetIndex, setTarifarioTargetIndex] = useState<number>(0);
+  const [esFiado, setEsFiado] = useState<boolean>(false);
   const [clienteIdSeleccionado, setClienteIdSeleccionado] = useState<string>('');
   const [clienteNombre, setClienteNombre] = useState<string>('');
   const [clienteTelefono, setClienteTelefono] = useState<string>('');
@@ -170,6 +182,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
 
   const [notas, setNotas] = useState<string>('');
   const [filtroEstado, setFiltroEstado] = useState<string>('todos');
+  const [filtroResponsable, setFiltroResponsable] = useState<string>('todos');
   const [filtroTipoCliente, setFiltroTipoCliente] = useState<FiltroTipoCliente>('todos');
   const [busqueda, setBusqueda] = useState<string>('');
 
@@ -195,12 +208,6 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     return { todos: ventas.length, nuevos, recurrentes };
   }, [ventas, clientesStats]);
 
-  // Validación de Producción (OT) y Estado del Diseño 3D
-  const [requiereOT, setRequiereOT] = useState<boolean>(true);
-  const [estadoDiseno, setEstadoDiseno] = useState<EstadoDisenoPOS>('ya_realizado');
-  const [enlaceDiseno, setEnlaceDiseno] = useState<string>('');
-  const [notasDiseno, setNotasDiseno] = useState<string>('');
-
   // Modales de Edición, Eliminación y Gestión / Corrección de Pago Rápido
   const [ventaParaEditar, setVentaParaEditar] = useState<VentaExpress | null>(null);
   const [ventaParaNotificar, setVentaParaNotificar] = useState<{ venta: VentaExpress; modo: 'comprobante' | 'cobro' | 'revision' } | null>(null);
@@ -219,8 +226,17 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
   const [estadoPagoModal, setEstadoPagoModal] = useState<EstadoPagoExpress>('Abono Parcial');
   const [abonoTotalModal, setAbonoTotalModal] = useState<number>(0);
   const [metodoPagoModal, setMetodoPagoModal] = useState<string>('Bre-B');
+  const [modalFechaPrometida, setModalFechaPrometida] = useState<string>('');
   const [ventaParaConfirmarWhatsApp, setVentaParaConfirmarWhatsApp] = useState<VentaExpress | null>(null);
   const [ivaPorcentajePOS, setIvaPorcentajePOS] = useState<number>(0);
+
+  const itemsSummary = useMemo(() => summarizeVentaItems(itemsForm), [itemsForm]);
+
+  const handleItemsChange = (nextItems: VentaExpressItem[]) => {
+    setItemsForm(nextItems);
+    const sum = summarizeVentaItems(nextItems);
+    setTotal(sum.totalBruto);
+  };
 
   // Modal Visualizador de Documentos PDF y Texto Estructurado
   const [documentoVisualizar, setDocumentoVisualizar] = useState<{
@@ -256,37 +272,18 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     }
   };
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
   // Cálculos dinámicos del formulario
   const totalNum = Number(total) || 0;
   const abonoNum = Number(abono) || 0;
   const saldoPendiente = Math.max(0, totalNum - abonoNum);
 
-  const estadoPagoCalculado: EstadoPagoExpress = saldoPendiente <= 0 
-    ? 'Pagado Total' 
-    : abonoNum > 0 
-      ? 'Abono Parcial' 
-      : 'Pendiente';
+  const estadoPagoCalculado: EstadoPagoExpress = resolveEstadoPagoPOS({
+    total: totalNum,
+    abono: abonoNum,
+    esFiado
+  });
 
   const alertaCobro = calcularAlertaCobro(fechaPrometida, saldoPendiente);
-
-  // Manejo de captura / subida de foto
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      setIsProcessingImg(true);
-      const optimized = await processAndOptimizeImage(file, 800, 800, 0.82);
-      setFotoUrl(optimized);
-    } catch (err) {
-      console.error('Error optimizando foto POS:', err);
-      toast.error('Hubo un error al procesar la foto.');
-    } finally {
-      setIsProcessingImg(false);
-    }
-  };
 
   // Coincidencias en tiempo real con todo el directorio de clientes (Cédula, Teléfono, Correo, Nombre)
   const coincidenciaCliente = useMemo(() => {
@@ -328,60 +325,30 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     setHomonimoIgnorado(false);
   };
 
-  // Manejo de Selección de Producto en Stock Físico
-  const handleSelectProductoStock = (prodId: string) => {
-    setProductoStockId(prodId);
-    if (!prodId) {
-      setModoDescuentoStock('ninguno');
-      return;
-    }
-
-    const prod = productosStock.find(p => p.id === prodId);
-    if (prod) {
-      setNombreProducto(prod.nombre);
-      const precioTotal = prod.precio_unitario * cantidadVender;
-      setTotal(precioTotal);
-      setAbono(precioTotal);
-      setModoDescuentoStock(resolveDefaultPosStockMode(config));
-      setRequiereOT(false); // Entrega física inmediata de vitrina
-      if (prod.imagen_url) {
-        setFotoUrl(prod.imagen_url);
-      }
-    }
-  };
-
-  // Aplicar ítem o kit desde el Tarifario Oficial al formulario POS
+  // Aplicar ítem o kit desde el Tarifario Oficial al casillero seleccionado del POS
   const handleAplicarTarifaPOS = (tarifa: TarifaTamano, extras?: TarifaSelectionPayload) => {
     const nombreFinal =
       extras?.nombreFinal?.trim() ||
       tarifa.nombre ||
       (tarifa.altura_cm ? `Figura Personalizada ${tarifa.altura_cm} cm` : 'Producto WJGEEKS 3D');
-    setNombreProducto(nombreFinal);
-    setTematicaOcasion(extras?.tematicaOcasion ?? tarifa.tematica_sugerida ?? '');
-    setTarifaId(tarifa.id);
-    if (!fotoUrl && tarifa.imagen_url) {
-      setFotoUrl(tarifa.imagen_url);
-    }
     const precioUnit = Math.max(0, Number(tarifa.precio_sugerido) || 0);
-    if (precioUnit > 0) {
-      const nuevoTotal = precioUnit * Math.max(1, cantidadVender);
-      setTotal(nuevoTotal);
-      setAbono(Math.round(nuevoTotal / 2));
+    const next = [...itemsForm];
+    const target = next[tarifarioTargetIndex] || createEmptyPosItem();
+    const cant = Math.max(1, target.cantidad || 1);
+    const unitFinal = precioUnit > 0 ? precioUnit : target.precio_unitario;
+    next[tarifarioTargetIndex] = {
+      ...target,
+      nombre_producto: nombreFinal,
+      tarifa_id: tarifa.id,
+      foto_url: target.foto_url || tarifa.imagen_url || undefined,
+      precio_unitario: unitFinal,
+      subtotal: unitFinal * cant
+    };
+    handleItemsChange(next);
+    if (extras?.tematicaOcasion || tarifa.tematica_sugerida) {
+      setTematicaOcasion(extras?.tematicaOcasion ?? tarifa.tematica_sugerida ?? '');
     }
-    toast.success(`Tarifa aplicada: ${nombreFinal}`);
-  };
-
-  const handleCambiarCantidadVender = (nuevaCant: number) => {
-    const cant = Math.max(1, nuevaCant);
-    setCantidadVender(cant);
-    if (productoStockId) {
-      const prod = productosStock.find(p => p.id === productoStockId);
-      if (prod) {
-        const precioTotal = prod.precio_unitario * cant;
-        setTotal(precioTotal);
-        setAbono(precioTotal);
-      }
-    }
+    toast.success(`Tarifa aplicada al Producto #${tarifarioTargetIndex + 1}: ${nombreFinal}`);
   };
 
   // Atajos para fecha prometida
@@ -391,11 +358,16 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     setFechaPrometida(d.toISOString().slice(0, 10));
   };
 
-  // Guardar Venta
+  // Guardar Venta (POS 2.0 multi-producto)
   const handleSubmitVenta = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nombreProducto.trim()) {
-      toast.warning('Ingresa el nombre de la figura o producto.');
+    if (itemsForm.length === 0) {
+      toast.warning('Agrega al menos un producto al carrito POS.');
+      return;
+    }
+    const idxSinNombre = itemsForm.findIndex(it => !it.nombre_producto.trim());
+    if (idxSinNombre !== -1) {
+      toast.warning(`Ingresa el nombre del Producto #${idxSinNombre + 1}.`);
       return;
     }
     if (!clienteNombre.trim()) {
@@ -406,9 +378,16 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       toast.warning('Ingresa un valor total válido mayor a $0.');
       return;
     }
+    if (esFiado && saldoPendiente > 0 && !fechaPrometida) {
+      toast.warning('En modalidad Fiado / Crédito debes indicar la fecha pactada de pago.');
+      return;
+    }
 
-    if (requiereOT && !estadoDiseno) {
-      toast.warning('Debes validar si el diseño 3D ya está realizado o si requiere un nuevo diseño antes de registrar la venta.');
+    const itemsNormalizados = normalizeVentaItems({ items: itemsForm });
+    const summary = summarizeVentaItems(itemsNormalizados);
+    const primerItemOT = itemsNormalizados.find(it => it.requiere_ot);
+    if (primerItemOT && !primerItemOT.estado_diseno) {
+      toast.warning('Valida el estado del diseño 3D para los productos que pasan a producción.');
       return;
     }
 
@@ -418,18 +397,25 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     const ivaMontoCalc = totalNum - subtotalCalc;
 
     const clienteVinculadoId = clienteIdSeleccionado || coincidenciaCliente.exactMatch?.id || undefined;
-    const modoStockFinal: ModoDescuentoStockPOS = productoStockId ? modoDescuentoStock : 'ninguno';
-    const stockDescontadoInicial =
-      modoStockFinal === 'inmediato' ||
-      (modoStockFinal === 'parcial_al_liquidar' && saldoPendiente <= 0);
+    const itemsConStock = itemsNormalizados.filter(it => Boolean(it.producto_stock_id));
+    const singleStockItem = itemsNormalizados.length === 1 ? itemsConStock[0] : undefined;
+    const modoStockFinal: ModoDescuentoStockPOS = singleStockItem ? 'inmediato' : 'ninguno';
+    const stockDescontadoInicial = itemsNormalizados.some(
+      it => Boolean(it.producto_stock_id) && it.cantidad_entregada > 0
+    );
 
     const nuevaVenta: VentaExpress = {
       id: `pos-${Date.now()}`,
       numero_venta: generarConsecutivoPOS(ventas),
-      foto_url: fotoUrl || undefined,
-      nombre_producto: nombreProducto.trim(),
+      foto_url: summary.primeraFoto,
+      nombre_producto: summary.nombreResumen,
       tematica_ocasion: tematicaOcasion.trim() || undefined,
-      tarifa_id: tarifaId || undefined,
+      tarifa_id: itemsNormalizados.length === 1 ? itemsNormalizados[0].tarifa_id : undefined,
+      items: itemsNormalizados,
+      estado_entrega: summary.estadoEntregaGlobal,
+      cantidad_entregada_total: summary.cantidadEntregadaTotal,
+      cantidad_pendiente_total: summary.cantidadPendienteTotal,
+      es_fiado: esFiado && saldoPendiente > 0,
       cliente_id: clienteVinculadoId,
       cliente_nombre: clienteNombre.trim(),
       cliente_telefono: clienteTelefono.trim() || coincidenciaCliente.exactMatch?.telefono || '3000000000',
@@ -447,17 +433,19 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       fecha_prometida_pago: saldoPendiente > 0 ? fechaPrometida : undefined,
       notas: notas.trim(),
       metodo_pago: metodoPago,
-      creado_por: activeOperator || 'Equipo WJGEEKS',
-      requiere_ot: requiereOT,
-      estado_diseno: requiereOT ? estadoDiseno : undefined,
-      enlace_diseno: (requiereOT && enlaceDiseno.trim()) ? enlaceDiseno.trim() : undefined,
-      notas_diseno: (requiereOT && notasDiseno.trim()) ? notasDiseno.trim() : undefined,
-      producto_stock_id: productoStockId || undefined,
-      descontar_stock: modoStockFinal !== 'ninguno',
+      creado_por: normalizeOwnerName(activeOperator) || '',
+      creado_por_id: resolveOwnerId(activeOperator, usuarios) || activeOperatorId,
+      ultima_actividad_at: new Date().toISOString(),
+      requiere_ot: summary.requiereOT,
+      estado_diseno: primerItemOT?.estado_diseno,
+      enlace_diseno: primerItemOT?.enlace_diseno,
+      notas_diseno: primerItemOT?.notas_diseno,
+      producto_stock_id: singleStockItem?.producto_stock_id || itemsConStock[0]?.producto_stock_id || undefined,
+      descontar_stock: itemsConStock.length > 0,
       modo_descuento_stock: modoStockFinal,
       stock_descontado_definitivo: stockDescontadoInicial,
       estado_revision: 'pendiente',
-      cantidad_vendida: cantidadVender
+      cantidad_vendida: summary.cantidadTotal
     };
 
     // Detener reseteo automático y abrir modal de confirmación con vista previa
@@ -501,9 +489,12 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       origin: { y: 0.7 }
     });
 
-    const detalleOT = ventaFinal.requiere_ot 
-      ? ` • OT programada (${ventaFinal.estado_diseno === 'ya_realizado' ? 'Diseño Listo' : 'Modelado por Germán'})` 
-      : '';
+    const otsPendientes = (ventaFinal.items || []).filter(
+      it => Math.max(0, it.cantidad - it.cantidad_entregada) > 0
+    ).length;
+    const detalleOT = otsPendientes > 0
+      ? ` • ${otsPendientes} OT(s) enlazada(s) enviadas a Taller (${ventaFinal.cantidad_entregada_total || 0} und. entregadas)`
+      : (ventaFinal.requiere_ot ? ' • OT programada en Taller' : '');
 
     toast.success(`Venta ${ventaFinal.numero_venta} registrada exitosamente`, detalleOT || undefined);
 
@@ -511,13 +502,11 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     // Solo se envía cuando el usuario confirma explícitamente en ModalConfirmacionWhatsApp ("Enviar y Guardar").
 
     // Reset Form SOLO tras confirmación explícita
-    setFotoUrl('');
-    setProductoStockId('');
-    setModoDescuentoStock('ninguno');
-    setCantidadVender(1);
-    setNombreProducto('');
+    setItemsForm([
+      createEmptyPosItem({ precio_unitario: 80000, estado_entrega: 'no_entregado', estado_diseno: 'ya_realizado' })
+    ]);
     setTematicaOcasion('');
-    setTarifaId('');
+    setEsFiado(false);
     setClienteIdSeleccionado('');
     setClienteNombre('');
     setClienteTelefono('');
@@ -528,23 +517,23 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     setTotal(80000);
     setAbono(40000);
     setNotas('');
-    setRequiereOT(true);
-    setEstadoDiseno('ya_realizado');
-    setEnlaceDiseno('');
-    setNotasDiseno('');
     setVentaParaConfirmarWhatsApp(null);
   };
 
-  // Abrir modal de gestión / corrección de pago (permite incrementar, corregir a la baja o reversar a $0)
+  // Abrir modal de gestión / corrección de pago (permite incrementar, corregir a la baja, fiado o reversar a $0)
   const abrirModalGestionPagoPOS = (venta: VentaExpress) => {
     setVentaParaAbono(venta);
     const esPagadoTotal = venta.saldo_pendiente <= 0 && venta.total > 0;
+    const esFiadoActual = Boolean(venta.es_fiado || venta.estado_pago === 'Fiado / Crédito') && !esPagadoTotal;
     const estadoInicial: EstadoPagoExpress = esPagadoTotal
       ? 'Pagado Total'
-      : (venta.abono > 0 ? 'Abono Parcial' : 'Pendiente');
+      : esFiadoActual
+        ? 'Fiado / Crédito'
+        : (venta.abono > 0 ? 'Abono Parcial' : 'Pendiente');
     setEstadoPagoModal(estadoInicial);
     setAbonoTotalModal(venta.abono || 0);
     setMetodoPagoModal(venta.metodo_pago || 'Bre-B');
+    setModalFechaPrometida(venta.fecha_prometida_pago || fechaPrometida);
   };
 
   // Guardar abono o corrección de pago en modal
@@ -562,15 +551,20 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     }
 
     const nuevoSaldo = Math.max(0, ventaParaAbono.total - nuevoAbonoTotal);
-    const nuevoEstadoPago: EstadoPagoExpress = nuevoSaldo <= 0 && ventaParaAbono.total > 0
-      ? 'Pagado Total'
-      : (nuevoAbonoTotal > 0 ? 'Abono Parcial' : 'Pendiente');
+    const esFiadoFinal = estadoPagoModal === 'Fiado / Crédito' && nuevoSaldo > 0;
+    const nuevoEstadoPago = resolveEstadoPagoPOS({
+      total: ventaParaAbono.total,
+      abono: nuevoAbonoTotal,
+      esFiado: esFiadoFinal
+    });
 
     const updated: VentaExpress = {
       ...ventaParaAbono,
       abono: nuevoAbonoTotal,
       saldo_pendiente: nuevoSaldo,
       estado_pago: nuevoEstadoPago,
+      es_fiado: esFiadoFinal,
+      fecha_prometida_pago: nuevoSaldo > 0 ? (modalFechaPrometida || ventaParaAbono.fecha_prometida_pago) : undefined,
       metodo_pago: metodoPagoModal || ventaParaAbono.metodo_pago || 'Bre-B'
     };
 
@@ -584,9 +578,12 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
 
   // Filtrado de ventas recientes con búsqueda y segmentación por tipo de cliente
   const ventasFiltradas = ventas.filter(v => {
+    const q = busqueda.toLowerCase();
+    const matchItems = (v.items || []).some(it => it.nombre_producto.toLowerCase().includes(q));
     const matchBusqueda = coincideBusquedaCliente({ nombre: v.cliente_nombre, telefono: v.cliente_telefono }, busqueda) ||
-      v.nombre_producto.toLowerCase().includes(busqueda.toLowerCase()) ||
-      v.numero_venta.toLowerCase().includes(busqueda.toLowerCase());
+      v.nombre_producto.toLowerCase().includes(q) ||
+      v.numero_venta.toLowerCase().includes(q) ||
+      matchItems;
 
     if (!matchBusqueda) return false;
 
@@ -598,8 +595,14 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       return false;
     }
 
+    // Filtro por responsable comercial
+    if (!matchesOwnerFilter(v.creado_por, filtroResponsable, activeOperator)) {
+      return false;
+    }
+
     if (filtroEstado === 'todos') return true;
     if (filtroEstado === 'pendientes') return v.saldo_pendiente > 0;
+    if (filtroEstado === 'fiados') return (Boolean(v.es_fiado) || v.estado_pago === 'Fiado / Crédito') && v.saldo_pendiente > 0;
     if (filtroEstado === 'pagados') return v.saldo_pendiente <= 0;
     if (filtroEstado === 'urgentes') {
       const alerta = calcularAlertaCobro(v.fecha_prometida_pago, v.saldo_pendiente);
@@ -682,261 +685,37 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       <div className="pos-layout-grid">
         {/* COLUMNA IZQUIERDA: FORMULARIO DE REGISTRO RÁPIDO */}
         <div className="glass-card" style={{ margin: 0, padding: '20px' }}>
-          <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Plus size={18} color="var(--brand-cyan)" />
-            Nueva Venta Express
-          </h3>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Plus size={18} color="var(--brand-cyan)" />
+              Nueva Venta Express
+            </h3>
+            <OwnerBadgeSelector
+              owner={activeOperator}
+              usuarios={usuarios}
+              prefix="Responsable"
+              readOnly
+              compact
+            />
+          </div>
 
           <form onSubmit={handleSubmitVenta}>
-            {/* Foto de la Figura */}
-            <div style={{ marginBottom: '16px' }}>
-              <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
-                FOTO DE LA FIGURA / PRODUCTO:
-              </label>
+            {/* Carrito Multi-Producto POS 2.0 (Fotos, precios y entregas por separado) */}
+            <POSItemsCartEditor
+              items={itemsForm}
+              onChange={handleItemsChange}
+              productosStock={productosStock}
+              tarifasTamanos={tarifasTamanos}
+              config={config}
+              onOpenTarifarioForIndex={(idx) => {
+                setTarifarioTargetIndex(idx);
+                setShowTarifarioPicker(true);
+              }}
+            />
 
-              {fotoUrl ? (
-                <div style={{ position: 'relative', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--border-subtle)', maxHeight: '200px' }}>
-                  <img src={fotoUrl} alt="Preview figura" style={{ width: '100%', height: '180px', objectFit: 'cover' }} />
-                  <button
-                    type="button"
-                    onClick={() => setFotoUrl('')}
-                    style={{
-                      position: 'absolute',
-                      top: '8px',
-                      right: '8px',
-                      background: 'rgba(239, 68, 68, 0.85)',
-                      color: '#fff',
-                      border: 'none',
-                      borderRadius: '50%',
-                      width: '32px',
-                      height: '32px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer'
-                    }}
-                    title="Eliminar foto"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-              ) : (
-                <div 
-                  style={{
-                    border: '2px dashed var(--border-subtle)',
-                    borderRadius: '12px',
-                    padding: '18px 16px',
-                    textAlign: 'center',
-                    background: 'rgba(255, 255, 255, 0.02)',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  <Camera size={28} color="var(--brand-cyan)" style={{ margin: '0 auto 8px auto', opacity: 0.8 }} />
-                  <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#fff', marginBottom: '10px' }}>
-                    {isProcessingImg ? 'Optimizando foto...' : 'Adjuntar foto de la pieza'}
-                  </div>
-                  <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      📁 Elegir de Galería / Archivo
-                    </button>
-                    <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
-                      📷 Tomar con Cámara
-                      <input
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        style={{ display: 'none' }}
-                        onChange={handleImageUpload}
-                      />
-                    </label>
-                  </div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '8px' }}>
-                    Se comprime automáticamente para que el sistema sea ultra rápido
-                  </div>
-                </div>
-              )}
-              <input 
-                type="file" 
-                ref={fileInputRef} 
-                accept="image/*" 
-                style={{ display: 'none' }} 
-                onChange={handleImageUpload} 
-              />
-            </div>
-
-            {/* Selector Rápido de Stock Físico (Conciliación Automática de Vitrina) */}
-            {productosStock.length > 0 && (
-              <div style={{ marginBottom: '14px', background: 'rgba(56, 189, 248, 0.05)', border: '1px solid rgba(56, 189, 248, 0.25)', borderRadius: '8px', padding: '10px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <Boxes size={14} />
-                    VENDER FIGURA DESDE STOCK FÍSICO:
-                  </label>
-                  {productoStockId && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProductoStockId('');
-                        setNombreProducto('');
-                        setModoDescuentoStock('ninguno');
-                      }}
-                      style={{ background: 'transparent', border: 'none', color: '#f87171', fontSize: '0.7rem', cursor: 'pointer' }}
-                    >
-                      ✕ Quitar selección
-                    </button>
-                  )}
-                </div>
-                <WjgSelect
-                  value={productoStockId}
-                  onChange={handleSelectProductoStock}
-                  searchPlaceholder="Buscar producto en vitrina..."
-                  style={{ borderColor: productoStockId ? '#38bdf8' : undefined }}
-                  options={[
-                    { value: '', label: 'Personalizado / A pedido', subtitle: 'No descuenta vitrina' },
-                    ...productosStock.map(p => ({
-                      value: p.id,
-                      label: p.nombre,
-                      subtitle: `Disponibles: ${p.stock_actual} • $${p.precio_unitario.toLocaleString('es-CO')} COP`,
-                    })),
-                  ]}
-                />
-
-                {productoStockId && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px', fontSize: '0.75rem', color: '#94a3b8' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: '8px', alignItems: 'end' }}>
-                      <div style={{ minWidth: 0 }}>
-                        <label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#cbd5e1', display: 'block', marginBottom: '4px' }}>
-                          Descuento de Stock:
-                        </label>
-                        <WjgSelect
-                          value={modoDescuentoStock}
-                          onChange={val => setModoDescuentoStock(val as ModoDescuentoStockPOS)}
-                          options={[
-                            { value: 'inmediato', label: 'Descontar ahora (Inmediato)', subtitle: 'Resta de vitrina al guardar' },
-                            { value: 'parcial_al_liquidar', label: 'Crédito (Al liquidar 100%)', subtitle: 'Descuenta cuando saldo llegue a $0' },
-                            ...(isPosNoDeductionAllowed(config)
-                              ? [{ value: 'ninguno', label: 'Sin descuento automático', subtitle: 'Solo registro contable' }]
-                              : [])
-                          ]}
-                        />
-                      </div>
-                      <div style={{ minWidth: 0 }}>
-                        <label style={{ fontSize: '0.72rem', fontWeight: 700, color: '#cbd5e1', display: 'block', marginBottom: '4px' }}>
-                          Cantidad:
-                        </label>
-                        <input
-                          type="number"
-                          className="form-input"
-                          min="1"
-                          max="99"
-                          step="1"
-                          value={cantidadVender}
-                          onChange={e => handleCambiarCantidadVender(parseInt(e.target.value, 10) || 1)}
-                          style={{ textAlign: 'center', fontWeight: 700 }}
-                        />
-                      </div>
-                    </div>
-                    {!isPosNoDeductionAllowed(config) && (
-                      <div style={{ fontSize: '0.7rem', color: '#38bdf8' }}>
-                        🔒 Norma estricta activa: descuento de vitrina obligatorio.
-                      </div>
-                    )}
-                    {(() => {
-                      const stockItem = productosStock.find(p => p.id === productoStockId);
-                      if (stockItem && modoDescuentoStock !== 'ninguno' && stockItem.stock_actual < cantidadVender) {
-                        return (
-                          <div style={{ fontSize: '0.72rem', color: '#fbbf24', fontWeight: 600 }}>
-                            ⚠️ Stock disponible en vitrina: {stockItem.stock_actual} und. (solicitando {cantidadVender}).
-                          </div>
-                        );
-                      }
-                      return null;
-                    })()}
-                    <div
-                      style={{
-                        fontSize: '0.7rem',
-                        color: modoDescuentoStock === 'parcial_al_liquidar' ? '#fbbf24' : modoDescuentoStock === 'inmediato' ? '#34d399' : '#94a3b8',
-                        background:
-                          modoDescuentoStock === 'parcial_al_liquidar'
-                            ? 'rgba(245, 158, 11, 0.08)'
-                            : modoDescuentoStock === 'inmediato'
-                              ? 'rgba(16, 185, 129, 0.08)'
-                              : 'rgba(255, 255, 255, 0.04)',
-                        border: `1px solid ${
-                          modoDescuentoStock === 'parcial_al_liquidar'
-                            ? 'rgba(245, 158, 11, 0.25)'
-                            : modoDescuentoStock === 'inmediato'
-                              ? 'rgba(16, 185, 129, 0.25)'
-                              : 'rgba(255, 255, 255, 0.08)'
-                        }`,
-                        borderRadius: '6px',
-                        padding: '5px 8px'
-                      }}
-                    >
-                      {modoDescuentoStock === 'parcial_al_liquidar'
-                        ? '🤝 Modo Crédito: Se marca como unidad comprometida y se descuenta de bodega al completar el pago al 100%.'
-                        : modoDescuentoStock === 'inmediato'
-                          ? '📦 Descuento inmediato: Al guardar se restará automáticamente del stock disponible en vitrina.'
-                          : '⏸️ Sin descuento de vitrina: La venta queda solo registrada en POS y contabilidad.'}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Nombre del Producto + Selector Tarifario + Temática Opcional */}
+            {/* Temática / Ocasión opcional */}
             <div style={{ marginBottom: '14px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
-                <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-                  NOMBRE DE LA FIGURA / KIT / ARTÍCULO:
-                </label>
-                {tarifasTamanos.length > 0 && (
-                  <WjgButton
-                    type="button"
-                    variant="cyan"
-                    size="sm"
-                    leftIcon={<Sparkles size={13} />}
-                    onClick={() => setShowTarifarioPicker(true)}
-                  >
-                    Tarifario / Kits
-                  </WjgButton>
-                )}
-              </div>
-              <input 
-                type="text" 
-                className="form-input"
-                placeholder="Ej: Kit de Pintura Personalizada (5 cm)"
-                value={nombreProducto}
-                onChange={e => setNombreProducto(e.target.value)}
-                required
-              />
-              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' }}>
-                {PRODUCTOS_SUGERIDOS.slice(0, 3).map(sug => (
-                  <button
-                    key={sug}
-                    type="button"
-                    onClick={() => setNombreProducto(sug)}
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.05)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: '6px',
-                      padding: '2px 8px',
-                      fontSize: '0.7rem',
-                      color: 'var(--text-muted)',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    + {sug}
-                  </button>
-                ))}
-              </div>
-
-              {/* Temática / Ocasión opcional */}
-              <div style={{ marginTop: '10px', padding: '8px 10px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.45)', border: '1px solid rgba(255, 255, 255, 0.07)' }}>
+              <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.45)', border: '1px solid rgba(255, 255, 255, 0.07)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
                   <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)' }}>
                     TEMÁTICA / OCASIÓN <span style={{ fontWeight: 400 }}>(opcional: Navidad, Halloween, Aniversario...)</span>
@@ -1260,7 +1039,80 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
               )}
             </div>
 
-            {/* Valores Financieros */}
+            {/* Valores Financieros y Modalidad de Pago */}
+            <div style={{ marginBottom: '10px' }}>
+              <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
+                MODALIDAD DE PAGO:
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '6px' }}>
+                {[
+                  {
+                    id: 'pagado',
+                    label: '✅ 100%',
+                    active: saldoPendiente <= 0 && totalNum > 0,
+                    color: '#34d399',
+                    bg: 'rgba(16, 185, 129, 0.18)',
+                    onClick: () => {
+                      setEsFiado(false);
+                      setAbono(totalNum);
+                    }
+                  },
+                  {
+                    id: 'parcial',
+                    label: '💵 Abono',
+                    active: !esFiado && saldoPendiente > 0 && abonoNum > 0,
+                    color: '#fbbf24',
+                    bg: 'rgba(245, 158, 11, 0.18)',
+                    onClick: () => {
+                      setEsFiado(false);
+                      setAbono(Math.round(totalNum * 0.5));
+                    }
+                  },
+                  {
+                    id: 'fiado',
+                    label: '🤝 Fiado / Crédito',
+                    active: esFiado && saldoPendiente > 0,
+                    color: '#c084fc',
+                    bg: 'rgba(168, 85, 247, 0.2)',
+                    onClick: () => {
+                      setEsFiado(true);
+                      if (abonoNum >= totalNum) setAbono(0);
+                    }
+                  },
+                  {
+                    id: 'pendiente',
+                    label: '⏳ $0 Pend.',
+                    active: !esFiado && saldoPendiente > 0 && abonoNum === 0,
+                    color: '#f87171',
+                    bg: 'rgba(239, 68, 68, 0.18)',
+                    onClick: () => {
+                      setEsFiado(false);
+                      setAbono(0);
+                    }
+                  }
+                ].map(mod => (
+                  <button
+                    key={mod.id}
+                    type="button"
+                    onClick={mod.onClick}
+                    style={{
+                      padding: '6px 4px',
+                      borderRadius: '8px',
+                      fontSize: '0.72rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      background: mod.active ? mod.bg : 'rgba(255,255,255,0.03)',
+                      border: `1px solid ${mod.active ? mod.color : 'var(--border-subtle)'}`,
+                      color: mod.active ? mod.color : 'var(--text-muted)',
+                      textAlign: 'center'
+                    }}
+                  >
+                    {mod.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '14px' }}>
               <div>
                 <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
@@ -1395,12 +1247,18 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
               </div>
             </div>
 
-            {/* Fecha Prometida de Pago (Solo si hay saldo pendiente) */}
+            {/* Fecha Prometida / Pactada de Pago (Obligatoria si es Fiado / Crédito o hay saldo) */}
             {saldoPendiente > 0 && (
-              <div style={{ marginBottom: '16px', background: 'rgba(0,0,0,0.2)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{
+                marginBottom: '16px',
+                background: esFiado ? 'rgba(168, 85, 247, 0.1)' : 'rgba(0,0,0,0.2)',
+                padding: '12px',
+                borderRadius: '10px',
+                border: esFiado ? '1px solid rgba(168, 85, 247, 0.45)' : '1px solid var(--border-subtle)'
+              }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-                    FECHA PROMESA DE PAGO:
+                  <label style={{ fontSize: '0.8rem', fontWeight: 700, color: esFiado ? '#d8b4fe' : 'var(--text-muted)' }}>
+                    {esFiado ? '🤝 FECHA PACTADA DE PAGO (FIADO / CRÉDITO):' : 'FECHA PROMESA DE PAGO:'}
                   </label>
                   <span style={{ fontSize: '0.72rem', fontWeight: 800, color: alertaCobro.color, background: alertaCobro.badgeBg, padding: '2px 8px', borderRadius: '6px' }}>
                     {alertaCobro.texto}
@@ -1412,6 +1270,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                   className="form-input"
                   value={fechaPrometida}
                   onChange={e => setFechaPrometida(e.target.value)}
+                  required={esFiado}
                   style={{ marginBottom: '8px' }}
                 />
 
@@ -1482,178 +1341,66 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
               </div>
             </div>
 
-            {/* SECCIÓN DE VALIDACIÓN: PRODUCCIÓN EN TALLER & ESTADO DEL DISEÑO 3D */}
+            {/* RESUMEN AUTOMÁTICO DE ENTREGAS Y ÓRDENES DE TRABAJO (OT) */}
             <div style={{
-              background: requiereOT ? 'rgba(56, 189, 248, 0.06)' : 'rgba(255, 255, 255, 0.02)',
-              border: `1px solid ${requiereOT ? 'rgba(56, 189, 248, 0.35)' : 'var(--border-subtle)'}`,
+              background: itemsSummary.requiereOT ? 'rgba(56, 189, 248, 0.06)' : 'rgba(16, 185, 129, 0.06)',
+              border: `1px solid ${itemsSummary.requiereOT ? 'rgba(56, 189, 248, 0.35)' : 'rgba(16, 185, 129, 0.3)'}`,
               borderRadius: '12px',
-              padding: '14px',
-              marginBottom: '16px',
-              transition: 'all 0.2s ease'
+              padding: '12px 14px',
+              marginBottom: '16px'
             }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Wrench size={16} color="var(--brand-cyan)" />
-                  <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#fff' }}>
-                    PRODUCCIÓN & ORDEN DE TRABAJO (OT)
+                  <Wrench size={16} color={itemsSummary.requiereOT ? 'var(--brand-cyan)' : '#34d399'} />
+                  <span style={{ fontSize: '0.84rem', fontWeight: 800, color: '#fff' }}>
+                    {itemsSummary.requiereOT
+                      ? 'PRODUCCIÓN EN TALLER (OTs ENLAZADAS)'
+                      : 'ENTREGA INMEDIATA (SIN OT)'}
                   </span>
                 </div>
-
-                <div style={{ display: 'flex', gap: '4px' }}>
-                  <button
-                    type="button"
-                    onClick={() => setRequiereOT(false)}
-                    style={{
-                      background: !requiereOT ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.03)',
-                      color: !requiereOT ? '#fff' : 'var(--text-muted)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: '6px',
-                      padding: '4px 10px',
-                      fontSize: '0.74rem',
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    📦 Solo Mostrador
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRequiereOT(true)}
-                    style={{
-                      background: requiereOT ? 'var(--brand-cyan)' : 'rgba(255, 255, 255, 0.03)',
-                      color: requiereOT ? '#000' : 'var(--text-muted)',
-                      border: '1px solid var(--brand-cyan)',
-                      borderRadius: '6px',
-                      padding: '4px 10px',
-                      fontSize: '0.74rem',
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                      boxShadow: requiereOT ? '0 0 10px rgba(56, 189, 248, 0.3)' : 'none'
-                    }}
-                  >
-                    🛠️ Requiere OT
-                  </button>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  <WjgBadge variant="success">📦 Entregadas: {itemsSummary.cantidadEntregadaTotal}</WjgBadge>
+                  <WjgBadge variant={itemsSummary.cantidadPendienteTotal > 0 ? 'cyan' : 'neutral'}>
+                    🛠️ A Taller: {itemsSummary.cantidadPendienteTotal}
+                  </WjgBadge>
                 </div>
               </div>
 
-              {requiereOT ? (
-                <div>
-                  <div style={{ 
-                    fontSize: '0.78rem', 
-                    fontWeight: 800, 
-                    color: 'var(--brand-cyan)', 
-                    marginBottom: '8px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px'
-                  }}>
-                    <span>⚠️ VALIDACIÓN DEL DISEÑO 3D (OBLIGATORIO):</span>
+              {itemsSummary.requiereOT ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
+                  <div style={{ fontSize: '0.74rem', color: '#cbd5e1' }}>
+                    Se generará <strong>1 OT separada por cada producto pendiente</strong>, enlazadas entre sí al mismo pedido POS y asignadas a <strong>Juan</strong>:
                   </div>
-
-                  {/* Selector de Estado del Diseño */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '12px' }}>
-                    {/* Opción A: Diseño Ya Realizado */}
-                    <div 
-                      onClick={() => setEstadoDiseno('ya_realizado')}
-                      style={{
-                        background: estadoDiseno === 'ya_realizado' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(0, 0, 0, 0.25)',
-                        border: `2px solid ${estadoDiseno === 'ya_realizado' ? '#34d399' : 'rgba(255, 255, 255, 0.08)'}`,
-                        borderRadius: '10px',
-                        padding: '10px',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease',
-                        boxShadow: estadoDiseno === 'ya_realizado' ? '0 0 12px rgba(16, 185, 129, 0.25)' : 'none'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                        <CheckCircle2 size={16} color={estadoDiseno === 'ya_realizado' ? '#34d399' : 'var(--text-muted)'} />
-                        <span style={{ fontSize: '0.82rem', fontWeight: 800, color: estadoDiseno === 'ya_realizado' ? '#34d399' : '#fff' }}>
-                          Diseño Ya Realizado
+                  {itemsForm
+                    .map((it, idx) => ({ it, idx, faltante: Math.max(0, it.cantidad - it.cantidad_entregada) }))
+                    .filter(row => row.faltante > 0)
+                    .map(({ it, idx, faltante }) => (
+                      <div
+                        key={it.id}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '8px',
+                          padding: '6px 10px',
+                          borderRadius: '8px',
+                          background: 'rgba(15, 23, 42, 0.55)',
+                          border: '1px solid rgba(56, 189, 248, 0.2)',
+                          fontSize: '0.74rem'
+                        }}
+                      >
+                        <span style={{ color: '#fff', fontWeight: 700 }}>
+                          OT #{idx + 1}: {it.nombre_producto || `Producto #${idx + 1}`} ({faltante} und.)
+                        </span>
+                        <span style={{ color: it.estado_diseno === 'requiere_nuevo' ? '#fbbf24' : '#34d399', fontWeight: 700 }}>
+                          {it.estado_diseno === 'requiere_nuevo' ? '🎨 Diseño Germán' : '🟢 Diseño Listo'}
                         </span>
                       </div>
-                      <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.3 }}>
-                        El modelo 3D ya existe o está listo. Pasa a taller para impresión directa.
-                      </p>
-                    </div>
-
-                    {/* Opción B: Requiere Diseño Nuevo */}
-                    <div 
-                      onClick={() => setEstadoDiseno('requiere_nuevo')}
-                      style={{
-                        background: estadoDiseno === 'requiere_nuevo' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(0, 0, 0, 0.25)',
-                        border: `2px solid ${estadoDiseno === 'requiere_nuevo' ? '#fbbf24' : 'rgba(255, 255, 255, 0.08)'}`,
-                        borderRadius: '10px',
-                        padding: '10px',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease',
-                        boxShadow: estadoDiseno === 'requiere_nuevo' ? '0 0 12px rgba(245, 158, 11, 0.25)' : 'none'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                        <Sparkles size={16} color={estadoDiseno === 'requiere_nuevo' ? '#fbbf24' : 'var(--text-muted)'} />
-                        <span style={{ fontSize: '0.82rem', fontWeight: 800, color: estadoDiseno === 'requiere_nuevo' ? '#fbbf24' : '#fff' }}>
-                          Requiere Diseño Nuevo
-                        </span>
-                      </div>
-                      <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.3 }}>
-                        Germán debe modelar o diseñar antes de imprimir (<em>Modelado Pendiente</em>).
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Campos complementarios según la opción seleccionada */}
-                  {estadoDiseno === 'ya_realizado' ? (
-                    <div>
-                      <label style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
-                        ENLACE O RUTA DEL ARCHIVO 3D / STL (OPCIONAL):
-                      </label>
-                      <input 
-                        type="url"
-                        className="form-input"
-                        placeholder="https://drive.google.com/... o cults3d.com/..."
-                        value={enlaceDiseno}
-                        onChange={e => setEnlaceDiseno(e.target.value)}
-                        style={{ fontSize: '0.8rem' }}
-                      />
-                    </div>
-                  ) : (
-                    <div>
-                      <label style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
-                        DETALLES O REQUERIMIENTOS PARA EL NUEVO DISEÑO:
-                      </label>
-                      <input 
-                        type="text"
-                        className="form-input"
-                        placeholder="Ej: Posición de combate, logo grabado en base, escala 1:12..."
-                        value={notasDiseno}
-                        onChange={e => setNotasDiseno(e.target.value)}
-                        style={{ fontSize: '0.8rem' }}
-                      />
-                    </div>
-                  )}
-
-                  <div style={{ 
-                    marginTop: '8px', 
-                    fontSize: '0.72rem', 
-                    color: estadoDiseno === 'ya_realizado' ? '#34d399' : '#fbbf24',
-                    background: 'rgba(0,0,0,0.2)',
-                    padding: '6px 10px',
-                    borderRadius: '6px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px'
-                  }}>
-                    <span>ℹ️</span>
-                    <span>
-                      {estadoDiseno === 'ya_realizado' 
-                        ? 'Se creará la OT con estado STL "Diseñado por Germán" lista para taller.'
-                        : 'Se creará la OT con estado STL "Modelado Pendiente" para diseño previo por Germán.'}
-                    </span>
-                  </div>
+                    ))}
                 </div>
               ) : (
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                  Venta directa de mostrador: se registra el pago sin generar orden de producción en taller.
+                <div style={{ fontSize: '0.74rem', color: '#6ee7b7' }}>
+                  Todas las unidades se entregan hoy en mostrador: se descuenta stock físico si está vinculado y no se genera cola en taller.
                 </div>
               )}
             </div>
@@ -1709,6 +1456,14 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                 </button>
                 <button
                   type="button"
+                  className={`btn btn-sm ${filtroEstado === 'fiados' ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => setFiltroEstado('fiados')}
+                  style={{ color: filtroEstado === 'fiados' ? '#fff' : '#d8b4fc' }}
+                >
+                  🤝 Fiado
+                </button>
+                <button
+                  type="button"
                   className={`btn btn-sm ${filtroEstado === 'pagados' ? 'btn-primary' : 'btn-secondary'}`}
                   onClick={() => setFiltroEstado('pagados')}
                 >
@@ -1717,12 +1472,13 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
               </div>
             </div>
 
-            {/* Segmentador Rápido por Tipo de Cliente (Nuevos vs Recurrentes) */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Users size={13} color="var(--brand-cyan)" />
-                CLIENTE:
-              </span>
+            {/* Segmentador Rápido por Tipo de Cliente y Responsable */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <Users size={13} color="var(--brand-cyan)" />
+                  CLIENTE:
+                </span>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
@@ -1762,6 +1518,16 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                   <UserCheck size={12} style={{ marginRight: '4px' }} />
                   Recurrentes ({conteosTipoCliente.recurrentes})
                 </button>
+              </div>
+              </div>
+
+              <div style={{ minWidth: '205px' }}>
+                <WjgSelect
+                  compact
+                  value={filtroResponsable}
+                  onChange={setFiltroResponsable}
+                  options={getOwnerFilterOptions(usuarios, activeOperator)}
+                />
               </div>
             </div>
           </div>
@@ -1828,16 +1594,73 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                             <h4 style={{ margin: '3px 0 2px 0', fontSize: '1rem', fontWeight: 800, color: '#fff' }}>
                               {venta.nombre_producto}
                             </h4>
-                            {(venta.tematica_ocasion || (resolveModoDescuentoStockPOS(venta) === 'parcial_al_liquidar' && venta.producto_stock_id && !ventaTieneStockDescontado(venta))) && (
-                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '4px 0' }}>
-                                {venta.tematica_ocasion && (
-                                  <WjgBadge variant="purple">🎨 {venta.tematica_ocasion}</WjgBadge>
-                                )}
-                                {resolveModoDescuentoStockPOS(venta) === 'parcial_al_liquidar' && venta.producto_stock_id && !ventaTieneStockDescontado(venta) && (
-                                  <WjgBadge variant="warning">📦 En crédito (descuenta al liquidar)</WjgBadge>
-                                )}
-                              </div>
-                            )}
+                            {(() => {
+                              const itemsNorm = normalizeVentaItems(venta);
+                              const itemSummary = summarizeVentaItems(itemsNorm);
+                              const otsVinculadas = ordenes.filter(o => o.pos_venta_id === venta.id);
+                              const esFiadoVenta = (Boolean(venta.es_fiado) || venta.estado_pago === 'Fiado / Crédito') && venta.saldo_pendiente > 0;
+                              return (
+                                <>
+                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '4px 0' }}>
+                                    <WjgBadge variant={
+                                      itemSummary.estadoEntregaGlobal === 'entregado'
+                                        ? 'success'
+                                        : itemSummary.estadoEntregaGlobal === 'parcial'
+                                          ? 'warning'
+                                          : 'info'
+                                    }>
+                                      {itemSummary.estadoEntregaGlobal === 'entregado'
+                                        ? `✅ Entregado (${itemSummary.cantidadEntregadaTotal}/${itemSummary.cantidadTotal})`
+                                        : itemSummary.estadoEntregaGlobal === 'parcial'
+                                          ? `📦 Entrega Parcial (${itemSummary.cantidadEntregadaTotal}/${itemSummary.cantidadTotal})`
+                                          : `🛠️ En Producción (${itemSummary.cantidadPendienteTotal} pend.)`}
+                                    </WjgBadge>
+                                    {esFiadoVenta && (
+                                      <WjgBadge variant="purple">
+                                        🤝 Fiado / Crédito{venta.fecha_prometida_pago ? ` • Paga: ${venta.fecha_prometida_pago}` : ''}
+                                      </WjgBadge>
+                                    )}
+                                    {venta.tematica_ocasion && (
+                                      <WjgBadge variant="purple">🎨 {venta.tematica_ocasion}</WjgBadge>
+                                    )}
+                                    {resolveModoDescuentoStockPOS(venta) === 'parcial_al_liquidar' && venta.producto_stock_id && !ventaTieneStockDescontado(venta) && (
+                                      <WjgBadge variant="warning">📦 En crédito (descuenta al liquidar)</WjgBadge>
+                                    )}
+                                  </div>
+                                  {itemsNorm.length > 1 && (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', margin: '6px 0', padding: '6px 8px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.45)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                                      {itemsNorm.map(it => {
+                                        const pend = Math.max(0, it.cantidad - it.cantidad_entregada);
+                                        return (
+                                          <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: '0.72rem' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                                              {it.foto_url && (
+                                                <img src={it.foto_url} alt={it.nombre_producto} style={{ width: '22px', height: '22px', borderRadius: '4px', objectFit: 'cover' }} />
+                                              )}
+                                              <span style={{ color: '#e2e8f0', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                                {it.cantidad}x {it.nombre_producto}
+                                              </span>
+                                            </div>
+                                            <span style={{ color: pend > 0 ? '#fbbf24' : '#34d399', whiteSpace: 'nowrap', fontWeight: 700 }}>
+                                              ${it.subtotal.toLocaleString('es-CO')} • {pend > 0 ? `Entr ${it.cantidad_entregada}/${it.cantidad}` : 'Entregado'}
+                                            </span>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                  {otsVinculadas.length > 0 && (
+                                    <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '4px' }}>
+                                      {otsVinculadas.map(ot => (
+                                        <span key={ot.id} style={{ fontSize: '0.68rem', fontWeight: 700, padding: '1px 6px', borderRadius: '5px', background: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
+                                          {ot.numero_ot} ({ot.estado})
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </>
+                              );
+                            })()}
 
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '3px', marginBottom: '4px' }}>
                               <span style={{ fontSize: '0.88rem', color: '#fff', fontWeight: 700 }}>
@@ -1887,6 +1710,13 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                                   • 📱 {venta.cliente_telefono}
                                 </span>
                               )}
+                              <OwnerBadgeSelector
+                                owner={venta.creado_por}
+                                usuarios={usuarios}
+                                prefix="Venta"
+                                compact
+                                onReassign={onReasignarResponsable ? (val) => onReasignarResponsable(venta.id, val) : undefined}
+                              />
                             </div>
 
                             {/* Badge de OT y Estado del Diseño */}
@@ -1905,7 +1735,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                                   gap: '4px'
                                 }}>
                                   <Wrench size={11} />
-                                  <span>{venta.ot_numero || 'OT en Taller'}</span>
+                                  <span>{venta.ot_numeros?.length ? venta.ot_numeros.join(' · ') : (venta.ot_numero || 'OT en Taller')}</span>
                                 </span>
 
                                 <span style={{ 
@@ -2128,12 +1958,12 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
               </div>
 
               <form onSubmit={handleGuardarAbonoModal}>
-                {/* Selector de 3 estados para corregir libremente */}
+                {/* Selector de 4 estados para corregir libremente */}
                 <div style={{ marginBottom: '14px' }}>
                   <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
                     ESTADO DE PAGO REAL:
                   </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
                     <button
                       type="button"
                       onClick={() => {
@@ -2142,7 +1972,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                       }}
                       className="btn btn-sm"
                       style={{
-                        minHeight: '42px',
+                        minHeight: '40px',
                         fontWeight: 700,
                         fontSize: '0.76rem',
                         background: estadoPagoModal === 'Pendiente' ? 'rgba(239, 68, 68, 0.22)' : 'rgba(255,255,255,0.04)',
@@ -2155,6 +1985,26 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                     <button
                       type="button"
                       onClick={() => {
+                        setEstadoPagoModal('Fiado / Crédito');
+                        if (abonoTotalModal >= ventaParaAbono.total) {
+                          setAbonoTotalModal(0);
+                        }
+                      }}
+                      className="btn btn-sm"
+                      style={{
+                        minHeight: '40px',
+                        fontWeight: 700,
+                        fontSize: '0.76rem',
+                        background: estadoPagoModal === 'Fiado / Crédito' ? 'rgba(168, 85, 247, 0.22)' : 'rgba(255,255,255,0.04)',
+                        border: `1px solid ${estadoPagoModal === 'Fiado / Crédito' ? '#a855f7' : 'rgba(255,255,255,0.12)'}`,
+                        color: estadoPagoModal === 'Fiado / Crédito' ? '#d8b4fe' : 'var(--text-muted)'
+                      }}
+                    >
+                      🤝 Fiado / Crédito
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
                         setEstadoPagoModal('Abono Parcial');
                         if (abonoTotalModal <= 0 || abonoTotalModal >= ventaParaAbono.total) {
                           setAbonoTotalModal(Math.round(ventaParaAbono.total / 2));
@@ -2162,7 +2012,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                       }}
                       className="btn btn-sm"
                       style={{
-                        minHeight: '42px',
+                        minHeight: '40px',
                         fontWeight: 700,
                         fontSize: '0.76rem',
                         background: estadoPagoModal === 'Abono Parcial' ? 'rgba(245, 158, 11, 0.22)' : 'rgba(255,255,255,0.04)',
@@ -2180,7 +2030,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                       }}
                       className="btn btn-sm"
                       style={{
-                        minHeight: '42px',
+                        minHeight: '40px',
                         fontWeight: 700,
                         fontSize: '0.76rem',
                         background: estadoPagoModal === 'Pagado Total' ? 'rgba(16, 185, 129, 0.22)' : 'rgba(255,255,255,0.04)',
@@ -2194,7 +2044,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                 </div>
 
                 {/* Monto total abonado acumulado (sin step restrictivo) */}
-                {estadoPagoModal === 'Abono Parcial' && (
+                {(estadoPagoModal === 'Abono Parcial' || estadoPagoModal === 'Fiado / Crédito') && (
                   <div style={{ marginBottom: '14px' }}>
                     <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
                       ABONO TOTAL RECIBIDO ACUMULADO (COP):
@@ -2208,7 +2058,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                       step="any"
                       max={ventaParaAbono.total}
                       autoFocus
-                      required
+                      required={estadoPagoModal === 'Abono Parcial'}
                       style={{ fontSize: '1.15rem', fontWeight: 800, padding: '10px 12px' }}
                     />
                     <div style={{ display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
@@ -2229,6 +2079,21 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                         </button>
                       )}
                     </div>
+                  </div>
+                )}
+
+                {nuevoSaldoPreview > 0 && (
+                  <div style={{ marginBottom: '14px' }}>
+                    <label style={{ fontSize: '0.75rem', fontWeight: 700, color: estadoPagoModal === 'Fiado / Crédito' ? '#d8b4fe' : 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
+                      FECHA PACTADA DE PAGO:
+                    </label>
+                    <input
+                      type="date"
+                      className="form-input"
+                      value={modalFechaPrometida}
+                      onChange={e => setModalFechaPrometida(e.target.value)}
+                      required={estadoPagoModal === 'Fiado / Crédito'}
+                    />
                   </div>
                 )}
 
@@ -2375,82 +2240,18 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
         />
       )}
 
-      {/* DIÁLOGO CONFIRMAR ELIMINACIÓN DE VENTA EXPRESS */}
-      {ventaParaEliminar && (
-        <div 
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: 'rgba(0, 0, 0, 0.85)',
-            backdropFilter: 'blur(6px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 99999,
-            padding: '16px'
-          }}
-          onClick={() => setVentaParaEliminar(null)}
-        >
-          <div 
-            className="glass-card" 
-            style={{ 
-              maxWidth: '420px', 
-              width: '100%', 
-              margin: 0, 
-              padding: '24px', 
-              textAlign: 'center', 
-              border: '1px solid rgba(239, 68, 68, 0.4)',
-              boxShadow: '0 12px 35px rgba(239, 68, 68, 0.25)'
-            }} 
-            onClick={e => e.stopPropagation()}
-          >
-            <div style={{
-              background: 'rgba(239, 68, 68, 0.15)',
-              border: '1px solid rgba(239, 68, 68, 0.35)',
-              borderRadius: '50%',
-              width: '54px',
-              height: '54px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto 14px auto'
-            }}>
-              <Trash2 size={26} color="#ef4444" />
-            </div>
-            <h3 style={{ fontSize: '1.2rem', marginBottom: '8px', color: '#fff', fontWeight: 800 }}>
-              ¿Eliminar Venta {ventaParaEliminar.numero_venta}?
-            </h3>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '20px', lineHeight: 1.5 }}>
-              Se removerá la figura <strong style={{ color: '#fff' }}>{ventaParaEliminar.nombre_producto}</strong> de <strong style={{ color: '#fff' }}>{ventaParaEliminar.cliente_nombre}</strong> (${ventaParaEliminar.total.toLocaleString('es-CO')} COP).<br/>
-              Esta acción no se puede deshacer.
-            </p>
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
-              <button 
-                type="button" 
-                className="btn btn-secondary" 
-                onClick={() => setVentaParaEliminar(null)}
-                style={{ padding: '8px 18px' }}
-              >
-                Cancelar
-              </button>
-              <button 
-                type="button" 
-                className="btn btn-danger" 
-                style={{ fontWeight: 800, padding: '8px 20px' }}
-                onClick={() => {
-                  if (onEliminarVenta) onEliminarVenta(ventaParaEliminar.id);
-                  setVentaParaEliminar(null);
-                }}
-              >
-                Sí, eliminar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* MODAL DE CANCELACIÓN / ROLLBACK POS 2.0 */}
+      <ModalCancelarVentaPOS
+        isOpen={Boolean(ventaParaEliminar)}
+        venta={ventaParaEliminar}
+        ordenes={ordenes}
+        productosStock={productosStock}
+        onClose={() => setVentaParaEliminar(null)}
+        onConfirmarCancelacion={(id, opts) => {
+          if (onEliminarVenta) onEliminarVenta(id, opts);
+          setVentaParaEliminar(null);
+        }}
+      />
 
       {/* Modal de Confirmación y Despacho WhatsApp + Correo Corporativo */}
       {ventaParaConfirmarWhatsApp && (() => {

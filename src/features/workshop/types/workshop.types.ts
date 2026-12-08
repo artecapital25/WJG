@@ -11,14 +11,17 @@ import {
   Filamento,
   Personal,
   ConsumoRealProduccion,
-  TratamientoAbonoOT
+  TratamientoAbonoOT,
+  TabType
 } from '../../../types';
 import { UsuarioTaller } from '../../../types/usuarios.types';
+import { VentaExpress } from '../../../types/pos';
 
 export interface WorkOrdersPipelineProps {
   ordenes: OrdenTrabajo[];
   config: ConfiguracionTaller;
   cotizaciones?: Cotizacion[];
+  ventasExpress?: VentaExpress[];
   tarifasTamanos?: TarifaTamano[];
   clientes?: Cliente[];
   insumos?: Insumo[];
@@ -37,6 +40,8 @@ export interface WorkOrdersPipelineProps {
   onActualizarOT?: (otActualizada: OrdenTrabajo) => void;
   onEliminarOT?: (otId: string, motivo: string, revertirCotizacion?: boolean, nuevoEstadoCot?: EstadoCotizacion, tratamientoAbono?: TratamientoAbonoOT) => void;
   onNavigateToCotizaciones?: (cotNumeroOId?: string) => void;
+  onNavigateTab?: (tab: TabType) => void;
+  onOpenDailyBriefing?: () => void;
   onOpenProduccionInterna?: () => void;
 }
 

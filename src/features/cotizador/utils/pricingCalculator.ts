@@ -228,7 +228,7 @@ export interface Regla50AnticipoResult {
 export function validarRegla50Anticipo(
   total: number,
   abono: number,
-  estadoPago: 'Pendiente' | 'Abono Parcial' | 'Pagado Total'
+  estadoPago: 'Pendiente' | 'Abono Parcial' | 'Pagado Total' | 'Fiado / Crédito'
 ): Regla50AnticipoResult {
   if (total <= 0) {
     return {
@@ -243,7 +243,7 @@ export function validarRegla50Anticipo(
   let abonoEfectivo = 0;
   if (estadoPago === 'Pagado Total') {
     abonoEfectivo = total;
-  } else if (estadoPago === 'Abono Parcial') {
+  } else if (estadoPago === 'Abono Parcial' || estadoPago === 'Fiado / Crédito') {
     abonoEfectivo = Math.min(total, Math.max(0, abono));
   } else {
     abonoEfectivo = 0;

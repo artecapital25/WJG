@@ -46,6 +46,8 @@ import { detect3DPlatform, formatExternalUrl } from '../../services/platformUtil
 import { ModalRegistrarPago } from '../common/ModalRegistrarPago';
 import { StorageService } from '../../services/storageService';
 import { CatalogoClientesStats, FiltroTipoCliente, coincideBusquedaCliente } from '../../utils/customerClassification';
+import { OwnerBadgeSelector } from '../common/OwnerBadgeSelector';
+import { getOwnerFilterOptions, matchesOwnerFilter } from '../../utils/salesOwnership';
 
 interface CotizacionesListProps {
   cotizaciones: Cotizacion[];
@@ -64,6 +66,7 @@ interface CotizacionesListProps {
     cotId: string,
     patch: { estado_revision: EstadoRevisionDocumento; revisado_por?: string; revisado_at?: string }
   ) => void;
+  onReasignarResponsable?: (cotId: string, nuevoResponsable: string | null) => void;
   onNuevaCotizacion: () => void;
   usuarios?: UsuarioTaller[];
   calendarEvents?: CalendarEvent[];
@@ -88,6 +91,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
   onEliminarCotizacion,
   onToggleModoMargenCotizacion,
   onActualizarRevisionCotizacion,
+  onReasignarResponsable,
   onNuevaCotizacion,
   usuarios = [],
   calendarEvents = [],
@@ -101,6 +105,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
   const [cotParaNotificar, setCotParaNotificar] = useState<{ cot: Cotizacion; destino: 'revision' | 'cliente' } | null>(null);
   const [filtroEstado, setFiltroEstado] = useState<string>('todos');
   const [filtroPago, setFiltroPago] = useState<'todos' | 'pendiente' | 'abono' | 'pagado'>('todos');
+  const [filtroResponsable, setFiltroResponsable] = useState<string>('todos');
   const [filtroTipoCliente, setFiltroTipoCliente] = useState<FiltroTipoCliente>('todos');
   const [busqueda, setBusqueda] = useState<string>('');
   const [clienteSeleccionado, setClienteSeleccionado] = useState<string>('todos');
@@ -182,7 +187,12 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
       });
     }
 
-    // 3. Filtro por Tipo de Cliente (Nuevo vs Recurrente)
+    // 3. Filtro por Responsable Comercial
+    if (filtroResponsable !== 'todos') {
+      resultado = resultado.filter(c => matchesOwnerFilter(c.vendedor, filtroResponsable, activeOperator));
+    }
+
+    // 4. Filtro por Tipo de Cliente (Nuevo vs Recurrente)
     if (filtroTipoCliente === 'nuevos') {
       resultado = resultado.filter(c => clientesStats.esClienteNuevo(c.cliente));
     } else if (filtroTipoCliente === 'recurrentes') {
@@ -228,15 +238,16 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
     });
 
     return resultado;
-  }, [cotizaciones, filtroEstado, filtroPago, filtroTipoCliente, clienteSeleccionado, busqueda, criterioOrden, clientesStats]);
+  }, [cotizaciones, filtroEstado, filtroPago, filtroResponsable, filtroTipoCliente, clienteSeleccionado, busqueda, criterioOrden, clientesStats, activeOperator]);
 
-  const hayFiltrosActivos = busqueda.trim() !== '' || clienteSeleccionado !== 'todos' || filtroEstado !== 'todos' || filtroPago !== 'todos' || filtroTipoCliente !== 'todos';
+  const hayFiltrosActivos = busqueda.trim() !== '' || clienteSeleccionado !== 'todos' || filtroEstado !== 'todos' || filtroPago !== 'todos' || filtroResponsable !== 'todos' || filtroTipoCliente !== 'todos';
 
   const limpiarFiltros = () => {
     setBusqueda('');
     setClienteSeleccionado('todos');
     setFiltroEstado('todos');
     setFiltroPago('todos');
+    setFiltroResponsable('todos');
     setFiltroTipoCliente('todos');
     setCriterioOrden('reciente');
   };
@@ -404,6 +415,20 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
                 { value: 'abono', label: '🟡 Con Abono Parcial' },
                 { value: 'pendiente', label: '🔴 Sin Pago / Pendiente' },
               ]}
+            />
+          </div>
+
+          {/* Filtro por Responsable */}
+          <div>
+            <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <Users size={13} color="#a855f7" />
+              RESPONSABLE
+            </label>
+            <WjgSelect
+              compact
+              value={filtroResponsable}
+              onChange={setFiltroResponsable}
+              options={getOwnerFilterOptions(usuarios, activeOperator)}
             />
           </div>
         </div>
@@ -665,8 +690,15 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
                       </span>
                     )}
                   </div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    📅 {cot.fecha} | Vendedor: {cot.vendedor} {cot.cliente.telefono && `| 📱 ${cot.cliente.telefono}`}
+                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span>📅 {cot.fecha} {cot.cliente.telefono && `| 📱 ${cot.cliente.telefono}`}</span>
+                    <OwnerBadgeSelector
+                      owner={cot.vendedor}
+                      usuarios={usuarios}
+                      prefix="Vendedor"
+                      compact
+                      onReassign={onReasignarResponsable ? (val) => onReasignarResponsable(cot.id, val) : undefined}
+                    />
                   </div>
                 </div>
 

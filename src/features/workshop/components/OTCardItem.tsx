@@ -22,14 +22,20 @@ import {
   ConfiguracionTaller, 
   Cotizacion 
 } from '../../../types';
+import { VentaExpress } from '../../../types/pos';
 import { detect3DPlatform, formatExternalUrl } from '../../../services/platformUtils';
 import { getSiguienteEstado, getHandoffConfig, resolveLinksDeOT, normalizarEstadoOT } from '../utils/workshopUtils';
 import { WjgConfirmModal, WjgProgressBar, getAlertSurfaceClassName, resolvePaymentAlert, resolveWorkOrderAlert } from '../../../components/ui';
+import { OwnerBadgeSelector } from '../../../components/common/OwnerBadgeSelector';
+import { DEFAULT_WORKSHOP_OPERATOR, resolveSaleOwnerForOT } from '../../../utils/salesOwnership';
+import { calcularDiasSinActividad, resolveRadarSemaforo } from '../../../utils/processRadarHelper';
 
 interface OTCardItemProps {
   ot: OrdenTrabajo;
+  todasLasOrdenes?: OrdenTrabajo[];
   config: ConfiguracionTaller;
   cotizaciones?: Cotizacion[];
+  ventasExpress?: VentaExpress[];
   copiedOtId: string | null;
   copiedLinkId: string | null;
   consumosRealesCount?: number;
@@ -49,8 +55,10 @@ interface OTCardItemProps {
 
 export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
   ot,
+  todasLasOrdenes = [],
   config,
   cotizaciones = [],
+  ventasExpress = [],
   copiedOtId,
   copiedLinkId,
   consumosRealesCount = 0,
@@ -84,6 +92,18 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
                      stlState === 'Laminado por Juan' || 
                      stlState === 'En Impresora' || 
                      stlState === 'Impreso';
+
+  const otsHermanas = todasLasOrdenes.filter(o =>
+    o.id !== ot.id &&
+    ((ot.grupo_vinculado_id && o.grupo_vinculado_id === ot.grupo_vinculado_id) ||
+     (ot.pos_venta_id && o.pos_venta_id === ot.pos_venta_id))
+  );
+  const totalLote = ot.grupo_vinculado_total || (otsHermanas.length > 0 ? otsHermanas.length + 1 : 0);
+  const diasSinMov = calcularDiasSinActividad(ot.ultima_actividad_at, ot.fecha_creacion);
+  const semaforo = resolveRadarSemaforo(diasSinMov, {
+    listoEntrega: estadoValido === 'Listo para Entrega',
+    requiereDiseno: stlState === 'Modelado Pendiente'
+  });
 
   const otAlert = resolveWorkOrderAlert({
     estado: estadoValido,
@@ -170,6 +190,25 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
             >
               <span>🟢 Pagado</span>
             </span>
+          ) : ot.estado_pago === 'Fiado / Crédito' ? (
+            <span
+              style={{
+                fontSize: '0.68rem',
+                background: 'rgba(168, 85, 247, 0.16)',
+                color: '#d8b4fe',
+                border: '1px solid rgba(168, 85, 247, 0.45)',
+                padding: '1px 7px',
+                borderRadius: '4px',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px'
+              }}
+              title={`Fiado / Crédito • Resta: $${(ot.saldo_pendiente || 0).toLocaleString('es-CO')}`}
+            >
+              <span>🤝 Fiado</span>
+              {ot.saldo_pendiente ? <span style={{ color: '#e9d5ff' }}>• Resta: ${ot.saldo_pendiente.toLocaleString('es-CO')}</span> : null}
+            </span>
           ) : ot.estado_pago === 'Abono Parcial' ? (
             <span 
               style={{ 
@@ -211,6 +250,23 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
         </div>
         
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          {estadoValido !== 'Entregado' && (
+            <span
+              style={{
+                fontSize: '0.68rem',
+                fontWeight: 800,
+                padding: '2px 7px',
+                borderRadius: '999px',
+                background: semaforo.bg,
+                color: semaforo.color,
+                border: `1px solid ${semaforo.border}`,
+                whiteSpace: 'nowrap'
+              }}
+              title={`Última actividad hace ${diasSinMov} día(s)`}
+            >
+              {semaforo.emoji} {semaforo.label}
+            </span>
+          )}
           <span className={`status-pill status-${estadoValido.toLowerCase().replace(/\s+/g, '-')}`}>
             {estadoValido}
           </span>
@@ -253,9 +309,57 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
           <h4 style={{ fontSize: '1rem', fontWeight: 800, color: '#fff', margin: '0 0 3px 0' }}>
             {ot.item_nombre} (x{ot.cantidad})
           </h4>
+          {(totalLote > 1 || otsHermanas.length > 0) && (
+            <div style={{
+              fontSize: '0.68rem',
+              fontWeight: 700,
+              color: '#7dd3fc',
+              background: 'rgba(56, 189, 248, 0.1)',
+              border: '1px solid rgba(56, 189, 248, 0.3)',
+              borderRadius: '6px',
+              padding: '2px 7px',
+              marginBottom: '4px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              flexWrap: 'wrap'
+            }}>
+              <span>
+                🔗 Lote {ot.cotizacion_numero || 'POS'} ({ot.grupo_vinculado_indice || 1}/{totalLote})
+              </span>
+              {otsHermanas.length > 0 && (
+                <span style={{ color: '#bae6fd' }}>
+                  • Hermana{otsHermanas.length > 1 ? 's' : ''}: {otsHermanas.map(h => h.numero_ot).join(', ')}
+                </span>
+              )}
+            </div>
+          )}
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
             👤 Cliente: <strong style={{ color: 'var(--text-main)' }}>{ot.cliente_nombre}</strong>
           </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '5px' }}>
+            <span
+              style={{
+                fontSize: '0.68rem',
+                fontWeight: 700,
+                padding: '2px 7px',
+                borderRadius: '999px',
+                background: 'rgba(52, 211, 153, 0.14)',
+                border: '1px solid rgba(52, 211, 153, 0.4)',
+                color: '#34d399',
+                whiteSpace: 'nowrap'
+              }}
+              title="Responsable de producción en Taller"
+            >
+              🛠️ Taller: {(!ot.operador_asignado || ['Operador 3D', 'Juan (Taller)'].includes(ot.operador_asignado)) ? DEFAULT_WORKSHOP_OPERATOR : ot.operador_asignado}
+            </span>
+            <OwnerBadgeSelector
+              owner={resolveSaleOwnerForOT(ot, cotizaciones, ventasExpress)}
+              prefix="Venta"
+              readOnly
+              compact
+            />
+          </div>
           {ot.precio_cobrado && (
             <div style={{ fontSize: '0.75rem', color: '#4ade80', fontWeight: 700, marginTop: '2px' }}>
               💵 Valor acordado: ${ot.precio_cobrado.toLocaleString('es-CO')} COP

@@ -33,14 +33,25 @@ import {
   buildClienteNotificationMessage, 
   resolveLinksDeOT 
 } from '../utils/workshopUtils';
+import {
+  DEFAULT_WORKSHOP_OPERATOR,
+  matchesOwnerFilter,
+  normalizeOwnerName,
+  resolveOwnerId,
+  resolveSaleOwnerForOT
+} from '../../../utils/salesOwnership';
+import { STALE_DAYS_THRESHOLD, calcularDiasSinActividad } from '../../../utils/processRadarHelper';
 
 export function useTallerOrders({
   ordenes,
   config,
   cotizaciones = [],
+  ventasExpress = [],
   tarifasTamanos = [],
   clientes = [],
   usuarios = [],
+  activeOperator,
+  activeOperatorId,
   onUpdateEstado,
   onCrearOrdenRapida,
   onActualizarOT,
@@ -48,7 +59,8 @@ export function useTallerOrders({
 }: WorkOrdersPipelineProps) {
   // Filtros
   const [filtroEstado, setFiltroEstado] = useState<string>('todos');
-  const [vistaModo, setVistaModo] = useState<'lista' | 'kanban'>('lista');
+  const [filtroResponsable, setFiltroResponsable] = useState<string>('todos');
+  const [vistaModo, setVistaModo] = useState<'lista' | 'kanban' | 'radar'>('lista');
   const [copiedOtId, setCopiedOtId] = useState<string | null>(null);
   const [notifEliminacion, setNotifEliminacion] = useState<string | null>(null);
 
@@ -420,6 +432,8 @@ export function useTallerOrders({
       : (alturaSeleccionada * 10000);
 
     const siguienteNum = StorageService.getNextOTNumber(ordenes);
+    const ownerCanonico = normalizeOwnerName(activeOperator) || '';
+    const ownerId = resolveOwnerId(ownerCanonico, usuarios) || activeOperatorId;
 
     const nuevaOT: OrdenTrabajo = {
       id: `ot-${Date.now()}`,
@@ -431,7 +445,10 @@ export function useTallerOrders({
       item_nombre: nombreItemRapido.trim(),
       cantidad: 1,
       estado: 'En Cola',
-      operador_asignado: 'Juan (Taller)',
+      operador_asignado: DEFAULT_WORKSHOP_OPERATOR,
+      vendedor_responsable: ownerCanonico || undefined,
+      vendedor_responsable_id: ownerId,
+      ultima_actividad_at: new Date().toISOString(),
       fecha_creacion: new Date().toISOString(),
       tiempo_impresion_min: Math.round(alturaSeleccionada * 18),
       tiempo_armado_min: 15,
@@ -632,22 +649,43 @@ export function useTallerOrders({
     return ordenes.filter(o => o.estado !== 'Entregado').length;
   }, [ordenes]);
 
+  const estancadasCount = useMemo(() => {
+    return ordenes.filter(
+      o => o.estado !== 'Entregado' && String(o.estado) !== 'Cancelado' && calcularDiasSinActividad(o.ultima_actividad_at, o.fecha_creacion) > STALE_DAYS_THRESHOLD
+    ).length;
+  }, [ordenes]);
+
   const ordenesFiltradas = useMemo(() => {
+    let base = ordenes;
     if (filtroEstado === 'todos') {
-      return ordenes.filter(o => o.estado !== 'Entregado');
-    }
-    if (filtroEstado === 'entregadas') {
-      return ordenes.filter(o => o.estado === 'Entregado');
-    }
-    if (filtroEstado === 'con_saldo') {
-      return ordenes.filter(o => 
+      base = ordenes.filter(o => o.estado !== 'Entregado');
+    } else if (filtroEstado === 'entregadas') {
+      base = ordenes.filter(o => o.estado === 'Entregado');
+    } else if (filtroEstado === 'estancadas') {
+      base = ordenes.filter(
+        o => o.estado !== 'Entregado' && String(o.estado) !== 'Cancelado' && calcularDiasSinActividad(o.ultima_actividad_at, o.fecha_creacion) > STALE_DAYS_THRESHOLD
+      );
+    } else if (filtroEstado === 'con_saldo') {
+      base = ordenes.filter(o => 
         o.estado !== 'Entregado' &&
         o.estado_pago !== 'Pagado Total' && 
         ((o.saldo_pendiente ?? Math.max(0, (o.precio_cobrado || 0) - (o.abono || 0))) > 0)
       );
+    } else {
+      base = ordenes.filter(o => o.estado === filtroEstado);
     }
-    return ordenes.filter(o => o.estado === filtroEstado);
-  }, [ordenes, filtroEstado]);
+
+    if (filtroResponsable && filtroResponsable !== 'todos') {
+      return base.filter(o =>
+        matchesOwnerFilter(
+          resolveSaleOwnerForOT(o, cotizaciones, ventasExpress),
+          filtroResponsable,
+          activeOperator
+        )
+      );
+    }
+    return base;
+  }, [ordenes, filtroEstado, filtroResponsable, cotizaciones, ventasExpress, activeOperator]);
 
   const proyectosRapidosCount = useMemo(() => {
     return ordenes.filter(o => o.es_proyecto_rapido).length;
@@ -656,8 +694,11 @@ export function useTallerOrders({
   return {
     filtroEstado,
     setFiltroEstado,
+    filtroResponsable,
+    setFiltroResponsable,
     entregadasCount,
     activasCount,
+    estancadasCount,
     conSaldoCount,
     vistaModo,
     setVistaModo,

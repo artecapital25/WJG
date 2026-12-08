@@ -2,6 +2,12 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Cotizacion, CuentaCobro, ConfiguracionTaller, PiezaCotizada, Personal, TarifaTamano, TarifarioCategoria } from '../types';
 import { VentaExpress } from '../types/pos';
+import { normalizeVentaItems, summarizeVentaItems } from '../utils/posItemsHelper';
+import type { ExecutiveKpiReport } from '../utils/executiveKpiHelper';
+import {
+  ROLES_PLAYBOOK,
+  WORKFLOW_DIAGRAMS
+} from '../features/manual/data/manualWorkflowsData';
 import { tarifaPerteneceACategoria } from '../features/tarifario/utils/tarifarioHelpers';
 import { LEYENDA_IVA_CERO } from '../features/cotizador/utils/pricingCalculator';
 import {
@@ -970,19 +976,23 @@ export function crearDocPDFReciboPOS(
   logoDataUrl?: string | null
 ): jsPDF {
   const logo = logoDataUrl || cachedLogoDataUrl;
+  const itemsNorm = normalizeVentaItems(venta);
+  const summary = summarizeVentaItems(itemsNorm);
   const subtotalVenta = venta.subtotal || venta.total;
   const ivaPct = venta.iva_porcentaje || 0;
   const ivaMonto = venta.iva_monto || 0;
-  const cantidad = Math.max(1, venta.cantidad_vendida || 1);
-  const precioUnitario = Math.round(subtotalVenta / cantidad);
-  const hasFoto = Boolean(venta.foto_url && venta.foto_url.trim().length > 0);
+  const esFiado = (Boolean(venta.es_fiado) || venta.estado_pago === 'Fiado / Crédito') && (venta.saldo_pendiente || 0) > 0;
+  const anyItemFoto = itemsNorm.some(it => Boolean(it.foto_url && it.foto_url.trim().length > 0));
+  const hasFoto = anyItemFoto || Boolean(venta.foto_url && venta.foto_url.trim().length > 0);
+  const fotoPrincipal = itemsNorm.find(it => it.foto_url)?.foto_url || venta.foto_url;
 
   if (formato === 'ticket80mm') {
     // --- FORMATO TICKET TÉRMICO 80mm ---
+    const ticketHeight = Math.max(215, (fotoPrincipal ? 205 : 175) + itemsNorm.length * 24 + (esFiado ? 10 : 0));
     const doc = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',
-      format: [80, hasFoto ? 245 : 210]
+      format: [80, ticketHeight]
     });
 
     let y = 10;
@@ -1025,17 +1035,17 @@ export function crearDocPDFReciboPOS(
     doc.line(6, y, 74, y);
     doc.setLineDashPattern([], 0);
 
-    if (hasFoto && venta.foto_url) {
+    if (fotoPrincipal) {
       y += 4;
       try {
-        const imgW = 26;
+        const imgW = 24;
         const imgX = (80 - imgW) / 2;
         doc.setFillColor(248, 250, 252);
         doc.roundedRect(imgX - 0.5, y - 0.5, imgW + 1, imgW + 1, 1.5, 1.5, 'F');
         doc.setDrawColor(203, 213, 225);
         doc.roundedRect(imgX - 0.5, y - 0.5, imgW + 1, imgW + 1, 1.5, 1.5, 'S');
-        const isPng = venta.foto_url.startsWith('data:image/png');
-        doc.addImage(venta.foto_url, isPng ? 'PNG' : 'JPEG', imgX, y, imgW, imgW);
+        const isPng = fotoPrincipal.startsWith('data:image/png');
+        doc.addImage(fotoPrincipal, isPng ? 'PNG' : 'JPEG', imgX, y, imgW, imgW);
         y += imgW + 3;
       } catch (e) {
         console.warn('Error al insertar foto en ticket POS 80mm:', e);
@@ -1049,17 +1059,33 @@ export function crearDocPDFReciboPOS(
     doc.text('CANT', 48, y, { align: 'center' });
     doc.text('TOTAL', 72, y, { align: 'right' });
 
-    y += 5;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
-    const detalleTicket = venta.tematica_ocasion
-      ? `${venta.nombre_producto} (Temática: ${venta.tematica_ocasion})`
-      : venta.nombre_producto;
-    const prodLines = doc.splitTextToSize(detalleTicket, 38);
-    doc.text(prodLines, 8, y);
-    doc.text(cantidad.toString(), 48, y, { align: 'center' });
-    doc.text(`$${subtotalVenta.toLocaleString('es-CO')}`, 72, y, { align: 'right' });
-    y += Math.max(5, prodLines.length * 4);
+    y += 4.5;
+    itemsNorm.forEach((it, idx) => {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.4);
+      const tituloItem = itemsNorm.length > 1
+        ? `${idx + 1}. ${it.nombre_producto}`
+        : `${it.nombre_producto}${venta.tematica_ocasion ? ` (${venta.tematica_ocasion})` : ''}`;
+      const prodLines = doc.splitTextToSize(tituloItem, 38);
+      doc.text(prodLines, 8, y);
+      doc.text(it.cantidad.toString(), 48, y, { align: 'center' });
+      doc.text(`$${it.subtotal.toLocaleString('es-CO')}`, 72, y, { align: 'right' });
+      y += Math.max(4.5, prodLines.length * 3.8);
+
+      const pend = Math.max(0, it.cantidad - it.cantidad_entregada);
+      const estadoTxt = pend === 0
+        ? `Entregado (${it.cantidad}/${it.cantidad})`
+        : it.cantidad_entregada > 0
+          ? `Parcial: Entr. ${it.cantidad_entregada}/${it.cantidad} • Taller: ${pend}${it.ot_numero ? ` (${it.ot_numero})` : ''}`
+          : `En Taller (${pend} und.)${it.ot_numero ? ` • ${it.ot_numero}` : ''}`;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.6);
+      doc.setTextColor(71, 85, 105);
+      const estLines = doc.splitTextToSize(`   > ${estadoTxt}`, 64);
+      doc.text(estLines, 8, y);
+      doc.setTextColor(15, 23, 42);
+      y += Math.max(4, estLines.length * 3.4);
+    });
 
     doc.setLineDashPattern([1, 1], 0);
     doc.line(6, y, 74, y);
@@ -1067,6 +1093,8 @@ export function crearDocPDFReciboPOS(
 
     // Totales
     y += 5;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
     doc.text('Subtotal:', 8, y);
     doc.text(`$${subtotalVenta.toLocaleString('es-CO')} COP`, 72, y, { align: 'right' });
 
@@ -1113,7 +1141,13 @@ export function crearDocPDFReciboPOS(
     doc.setFontSize(7.5);
     doc.text(`Medio de Pago: ${venta.metodo_pago || 'Bre-B'}`, 8, y);
     y += 4;
-    doc.text(`Estado: ${venta.estado_pago}`, 8, y);
+    doc.text(`Estado: ${esFiado ? 'FIADO / CRÉDITO' : venta.estado_pago}`, 8, y);
+    if (venta.saldo_pendiente > 0 && venta.fecha_prometida_pago) {
+      y += 4;
+      doc.setFont('helvetica', 'bold');
+      doc.text(`Fecha pactada de pago: ${venta.fecha_prometida_pago}`, 8, y);
+      doc.setFont('helvetica', 'normal');
+    }
 
     y += 6;
     doc.setLineDashPattern([1, 1], 0);
@@ -1196,45 +1230,56 @@ export function crearDocPDFReciboPOS(
   doc.text(`• Teléfono: ${venta.cliente_telefono}`, 20, 54);
 
   doc.text(`• Fecha de Emisión: ${venta.fecha_venta || new Date().toISOString().slice(0, 10)}`, pageWidth / 2 + 10, 48);
-  doc.text(`• Medio de Pago: ${venta.metodo_pago || 'Bre-B'} (${venta.estado_pago})`, pageWidth / 2 + 10, 54);
+  doc.text(`• Medio de Pago: ${venta.metodo_pago || 'Bre-B'} (${esFiado ? 'Fiado / Crédito' : venta.estado_pago})`, pageWidth / 2 + 10, 54);
+  if (venta.saldo_pendiente > 0 && venta.fecha_prometida_pago) {
+    doc.setFont('helvetica', 'bold');
+    doc.text(`• Fecha Pactada Pago: ${venta.fecha_prometida_pago}`, pageWidth / 2 + 10, 58.5);
+    doc.setFont('helvetica', 'normal');
+  }
 
-  // Tabla del Ítem POS (con columna Foto / Ref. igual que Cotización si existe imagen)
-  const descripcionPOS = [
-    venta.nombre_producto,
-    venta.tematica_ocasion ? `Temática / Ocasión: ${venta.tematica_ocasion}` : '',
-    venta.modo_descuento_stock === 'parcial_al_liquidar' && !venta.stock_descontado_definitivo
-      ? 'Entrega a crédito / bajo pedido'
-      : ''
-  ]
-    .filter(Boolean)
-    .join('\n');
+  // Tabla Multi-Producto POS 2.0 (con miniatura por fila, estado de entrega y OTs vinculadas)
+  const tableData = itemsNorm.map((it, idx) => {
+    const pend = Math.max(0, it.cantidad - it.cantidad_entregada);
+    const entregaTxt = pend === 0
+      ? `Entregado en mostrador (${it.cantidad}/${it.cantidad})`
+      : it.cantidad_entregada > 0
+        ? `Entrega parcial: ${it.cantidad_entregada}/${it.cantidad} entreg. • ${pend} en taller${it.ot_numero ? ` (${it.ot_numero})` : ''}`
+        : `En producción (${pend} und.)${it.ot_numero ? ` • ${it.ot_numero}` : ''}`;
 
-  const tableData = hasFoto
-    ? [
-        [
-          '1',
+    const descItem = [
+      it.nombre_producto,
+      idx === 0 && venta.tematica_ocasion ? `Temática / Ocasión: ${venta.tematica_ocasion}` : '',
+      entregaTxt,
+      it.producto_stock_id && venta.modo_descuento_stock === 'parcial_al_liquidar' && !venta.stock_descontado_definitivo
+        ? 'Crédito de vitrina (descuenta al liquidar)'
+        : ''
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    return hasFoto
+      ? [
+          String(idx + 1),
           '',
-          descripcionPOS,
-          cantidad.toString(),
-          `$${precioUnitario.toLocaleString('es-CO')}`,
-          `$${subtotalVenta.toLocaleString('es-CO')}`
+          descItem,
+          String(it.cantidad),
+          `$${it.precio_unitario.toLocaleString('es-CO')}`,
+          `$${it.subtotal.toLocaleString('es-CO')}`
         ]
-      ]
-    : [
-        [
-          '1',
-          descripcionPOS,
-          cantidad.toString(),
-          `$${precioUnitario.toLocaleString('es-CO')}`,
-          `$${subtotalVenta.toLocaleString('es-CO')}`
-        ]
-      ];
+      : [
+          String(idx + 1),
+          descItem,
+          String(it.cantidad),
+          `$${it.precio_unitario.toLocaleString('es-CO')}`,
+          `$${it.subtotal.toLocaleString('es-CO')}`
+        ];
+  });
 
   autoTable(doc, {
     startY: 66,
     head: hasFoto
-      ? [['#', 'Foto / Ref.', 'Producto / Detalle de la Venta', 'Cant.', 'Valor Unit.', 'Subtotal']]
-      : [['#', 'Producto / Detalle de la Venta', 'Cant.', 'Valor Unit.', 'Subtotal']],
+      ? [['#', 'Foto / Ref.', 'Producto / Entrega y Taller', 'Cant.', 'Valor Unit.', 'Subtotal']]
+      : [['#', 'Producto / Entrega y Taller', 'Cant.', 'Valor Unit.', 'Subtotal']],
     body: tableData,
     theme: 'grid',
     headStyles: {
@@ -1245,10 +1290,10 @@ export function crearDocPDFReciboPOS(
       halign: 'center'
     },
     styles: {
-      fontSize: 9,
+      fontSize: 8.5,
       cellPadding: 4,
       valign: 'middle',
-      minCellHeight: hasFoto ? 24 : 10
+      minCellHeight: hasFoto ? 22 : 10
     },
     margin: { left: 15, right: 15 },
     columnStyles: hasFoto
@@ -1256,29 +1301,31 @@ export function crearDocPDFReciboPOS(
           0: { halign: 'center', cellWidth: 10 },
           1: { halign: 'center', cellWidth: 26 },
           2: { cellWidth: 'auto' },
-          3: { halign: 'center', cellWidth: 16 },
-          4: { halign: 'right', cellWidth: 26 },
-          5: { halign: 'right', cellWidth: 26 }
+          3: { halign: 'center', cellWidth: 15 },
+          4: { halign: 'right', cellWidth: 25 },
+          5: { halign: 'right', cellWidth: 25 }
         }
       : {
-          0: { halign: 'center', cellWidth: 15 },
+          0: { halign: 'center', cellWidth: 14 },
           1: { cellWidth: 'auto' },
-          2: { halign: 'center', cellWidth: 20 },
+          2: { halign: 'center', cellWidth: 18 },
           3: { halign: 'right', cellWidth: 26 },
           4: { halign: 'right', cellWidth: 26 }
         },
     didDrawCell: (data) => {
-      if (hasFoto && data.section === 'body' && data.column.index === 1 && venta.foto_url) {
+      if (hasFoto && data.section === 'body' && data.column.index === 1) {
+        const itemFoto = itemsNorm[data.row.index]?.foto_url || (data.row.index === 0 ? venta.foto_url : undefined);
+        if (!itemFoto) return;
         try {
-          const imgBoxSize = 20;
+          const imgBoxSize = 18;
           const x = data.cell.x + (data.cell.width - imgBoxSize) / 2;
           const yImg = data.cell.y + (data.cell.height - imgBoxSize) / 2;
           doc.setFillColor(248, 250, 252);
           doc.roundedRect(x - 0.5, yImg - 0.5, imgBoxSize + 1, imgBoxSize + 1, 1, 1, 'F');
           doc.setDrawColor(226, 232, 240);
           doc.roundedRect(x - 0.5, yImg - 0.5, imgBoxSize + 1, imgBoxSize + 1, 1, 1, 'S');
-          const isPng = venta.foto_url.startsWith('data:image/png');
-          doc.addImage(venta.foto_url, isPng ? 'PNG' : 'JPEG', x, yImg, imgBoxSize, imgBoxSize);
+          const isPng = itemFoto.startsWith('data:image/png');
+          doc.addImage(itemFoto, isPng ? 'PNG' : 'JPEG', x, yImg, imgBoxSize, imgBoxSize);
         } catch (e) {
           console.warn('Error al insertar foto de producto en recibo POS Carta:', e);
         }
@@ -1342,12 +1389,18 @@ export function crearDocPDFReciboPOS(
   doc.text('POLÍTICAS DE COMPRA & GARANTÍA:', 20, finalY + 10);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
+  doc.setFontSize(7.8);
   doc.setTextColor(51, 65, 85);
-  doc.text('• Piezas verificadas y curadas bajo estándares de calidad WJGEEKS.', 20, finalY + 18);
-  doc.text('• Conserva este comprobante para cualquier soporte de fabricación.', 20, finalY + 25);
-  doc.text(`• Canales oficiales de atención: ${config.telefono_contacto} | Instagram: ${config.instagram}`, 20, finalY + 32);
-  doc.text(`• Régimen Tributario: ${LEYENDA_IVA_CERO}`, 20, finalY + 39);
+  doc.text(`• Entregas: ${summary.cantidadEntregadaTotal} entregada(s) | ${summary.cantidadPendienteTotal} en taller.`, 20, finalY + 17.5);
+  doc.text(
+    esFiado && venta.fecha_prometida_pago
+      ? `• Modalidad Fiado / Crédito • Fecha pactada: ${venta.fecha_prometida_pago}`
+      : '• Piezas verificadas bajo estándares de calidad WJGEEKS 3D.',
+    20,
+    finalY + 24.5
+  );
+  doc.text(`• Atención oficial: ${config.telefono_contacto} | IG: ${config.instagram}`, 20, finalY + 31.5);
+  doc.text(`• Régimen Tributario: ${LEYENDA_IVA_CERO}`, 20, finalY + 38.5);
 
   // Footer
   doc.setFillColor(241, 245, 249);
@@ -1549,4 +1602,155 @@ export async function generarPDFListaPreciosOficial(
   );
 
   doc.save(`WJGEEKS_Lista_Oficial_Precios_${new Date().toISOString().slice(0, 10)}.pdf`);
+}
+
+/**
+ * Genera el PDF Ejecutivo del Manual Gerencial, Flujos Operativos y KPIs en Vivo.
+ */
+export function crearDocPDFManualGerencialKPI(
+  report: ExecutiveKpiReport,
+  config?: ConfiguracionTaller | null,
+  logoDataUrl?: string | null
+): jsPDF {
+  const logo = logoDataUrl || cachedLogoDataUrl;
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'letter'
+  });
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  // Header página 1
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, 0, pageWidth, 28, 'F');
+  let brandX = 15;
+  if (logo) {
+    try {
+      doc.addImage(logo, 'PNG', 15, 4, 20, 20);
+      brandX = 39;
+    } catch (_) {}
+  }
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.text('WJGEEKS 3D PRO — INFORME GERENCIAL & KPIs', brandX, 13);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(56, 189, 248);
+  doc.text('Manual Operativo, Control de Cartera, Stock y Cola de Producción', brandX, 19);
+  doc.setTextColor(203, 213, 225);
+  doc.setFontSize(7.5);
+  doc.text(`Corte: ${report.fechaCorte} | Bre-B: ${config?.bre_b || '0090778625'}`, brandX, 24);
+
+  // Tabla 1: Resumen Ejecutivo KPIs
+  autoTable(doc, {
+    startY: 34,
+    head: [['Dimensión Gerencial', 'Indicador Clave', 'Valor Actual']],
+    body: [
+      ['Ingresos y Pagos', 'Facturado Acumulado / Recaudado', `$${report.ingresosPagos.totalFacturado.toLocaleString('es-CO')} / $${report.ingresosPagos.totalRecaudado.toLocaleString('es-CO')} (${report.ingresosPagos.tasaRecaudoPct}%)`],
+      ['Cartera y Fiados', 'Saldo por Cobrar / Modalidad Fiado', `$${report.ingresosPagos.totalPorCobrar.toLocaleString('es-CO')} (Fiados: $${report.ingresosPagos.totalFiadosCOP.toLocaleString('es-CO')} en ${report.ingresosPagos.cantidadFiados} ped.)`],
+      ['Cobros Vencidos', 'Cuentas Vencidas o Vencen Hoy', `${report.ingresosPagos.cobrosVencidosCount} pedido(s) • $${report.ingresosPagos.cobrosVencidosCOP.toLocaleString('es-CO')}`],
+      ['Taller y Faltantes', 'Cola Impresión Juan / Modelados Germán', `${report.produccionFaltantes.colaImpresionJuan} en cola / ${report.produccionFaltantes.modeladosPendientesGerman} modelados / ${report.produccionFaltantes.unidadesFaltantesEntregaPOS} und. faltantes POS`],
+      ['Radar >3 Días', 'Procesos Detenidos sin Actividad', `${report.produccionFaltantes.cotizacionesHuerfanas3d} cotizaciones • ${report.produccionFaltantes.posEstancadas3d} POS • ${report.produccionFaltantes.otsEstancadas3d} OTs`],
+      ['Stock y Bodega', 'Valor Vitrina / Alertas Críticas', `$${report.inventario.valorInventarioVitrinaCOP.toLocaleString('es-CO')} • ${report.inventario.productosAgotados} agotados • ${report.inventario.resinasCriticas + report.inventario.filamentosCriticos} mat. <=200g`]
+    ],
+    theme: 'grid',
+    headStyles: { fillColor: [27, 98, 177], textColor: [255, 255, 255], fontSize: 8.5, fontStyle: 'bold' },
+    styles: { fontSize: 8, cellPadding: 3 },
+    margin: { left: 15, right: 15 },
+    columnStyles: { 0: { cellWidth: 38, fontStyle: 'bold' }, 1: { cellWidth: 55 }, 2: { cellWidth: 'auto' } }
+  });
+
+  const yAfterKpi = ((doc as any).lastAutoTable?.finalY || 95) + 8;
+
+  // Tabla 2: Desempeño por Responsable
+  autoTable(doc, {
+    startY: yAfterKpi,
+    head: [['Responsable', 'Cotiz.', 'POS', 'Facturado', 'Recaudado', 'Por Cobrar', 'Estancados >3d']],
+    body: (['Germán', 'Wendy', 'Juan', 'Sin asignar'] as const).map(k => {
+      const r = report.porResponsable[k];
+      return [
+        r.nombre,
+        String(r.cotizacionesCount),
+        String(r.posCount),
+        `$${r.facturadoCOP.toLocaleString('es-CO')}`,
+        `$${r.recaudadoCOP.toLocaleString('es-CO')}`,
+        `$${r.porCobrarCOP.toLocaleString('es-CO')}`,
+        String(r.estancados3d)
+      ];
+    }),
+    theme: 'grid',
+    headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontSize: 8, fontStyle: 'bold' },
+    styles: { fontSize: 7.8, cellPadding: 2.5 },
+    margin: { left: 15, right: 15 }
+  });
+
+  const yAfterResp = ((doc as any).lastAutoTable?.finalY || yAfterKpi + 40) + 8;
+
+  // Tabla 3: Top Productos
+  autoTable(doc, {
+    startY: yAfterResp,
+    head: [['Top Productos', 'Origen', 'Und.', 'Entregadas', 'Faltan', 'Ingresos']],
+    body: report.productos.topProductos.length > 0
+      ? report.productos.topProductos.map(p => [
+          p.nombre,
+          p.origen,
+          String(p.unidades),
+          String(p.entregadas),
+          String(p.pendientes),
+          `$${p.ingresosCOP.toLocaleString('es-CO')}`
+        ])
+      : [['Sin ventas registradas aún', '-', '0', '0', '0', '$0']],
+    theme: 'grid',
+    headStyles: { fillColor: [16, 185, 129], textColor: [255, 255, 255], fontSize: 8, fontStyle: 'bold' },
+    styles: { fontSize: 7.8, cellPadding: 2.5 },
+    margin: { left: 15, right: 15 }
+  });
+
+  // Página 2: Mapa de Flujos Dinámicos y Roles
+  doc.addPage();
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, 0, pageWidth, 20, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.text('MAPA DE FLUJOS OPERATIVOS & PLAYBOOK DE ROLES', 15, 13);
+
+  autoTable(doc, {
+    startY: 26,
+    head: [['Flujo Estratégico', 'Ruta Operativa', 'Meta Gerencial']],
+    body: WORKFLOW_DIAGRAMS.map(w => [
+      w.titulo,
+      w.nodos.map(n => `${n.paso}: ${n.titulo} (${n.rol})`).join(' -> '),
+      w.objetivoGerencial
+    ]),
+    theme: 'grid',
+    headStyles: { fillColor: [27, 98, 177], textColor: [255, 255, 255], fontSize: 8.2, fontStyle: 'bold' },
+    styles: { fontSize: 7.6, cellPadding: 3 },
+    margin: { left: 15, right: 15 },
+    columnStyles: { 0: { cellWidth: 42, fontStyle: 'bold' }, 1: { cellWidth: 80 }, 2: { cellWidth: 'auto' } }
+  });
+
+  const yAfterFlows = ((doc as any).lastAutoTable?.finalY || 120) + 8;
+  autoTable(doc, {
+    startY: yAfterFlows,
+    head: [['Rol del Equipo', 'Responsabilidades Clave']],
+    body: ROLES_PLAYBOOK.map(r => [r.nombre, r.responsabilidades.map(x => `• ${x}`).join('\n')]),
+    theme: 'grid',
+    headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontSize: 8.2, fontStyle: 'bold' },
+    styles: { fontSize: 7.8, cellPadding: 3 },
+    margin: { left: 15, right: 15 },
+    columnStyles: { 0: { cellWidth: 50, fontStyle: 'bold' }, 1: { cellWidth: 'auto' } }
+  });
+
+  return doc;
+}
+
+export async function generarPDFManualGerencialKPI(
+  report: ExecutiveKpiReport,
+  config?: ConfiguracionTaller | null
+) {
+  const logo = await getLogoDataUrl();
+  const doc = crearDocPDFManualGerencialKPI(report, config, logo);
+  doc.save(`Manual_Gerencial_KPIs_WJGEEKS_${report.fechaCorte}.pdf`);
 }

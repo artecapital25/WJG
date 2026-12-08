@@ -798,6 +798,7 @@ export const MessagingHubService = {
     mensajeWhatsApp: string;
     mode?: 'grupo' | 'individual' | 'todos_individual';
     targetMemberName?: string;
+    targetGroupChannel?: 'general' | 'taller';
     whatsappEnabled?: boolean;
     emailEnabled?: boolean;
     config?: ConfiguracionTaller | null;
@@ -805,11 +806,12 @@ export const MessagingHubService = {
   }): Promise<DispatchSummary> {
     const mode = params.mode || 'grupo';
     const isIndividual = mode === 'individual' && Boolean(params.targetMemberName);
+    const groupChannel = params.targetGroupChannel || 'general';
     const resolved = resolveTaskRecipients(
       isIndividual ? params.targetMemberName! : 'Todos',
       params.usuarios,
       params.config,
-      'general',
+      groupChannel,
       mode === 'grupo'
     );
 

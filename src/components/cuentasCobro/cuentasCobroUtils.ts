@@ -18,6 +18,7 @@ export interface ItemDeudaConsolidado {
   rawCuenta?: CuentaCobro;
   rawOT?: OrdenTrabajo;
   rawVenta?: VentaExpress;
+  vendedor_responsable?: string;
 }
 
 export interface DeudorConsolidado {

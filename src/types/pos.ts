@@ -1,10 +1,42 @@
 import type { EstadoRevisionDocumento } from '../features/tarifario/types/tarifario.types';
 
-export type EstadoPagoExpress = 'Pagado Total' | 'Abono Parcial' | 'Pendiente';
+export type EstadoPagoExpress = 'Pagado Total' | 'Abono Parcial' | 'Fiado / Crédito' | 'Pendiente';
+
+export type EstadoEntregaPOS = 'entregado' | 'parcial' | 'no_entregado';
 
 export type EstadoDisenoPOS = 'ya_realizado' | 'requiere_nuevo';
 
 export type ModoDescuentoStockPOS = 'ninguno' | 'inmediato' | 'parcial_al_liquidar';
+
+export interface VentaExpressItem {
+  id: string;
+  nombre_producto: string;
+  foto_url?: string;
+  tematica_ocasion?: string;
+  tarifa_id?: string;
+  producto_stock_id?: string;
+  cantidad: number;
+  precio_unitario: number;
+  subtotal: number;
+  estado_entrega: EstadoEntregaPOS;
+  cantidad_entregada: number;
+  cantidad_pendiente_produccion: number;
+  requiere_ot: boolean;
+  estado_diseno?: EstadoDisenoPOS;
+  enlace_diseno?: string;
+  notas_diseno?: string;
+  modo_descuento_stock?: ModoDescuentoStockPOS;
+  stock_descontado_cantidad?: number;
+  ot_id?: string;
+  ot_numero?: string;
+}
+
+export interface CancelacionPOSOptions {
+  motivo: string;
+  devolverStock: boolean;
+  cancelarOTs: boolean;
+  tratamientoAbono: import('./index').TratamientoAbonoOT;
+}
 
 export interface VentaExpress {
   id: string;
@@ -27,6 +59,8 @@ export interface VentaExpress {
   notas?: string;
   metodo_pago?: string; // Bre-B, Nequi, Efectivo, Transferencia
   creado_por?: string; // Germán, Wendy, Juan
+  creado_por_id?: string;
+  ultima_actividad_at?: string;
   notificado_whatsapp?: boolean;
 
   // Validación de Diseño y Orden de Trabajo (OT)
@@ -56,6 +90,15 @@ export interface VentaExpress {
   iva_porcentaje?: number;
   iva_monto?: number;
   iva_regimen_nota?: string;
+
+  // POS 2.0: Multi-producto, Entrega Parcial/Pendiente, Fiado/Crédito y OTs Vinculadas
+  items?: VentaExpressItem[];
+  estado_entrega?: EstadoEntregaPOS;
+  cantidad_entregada_total?: number;
+  cantidad_pendiente_total?: number;
+  es_fiado?: boolean;
+  ot_ids?: string[];
+  ot_numeros?: string[];
 }
 
 export type NivelAlertaPago = 'vencido' | 'hoy' | 'proximo' | 'al_dia' | 'pagado';

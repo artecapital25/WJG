@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   X, 
   Send, 
@@ -15,17 +15,28 @@ import {
 } from 'lucide-react';
 import {
   ConfiguracionTaller,
+  Cotizacion,
+  OrdenTrabajo,
   WhatsAppHealthStatus,
   WhatsAppPingResult,
   DailyBriefingData
 } from '../../types';
+import type { VentaExpress } from '../../types/pos';
 import { UsuarioTaller } from '../../types/usuarios.types';
+import { supabase, isSupabaseConfigured } from '../../services/supabaseClient';
 import { WhatsAppNotificationService } from '../../services/whatsappNotificationService';
 import {
   MessagingHubService,
   getTeamContacts,
   resolveGroupDestination
 } from '../../services/messaging';
+import {
+  STALE_DAYS_THRESHOLD,
+  buildGroupGeneralBriefingMessage,
+  buildGroupTallerBriefingMessage,
+  buildPersonalBriefingMessage,
+  buildProcessRadarSnapshot
+} from '../../utils/processRadarHelper';
 import { WjgAlertBanner, WjgButton, getAlertSurfaceClassName, toast } from '../ui';
 
 interface DailyBriefingModalProps {
@@ -33,14 +44,22 @@ interface DailyBriefingModalProps {
   onClose: () => void;
   config?: ConfiguracionTaller | null;
   usuarios?: UsuarioTaller[];
+  cotizaciones?: Cotizacion[];
+  ventasExpress?: VentaExpress[];
+  ordenes?: OrdenTrabajo[];
   onSuccessDispatch?: () => void;
 }
+
+type PreviewCanalBriefing = 'general' | 'taller' | 'Germán' | 'Wendy' | 'Juan';
 
 export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
   isOpen,
   onClose,
   config,
   usuarios,
+  cotizaciones = [],
+  ventasExpress = [],
+  ordenes = [],
   onSuccessDispatch
 }) => {
   const [loading, setLoading] = useState<boolean>(true);
@@ -50,7 +69,23 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
   const [pingLoading, setPingLoading] = useState<boolean>(false);
   const [dispatchLoading, setDispatchLoading] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
+  const [previewCanal, setPreviewCanal] = useState<PreviewCanalBriefing>('general');
   const [feedbackMsg, setFeedbackMsg] = useState<{ tipo: 'success' | 'error'; texto: string } | null>(null);
+
+  const radarSnapshot = useMemo(
+    () => buildProcessRadarSnapshot({ cotizaciones, ventasExpress, ordenes }),
+    [cotizaciones, ventasExpress, ordenes]
+  );
+
+  const mensajesPersonalizados = useMemo<Record<PreviewCanalBriefing, string>>(() => ({
+    general: buildGroupGeneralBriefingMessage(radarSnapshot, config),
+    taller: buildGroupTallerBriefingMessage(radarSnapshot),
+    Germán: buildPersonalBriefingMessage('Germán', radarSnapshot, config),
+    Wendy: buildPersonalBriefingMessage('Wendy', radarSnapshot, config),
+    Juan: buildPersonalBriefingMessage('Juan', radarSnapshot, config)
+  }), [radarSnapshot, config]);
+
+  const mensajeActivo = mensajesPersonalizados[previewCanal] || briefing?.mensaje_whatsapp || '';
 
   const cargarDatos = async () => {
     setLoading(true);
@@ -101,41 +136,100 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
   };
 
   const handleCopiar = () => {
-    if (!briefing?.mensaje_whatsapp) return;
-    navigator.clipboard.writeText(briefing.mensaje_whatsapp);
+    if (!mensajeActivo) return;
+    navigator.clipboard.writeText(mensajeActivo);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
 
   const teamContacts = getTeamContacts(usuarios);
   const resolvedGroup = resolveGroupDestination('general', config);
+  const resolvedTallerGroup = resolveGroupDestination('taller', config);
 
   const handleDespacho = async () => {
-    if (!briefing?.mensaje_whatsapp) return;
+    if (!mensajeActivo) return;
     setDispatchLoading(true);
     setFeedbackMsg(null);
     try {
-      const summary = await MessagingHubService.notifyDailyBriefing({
-        mensajeWhatsApp: briefing.mensaje_whatsapp,
-        mode: resolvedGroup ? 'grupo' : 'todos_individual',
-        config,
-        usuarios
-      });
-
-      if (summary.success) {
-        setFeedbackMsg({
-          tipo: 'success',
-          texto: `¡Reporte diario despachado (${summary.summaryText})!`
-        });
-        toast.success(`Daily Briefing enviado: ${summary.summaryText}`);
-        if (onSuccessDispatch) onSuccessDispatch();
-        await cargarDatos();
-      } else {
-        setFeedbackMsg({
-          tipo: 'error',
-          texto: summary.summaryText || 'No se pudo completar el despacho automático.'
-        });
+      let edgeDispatched = false;
+      if (isSupabaseConfigured && supabase) {
+        try {
+          const { data, error } = await supabase.functions.invoke('daily-briefing-dispatch', {
+            body: { force: true, source: 'daily_briefing_modal' }
+          });
+          if (!error && data?.success) {
+            edgeDispatched = true;
+            setFeedbackMsg({
+              tipo: 'success',
+              texto: `¡Jornada 7:00 AM despachada vía nube (${data.sentCount || 5} envíos: Germán, Wendy, Juan + Grupos General y Taller)!`
+            });
+            toast.success(`Briefing completo enviado (${data.sentCount || 5} destinatarios)`);
+          }
+        } catch {
+          // Fallback local multi-canal
+        }
       }
+
+      if (!edgeDispatched) {
+        const dispatches: Promise<any>[] = [
+          MessagingHubService.notifyDailyBriefing({
+            mensajeWhatsApp: mensajesPersonalizados.Germán,
+            mode: 'individual',
+            targetMemberName: 'Germán',
+            config,
+            usuarios
+          }),
+          MessagingHubService.notifyDailyBriefing({
+            mensajeWhatsApp: mensajesPersonalizados.Wendy,
+            mode: 'individual',
+            targetMemberName: 'Wendy',
+            config,
+            usuarios
+          }),
+          MessagingHubService.notifyDailyBriefing({
+            mensajeWhatsApp: mensajesPersonalizados.Juan,
+            mode: 'individual',
+            targetMemberName: 'Juan',
+            config,
+            usuarios
+          }),
+          MessagingHubService.notifyDailyBriefing({
+            mensajeWhatsApp: mensajesPersonalizados.general,
+            mode: 'grupo',
+            targetGroupChannel: 'general',
+            config,
+            usuarios
+          })
+        ];
+        if (resolvedTallerGroup) {
+          dispatches.push(
+            MessagingHubService.notifyDailyBriefing({
+              mensajeWhatsApp: mensajesPersonalizados.taller,
+              mode: 'grupo',
+              targetGroupChannel: 'taller',
+              config,
+              usuarios
+            })
+          );
+        }
+        const results = await Promise.all(dispatches);
+        const okCount = results.filter(r => r?.success).length;
+        if (okCount > 0) {
+          setFeedbackMsg({
+            tipo: 'success',
+            texto: `¡Reporte diario personalizado despachado (${okCount}/${dispatches.length} canales enviados)!`
+          });
+          toast.success(`Daily Briefing enviado a ${okCount} canales`);
+        } else {
+          setFeedbackMsg({
+            tipo: 'error',
+            texto: results[0]?.summaryText || 'No se pudo completar el despacho automático.'
+          });
+        }
+      }
+
+      if (onSuccessDispatch) onSuccessDispatch();
+      await cargarDatos();
     } catch (err: any) {
       setFeedbackMsg({
         tipo: 'error',
@@ -147,11 +241,14 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
   };
 
   const handleEnviarMiembro = async (nombreCorto: string) => {
-    if (!briefing?.mensaje_whatsapp) return;
+    const memberKey: 'Germán' | 'Wendy' | 'Juan' =
+      nombreCorto.startsWith('Wendy') ? 'Wendy' : nombreCorto.startsWith('Juan') ? 'Juan' : 'Germán';
+    const textoIndividual = mensajesPersonalizados[memberKey] || mensajeActivo;
+    if (!textoIndividual) return;
     setDispatchLoading(true);
     try {
       const summary = await MessagingHubService.notifyDailyBriefing({
-        mensajeWhatsApp: briefing.mensaje_whatsapp,
+        mensajeWhatsApp: textoIndividual,
         mode: 'individual',
         targetMemberName: nombreCorto,
         config,
@@ -238,11 +335,11 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
                   fontWeight: 700,
                   padding: '2px 8px',
                   borderRadius: '9999px',
-                  background: 'rgba(0, 240, 255, 0.15)',
-                  color: '#38bdf8',
-                  border: '1px solid rgba(0, 240, 255, 0.3)'
+                  background: 'rgba(16, 185, 129, 0.16)',
+                  color: '#34d399',
+                  border: '1px solid rgba(16, 185, 129, 0.35)'
                 }}>
-                  7:00 AM
+                  ⏰ Cron 7:00 AM Colombia (Automático)
                 </span>
               </div>
               <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#94a3b8' }}>
@@ -476,11 +573,33 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
             </div>
           )}
 
-          {/* 3. PREVISUALIZACIÓN DE LA PLANTILLA OFICIAL DE WHATSAPP */}
+          {/* 2.5 RADAR DE INACTIVIDAD >3 DÍAS Y COLA DE IMPRESIÓN */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
+            <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(56, 189, 248, 0.08)', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
+              <div style={{ fontSize: '0.7rem', color: '#38bdf8', fontWeight: 800 }}>🖨️ Cola Impresión Juan</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#fff' }}>{radarSnapshot.colaImpresion.length}</div>
+            </div>
+            <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
+              <div style={{ fontSize: '0.7rem', color: '#fbbf24', fontWeight: 800 }}>🎨 Modelados Germán</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#fff' }}>{radarSnapshot.modeladoPendiente.length}</div>
+            </div>
+            <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
+              <div style={{ fontSize: '0.7rem', color: '#f87171', fontWeight: 800 }}>🔴 Cotiz./POS &gt;{STALE_DAYS_THRESHOLD}d</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#fff' }}>
+                {radarSnapshot.cotizacionesEstancadas.length + radarSnapshot.posEstancadas.length}
+              </div>
+            </div>
+            <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
+              <div style={{ fontSize: '0.7rem', color: '#f87171', fontWeight: 800 }}>🔴 OTs Detenidas &gt;{STALE_DAYS_THRESHOLD}d</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#fff' }}>{radarSnapshot.ordenesEstancadas.length}</div>
+            </div>
+          </div>
+
+          {/* 3. PREVISUALIZACIÓN MULTICANAL DE LOS MENSAJES 7:00 AM */}
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
               <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#cbd5e1' }}>
-                Plantilla Oficial de Envío por WhatsApp:
+                Previsualización por Destinatario (7:00 AM):
               </span>
               <button
                 onClick={handleCopiar}
@@ -501,6 +620,26 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
               </button>
             </div>
 
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
+              {([
+                { key: 'general', label: '🏠 Grupo General' },
+                { key: 'taller', label: '🖨️ Grupo Taller' },
+                { key: 'Germán', label: '👤 Germán' },
+                { key: 'Wendy', label: '👤 Wendy' },
+                { key: 'Juan', label: '👤 Juan' }
+              ] as Array<{ key: PreviewCanalBriefing; label: string }>).map(tab => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setPreviewCanal(tab.key)}
+                  className={`btn btn-sm ${previewCanal === tab.key ? 'btn-cyan' : 'btn-secondary'}`}
+                  style={{ fontSize: '0.72rem', padding: '4px 10px' }}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
             <pre style={{
               background: '#04070d',
               border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -515,7 +654,7 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
               overflowY: 'auto',
               margin: 0
             }}>
-              {briefing?.mensaje_whatsapp || 'Cargando plantilla...'}
+              {mensajeActivo || 'Cargando plantilla...'}
             </pre>
           </div>
         </div>
@@ -560,15 +699,13 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
               variant="whatsapp"
               size="md"
               loading={dispatchLoading}
-              disabled={!briefing?.mensaje_whatsapp}
+              disabled={!mensajeActivo}
               leftIcon={resolvedGroup ? <Users size={15} /> : <Send size={15} />}
               onClick={handleDespacho}
             >
               {dispatchLoading
                 ? 'Despachando...'
-                : resolvedGroup
-                ? `Enviar al Grupo (${resolvedGroup.nombre}) + Correos`
-                : 'Despachar Reporte (WA + Correos)'}
+                : 'Enviar Jornada Completa (3 Individuales + Grupos)'}
             </WjgButton>
           </div>
         </div>

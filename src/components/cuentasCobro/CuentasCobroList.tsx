@@ -18,13 +18,16 @@ import {
 } from 'lucide-react';
 import { 
   CalendarEvent,
+  Cotizacion,
   CuentaCobro, 
   ConfiguracionTaller, 
   VentaExpress, 
   OrdenTrabajo, 
   Cliente, 
-  DatosPagoRegistro 
+  DatosPagoRegistro,
+  ProductoStock
 } from '../../types';
+import type { CancelacionPOSOptions } from '../../types/pos';
 import { UsuarioTaller } from '../../types/usuarios.types';
 import { ModuleAlertBar } from '../alerts/ModuleAlertBar';
 import { evaluateFinanzasCuentasAlerts } from '../../services/operationalAlertsService';
@@ -35,10 +38,19 @@ import { WjgMessageDispatcherModal } from '../messaging/WjgMessageDispatcherModa
 import { ModalRegistrarDeudaManual } from '../common/ModalRegistrarDeudaManual';
 import { ModalRegistrarPago } from '../common/ModalRegistrarPago';
 import { ModalEditarVentaExpress } from '../pos/ModalEditarVentaExpress';
+import { ModalCancelarVentaPOS } from '../pos/ModalCancelarVentaPOS';
 import { ModalConfirmarEliminarCobro, InfoCobroAEliminar } from '../common/ModalConfirmarEliminarCobro';
 import { ModalVisualizadorDocumento } from '../common/ModalVisualizadorDocumento';
 import { CloudSyncService } from '../../services/cloudSyncService';
-import { WjgAlertBanner, WjgButton, WjgProgressBar, WjgSearchInput, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
+import { WjgAlertBanner, WjgButton, WjgProgressBar, WjgSearchInput, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
+import { OwnerBadgeSelector } from '../common/OwnerBadgeSelector';
+import {
+  getOwnerFilterOptions,
+  matchesOwnerFilter,
+  normalizeOwnerName,
+  resolveSaleOwnerForCuenta,
+  resolveSaleOwnerForOT
+} from '../../utils/salesOwnership';
 import { EmailTipo } from '../../services/messaging';
 import {
   buildContextFromCuentaCobro,
@@ -88,11 +100,13 @@ interface CuentasCobroListProps {
   cuentas: CuentaCobro[];
   ventasExpress?: VentaExpress[];
   ordenes?: OrdenTrabajo[];
+  cotizaciones?: Cotizacion[];
   clientes?: Cliente[];
+  productosStock?: ProductoStock[];
   config: ConfiguracionTaller;
   onUpdatePago: (cuentaId: string, nuevoAbono: number) => void;
   onUpdateVentaExpress?: (venta: VentaExpress) => void;
-  onEliminarVentaExpress?: (ventaId: string) => void;
+  onEliminarVentaExpress?: (ventaId: string, opciones?: CancelacionPOSOptions) => void;
   onEliminarCuentaCobro?: (cuentaId: string) => void;
   onActualizarOT?: (ot: OrdenTrabajo) => void;
   onCrearCuentaCobro?: (nuevaCC: CuentaCobro) => void;
@@ -110,7 +124,9 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
   cuentas,
   ventasExpress = [],
   ordenes = [],
+  cotizaciones = [],
   clientes = [],
+  productosStock = [],
   config,
   onUpdatePago,
   onUpdateVentaExpress,
@@ -130,6 +146,7 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
   const cuentasPendientesAlerts = useMemo(() => evaluateFinanzasCuentasAlerts(cuentas), [cuentas]);
   const [subTab, setSubTab] = useState<'deudores' | 'ordenes' | 'pos' | 'cuentas'>('deudores');
   const [searchDeudor, setSearchDeudor] = useState<string>('');
+  const [filtroResponsable, setFiltroResponsable] = useState<string>('todos');
   const [showModalNuevaDeuda, setShowModalNuevaDeuda] = useState(false);
   const [notifCartera, setNotifCartera] = useState<string | null>(null);
 
@@ -501,7 +518,8 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
         rawOT: primaryOT,
         rawVenta: primaryVenta,
         cliente_nombre: d.cliente_nombre,
-        cliente_telefono: d.cliente_telefono
+        cliente_telefono: d.cliente_telefono,
+        vendedor_responsable: resolveSaleOwnerForCuenta(c, cotizaciones, ordenes, ventasExpress) || undefined
       });
     });
 
@@ -538,7 +556,8 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
         rawVenta: v,
         rawOT: primaryOT,
         cliente_nombre: d.cliente_nombre,
-        cliente_telefono: d.cliente_telefono
+        cliente_telefono: d.cliente_telefono,
+        vendedor_responsable: normalizeOwnerName(v.creado_por) || (primaryOT ? resolveSaleOwnerForOT(primaryOT, cotizaciones, ventasExpress) || undefined : undefined)
       });
 
       if (!d.peor_alerta_texto || alerta.nivel === 'vencido' || alerta.nivel === 'hoy') {
@@ -574,12 +593,18 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
         estado_taller: o.estado,
         rawOT: o,
         cliente_nombre: d.cliente_nombre,
-        cliente_telefono: d.cliente_telefono
+        cliente_telefono: d.cliente_telefono,
+        vendedor_responsable: resolveSaleOwnerForOT(o, cotizaciones, ventasExpress) || undefined
       });
     });
 
-    // 4. Calcular totales acumulados reales y exactos por deudor a partir de la lista consolidada de ítems
+    // 4. Filtrar ítems por responsable si aplica y calcular totales acumulados exactos por deudor
     Object.values(map).forEach(d => {
+      if (filtroResponsable && filtroResponsable !== 'todos') {
+        d.items = d.items.filter(it =>
+          matchesOwnerFilter(it.vendedor_responsable, filtroResponsable, activeOperator)
+        );
+      }
       d.total_deuda = d.items.reduce((sum, it) => sum + it.total, 0);
       d.total_abonos = d.items.reduce((sum, it) => sum + it.abono, 0);
       d.saldo_pendiente = d.items.reduce((sum, it) => sum + it.saldo, 0);
@@ -600,7 +625,7 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
         );
       })
       .sort((a, b) => b.saldo_pendiente - a.saldo_pendiente);
-  }, [cuentas, ventasExpress, ordenes, searchDeudor]);
+  }, [cuentas, ventasExpress, ordenes, cotizaciones, searchDeudor, filtroResponsable, activeOperator]);
 
   // Lista de Órdenes de Trabajo con saldo pendiente
   const ordenesPendientes = useMemo(() => {
@@ -819,12 +844,19 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
       {/* PESTAÑA 1: BASE DE DEUDORES CONSOLIDADA */}
       {subTab === 'deudores' && (
         <div>
-          {/* Buscador de Deudores */}
-          <div className="glass-card" style={{ margin: '0 0 16px 0', padding: '14px' }}>
+          {/* Buscador de Deudores y Filtro por Responsable */}
+          <div className="glass-card" style={{ margin: '0 0 16px 0', padding: '14px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', alignItems: 'center' }}>
             <WjgSearchInput
               placeholder="Buscar deudor por nombre o número de WhatsApp..."
               value={searchDeudor}
               onChange={setSearchDeudor}
+              compact
+            />
+            <WjgSelect
+              compact
+              value={filtroResponsable}
+              onChange={setFiltroResponsable}
+              options={getOwnerFilterOptions(usuarios, activeOperator)}
             />
           </div>
 
@@ -927,6 +959,16 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                               </span>
                             </div>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '2px', flexWrap: 'wrap' }}>
+                              {(item.rawVenta?.es_fiado || item.rawVenta?.estado_pago === 'Fiado / Crédito' || item.rawOT?.estado_pago === 'Fiado / Crédito') && item.saldo > 0 && (
+                                <span style={{ padding: '1px 6px', borderRadius: '5px', background: 'rgba(168, 85, 247, 0.2)', color: '#d8b4fe', border: '1px solid rgba(168, 85, 247, 0.4)', fontWeight: 800 }}>
+                                  🤝 Fiado / Crédito{item.rawVenta?.fecha_prometida_pago ? ` • Paga: ${item.rawVenta.fecha_prometida_pago}` : ''}
+                                </span>
+                              )}
+                              {item.rawVenta?.estado_entrega === 'parcial' && (
+                                <span style={{ color: '#fcd34d', fontWeight: 700 }}>
+                                  📦 Entrega parcial ({item.rawVenta.cantidad_entregada_total || 0}/{(item.rawVenta.cantidad_entregada_total || 0) + (item.rawVenta.cantidad_pendiente_total || 0)})
+                                </span>
+                              )}
                               {item.estado_taller && (
                                 <span style={{ color: 'var(--brand-cyan)' }}>
                                   Taller: <strong>{item.estado_taller}</strong>
@@ -934,6 +976,12 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                               )}
                               <span>Total: ${item.total.toLocaleString('es-CO')}</span>
                               <span style={{ color: '#34d399' }}>Abonado: ${item.abono.toLocaleString('es-CO')}</span>
+                              <OwnerBadgeSelector
+                                owner={item.vendedor_responsable}
+                                prefix="Resp"
+                                readOnly
+                                compact
+                              />
                             </div>
                           </div>
 
@@ -1121,6 +1169,12 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                             <span>Op: {ot.operador_asignado}</span>
                           </>
                         )}
+                        <OwnerBadgeSelector
+                          owner={resolveSaleOwnerForOT(ot, cotizaciones, ventasExpress)}
+                          prefix="Resp"
+                          readOnly
+                          compact
+                        />
                       </div>
                     </div>
 
@@ -1272,9 +1326,19 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <span style={{ fontWeight: 800, color: 'var(--brand-cyan)' }}>{v.numero_venta}</span>
-                        {v.ot_numero && (
+                        {(v.es_fiado || v.estado_pago === 'Fiado / Crédito') && !esPagado && (
+                          <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '1px 6px', borderRadius: '4px', background: 'rgba(168, 85, 247, 0.2)', color: '#d8b4fe', border: '1px solid rgba(168, 85, 247, 0.4)' }}>
+                            🤝 FIADO / CRÉDITO{v.fecha_prometida_pago ? ` • Paga: ${v.fecha_prometida_pago}` : ''}
+                          </span>
+                        )}
+                        {v.estado_entrega === 'parcial' && (
+                          <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '1px 6px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.18)', color: '#fcd34d', border: '1px solid rgba(245, 158, 11, 0.35)' }}>
+                            📦 Entrega Parcial ({v.cantidad_entregada_total || 0}/{(v.cantidad_entregada_total || 0) + (v.cantidad_pendiente_total || 0)})
+                          </span>
+                        )}
+                        {(v.ot_numeros?.length || v.ot_numero) && (
                           <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '1px 6px', borderRadius: '4px', background: 'rgba(56, 189, 248, 0.15)', color: 'var(--brand-cyan)', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
-                            🛠️ {v.ot_numero}
+                            🛠️ {v.ot_numeros?.length ? v.ot_numeros.join(' · ') : v.ot_numero}
                           </span>
                         )}
                         {v.estado_diseno && (
@@ -1626,86 +1690,22 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
         />
       )}
 
-      {/* DIÁLOGO CONFIRMAR ELIMINACIÓN DE VENTA EXPRESS */}
-      {ventaParaEliminar && (
-        <div 
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: 'rgba(0, 0, 0, 0.85)',
-            backdropFilter: 'blur(6px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 99999,
-            padding: '16px'
-          }}
-          onClick={() => setVentaParaEliminar(null)}
-        >
-          <div 
-            className="glass-card" 
-            style={{ 
-              maxWidth: '420px', 
-              width: '100%', 
-              margin: 0, 
-              padding: '24px', 
-              textAlign: 'center', 
-              border: '1px solid rgba(239, 68, 68, 0.4)',
-              boxShadow: '0 12px 35px rgba(239, 68, 68, 0.25)'
-            }} 
-            onClick={e => e.stopPropagation()}
-          >
-            <div style={{
-              background: 'rgba(239, 68, 68, 0.15)',
-              border: '1px solid rgba(239, 68, 68, 0.35)',
-              borderRadius: '50%',
-              width: '54px',
-              height: '54px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              margin: '0 auto 14px auto'
-            }}>
-              <Trash2 size={26} color="#ef4444" />
-            </div>
-            <h3 style={{ fontSize: '1.2rem', marginBottom: '8px', color: '#fff', fontWeight: 800 }}>
-              ¿Eliminar Venta {ventaParaEliminar.numero_venta}?
-            </h3>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '20px', lineHeight: 1.5 }}>
-              Se removerá la figura <strong style={{ color: '#fff' }}>{ventaParaEliminar.nombre_producto}</strong> de <strong style={{ color: '#fff' }}>{ventaParaEliminar.cliente_nombre}</strong> (${ventaParaEliminar.total.toLocaleString('es-CO')} COP).<br/>
-              Esta acción no se puede deshacer.
-            </p>
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
-              <button 
-                type="button" 
-                className="btn btn-secondary" 
-                onClick={() => setVentaParaEliminar(null)}
-                style={{ padding: '8px 18px' }}
-              >
-                Cancelar
-              </button>
-              <button 
-                type="button" 
-                className="btn btn-danger" 
-                style={{ fontWeight: 800, padding: '8px 20px' }}
-                onClick={() => {
-                  if (onEliminarVentaExpress) {
-                    onEliminarVentaExpress(ventaParaEliminar.id);
-                    setNotifCartera(`🗑️ Venta ${ventaParaEliminar.numero_venta} eliminada de cartera.`);
-                    setTimeout(() => setNotifCartera(null), 5000);
-                  }
-                  setVentaParaEliminar(null);
-                }}
-              >
-                Sí, eliminar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* MODAL CANCELACIÓN / ROLLBACK DE VENTA POS 2.0 */}
+      <ModalCancelarVentaPOS
+        isOpen={Boolean(ventaParaEliminar)}
+        venta={ventaParaEliminar}
+        ordenes={ordenes}
+        productosStock={productosStock}
+        onClose={() => setVentaParaEliminar(null)}
+        onConfirmarCancelacion={(id, opts) => {
+          if (onEliminarVentaExpress) {
+            onEliminarVentaExpress(id, opts);
+            setNotifCartera(`🗑️ Venta ${ventaParaEliminar?.numero_venta || ''} cancelada con rollback.`);
+            setTimeout(() => setNotifCartera(null), 5000);
+          }
+          setVentaParaEliminar(null);
+        }}
+      />
 
       {/* DIÁLOGO CONFIRMAR ELIMINACIÓN DE CUENTA DE COBRO */}
       {cuentaParaEliminar && (

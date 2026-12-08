@@ -261,6 +261,7 @@ export const CotizacionBuilderView: React.FC<CotizacionBuilderProps> = (props) =
             setTipoEstado={b.setTipoEstado}
             vendedorNombre={b.vendedorNombre}
             setVendedorNombre={b.setVendedorNombre}
+            usuarios={props.usuarios}
             notas={b.notas}
             setNotas={b.setNotas}
             diasEntrega={b.diasEntrega}

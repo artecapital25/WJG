@@ -30,6 +30,7 @@ const UsuariosManagerView = React.lazy(() => import('./components/admin/Usuarios
 const DailyBriefingModal = React.lazy(() => import('./components/admin/DailyBriefingModal').then(m => ({ default: m.DailyBriefingModal })));
 const WhatsAppConnectModal = React.lazy(() => import('./components/whatsapp/WhatsAppConnectModal').then(m => ({ default: m.WhatsAppConnectModal })));
 const PlantillasManagerView = React.lazy(() => import('./features/messagingTemplates').then(m => ({ default: m.PlantillasManagerView })));
+const ManagerialManualView = React.lazy(() => import('./features/manual/ManagerialManualView').then(m => ({ default: m.ManagerialManualView })));
 import { AuthSecurityService } from './services/authSecurityService';
 import { supabase, isSupabaseConfigured } from './services/supabaseClient';
 import { WhatsAppNotificationService } from './services/whatsappNotificationService';
@@ -115,6 +116,20 @@ import {
   normalizarNitCc,
   normalizarCorreo
 } from './utils/customerClassification';
+import {
+  DEFAULT_WORKSHOP_OPERATOR,
+  normalizeOwnerName,
+  resolveOwnerId
+} from './utils/salesOwnership';
+import type { CancelacionPOSOptions } from './types/pos';
+import {
+  normalizeVentaItems,
+  summarizeVentaItems,
+  resolveEstadoPagoPOS,
+  calcularStockEsperadoPorProductoPOS,
+  calcularAjustesStockMultiItemPOS,
+  distribuirPagoEntreItemsOT
+} from './utils/posItemsHelper';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>(() => {
@@ -123,7 +138,7 @@ export const App: React.FC = () => {
       const tabParam = params.get('tab') as TabType;
       const validTabs: TabType[] = [
         'cotizador', 'pos', 'workflow', 'cotizaciones', 'cuentas', 'catalogos', 'materiales', 'directorio',
-        'plan', 'stl', 'stock', 'seguimiento', 'finanzas', 'tareas', 'marketing', 'herramientas', 'calendario', 'usuarios', 'plantillas'
+        'plan', 'stl', 'stock', 'seguimiento', 'finanzas', 'tareas', 'marketing', 'herramientas', 'calendario', 'usuarios', 'plantillas', 'manual'
       ];
       if (tabParam && validTabs.includes(tabParam)) {
         return tabParam;
@@ -1659,8 +1674,17 @@ export const App: React.FC = () => {
   };
 
   // Guardar Cotización (nueva o modificada con Reconciliación Transaccional de OTs, Cuentas y Ledger)
-  const handleSaveCotizacion = async (cotizacion: Cotizacion) => {
+  const handleSaveCotizacion = async (cotizacionInput: Cotizacion) => {
     markLocalMutation();
+    const nowIso = new Date().toISOString();
+    const vendedorCanonico = normalizeOwnerName(cotizacionInput.vendedor) || normalizeOwnerName(activeOperator) || '';
+    const creadorId = cotizacionInput.creado_por_id || resolveOwnerId(vendedorCanonico, usuariosTaller) || currentUser?.id;
+    const cotizacion: Cotizacion = {
+      ...cotizacionInput,
+      vendedor: vendedorCanonico,
+      creado_por_id: creadorId,
+      ultima_actividad_at: nowIso
+    };
     const prevCot = editingCotizacion && editingCotizacion.id === cotizacion.id
       ? editingCotizacion
       : cotizaciones.find(c => c.id === cotizacion.id || c.numero_cot === cotizacion.numero_cot);
@@ -1775,7 +1799,11 @@ export const App: React.FC = () => {
             estado_pago: itemEstadoPago,
             metodo_pago: cotizacion.metodo_pago || otActual.metodo_pago,
             comprobante_pago: cotizacion.comprobante_pago || otActual.comprobante_pago,
-            imagen_url: item.imagen_url || otActual.imagen_url
+            imagen_url: item.imagen_url || otActual.imagen_url,
+            operador_asignado: DEFAULT_WORKSHOP_OPERATOR,
+            vendedor_responsable: vendedorCanonico || otActual.vendedor_responsable,
+            vendedor_responsable_id: creadorId || otActual.vendedor_responsable_id,
+            ultima_actividad_at: nowIso
           };
           otsActualizadas[indexExistente] = otModificada;
           CloudSyncService.saveOrdenTrabajo(otModificada);
@@ -1793,8 +1821,11 @@ export const App: React.FC = () => {
             item_nombre: item.nombre_item,
             cantidad: item.cantidad || 1,
             estado: 'En Cola',
-            operador_asignado: 'Operador 3D',
-            fecha_creacion: new Date().toISOString(),
+            operador_asignado: DEFAULT_WORKSHOP_OPERATOR,
+            vendedor_responsable: vendedorCanonico || undefined,
+            vendedor_responsable_id: creadorId || undefined,
+            ultima_actividad_at: nowIso,
+            fecha_creacion: nowIso,
             tiempo_impresion_min: item.tiempo_impresion_min || 0,
             tiempo_armado_min: item.tiempo_armado_min || 0,
             tiempo_pintura_min: item.tiempo_pintura_min || 0,
@@ -1888,8 +1919,14 @@ export const App: React.FC = () => {
     const comprobanteFinal: string | undefined = datosPago?.comprobante_pago || cot.comprobante_pago;
 
     // 2. Actualizar estado y pagos de la cotización
+    const nowIso = new Date().toISOString();
+    const vendedorCanonico = normalizeOwnerName(cot.vendedor) || normalizeOwnerName(activeOperator) || '';
+    const vendedorId = cot.creado_por_id || resolveOwnerId(vendedorCanonico, usuariosTaller) || currentUser?.id;
     const cotActualizada: Cotizacion = {
       ...cot,
+      vendedor: vendedorCanonico,
+      creado_por_id: vendedorId,
+      ultima_actividad_at: nowIso,
       estado: 'Aceptada' as EstadoCotizacion,
       estado_pago: estadoPagoFinal,
       abono: abonoFinal,
@@ -1952,8 +1989,11 @@ export const App: React.FC = () => {
           item_nombre: item.nombre_item,
           cantidad: item.cantidad || 1,
           estado: 'En Cola',
-          operador_asignado: 'Operador 3D',
-          fecha_creacion: new Date().toISOString(),
+          operador_asignado: DEFAULT_WORKSHOP_OPERATOR,
+          vendedor_responsable: vendedorCanonico || undefined,
+          vendedor_responsable_id: vendedorId || undefined,
+          ultima_actividad_at: nowIso,
+          fecha_creacion: nowIso,
           tiempo_impresion_min: item.tiempo_impresion_min || 0,
           tiempo_armado_min: item.tiempo_armado_min || 0,
           tiempo_pintura_min: item.tiempo_pintura_min || 0,
@@ -2007,7 +2047,11 @@ export const App: React.FC = () => {
           abono: itemAbono,
           saldo_pendiente: itemSaldo,
           metodo_pago: metodoPagoFinal || o.metodo_pago,
-          comprobante_pago: comprobanteFinal || o.comprobante_pago
+          comprobante_pago: comprobanteFinal || o.comprobante_pago,
+          operador_asignado: DEFAULT_WORKSHOP_OPERATOR,
+          vendedor_responsable: vendedorCanonico || o.vendedor_responsable,
+          vendedor_responsable_id: vendedorId || o.vendedor_responsable_id,
+          ultima_actividad_at: nowIso
         };
       }
       return o;
@@ -2126,8 +2170,10 @@ export const App: React.FC = () => {
     const targetCot = cotizaciones.find(c => c.id === cotId);
     if (!targetCot) return;
 
+    const nowIso = new Date().toISOString();
     const cotActualizada: Cotizacion = {
       ...targetCot,
+      ultima_actividad_at: nowIso,
       estado_pago: datosPago.estado_pago,
       abono: datosPago.abono,
       saldo_pendiente: datosPago.saldo_pendiente,
@@ -2397,6 +2443,8 @@ export const App: React.FC = () => {
           ...o,
           ...(extraUpdates || {}),
           estado: nuevoEstado,
+          operador_asignado: DEFAULT_WORKSHOP_OPERATOR,
+          ultima_actividad_at: new Date().toISOString(),
           inventario_descontado: o.inventario_descontado || discountApplied
         };
       }
@@ -2978,36 +3026,78 @@ export const App: React.FC = () => {
 
   const handleGuardarVentaExpress = async (nuevaVenta: VentaExpress) => {
     markLocalMutation();
+    const nowIso = new Date().toISOString();
+    const creadorCanonico = normalizeOwnerName(nuevaVenta.creado_por) || normalizeOwnerName(activeOperator) || '';
+    const creadorId = nuevaVenta.creado_por_id || resolveOwnerId(creadorCanonico, usuariosTaller) || currentUser?.id;
+    const itemsNorm = normalizeVentaItems(nuevaVenta);
+    const summary = summarizeVentaItems(itemsNorm);
+    const totalNum = Math.max(0, Number(nuevaVenta.total) || summary.totalBruto);
+    const abonoNum = Math.max(0, Number(nuevaVenta.abono) || 0);
+    const saldoCalc = Math.max(0, totalNum - abonoNum);
+    const esFiadoFinal = Boolean(nuevaVenta.es_fiado || nuevaVenta.estado_pago === 'Fiado / Crédito') && saldoCalc > 0;
+    const estadoPagoFinal = resolveEstadoPagoPOS({ total: totalNum, abono: abonoNum, esFiado: esFiadoFinal });
+
     const modoStock = resolveModoDescuentoStockPOS(nuevaVenta);
-    const debeDescontarAhora = debeDescontarStockDefinitivo({ ...nuevaVenta, modo_descuento_stock: modoStock });
+    const debeDescontarAhora = debeDescontarStockDefinitivo({
+      ...nuevaVenta,
+      total: totalNum,
+      abono: abonoNum,
+      saldo_pendiente: saldoCalc,
+      estado_pago: estadoPagoFinal,
+      modo_descuento_stock: modoStock
+    });
+    const primerItemOT = itemsNorm.find(it => it.requiere_ot);
+
     let ventaFinal: VentaExpress = {
       ...nuevaVenta,
+      foto_url: summary.primeraFoto || nuevaVenta.foto_url,
+      nombre_producto: summary.nombreResumen || nuevaVenta.nombre_producto,
+      items: itemsNorm,
+      estado_entrega: summary.estadoEntregaGlobal,
+      cantidad_entregada_total: summary.cantidadEntregadaTotal,
+      cantidad_pendiente_total: summary.cantidadPendienteTotal,
+      cantidad_vendida: summary.cantidadTotal,
+      total: totalNum,
+      abono: abonoNum,
+      saldo_pendiente: saldoCalc,
+      estado_pago: estadoPagoFinal,
+      es_fiado: esFiadoFinal,
+      requiere_ot: summary.requiereOT,
+      estado_diseno: primerItemOT?.estado_diseno || nuevaVenta.estado_diseno,
+      enlace_diseno: primerItemOT?.enlace_diseno || nuevaVenta.enlace_diseno,
+      notas_diseno: primerItemOT?.notas_diseno || nuevaVenta.notas_diseno,
+      creado_por: creadorCanonico,
+      creado_por_id: creadorId,
+      ultima_actividad_at: nowIso,
       modo_descuento_stock: modoStock,
-      descontar_stock: modoStock !== 'ninguno',
-      stock_descontado_definitivo: debeDescontarAhora,
+      descontar_stock: modoStock !== 'ninguno' || itemsNorm.some(it => Boolean(it.producto_stock_id)),
+      stock_descontado_definitivo: debeDescontarAhora || itemsNorm.some(it => Boolean(it.producto_stock_id) && it.cantidad_entregada > 0),
       estado_revision: nuevaVenta.estado_revision || 'pendiente'
     };
-    let nuevaOTGenerada: OrdenTrabajo | null = null;
 
-    // Conciliación y descuento definitivo de stock físico si aplica (inmediato o crédito liquidado al 100%)
-    if (debeDescontarAhora && ventaFinal.producto_stock_id) {
-      const cantVendida = ventaFinal.cantidad_vendida || 1;
+    // Conciliación y descuento definitivo de stock físico exacto (soporta entrega parcial y multi-producto)
+    const ajustesStock = modoStock === 'parcial_al_liquidar' && saldoCalc > 0
+      ? []
+      : calcularAjustesStockMultiItemPOS(undefined, ventaFinal);
+    if (ajustesStock.length > 0) {
+      const ajustesMap = new Map<string, number>();
+      ajustesStock.forEach(aj => {
+        ajustesMap.set(aj.productoId, (ajustesMap.get(aj.productoId) || 0) + aj.deltaStock);
+      });
       const updatedStock = productosStock.map(p => {
-        if (p.id === ventaFinal.producto_stock_id) {
-          const nuevoStock = Math.max(0, (p.stock_actual || 0) - cantVendida);
-          return { ...p, stock_actual: nuevoStock, fecha_actualizacion: new Date().toISOString() };
-        }
-        return p;
+        const delta = ajustesMap.get(p.id);
+        if (!delta) return p;
+        return { ...p, stock_actual: Math.max(0, (p.stock_actual || 0) + delta), fecha_actualizacion: nowIso };
       });
       setProductosStock(updatedStock);
       StorageService.saveProductosStock(updatedStock);
-      const prodAfectado = updatedStock.find(p => p.id === ventaFinal.producto_stock_id);
-      if (prodAfectado) {
-        CloudSyncService.saveProductoStock(prodAfectado);
-      }
+      ajustesMap.forEach((_, prodId) => {
+        const prodAfectado = updatedStock.find(p => p.id === prodId);
+        if (prodAfectado) CloudSyncService.saveProductoStock(prodAfectado);
+      });
     }
 
-    // Asegurar cliente vinculado sin duplicados antes de generar OT o guardar venta
+    // Asegurar cliente vinculado sin duplicados antes de generar OTs o guardar venta
     if (ventaFinal.cliente_nombre?.trim()) {
       const cliCanonic = handleAddCliente({
         id: ventaFinal.cliente_id || `cli-${Date.now()}`,
@@ -3024,56 +3114,91 @@ export const App: React.FC = () => {
       if (cliCanonic.correo) ventaFinal.cliente_correo = cliCanonic.correo;
     }
 
-    // Si la venta requiere Orden de Trabajo (OT) y taller, generamos la OT con su trazabilidad de diseño
-    if (ventaFinal.requiere_ot) {
-      const currentOrders = StorageService.getOrdenes();
-      const numOT = StorageService.getNextOTNumber(currentOrders);
-      const otId = `ot-pos-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    // Generar 1 OT separada y enlazada por cada producto pendiente de producción
+    const itemsPendientesOT = itemsNorm.filter(it => it.requiere_ot && Math.max(0, it.cantidad - it.cantidad_entregada) > 0);
+    const nuevasOTsGeneradas: OrdenTrabajo[] = [];
+    if (itemsPendientesOT.length > 0) {
+      const runningOrders = [...StorageService.getOrdenes()];
+      const grupoId = ventaFinal.id;
+      const pagoAllocations = distribuirPagoEntreItemsOT(itemsPendientesOT, ventaFinal.total, ventaFinal.abono);
 
-      ventaFinal.ot_numero = numOT;
-      ventaFinal.ot_id = otId;
+      itemsPendientesOT.forEach((itemPend, idx) => {
+        const numOT = StorageService.getNextOTNumber(runningOrders);
+        const otId = `ot-pos-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 6)}`;
+        const cantFaltante = Math.max(1, itemPend.cantidad - itemPend.cantidad_entregada);
+        const pagoAlloc = pagoAllocations[idx] || {
+          precioOT: itemPend.subtotal,
+          abonoOT: 0,
+          saldoOT: itemPend.subtotal,
+          estadoPagoOT: 'Pendiente' as const
+        };
+        const estadoPagoOT: EstadoPago = esFiadoFinal && pagoAlloc.saldoOT > 0
+          ? 'Fiado / Crédito'
+          : pagoAlloc.estadoPagoOT;
 
-      const nuevaOT: OrdenTrabajo = {
-        id: otId,
-        numero_ot: numOT,
-        cotizacion_id: '',
-        cotizacion_numero: ventaFinal.numero_venta,
-        pos_venta_id: ventaFinal.id,
-        cliente_id: ventaFinal.cliente_id,
-        cliente_nombre: ventaFinal.cliente_nombre,
-        cliente_telefono: ventaFinal.cliente_telefono,
-        item_nombre: ventaFinal.nombre_producto,
-        cantidad: 1,
-        estado: 'En Cola',
-        operador_asignado: 'Juan (Taller)',
-        fecha_creacion: new Date().toISOString(),
-        tiempo_impresion_min: 120,
-        tiempo_armado_min: 15,
-        tiempo_pintura_min: 30,
-        resina_nombre: 'Anycubic Standard Grey',
-        maquina_nombre: 'Anycubic MONO 4',
-        va_pintado: true,
-        tiene_empaque: true,
-        detalles_tecnicos: `Venta POS Express ${ventaFinal.numero_venta}${ventaFinal.notas ? ` | Notas: ${ventaFinal.notas}` : ''}${ventaFinal.notas_diseno ? ` | Req. Diseño: ${ventaFinal.notas_diseno}` : ''}`,
-        imagen_url: ventaFinal.foto_url || undefined,
-        precio_cobrado: ventaFinal.total,
-        es_proyecto_rapido: true,
-        stl_estado: ventaFinal.estado_diseno === 'requiere_nuevo' ? 'Modelado Pendiente' : 'Diseñado por Germán',
-        stl_modelador: 'Germán',
-        stl_operador: 'Juan',
-        stl_url: ventaFinal.enlace_diseno || undefined,
-        stl_notas: ventaFinal.notas_diseno || undefined,
-        estado_pago: (ventaFinal.estado_pago as EstadoPago) || 'Pendiente',
-        abono: ventaFinal.abono,
-        saldo_pendiente: ventaFinal.saldo_pendiente,
-        metodo_pago: ventaFinal.metodo_pago
+        const nuevaOT: OrdenTrabajo = {
+          id: otId,
+          numero_ot: numOT,
+          cotizacion_id: '',
+          cotizacion_numero: ventaFinal.numero_venta,
+          pos_venta_id: ventaFinal.id,
+          pos_item_id: itemPend.id,
+          grupo_vinculado_id: grupoId,
+          grupo_vinculado_indice: idx + 1,
+          grupo_vinculado_total: itemsPendientesOT.length,
+          cliente_id: ventaFinal.cliente_id,
+          cliente_nombre: ventaFinal.cliente_nombre,
+          cliente_telefono: ventaFinal.cliente_telefono,
+          item_nombre: itemPend.nombre_producto,
+          cantidad: cantFaltante,
+          estado: 'En Cola',
+          operador_asignado: DEFAULT_WORKSHOP_OPERATOR,
+          vendedor_responsable: creadorCanonico || undefined,
+          vendedor_responsable_id: creadorId || undefined,
+          ultima_actividad_at: nowIso,
+          fecha_creacion: nowIso,
+          tiempo_impresion_min: 120,
+          tiempo_armado_min: 15,
+          tiempo_pintura_min: 30,
+          resina_nombre: 'Anycubic Standard Grey',
+          maquina_nombre: 'Anycubic MONO 4',
+          va_pintado: true,
+          tiene_empaque: true,
+          detalles_tecnicos: `Venta POS Express ${ventaFinal.numero_venta} (Lote ${idx + 1}/${itemsPendientesOT.length} • Entregado mostrador: ${itemPend.cantidad_entregada}/${itemPend.cantidad})${ventaFinal.notas ? ` | Notas: ${ventaFinal.notas}` : ''}${itemPend.notas_diseno ? ` | Req. Diseño: ${itemPend.notas_diseno}` : ''}`,
+          imagen_url: itemPend.foto_url || ventaFinal.foto_url || undefined,
+          precio_cobrado: pagoAlloc.precioOT,
+          es_proyecto_rapido: true,
+          stl_estado: itemPend.estado_diseno === 'requiere_nuevo' ? 'Modelado Pendiente' : 'Diseñado por Germán',
+          stl_modelador: 'Germán',
+          stl_operador: 'Juan',
+          stl_url: itemPend.enlace_diseno || ventaFinal.enlace_diseno || undefined,
+          stl_notas: itemPend.notas_diseno || ventaFinal.notas_diseno || undefined,
+          estado_pago: estadoPagoOT,
+          abono: pagoAlloc.abonoOT,
+          saldo_pendiente: pagoAlloc.saldoOT,
+          metodo_pago: ventaFinal.metodo_pago
+        };
+
+        runningOrders.unshift(nuevaOT);
+        nuevasOTsGeneradas.push(nuevaOT);
+      });
+
+      ventaFinal = {
+        ...ventaFinal,
+        ot_ids: nuevasOTsGeneradas.map(o => o.id),
+        ot_numeros: nuevasOTsGeneradas.map(o => o.numero_ot),
+        ot_id: nuevasOTsGeneradas[0]?.id,
+        ot_numero: nuevasOTsGeneradas[0]?.numero_ot,
+        items: itemsNorm.map(it => {
+          const matchOT = nuevasOTsGeneradas.find(o => o.pos_item_id === it.id);
+          return matchOT ? { ...it, ot_id: matchOT.id, ot_numero: matchOT.numero_ot } : it;
+        })
       };
 
-      nuevaOTGenerada = nuevaOT;
-      const updatedOTs = [nuevaOT, ...ordenes];
+      const updatedOTs = [...nuevasOTsGeneradas, ...ordenes];
       setOrdenes(updatedOTs);
       StorageService.saveOrdenes(updatedOTs);
-      StorageService.markEntityMutated('orden', nuevaOT.numero_ot, nuevaOT);
+      nuevasOTsGeneradas.forEach(otGen => StorageService.markEntityMutated('orden', otGen.numero_ot, otGen));
     }
 
     const updated = [ventaFinal, ...ventasExpress];
@@ -3081,9 +3206,9 @@ export const App: React.FC = () => {
     StorageService.saveVentasExpress(updated);
     StorageService.markEntityMutated('venta', ventaFinal.id, ventaFinal);
 
-    // Secuencia síncrona estricta en nube: OT -> Ledger -> Venta Express (evita race condition Realtime)
-    if (nuevaOTGenerada) {
-      await CloudSyncService.saveOrdenTrabajo(nuevaOTGenerada);
+    // Secuencia síncrona estricta en nube: OTs -> Ledger -> Venta Express (evita race condition Realtime)
+    for (const otGen of nuevasOTsGeneradas) {
+      await CloudSyncService.saveOrdenTrabajo(otGen);
     }
 
     if (Number(ventaFinal.abono) > 0) {
@@ -3112,10 +3237,11 @@ export const App: React.FC = () => {
     opciones?: { origen?: 'edicion' | 'abono' | 'revision' }
   ) => {
     markLocalMutation();
+    const nowIso = new Date().toISOString();
     const origen = opciones?.origen || 'edicion';
     const prevVenta = ventasExpress.find(v => v.id === ventaActualizada.id);
     let ventaFinal: VentaExpress = { ...ventaActualizada };
-    let otModificadaParaGuardar: OrdenTrabajo | null = null;
+    const otsParaGuardarEnNube: OrdenTrabajo[] = [];
 
     // Caso 1: Solo actualización de estado de revisión interna (sin tocar valores financieros ni stock)
     if (origen === 'revision' && prevVenta) {
@@ -3139,45 +3265,65 @@ export const App: React.FC = () => {
       const nuevoAbonoVal = Math.max(0, Number(ventaActualizada.abono) || 0);
       const totalFijo = Number(prevVenta.total) || 0;
       const saldoNuevo = Math.max(0, totalFijo - nuevoAbonoVal);
-      const estadoPagoNuevo: VentaExpress['estado_pago'] =
-        saldoNuevo <= 0 && totalFijo > 0
-          ? 'Pagado Total'
-          : nuevoAbonoVal > 0
-            ? 'Abono Parcial'
-            : 'Pendiente';
+      const esFiadoFinal = saldoNuevo > 0 && Boolean(ventaActualizada.es_fiado ?? (ventaActualizada.estado_pago === 'Fiado / Crédito' || prevVenta.es_fiado));
+      const estadoPagoNuevo = resolveEstadoPagoPOS({
+        total: totalFijo,
+        abono: nuevoAbonoVal,
+        esFiado: esFiadoFinal
+      });
 
       ventaFinal = {
         ...prevVenta,
         abono: nuevoAbonoVal,
         saldo_pendiente: saldoNuevo,
         estado_pago: estadoPagoNuevo,
+        es_fiado: esFiadoFinal,
+        ultima_actividad_at: nowIso,
         metodo_pago: ventaActualizada.metodo_pago || prevVenta.metodo_pago,
         fecha_prometida_pago: saldoNuevo > 0 ? (ventaActualizada.fecha_prometida_pago ?? prevVenta.fecha_prometida_pago) : undefined
       };
     } else {
-      // Caso 3: Edición completa -> recalcula subtotal, IVA, saldo y estado de pago
-      const totalNum = Math.max(0, Number(ventaFinal.total) || 0);
+      // Caso 3: Edición completa -> recalcula ítems, subtotal, IVA, saldo y estado de pago
+      const itemsNorm = normalizeVentaItems(ventaFinal);
+      const summary = summarizeVentaItems(itemsNorm);
+      const totalNum = Math.max(0, Number(ventaFinal.total) || summary.totalBruto);
       const abonoNum = Math.max(0, Number(ventaFinal.abono) || 0);
       const ivaPct = Math.max(0, Number(ventaFinal.iva_porcentaje) || 0);
       const subtotalCalc = ivaPct > 0 ? Math.round(totalNum / (1 + ivaPct / 100)) : totalNum;
       const ivaMontoCalc = totalNum - subtotalCalc;
       const saldoCalc = Math.max(0, totalNum - abonoNum);
-      const estadoCalc: VentaExpress['estado_pago'] =
-        saldoCalc <= 0 && totalNum > 0
-          ? 'Pagado Total'
-          : abonoNum > 0
-            ? 'Abono Parcial'
-            : 'Pendiente';
+      const esFiadoFinal = saldoCalc > 0 && Boolean(ventaFinal.es_fiado || ventaFinal.estado_pago === 'Fiado / Crédito');
+      const estadoCalc = resolveEstadoPagoPOS({
+        total: totalNum,
+        abono: abonoNum,
+        esFiado: esFiadoFinal
+      });
+      const primerItemOT = itemsNorm.find(it => it.requiere_ot);
 
       ventaFinal = {
         ...ventaFinal,
+        foto_url: summary.primeraFoto || ventaFinal.foto_url,
+        nombre_producto: summary.nombreResumen || ventaFinal.nombre_producto,
+        items: itemsNorm,
+        estado_entrega: summary.estadoEntregaGlobal,
+        cantidad_entregada_total: summary.cantidadEntregadaTotal,
+        cantidad_pendiente_total: summary.cantidadPendienteTotal,
+        cantidad_vendida: summary.cantidadTotal,
+        requiere_ot: summary.requiereOT,
+        estado_diseno: primerItemOT?.estado_diseno || ventaFinal.estado_diseno,
+        enlace_diseno: primerItemOT?.enlace_diseno || ventaFinal.enlace_diseno,
+        notas_diseno: primerItemOT?.notas_diseno || ventaFinal.notas_diseno,
+        creado_por: normalizeOwnerName(ventaFinal.creado_por) ?? (normalizeOwnerName(prevVenta?.creado_por) || ''),
+        creado_por_id: ventaFinal.creado_por_id ?? resolveOwnerId(ventaFinal.creado_por, usuariosTaller) ?? prevVenta?.creado_por_id,
+        ultima_actividad_at: nowIso,
         total: totalNum,
         abono: abonoNum,
         subtotal: subtotalCalc,
         iva_porcentaje: ivaPct,
         iva_monto: ivaMontoCalc,
         saldo_pendiente: saldoCalc,
-        estado_pago: estadoCalc
+        estado_pago: estadoCalc,
+        es_fiado: esFiadoFinal
       };
     }
 
@@ -3186,11 +3332,11 @@ export const App: React.FC = () => {
     ventaFinal = {
       ...ventaFinal,
       modo_descuento_stock: modoStock,
-      descontar_stock: modoStock !== 'ninguno',
-      stock_descontado_definitivo: stockDescontadoAhora
+      descontar_stock: modoStock !== 'ninguno' || (ventaFinal.items || []).some(it => Boolean(it.producto_stock_id)),
+      stock_descontado_definitivo: stockDescontadoAhora || (ventaFinal.items || []).some(it => Boolean(it.producto_stock_id) && it.cantidad_entregada > 0)
     };
 
-    // Conciliación estricta de productos_stock (soporta inmediato, parcial_al_liquidar y edición)
+    // Conciliación estricta de productos_stock (soporta inmediato, parcial_al_liquidar, multi-item y edición)
     const ajustesStock = calcularAjusteStockEdicionPOS(prevVenta, ventaFinal);
     if (ajustesStock.length > 0) {
       const ajustesMap = new Map<string, number>();
@@ -3203,7 +3349,7 @@ export const App: React.FC = () => {
         return {
           ...p,
           stock_actual: Math.max(0, (p.stock_actual || 0) + delta),
-          fecha_actualizacion: new Date().toISOString(),
+          fecha_actualizacion: nowIso,
         };
       });
       setProductosStock(updatedStock);
@@ -3214,90 +3360,149 @@ export const App: React.FC = () => {
       });
     }
 
-    // Si antes no tenía OT y ahora se activa "requiere_ot", generarla
-    if (ventaFinal.requiere_ot && !ventaFinal.ot_id && !ventaFinal.ot_numero) {
-      const currentOrders = StorageService.getOrdenes();
-      const numOT = StorageService.getNextOTNumber(currentOrders);
-      const otId = `ot-pos-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    // Sincronizar / generar OTs enlazadas por cada ítem pendiente del POS
+    const itemsFinalNorm = normalizeVentaItems(ventaFinal);
+    const itemsPendientes = itemsFinalNorm.filter(it => it.requiere_ot && Math.max(0, it.cantidad - it.cantidad_entregada) > 0);
+    const existingSiblingOTs = ordenes.filter(o =>
+      (o.pos_venta_id && o.pos_venta_id === ventaFinal.id) ||
+      (ventaFinal.ot_id && o.id === ventaFinal.ot_id) ||
+      (ventaFinal.ot_numero && o.numero_ot === ventaFinal.ot_numero) ||
+      (ventaFinal.ot_ids && ventaFinal.ot_ids.includes(o.id))
+    );
 
-      ventaFinal.ot_numero = numOT;
-      ventaFinal.ot_id = otId;
+    if (itemsPendientes.length > 0 || existingSiblingOTs.length > 0) {
+      const runningOrders = [...StorageService.getOrdenes()];
+      const newlyCreatedOTs: OrdenTrabajo[] = [];
+      const pagoAllocs = distribuirPagoEntreItemsOT(itemsPendientes, ventaFinal.total, ventaFinal.abono);
+      const grupoTotal = Math.max(itemsPendientes.length, existingSiblingOTs.length);
+      const itemsUpdated = [...itemsFinalNorm];
 
-      const nuevaOT: OrdenTrabajo = {
-        id: otId,
-        numero_ot: numOT,
-        cotizacion_id: '',
-        cotizacion_numero: ventaFinal.numero_venta,
-        pos_venta_id: ventaFinal.id,
-        cliente_nombre: ventaFinal.cliente_nombre,
-        cliente_telefono: ventaFinal.cliente_telefono,
-        item_nombre: ventaFinal.nombre_producto,
-        cantidad: 1,
-        estado: 'En Cola',
-        operador_asignado: 'Juan (Taller)',
-        fecha_creacion: new Date().toISOString(),
-        tiempo_impresion_min: 120,
-        tiempo_armado_min: 15,
-        tiempo_pintura_min: 30,
-        resina_nombre: 'Anycubic Standard Grey',
-        maquina_nombre: 'Anycubic MONO 4',
-        va_pintado: true,
-        tiene_empaque: true,
-        detalles_tecnicos: `Venta POS Express ${ventaFinal.numero_venta}${ventaFinal.notas ? ` | Notas: ${ventaFinal.notas}` : ''}${ventaFinal.notas_diseno ? ` | Req. Diseño: ${ventaFinal.notas_diseno}` : ''}`,
-        imagen_url: ventaFinal.foto_url || undefined,
-        precio_cobrado: ventaFinal.total,
-        es_proyecto_rapido: true,
-        stl_estado: ventaFinal.estado_diseno === 'requiere_nuevo' ? 'Modelado Pendiente' : 'Diseñado por Germán',
-        stl_modelador: 'Germán',
-        stl_operador: 'Juan',
-        stl_url: ventaFinal.enlace_diseno || undefined,
-        stl_notas: ventaFinal.notas_diseno || undefined,
-        estado_pago: (ventaFinal.estado_pago as EstadoPago) || 'Pendiente',
-        abono: ventaFinal.abono,
-        saldo_pendiente: ventaFinal.saldo_pendiente,
-        metodo_pago: ventaFinal.metodo_pago
-      };
+      itemsPendientes.forEach((itemPend, idx) => {
+        const matchExisting = existingSiblingOTs.find(o =>
+          (itemPend.ot_id && o.id === itemPend.ot_id) ||
+          (o.pos_item_id && o.pos_item_id === itemPend.id) ||
+          (existingSiblingOTs.length === 1 && !o.pos_item_id && itemsPendientes.length === 1)
+        );
+        if (!matchExisting) {
+          const numOT = StorageService.getNextOTNumber(runningOrders);
+          const otId = `ot-pos-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 6)}`;
+          const cantFaltante = Math.max(1, itemPend.cantidad - itemPend.cantidad_entregada);
+          const alloc = pagoAllocs[idx] || { precioOT: itemPend.subtotal, abonoOT: 0, saldoOT: itemPend.subtotal, estadoPagoOT: 'Pendiente' as const };
+          const estadoPagoOT: EstadoPago = ventaFinal.es_fiado && alloc.saldoOT > 0 ? 'Fiado / Crédito' : alloc.estadoPagoOT;
 
-      const updatedOTs = [nuevaOT, ...ordenes];
-      setOrdenes(updatedOTs);
-      StorageService.saveOrdenes(updatedOTs);
-      StorageService.markEntityMutated('orden', nuevaOT.numero_ot, nuevaOT);
-      otModificadaParaGuardar = nuevaOT;
-    } else if (ventaFinal.ot_id || ventaFinal.ot_numero) {
-      // Sincronizar la OT asociada con los datos actualizados de pago y diseño
-      const updatedOTs = ordenes.map(o => {
-        if (
-          (ventaFinal.ot_id && o.id === ventaFinal.ot_id) ||
-          (ventaFinal.ot_numero && o.numero_ot === ventaFinal.ot_numero) ||
-          (o.pos_venta_id && o.pos_venta_id === ventaFinal.id) ||
-          (o.cotizacion_numero && o.cotizacion_numero === ventaFinal.numero_venta)
-        ) {
-          const modif: OrdenTrabajo = {
-            ...o,
+          const nuevaOT: OrdenTrabajo = {
+            id: otId,
+            numero_ot: numOT,
+            cotizacion_id: '',
+            cotizacion_numero: ventaFinal.numero_venta,
+            pos_venta_id: ventaFinal.id,
+            pos_item_id: itemPend.id,
+            grupo_vinculado_id: ventaFinal.id,
+            grupo_vinculado_indice: idx + 1,
+            grupo_vinculado_total: grupoTotal,
+            cliente_id: ventaFinal.cliente_id,
             cliente_nombre: ventaFinal.cliente_nombre,
             cliente_telefono: ventaFinal.cliente_telefono,
-            item_nombre: ventaFinal.nombre_producto,
-            precio_cobrado: ventaFinal.total,
-            estado_pago: (ventaFinal.estado_pago as EstadoPago) || o.estado_pago,
-            abono: ventaFinal.abono,
-            saldo_pendiente: ventaFinal.saldo_pendiente,
-            metodo_pago: ventaFinal.metodo_pago || o.metodo_pago,
-            imagen_url: ventaFinal.foto_url || o.imagen_url,
-            stl_estado: ventaFinal.estado_diseno === 'requiere_nuevo' ? 'Modelado Pendiente' : 'Diseñado por Germán',
-            stl_url: ventaFinal.enlace_diseno || o.stl_url,
-            stl_notas: ventaFinal.notas_diseno || o.stl_notas
+            item_nombre: itemPend.nombre_producto,
+            cantidad: cantFaltante,
+            estado: 'En Cola',
+            operador_asignado: DEFAULT_WORKSHOP_OPERATOR,
+            vendedor_responsable: normalizeOwnerName(ventaFinal.creado_por) || undefined,
+            vendedor_responsable_id: ventaFinal.creado_por_id || resolveOwnerId(ventaFinal.creado_por, usuariosTaller),
+            ultima_actividad_at: nowIso,
+            fecha_creacion: nowIso,
+            tiempo_impresion_min: 120,
+            tiempo_armado_min: 15,
+            tiempo_pintura_min: 30,
+            resina_nombre: 'Anycubic Standard Grey',
+            maquina_nombre: 'Anycubic MONO 4',
+            va_pintado: true,
+            tiene_empaque: true,
+            detalles_tecnicos: `Venta POS Express ${ventaFinal.numero_venta} (Lote ${idx + 1}/${grupoTotal})${ventaFinal.notas ? ` | Notas: ${ventaFinal.notas}` : ''}${itemPend.notas_diseno ? ` | Req. Diseño: ${itemPend.notas_diseno}` : ''}`,
+            imagen_url: itemPend.foto_url || ventaFinal.foto_url || undefined,
+            precio_cobrado: alloc.precioOT,
+            es_proyecto_rapido: true,
+            stl_estado: itemPend.estado_diseno === 'requiere_nuevo' ? 'Modelado Pendiente' : 'Diseñado por Germán',
+            stl_modelador: 'Germán',
+            stl_operador: 'Juan',
+            stl_url: itemPend.enlace_diseno || ventaFinal.enlace_diseno || undefined,
+            stl_notas: itemPend.notas_diseno || ventaFinal.notas_diseno || undefined,
+            estado_pago: estadoPagoOT,
+            abono: alloc.abonoOT,
+            saldo_pendiente: alloc.saldoOT,
+            metodo_pago: ventaFinal.metodo_pago
           };
-          otModificadaParaGuardar = modif;
-          return modif;
+          runningOrders.unshift(nuevaOT);
+          newlyCreatedOTs.push(nuevaOT);
+          otsParaGuardarEnNube.push(nuevaOT);
+          const itemIdx = itemsUpdated.findIndex(x => x.id === itemPend.id);
+          if (itemIdx !== -1) {
+            itemsUpdated[itemIdx] = { ...itemsUpdated[itemIdx], ot_id: otId, ot_numero: numOT };
+          }
         }
-        return o;
       });
 
-      if (otModificadaParaGuardar) {
-        setOrdenes(updatedOTs);
-        StorageService.saveOrdenes(updatedOTs);
-        StorageService.markEntityMutated('orden', (otModificadaParaGuardar as OrdenTrabajo).numero_ot, otModificadaParaGuardar);
+      const updatedExistingOTs = ordenes.map(o => {
+        const esDelPedido = existingSiblingOTs.some(ex => ex.id === o.id);
+        if (!esDelPedido) return o;
+        const itemIdx = itemsPendientes.findIndex(it =>
+          (it.ot_id && it.ot_id === o.id) ||
+          (o.pos_item_id && o.pos_item_id === it.id) ||
+          (existingSiblingOTs.length === 1 && itemsPendientes.length === 1)
+        );
+        const itemMatch = itemIdx !== -1 ? itemsPendientes[itemIdx] : undefined;
+        const alloc = itemIdx !== -1 ? pagoAllocs[itemIdx] : undefined;
+        const estadoPagoOT: EstadoPago = alloc
+          ? (ventaFinal.es_fiado && alloc.saldoOT > 0 ? 'Fiado / Crédito' : alloc.estadoPagoOT)
+          : ((ventaFinal.estado_pago as EstadoPago) || o.estado_pago || 'Pendiente');
+
+        const modif: OrdenTrabajo = {
+          ...o,
+          pos_venta_id: ventaFinal.id,
+          pos_item_id: o.pos_item_id || itemMatch?.id,
+          grupo_vinculado_id: o.grupo_vinculado_id || ventaFinal.id,
+          grupo_vinculado_indice: itemIdx !== -1 ? itemIdx + 1 : o.grupo_vinculado_indice,
+          grupo_vinculado_total: grupoTotal,
+          cliente_nombre: ventaFinal.cliente_nombre,
+          cliente_telefono: ventaFinal.cliente_telefono,
+          item_nombre: itemMatch ? itemMatch.nombre_producto : (existingSiblingOTs.length === 1 ? ventaFinal.nombre_producto : o.item_nombre),
+          cantidad: itemMatch ? Math.max(1, itemMatch.cantidad - itemMatch.cantidad_entregada) : o.cantidad,
+          precio_cobrado: alloc ? alloc.precioOT : (existingSiblingOTs.length === 1 ? ventaFinal.total : o.precio_cobrado),
+          estado_pago: estadoPagoOT,
+          abono: alloc ? alloc.abonoOT : (existingSiblingOTs.length === 1 ? ventaFinal.abono : o.abono),
+          saldo_pendiente: alloc ? alloc.saldoOT : (existingSiblingOTs.length === 1 ? ventaFinal.saldo_pendiente : o.saldo_pendiente),
+          metodo_pago: ventaFinal.metodo_pago || o.metodo_pago,
+          imagen_url: itemMatch?.foto_url || ventaFinal.foto_url || o.imagen_url,
+          stl_estado: (itemMatch?.estado_diseno || ventaFinal.estado_diseno) === 'requiere_nuevo' ? 'Modelado Pendiente' : 'Diseñado por Germán',
+          stl_url: itemMatch?.enlace_diseno || ventaFinal.enlace_diseno || o.stl_url,
+          stl_notas: itemMatch?.notas_diseno || ventaFinal.notas_diseno || o.stl_notas,
+          operador_asignado: DEFAULT_WORKSHOP_OPERATOR,
+          vendedor_responsable: normalizeOwnerName(ventaFinal.creado_por) || o.vendedor_responsable,
+          vendedor_responsable_id: ventaFinal.creado_por_id || o.vendedor_responsable_id,
+          ultima_actividad_at: nowIso
+        };
+        otsParaGuardarEnNube.push(modif);
+        return modif;
+      });
+
+      const allFinalOTs = [...newlyCreatedOTs, ...updatedExistingOTs];
+      const allSiblingIds = allFinalOTs
+        .filter(o => o.pos_venta_id === ventaFinal.id)
+        .map(o => ({ id: o.id, numero: o.numero_ot }));
+      if (allSiblingIds.length > 0) {
+        ventaFinal = {
+          ...ventaFinal,
+          items: itemsUpdated,
+          ot_ids: allSiblingIds.map(x => x.id),
+          ot_numeros: allSiblingIds.map(x => x.numero),
+          ot_id: allSiblingIds[0].id,
+          ot_numero: allSiblingIds[0].numero
+        };
       }
+
+      setOrdenes(allFinalOTs);
+      StorageService.saveOrdenes(allFinalOTs);
+      otsParaGuardarEnNube.forEach(otItem => StorageService.markEntityMutated('orden', otItem.numero_ot, otItem));
     }
 
     // Sincronizar también CuentaCobro si está vinculada
@@ -3338,9 +3543,9 @@ export const App: React.FC = () => {
       });
     }
 
-    // 2. Persistir Venta Express y OT vinculada después de reconciliar el ledger (protege contra triggers antiguos)
-    if (otModificadaParaGuardar) {
-      await CloudSyncService.saveOrdenTrabajo(otModificadaParaGuardar);
+    // 2. Persistir Venta Express y todas las OTs vinculadas después de reconciliar el ledger
+    for (const otMod of otsParaGuardarEnNube) {
+      await CloudSyncService.saveOrdenTrabajo(otMod);
     }
     const res = await CloudSyncService.saveVentaExpress(ventaFinal);
     markLocalMutation();
@@ -3352,64 +3557,106 @@ export const App: React.FC = () => {
     runAlertAutoCloseReconciliation({ ventasExpress: updated });
   };
 
-  const handleEliminarVentaExpress = (ventaId: string) => {
+  const handleEliminarVentaExpress = (ventaId: string, opciones?: CancelacionPOSOptions) => {
     markLocalMutation();
     const ventaAEliminar = ventasExpress.find(v => v.id === ventaId);
+    const opts: CancelacionPOSOptions = opciones || {
+      devolverStock: true,
+      cancelarOTs: true,
+      tratamientoAbono: (ventaAEliminar?.abono || 0) > 0 ? 'retener_abono' : 'purgar_prueba',
+      motivo: 'Cancelación / eliminación desde POS'
+    };
 
-    // 1. Si la venta descontó stock físico definitivamente, reponerlo al inventario
-    if (ventaAEliminar && ventaTieneStockDescontado(ventaAEliminar) && ventaAEliminar.producto_stock_id) {
-      const cantDevuelta = ventaAEliminar.cantidad_vendida || 1;
-      const updatedStock = productosStock.map(p => {
-        if (p.id === ventaAEliminar.producto_stock_id) {
-          return { ...p, stock_actual: (p.stock_actual || 0) + cantDevuelta, fecha_actualizacion: new Date().toISOString() };
-        }
-        return p;
-      });
-      setProductosStock(updatedStock);
-      StorageService.saveProductosStock(updatedStock);
-      const prodAfectado = updatedStock.find(p => p.id === ventaAEliminar.producto_stock_id);
-      if (prodAfectado) {
-        CloudSyncService.saveProductoStock(prodAfectado);
+    // 1. Reponer stock físico entregado si aplica (soporta multi-producto y entrega parcial)
+    if (opts.devolverStock && ventaAEliminar) {
+      const restitucionMap = calcularStockEsperadoPorProductoPOS(ventaAEliminar);
+      if (restitucionMap.size === 0 && ventaTieneStockDescontado(ventaAEliminar) && ventaAEliminar.producto_stock_id) {
+        restitucionMap.set(ventaAEliminar.producto_stock_id, ventaAEliminar.cantidad_vendida || 1);
+      }
+      if (restitucionMap.size > 0) {
+        const nowIso = new Date().toISOString();
+        const updatedStock = productosStock.map(p => {
+          const cantDevuelta = restitucionMap.get(p.id);
+          if (!cantDevuelta) return p;
+          return { ...p, stock_actual: (p.stock_actual || 0) + cantDevuelta, fecha_actualizacion: nowIso };
+        });
+        setProductosStock(updatedStock);
+        StorageService.saveProductosStock(updatedStock);
+        restitucionMap.forEach((_, prodId) => {
+          const prodAfectado = updatedStock.find(p => p.id === prodId);
+          if (prodAfectado) CloudSyncService.saveProductoStock(prodAfectado);
+        });
       }
     }
 
-    // 2. Si la venta tenía OT asociada, removerla de las listas locales para que no quede huérfana
-    const updatedOTs = ordenes.filter(o =>
-      o.pos_venta_id !== ventaId &&
-      (!ventaAEliminar?.ot_id || o.id !== ventaAEliminar.ot_id) &&
-      (!ventaAEliminar?.ot_numero || o.numero_ot !== ventaAEliminar.ot_numero)
+    // 2. Identificar y cancelar todas las OTs hermanas vinculadas a este POS
+    const otsVinculadas = ordenes.filter(o =>
+      o.pos_venta_id === ventaId ||
+      (ventaAEliminar?.ot_ids && ventaAEliminar.ot_ids.includes(o.id)) ||
+      (ventaAEliminar?.ot_id && o.id === ventaAEliminar.ot_id) ||
+      (ventaAEliminar?.ot_numero && o.numero_ot === ventaAEliminar.ot_numero)
     );
-    if (updatedOTs.length !== ordenes.length) {
+    const otIds = otsVinculadas.map(o => o.id);
+    const otNumeros = otsVinculadas.map(o => o.numero_ot);
+
+    if (opts.cancelarOTs && otsVinculadas.length > 0) {
+      const otIdSet = new Set(otIds);
+      const updatedOTs = ordenes.filter(o => !otIdSet.has(o.id));
       setOrdenes(updatedOTs);
       StorageService.saveOrdenes(updatedOTs);
+
+      const updatedCCs = cuentas.filter(c =>
+        !otIdSet.has(c.id) &&
+        !otNumeros.some(num => c.numero_cc === `CC-${num.replace(/^OT-/, '')}`)
+      );
+      if (updatedCCs.length !== cuentas.length) {
+        setCuentas(updatedCCs);
+        StorageService.saveCuentas(updatedCCs);
+      }
     }
 
-    const updatedCCs = cuentas.filter(c =>
-      (!ventaAEliminar?.ot_id || c.id !== ventaAEliminar.ot_id) &&
-      (!ventaAEliminar?.ot_numero || c.numero_cc !== `CC-${ventaAEliminar.ot_numero.replace(/^OT-/, '')}`)
-    );
-    if (updatedCCs.length !== cuentas.length) {
-      setCuentas(updatedCCs);
-      StorageService.saveCuentas(updatedCCs);
+    // 3. Registrar devolución en egresos si el usuario eligió devolver abono al cliente
+    const montoAbonado = Number(ventaAEliminar?.abono || 0);
+    if (opts.tratamientoAbono === 'devolver_abono' && montoAbonado > 0 && ventaAEliminar) {
+      void CloudSyncService.saveEgreso({
+        id:
+          typeof crypto !== 'undefined' && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `egr_dev_pos_${Date.now()}`,
+        fecha: new Date().toISOString().slice(0, 10),
+        categoria: 'DEVOLUCION_CLIENTE',
+        concepto: `Devolución abono por cancelación ${ventaAEliminar.numero_venta} (${ventaAEliminar.cliente_nombre})`,
+        monto: Math.round(montoAbonado),
+        metodo_pago: ventaAEliminar.metodo_pago || 'Efectivo',
+        proveedor_o_beneficiario: ventaAEliminar.cliente_nombre,
+        registrado_por: activeOperator,
+        notas: opts.motivo || `Cancelación POS ${ventaAEliminar.numero_venta}`
+      });
     }
 
-    // 3. Eliminar de la lista de ventas
+    // 4. Eliminar de la lista local de ventas y sincronizar rollback en Supabase
     const updated = ventasExpress.filter(v => v.id !== ventaId);
     setVentasExpress(updated);
     StorageService.saveVentasExpress(updated);
 
-    // 4. Purgar en Supabase (venta, OT asociada y abonos en abonos_pagos)
     CloudSyncService.deleteVentaExpress(
       ventaId,
       ventaAEliminar?.numero_venta,
       ventaAEliminar?.ot_id,
-      ventaAEliminar?.ot_numero
+      ventaAEliminar?.ot_numero,
+      {
+        cancelarOTs: opts.cancelarOTs,
+        tratamientoAbono: opts.tratamientoAbono,
+        otIds,
+        otNumeros
+      }
     ).then(res => {
       if (res && !res.success && res.error) {
         toast.warning(`Venta eliminada localmente. Pendiente en nube: ${res.error}`);
       } else {
-        toast.success('Venta, OT vinculada y abonos contables eliminados correctamente.');
+        toast.success(`Venta ${ventaAEliminar?.numero_venta || ''} cancelada y rollback aplicado.`);
       }
+      window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
     });
   };
 
@@ -3590,7 +3837,16 @@ export const App: React.FC = () => {
   // Handler para Crear Orden Rápida desde Tarifario Express (vinculación bidireccional inmediata sin contaminar cotizacion_id)
   const handleCrearOrdenRapida = (nuevaOT: OrdenTrabajo, crearCobroPOS?: boolean) => {
     markLocalMutation();
-    let otFinal: OrdenTrabajo = { ...nuevaOT };
+    const nowIso = new Date().toISOString();
+    const ownerCanonico = normalizeOwnerName(nuevaOT.vendedor_responsable) || normalizeOwnerName(activeOperator) || '';
+    const ownerId = nuevaOT.vendedor_responsable_id || resolveOwnerId(ownerCanonico, usuariosTaller) || currentUser?.id;
+    let otFinal: OrdenTrabajo = {
+      ...nuevaOT,
+      operador_asignado: DEFAULT_WORKSHOP_OPERATOR,
+      vendedor_responsable: ownerCanonico || undefined,
+      vendedor_responsable_id: ownerId,
+      ultima_actividad_at: nowIso
+    };
     let nuevaVenta: VentaExpress | null = null;
 
     if (crearCobroPOS) {
@@ -3612,7 +3868,10 @@ export const App: React.FC = () => {
         estado_pago: otFinal.estado_pago || 'Pendiente',
         fecha_venta: new Date().toISOString().slice(0, 10),
         foto_url: otFinal.imagen_url || '',
-        notas: `Proyecto Rápido ${otFinal.numero_ot}`
+        notas: `Proyecto Rápido ${otFinal.numero_ot}`,
+        creado_por: ownerCanonico,
+        creado_por_id: ownerId,
+        ultima_actividad_at: nowIso
       };
 
       otFinal.pos_venta_id = ventaId;
@@ -3663,7 +3922,12 @@ export const App: React.FC = () => {
     const isTotalmentePagado = datos.saldo_pendiente <= 0 || datos.estado_pago === 'Pagado Total';
     const abonoFinal = isTotalmentePagado ? item.total : datos.abono;
     const saldoPendienteFinal = isTotalmentePagado ? 0 : Math.max(0, item.total - abonoFinal);
-    const estadoPagoFinal: EstadoPago = isTotalmentePagado ? 'Pagado Total' : (abonoFinal > 0 ? 'Abono Parcial' : 'Pendiente');
+    const esFiadoConsolidado = saldoPendienteFinal > 0 && Boolean(targetVenta?.es_fiado || datos.estado_pago === 'Fiado / Crédito' || targetVenta?.estado_pago === 'Fiado / Crédito' || targetOT?.estado_pago === 'Fiado / Crédito');
+    const estadoPagoFinal: EstadoPago = isTotalmentePagado
+      ? 'Pagado Total'
+      : esFiadoConsolidado
+        ? 'Fiado / Crédito'
+        : (abonoFinal > 0 ? 'Abono Parcial' : 'Pendiente');
 
     const prevAbonoItem = item.abono || targetOT?.abono || targetVenta?.abono || targetCuenta?.abono || 0;
     const deltaAbono = Math.max(0, abonoFinal - prevAbonoItem);
@@ -3685,8 +3949,41 @@ export const App: React.FC = () => {
       });
     }
 
-    // 2. Sincronizar en la Orden de Trabajo de taller (si existe o coincide)
-    if (targetOT) {
+    // 2. Sincronizar en las Órdenes de Trabajo de taller (soporta lotes POS con OTs hermanas)
+    const siblingPosOTs = targetVenta
+      ? ordenes.filter(o => o.pos_venta_id === targetVenta.id || (targetVenta.ot_ids && targetVenta.ot_ids.includes(o.id)))
+      : [];
+    if (targetVenta && siblingPosOTs.length > 1) {
+      const itemsPend = normalizeVentaItems(targetVenta).filter(it => it.requiere_ot && Math.max(0, it.cantidad - it.cantidad_entregada) > 0);
+      const allocs = distribuirPagoEntreItemsOT(itemsPend, targetVenta.total, abonoFinal);
+      const siblingIds = new Set(siblingPosOTs.map(s => s.id));
+      const otsSyncGuardar: OrdenTrabajo[] = [];
+      const updatedOTs = ordenes.map(o => {
+        if (!siblingIds.has(o.id)) return o;
+        const pIdx = itemsPend.findIndex(it => (it.ot_id && it.ot_id === o.id) || (o.pos_item_id && o.pos_item_id === it.id));
+        const alloc = pIdx !== -1 ? allocs[pIdx] : undefined;
+        const nuevoEstadoOT = (isTotalmentePagado && (o.estado === 'Control de Calidad' || o.estado === 'Pintura y Armado' || o.estado === 'Listo para Entrega'))
+          ? 'Listo para Entrega'
+          : o.estado;
+        const otUpd: OrdenTrabajo = {
+          ...o,
+          estado_pago: alloc ? (esFiadoConsolidado && alloc.saldoOT > 0 ? 'Fiado / Crédito' : alloc.estadoPagoOT) : estadoPagoFinal,
+          abono: alloc ? alloc.abonoOT : o.abono,
+          saldo_pendiente: alloc ? alloc.saldoOT : o.saldo_pendiente,
+          metodo_pago: datos.metodo_pago || o.metodo_pago,
+          comprobante_pago: datos.comprobante_pago || o.comprobante_pago,
+          estado: nuevoEstadoOT
+        };
+        otsSyncGuardar.push(otUpd);
+        return otUpd;
+      });
+      setOrdenes(updatedOTs);
+      StorageService.saveOrdenes(updatedOTs);
+      for (const otUpd of otsSyncGuardar) {
+        StorageService.markEntityMutated('orden', otUpd.numero_ot, otUpd);
+        await CloudSyncService.saveOrdenTrabajo(otUpd);
+      }
+    } else if (targetOT) {
       const nuevoEstadoOT = (isTotalmentePagado && (targetOT.estado === 'Control de Calidad' || targetOT.estado === 'Pintura y Armado' || targetOT.estado === 'Listo para Entrega'))
         ? 'Listo para Entrega'
         : targetOT.estado;
@@ -3729,6 +4026,7 @@ export const App: React.FC = () => {
       const updatedVenta: VentaExpress = {
         ...targetVenta,
         estado_pago: estadoPagoFinal as any,
+        es_fiado: esFiadoConsolidado,
         abono: abonoFinal,
         saldo_pendiente: saldoPendienteFinal,
         metodo_pago: datos.metodo_pago || targetVenta.metodo_pago
@@ -3771,10 +4069,146 @@ export const App: React.FC = () => {
     toast.success(`Pago actualizado ($${abonoFinal.toLocaleString('es-CO')} COP abonados${deltaAbono > 0 ? ` • +$${deltaAbono.toLocaleString('es-CO')}` : ''}) correctamente.`);
   };
 
-  // Handler para Actualizar Trazabilidad STL, detalles de OT y Pagos
-  const handleActualizarOT = async (otActualizada: OrdenTrabajo) => {
+  // Reasignar responsable comercial en Cotización y propagar a OTs/Cuentas vinculadas
+  const handleReasignarResponsableCotizacion = async (cotId: string, nuevoResponsable: string | null) => {
     markLocalMutation();
-    const prevOT = ordenes.find(o => o.id === otActualizada.id);
+    const nowIso = new Date().toISOString();
+    const ownerCanonico = normalizeOwnerName(nuevoResponsable) || '';
+    const ownerId = resolveOwnerId(ownerCanonico, usuariosTaller);
+    let cotActualizada: Cotizacion | undefined;
+
+    const updatedCots = cotizaciones.map(c => {
+      if (c.id === cotId) {
+        cotActualizada = {
+          ...c,
+          vendedor: ownerCanonico,
+          creado_por_id: ownerId,
+          ultima_actividad_at: nowIso
+        };
+        return cotActualizada;
+      }
+      return c;
+    });
+    setCotizaciones(updatedCots);
+    StorageService.saveCotizaciones(updatedCots);
+
+    if (cotActualizada) {
+      StorageService.markEntityMutated('cotizacion', cotActualizada.numero_cot, cotActualizada);
+      const otsAfectadas: OrdenTrabajo[] = [];
+      const updatedOTs = ordenes.map(o => {
+        if (o.cotizacion_id === cotActualizada!.id || o.cotizacion_numero === cotActualizada!.numero_cot) {
+          const otUpd: OrdenTrabajo = {
+            ...o,
+            vendedor_responsable: ownerCanonico || undefined,
+            vendedor_responsable_id: ownerId,
+            ultima_actividad_at: nowIso
+          };
+          otsAfectadas.push(otUpd);
+          return otUpd;
+        }
+        return o;
+      });
+      if (otsAfectadas.length > 0) {
+        setOrdenes(updatedOTs);
+        StorageService.saveOrdenes(updatedOTs);
+        otsAfectadas.forEach(ot => {
+          StorageService.markEntityMutated('orden', ot.numero_ot, ot);
+          CloudSyncService.saveOrdenTrabajo(ot);
+        });
+      }
+
+      const updatedCCs = cuentas.map(cc => {
+        if (cc.cotizacion_id === cotActualizada!.id || cc.cotizacion_numero === cotActualizada!.numero_cot) {
+          return { ...cc, vendedor_responsable: ownerCanonico || undefined, ultima_actividad_at: nowIso };
+        }
+        return cc;
+      });
+      setCuentas(updatedCCs);
+      StorageService.saveCuentas(updatedCCs);
+
+      await CloudSyncService.saveCotizacion(cotActualizada);
+      markLocalMutation();
+      toast.success(
+        ownerCanonico
+          ? `Cotización ${cotActualizada.numero_cot} asignada a ${ownerCanonico}.`
+          : `Cotización ${cotActualizada.numero_cot} marcada como Sin asignar.`
+      );
+    }
+  };
+
+  // Reasignar responsable comercial en Venta POS y propagar a OT vinculada
+  const handleReasignarResponsablePOS = async (ventaId: string, nuevoResponsable: string | null) => {
+    markLocalMutation();
+    const nowIso = new Date().toISOString();
+    const ownerCanonico = normalizeOwnerName(nuevoResponsable) || '';
+    const ownerId = resolveOwnerId(ownerCanonico, usuariosTaller);
+    let ventaActualizada: VentaExpress | undefined;
+
+    const updatedVentas = ventasExpress.map(v => {
+      if (v.id === ventaId) {
+        ventaActualizada = {
+          ...v,
+          creado_por: ownerCanonico,
+          creado_por_id: ownerId,
+          ultima_actividad_at: nowIso
+        };
+        return ventaActualizada;
+      }
+      return v;
+    });
+    setVentasExpress(updatedVentas);
+    StorageService.saveVentasExpress(updatedVentas);
+
+    if (ventaActualizada) {
+      StorageService.markEntityMutated('venta', ventaActualizada.id, ventaActualizada);
+      const otsAfectadas: OrdenTrabajo[] = [];
+      const updatedOTs = ordenes.map(o => {
+        if (
+          o.pos_venta_id === ventaActualizada!.id ||
+          (ventaActualizada!.ot_id && o.id === ventaActualizada!.ot_id) ||
+          (ventaActualizada!.ot_numero && o.numero_ot === ventaActualizada!.ot_numero)
+        ) {
+          const otUpd: OrdenTrabajo = {
+            ...o,
+            vendedor_responsable: ownerCanonico || undefined,
+            vendedor_responsable_id: ownerId,
+            ultima_actividad_at: nowIso
+          };
+          otsAfectadas.push(otUpd);
+          return otUpd;
+        }
+        return o;
+      });
+      if (otsAfectadas.length > 0) {
+        setOrdenes(updatedOTs);
+        StorageService.saveOrdenes(updatedOTs);
+        otsAfectadas.forEach(ot => {
+          StorageService.markEntityMutated('orden', ot.numero_ot, ot);
+          CloudSyncService.saveOrdenTrabajo(ot);
+        });
+      }
+
+      await CloudSyncService.saveVentaExpress(ventaActualizada);
+      markLocalMutation();
+      toast.success(
+        ownerCanonico
+          ? `Venta ${ventaActualizada.numero_venta} asignada a ${ownerCanonico}.`
+          : `Venta ${ventaActualizada.numero_venta} marcada como Sin asignar.`
+      );
+    }
+  };
+
+  // Handler para Actualizar Trazabilidad STL, detalles de OT y Pagos
+  const handleActualizarOT = async (otActualizadaInput: OrdenTrabajo) => {
+    markLocalMutation();
+    const prevOT = ordenes.find(o => o.id === otActualizadaInput.id);
+    const otActualizada: OrdenTrabajo = {
+      ...otActualizadaInput,
+      operador_asignado: !otActualizadaInput.operador_asignado || ['Operador 3D', 'Juan (Taller)'].includes(otActualizadaInput.operador_asignado)
+        ? DEFAULT_WORKSHOP_OPERATOR
+        : otActualizadaInput.operador_asignado,
+      ultima_actividad_at: new Date().toISOString()
+    };
 
     // 1. Si la OT actualizó estado_pago, replicarlo también en las demás OTs de la misma cotización
     const updated = ordenes.map(o => {
@@ -3877,11 +4311,21 @@ export const App: React.FC = () => {
       );
 
       if (ventaMatch && otActualizada.estado_pago) {
+        const otsHermanas = ordenes.filter(o => o.pos_venta_id === ventaMatch.id);
+        const esLoteMultiple = otsHermanas.length > 1;
+        const abonoConsolidado = esLoteMultiple
+          ? otsHermanas.reduce((acc, o) => acc + Number(o.id === otActualizada.id ? (otActualizada.abono ?? o.abono ?? 0) : (o.abono ?? 0)), 0)
+          : (otActualizada.abono !== undefined ? otActualizada.abono : ventaMatch.abono);
+        const saldoConsolidado = esLoteMultiple
+          ? Math.max(0, ventaMatch.total - abonoConsolidado)
+          : (otActualizada.saldo_pendiente !== undefined ? otActualizada.saldo_pendiente : ventaMatch.saldo_pendiente);
+        const esFiadoMatch = saldoConsolidado > 0 && Boolean(ventaMatch.es_fiado || otActualizada.estado_pago === 'Fiado / Crédito');
         const vUpd: VentaExpress = {
           ...ventaMatch,
-          abono: otActualizada.abono !== undefined ? otActualizada.abono : ventaMatch.abono,
-          saldo_pendiente: otActualizada.saldo_pendiente !== undefined ? otActualizada.saldo_pendiente : ventaMatch.saldo_pendiente,
-          estado_pago: (otActualizada.estado_pago as any) || ventaMatch.estado_pago,
+          abono: abonoConsolidado,
+          saldo_pendiente: saldoConsolidado,
+          es_fiado: esFiadoMatch,
+          estado_pago: resolveEstadoPagoPOS({ total: ventaMatch.total, abono: abonoConsolidado, esFiado: esFiadoMatch }),
           metodo_pago: otActualizada.metodo_pago || ventaMatch.metodo_pago
         };
         ventaMatchActualizada = vUpd;
@@ -4521,6 +4965,9 @@ export const App: React.FC = () => {
                     onSaveCotizacion={handleSaveCotizacion}
                     onAddCliente={handleAddCliente}
                     onLoadPieceToCalculator={handleLoadPieceToCalculator}
+                    activeOperator={activeOperator}
+                    activeOperatorId={currentUser?.id}
+                    usuarios={usuariosTaller}
                   />
                 </div>
               )}
@@ -4530,6 +4977,7 @@ export const App: React.FC = () => {
                   ordenes={ordenes}
                   config={config}
                   cotizaciones={cotizaciones}
+                  ventasExpress={ventasExpress}
                   tarifasTamanos={tarifasTamanos}
                   clientes={clientes}
                   insumos={insumos}
@@ -4550,6 +4998,8 @@ export const App: React.FC = () => {
                   onNavigateToCotizaciones={() => {
                     setActiveTab('cotizaciones');
                   }}
+                  onNavigateTab={setActiveTab}
+                  onOpenDailyBriefing={() => setShowDailyBriefingModal(true)}
                   onOpenProduccionInterna={() => setShowModalProduccionInterna(true)}
                 />
               )}
@@ -4585,6 +5035,7 @@ export const App: React.FC = () => {
                   onEliminarCotizacion={handleEliminarCotizacion}
                   onToggleModoMargenCotizacion={handleToggleModoMargenCotizacion}
                   onActualizarRevisionCotizacion={handleActualizarRevisionCotizacion}
+                  onReasignarResponsable={handleReasignarResponsableCotizacion}
                   onNuevaCotizacion={handleNuevaCotizacion}
                   usuarios={usuariosTaller}
                   calendarEvents={calendarEvents}
@@ -4614,6 +5065,7 @@ export const App: React.FC = () => {
                   insumos={insumos}
                   onGuardarVenta={handleGuardarVentaExpress}
                   onActualizarVenta={handleActualizarVentaExpress}
+                  onReasignarResponsable={handleReasignarResponsablePOS}
                   onEliminarVenta={handleEliminarVentaExpress}
                   onCrearCliente={handleAddCliente}
                   onNavigateTab={setActiveTab}
@@ -4637,7 +5089,9 @@ export const App: React.FC = () => {
                   cuentas={cuentas}
                   ventasExpress={ventasExpress}
                   ordenes={ordenes}
+                  cotizaciones={cotizaciones}
                   clientes={clientes}
+                  productosStock={productosStock}
                   config={config}
                   onUpdatePago={handleUpdatePago}
                   onUpdateVentaExpress={handleActualizarVentaExpress}
@@ -4822,6 +5276,7 @@ export const App: React.FC = () => {
                   resinas={resinas}
                   ventasExpress={ventasExpress}
                   solicitudesInsumos={solicitudesInsumos}
+                  usuarios={usuariosTaller}
                   activeOperator={activeOperator}
                   whatsappStatus={whatsappHealthStatus}
                   onOpenDailyBriefing={() => setShowDailyBriefingModal(true)}
@@ -4854,6 +5309,11 @@ export const App: React.FC = () => {
                   onEliminarSolicitudInsumo={handleEliminarSolicitudInsumo}
                   activeOperator={activeOperator}
                   currentUser={currentUser}
+                  cotizaciones={cotizaciones}
+                  ventasExpress={ventasExpress}
+                  ordenes={ordenes}
+                  onNavigateTab={setActiveTab}
+                  onOpenDailyBriefing={() => setShowDailyBriefingModal(true)}
                 />
               )}
 
@@ -4935,6 +5395,22 @@ export const App: React.FC = () => {
                   onRestoreDefaultPlantilla={handleRestoreDefaultPlantilla}
                 />
               )}
+
+              {activeTab === 'manual' && (
+                <ManagerialManualView
+                  cotizaciones={cotizaciones}
+                  ventasExpress={ventasExpress}
+                  ordenes={ordenes}
+                  cuentas={cuentas}
+                  productosStock={productosStock}
+                  resinas={resinas}
+                  filamentos={filamentos}
+                  insumos={insumos}
+                  solicitudesInsumos={solicitudesInsumos}
+                  config={config}
+                  onNavigateTab={setActiveTab}
+                />
+              )}
             </React.Suspense>
           </ErrorBoundary>
         )}
@@ -4990,6 +5466,9 @@ export const App: React.FC = () => {
           onClose={() => setShowDailyBriefingModal(false)}
           config={config}
           usuarios={usuariosTaller}
+          cotizaciones={cotizaciones}
+          ventasExpress={ventasExpress}
+          ordenes={ordenes}
           onSuccessDispatch={() => {
             toast.success('Daily Briefing despachado al equipo por WhatsApp y Correo');
           }}

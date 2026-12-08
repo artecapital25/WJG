@@ -14,7 +14,8 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   BookOpen,
-  Receipt
+  Receipt,
+  Users
 } from 'lucide-react';
 import {
   Cotizacion,
@@ -25,7 +26,18 @@ import {
   EgresoTaller,
   SolicitudInsumo
 } from '../../types';
+import type { UsuarioTaller } from '../../types/usuarios.types';
 import { VentaExpress } from '../../types/pos';
+import { OwnerBadgeSelector } from '../common/OwnerBadgeSelector';
+import {
+  getAssignableOwners,
+  getOwnerFilterOptions,
+  matchesOwnerFilter,
+  normalizeOwnerName,
+  resolveOwnerMeta,
+  resolveSaleOwnerForOT,
+  UNASSIGNED_OWNER_LABEL
+} from '../../utils/salesOwnership';
 import { CloudSyncService, BalanceTaller } from '../../services/cloudSyncService';
 import {
   calcularFlujoCajaResumen,
@@ -52,6 +64,7 @@ interface FinancialReportViewProps {
   resinas: Resina[];
   ventasExpress?: VentaExpress[];
   solicitudesInsumos?: SolicitudInsumo[];
+  usuarios?: UsuarioTaller[];
   activeOperator?: string;
   onOpenDailyBriefing?: () => void;
   onOpenBackup?: () => void;
@@ -76,6 +89,7 @@ export interface ItemPedidoUnificado {
   costoEstimado: number;
   margenEstimado: number;
   gramosResina: number;
+  responsable: string;
 }
 
 type FinanceSubTab = 'resumen' | 'abonos' | 'egresos';
@@ -86,6 +100,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
   cuentas,
   ventasExpress = [],
   solicitudesInsumos = [],
+  usuarios = [],
   activeOperator = 'Taller',
   onOpenDailyBriefing,
   onOpenBackup,
@@ -131,6 +146,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
   const [selectedMonth, setSelectedMonth] = useState<string>('todos');
   const [filterCanal, setFilterCanal] = useState<'todos' | 'cotizaciones' | 'pos'>('todos');
   const [filterEstado, setFilterEstado] = useState<string>('todas');
+  const [filterResponsable, setFilterResponsable] = useState<string>('todos');
 
   // 1. Unificar todos los pedidos (Cotizaciones + Ventas Express / POS + OTs sueltas)
   const todosLosPedidos = useMemo<ItemPedidoUnificado[]>(() => {
@@ -200,6 +216,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
         costoEstimado: costoItems,
         margenEstimado: Math.max(0, total - costoItems),
         gramosResina: gResina,
+        responsable: normalizeOwnerName(c.vendedor) || UNASSIGNED_OWNER_LABEL,
       });
     });
 
@@ -245,6 +262,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
         costoEstimado,
         margenEstimado: Math.max(0, total - costoEstimado),
         gramosResina: v.requiere_ot ? 35 : 0,
+        responsable: normalizeOwnerName(v.creado_por) || (otAsoc ? resolveSaleOwnerForOT(otAsoc, cotizaciones, ventasExpress) || UNASSIGNED_OWNER_LABEL : UNASSIGNED_OWNER_LABEL),
       });
     });
 
@@ -291,6 +309,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
         costoEstimado,
         margenEstimado: Math.max(0, total - costoEstimado),
         gramosResina: 35,
+        responsable: resolveSaleOwnerForOT(o, cotizaciones, ventasExpress) || UNASSIGNED_OWNER_LABEL,
       });
     });
 
@@ -323,9 +342,65 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
           p.origen === 'POS';
       }
 
-      return matchMes && matchCanal && matchEstado;
+      const matchResponsable =
+        filterResponsable === 'todos' ||
+        matchesOwnerFilter(
+          p.responsable === UNASSIGNED_OWNER_LABEL ? null : p.responsable,
+          filterResponsable,
+          activeOperator
+        );
+
+      return matchMes && matchCanal && matchEstado && matchResponsable;
     });
-  }, [todosLosPedidos, selectedMonth, filterCanal, filterEstado]);
+  }, [todosLosPedidos, selectedMonth, filterCanal, filterEstado, filterResponsable, activeOperator]);
+
+  const resumenPorResponsable = useMemo(() => {
+    const base = todosLosPedidos.filter(p => {
+      const matchMes = selectedMonth === 'todos' || p.fecha.startsWith(selectedMonth);
+      const matchCanal =
+        filterCanal === 'todos' ||
+        (filterCanal === 'cotizaciones' && p.origen === 'COTIZACION') ||
+        (filterCanal === 'pos' && p.origen === 'POS');
+      return matchMes && matchCanal;
+    });
+
+    const ordenInicial = [
+      ...getAssignableOwners(usuarios).map(o => o.name),
+      UNASSIGNED_OWNER_LABEL,
+    ];
+    const map = new Map<
+      string,
+      {
+        nombre: string;
+        cantidad: number;
+        facturado: number;
+        recaudado: number;
+        porCobrar: number;
+      }
+    >();
+
+    ordenInicial.forEach(nombre => {
+      map.set(nombre, { nombre, cantidad: 0, facturado: 0, recaudado: 0, porCobrar: 0 });
+    });
+
+    base.forEach(p => {
+      const key = p.responsable || UNASSIGNED_OWNER_LABEL;
+      const entry = map.get(key) || { nombre: key, cantidad: 0, facturado: 0, recaudado: 0, porCobrar: 0 };
+      entry.cantidad += 1;
+      const esConfirmada =
+        p.origen === 'POS' || p.estadoComercial === 'Facturada' || p.estadoComercial === 'Aceptada';
+      if (esConfirmada) {
+        entry.facturado += p.total;
+      }
+      entry.recaudado += p.abono;
+      entry.porCobrar += p.saldo;
+      map.set(key, entry);
+    });
+
+    return Array.from(map.values()).filter(
+      r => r.cantidad > 0 || r.nombre !== UNASSIGNED_OWNER_LABEL
+    );
+  }, [todosLosPedidos, selectedMonth, filterCanal, usuarios]);
 
   const totalFacturado = useMemo(() => {
     return pedidosFiltrados
@@ -364,7 +439,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
       .reduce((sum, p) => sum + p.gramosResina, 0);
   }, [pedidosFiltrados]);
 
-  const usarVistaCanon = selectedMonth === 'todos' && filterCanal === 'todos';
+  const usarVistaCanon = selectedMonth === 'todos' && filterCanal === 'todos' && filterResponsable === 'todos';
 
   const totalAbonado =
     balanceTaller && usarVistaCanon
@@ -519,7 +594,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
         <table>
           <thead>
             <tr>
-              <th>Canal</th><th># Documento</th><th>OT Asociada</th><th>Fecha</th><th>Cliente</th>
+              <th>Canal</th><th># Documento</th><th>OT Asociada</th><th>Fecha</th><th>Responsable</th><th>Cliente</th>
               <th>Teléfono</th><th>Descripción</th><th>Total Venta</th><th>Abono</th><th>Saldo</th><th>Estado Pago</th><th>Método</th>
             </tr>
           </thead>
@@ -533,6 +608,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
           <td class="text-center"><b>${p.numeroDoc}</b></td>
           <td class="text-center">${p.otAsociada || 'N/A'}</td>
           <td class="text-center">${p.fecha}</td>
+          <td>${p.responsable}</td>
           <td>${p.clienteNombre}</td>
           <td class="text-center">${p.clienteTelefono || 'N/A'}</td>
           <td>${p.descripcion}</td>
@@ -815,6 +891,29 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                   ]}
                 />
               </div>
+
+              <div style={{ minWidth: '185px', flex: '1 1 185px' }}>
+                <label
+                  style={{
+                    fontSize: '0.70rem',
+                    fontWeight: 700,
+                    color: 'var(--text-muted)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    marginBottom: '3px',
+                  }}
+                >
+                  <Users size={12} color="#c084fc" />
+                  RESPONSABLE
+                </label>
+                <WjgSelect
+                  compact
+                  value={filterResponsable}
+                  onChange={setFilterResponsable}
+                  options={getOwnerFilterOptions(usuarios, activeOperator)}
+                />
+              </div>
             </div>
 
             <div style={{ fontSize: '0.80rem', color: 'var(--text-muted)' }}>
@@ -997,6 +1096,84 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
             </div>
           </div>
 
+          {/* Resumen Comercial y Cartera por Responsable */}
+          <WjgCard style={{ marginBottom: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Users size={16} color="var(--brand-cyan)" />
+                  <span>Resumen Comercial & Cartera por Responsable</span>
+                </h3>
+                <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                  Seguimiento individual de ventas confirmadas, recaudo y cartera por cobrar (clic para filtrar)
+                </p>
+              </div>
+              {filterResponsable !== 'todos' && (
+                <WjgButton size="sm" variant="secondary" onClick={() => setFilterResponsable('todos')}>
+                  Ver todos
+                </WjgButton>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
+              {resumenPorResponsable.map(rep => {
+                const meta = resolveOwnerMeta(rep.nombre === UNASSIGNED_OWNER_LABEL ? null : rep.nombre);
+                const isSelected =
+                  (rep.nombre === UNASSIGNED_OWNER_LABEL && filterResponsable === '__SIN_ASIGNAR__') ||
+                  filterResponsable === rep.nombre;
+                return (
+                  <button
+                    key={rep.nombre}
+                    type="button"
+                    onClick={() =>
+                      setFilterResponsable(
+                        isSelected
+                          ? 'todos'
+                          : rep.nombre === UNASSIGNED_OWNER_LABEL
+                          ? '__SIN_ASIGNAR__'
+                          : rep.nombre
+                      )
+                    }
+                    style={{
+                      textAlign: 'left',
+                      padding: '12px 14px',
+                      borderRadius: '12px',
+                      background: isSelected ? meta.bg : 'rgba(15, 23, 42, 0.55)',
+                      border: `1px solid ${isSelected ? meta.color : meta.border}`,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                      <span style={{ fontWeight: 800, fontSize: '0.86rem', color: meta.color }}>
+                        {rep.nombre}
+                      </span>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700 }}>
+                        {rep.cantidad} op(s)
+                      </span>
+                    </div>
+                    <div className="tabular-nums" style={{ fontSize: '0.76rem', color: '#cbd5e1', display: 'flex', justifyContent: 'space-between' }}>
+                      <span>Facturado:</span>
+                      <strong style={{ color: '#fff' }}>${rep.facturado.toLocaleString('es-CO')}</strong>
+                    </div>
+                    <div className="tabular-nums" style={{ fontSize: '0.76rem', color: '#cbd5e1', display: 'flex', justifyContent: 'space-between' }}>
+                      <span>Recaudado:</span>
+                      <strong style={{ color: '#34d399' }}>${rep.recaudado.toLocaleString('es-CO')}</strong>
+                    </div>
+                    <div className="tabular-nums" style={{ fontSize: '0.76rem', color: '#cbd5e1', display: 'flex', justifyContent: 'space-between' }}>
+                      <span>Por Cobrar:</span>
+                      <strong style={{ color: rep.porCobrar > 0 ? '#fbbf24' : '#64748b' }}>
+                        ${rep.porCobrar.toLocaleString('es-CO')}
+                      </strong>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </WjgCard>
+
           {/* Tabla de Caja Real por Medio de Pago */}
           <WjgCard style={{ marginBottom: '20px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
@@ -1079,6 +1256,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                     <th style={{ padding: '10px 14px' }}># Doc</th>
                     <th style={{ padding: '10px 14px' }}>OT</th>
                     <th style={{ padding: '10px 14px' }}>Fecha</th>
+                    <th style={{ padding: '10px 14px' }}>Responsable</th>
                     <th style={{ padding: '10px 14px' }}>Cliente</th>
                     <th style={{ padding: '10px 14px' }}>Descripción del Pedido</th>
                     <th style={{ padding: '10px 14px', textAlign: 'right' }}>Total Venta</th>
@@ -1090,7 +1268,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                 <tbody>
                   {pedidosFiltrados.length === 0 ? (
                     <tr>
-                      <td colSpan={10} style={{ padding: '30px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                      <td colSpan={11} style={{ padding: '30px', textAlign: 'center', color: 'var(--text-muted)' }}>
                         No hay operaciones que coincidan con los filtros seleccionados.
                       </td>
                     </tr>
@@ -1142,6 +1320,14 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                         </td>
                         <td style={{ padding: '10px 14px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                           {p.fecha}
+                        </td>
+                        <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>
+                          <OwnerBadgeSelector
+                            owner={p.responsable === UNASSIGNED_OWNER_LABEL ? null : p.responsable}
+                            prefix=""
+                            readOnly
+                            compact
+                          />
                         </td>
                         <td style={{ padding: '10px 14px', fontWeight: 600 }}>
                           <div>{p.clienteNombre}</div>

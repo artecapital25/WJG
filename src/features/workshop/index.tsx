@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Kanban, Plus, Trash2, Clock, LayoutGrid, List } from 'lucide-react';
+import { Kanban, Plus, Trash2, Clock, LayoutGrid, List, Radar } from 'lucide-react';
 import { EstadoOT, OrdenTrabajo } from '../../types';
 import { WorkOrdersPipelineProps } from './types/workshop.types';
 import { useTallerOrders } from './hooks/useTallerOrders';
@@ -7,6 +7,7 @@ import { ETAPAS } from './utils/workshopUtils';
 import { OTQuickFilters } from './components/OTQuickFilters';
 import { OTCardItem } from './components/OTCardItem';
 import { OTKanbanColumn } from './components/OTKanbanColumn';
+import { WorkshopProcessRadarView } from './components/WorkshopProcessRadarView';
 import { OTStatusTransitionModal } from './components/OTStatusTransitionModal';
 import { ModalProyectoRapido } from './components/ModalProyectoRapido';
 import { ModalTrazabilidadSTL } from './components/ModalTrazabilidadSTL';
@@ -64,6 +65,16 @@ export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => 
             >
               Kanban
             </WjgButton>
+            <WjgButton
+              variant={taller.vistaModo === 'radar' ? 'cyan' : 'secondary'}
+              size="sm"
+              leftIcon={<Radar size={14} />}
+              style={{ padding: '6px 10px', fontSize: '0.78rem' }}
+              onClick={() => taller.setVistaModo('radar')}
+              title="Radar de Procesos (>3d) y Cola de Impresión"
+            >
+              Radar &amp; Cola{taller.estancadasCount > 0 ? ` (${taller.estancadasCount})` : ''}
+            </WjgButton>
           </div>
 
           {props.onOpenProduccionInterna && (
@@ -109,18 +120,35 @@ export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => 
         </div>
       )}
 
-      {/* Filtros Rápidos Touch */}
-      <OTQuickFilters
-        ordenes={props.ordenes}
-        filtroEstado={taller.filtroEstado}
-        setFiltroEstado={taller.setFiltroEstado}
-        conSaldoCount={taller.conSaldoCount}
-        entregadasCount={taller.entregadasCount}
-        activasCount={taller.activasCount}
-      />
+      {/* Filtros Rápidos Touch (ocultos en modo Radar que tiene su propio filtro) */}
+      {taller.vistaModo !== 'radar' && (
+        <OTQuickFilters
+          ordenes={props.ordenes}
+          filtroEstado={taller.filtroEstado}
+          setFiltroEstado={taller.setFiltroEstado}
+          filtroResponsable={taller.filtroResponsable}
+          setFiltroResponsable={taller.setFiltroResponsable}
+          usuarios={props.usuarios}
+          activeOperator={props.activeOperator}
+          conSaldoCount={taller.conSaldoCount}
+          entregadasCount={taller.entregadasCount}
+          activasCount={taller.activasCount}
+          estancadasCount={taller.estancadasCount}
+        />
+      )}
 
-      {/* Vista Principal: Lista o Kanban Columnas */}
-      {taller.ordenesFiltradas.length === 0 ? (
+      {/* Vista Principal: Radar, Lista o Kanban Columnas */}
+      {taller.vistaModo === 'radar' ? (
+        <WorkshopProcessRadarView
+          cotizaciones={props.cotizaciones}
+          ventasExpress={props.ventasExpress}
+          ordenes={props.ordenes}
+          onNavigateTab={props.onNavigateTab}
+          onOpenDailyBriefing={props.onOpenDailyBriefing}
+          onOpenModalSTL={taller.handleOpenModalSTL}
+          onHandoffPorRol={taller.handleAbrirTransicionModal}
+        />
+      ) : taller.ordenesFiltradas.length === 0 ? (
         <div className="glass-card" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
           <Clock size={32} style={{ marginBottom: '8px', opacity: 0.5 }} />
           <p>No hay órdenes de trabajo en este estado.</p>
@@ -147,8 +175,10 @@ export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => 
                 titulo={etapa === 'Entregado' ? '📦 Historial de Órdenes Entregadas' : etapa}
                 estado={etapa}
                 ordenes={ordenesEtapa}
+                todasLasOrdenes={props.ordenes}
                 config={props.config}
                 cotizaciones={props.cotizaciones}
+                ventasExpress={props.ventasExpress}
                 copiedOtId={taller.copiedOtId}
                 copiedLinkId={taller.copiedLinkId}
                 consumosReales={props.consumosReales}
@@ -176,8 +206,10 @@ export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => 
             <OTCardItem
               key={ot.id}
               ot={ot}
+              todasLasOrdenes={props.ordenes}
               config={props.config}
               cotizaciones={props.cotizaciones}
+              ventasExpress={props.ventasExpress}
               copiedOtId={taller.copiedOtId}
               copiedLinkId={taller.copiedLinkId}
               consumosRealesCount={(props.consumosReales || []).filter(c => c.orden_trabajo_id === ot.id).length}
