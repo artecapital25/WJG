@@ -5276,11 +5276,15 @@ export const App: React.FC = () => {
                   resinas={resinas}
                   ventasExpress={ventasExpress}
                   solicitudesInsumos={solicitudesInsumos}
+                  consumosReales={consumosReales}
                   usuarios={usuariosTaller}
                   activeOperator={activeOperator}
                   whatsappStatus={whatsappHealthStatus}
                   onOpenDailyBriefing={() => setShowDailyBriefingModal(true)}
                   onOpenBackup={() => setShowBackupModal(true)}
+                  onActualizarVenta={handleActualizarVentaExpress}
+                  onActualizarPagoCotizacion={handleActualizarPagoCotizacion}
+                  onNavigateTab={setActiveTab}
                 />
               )}
 

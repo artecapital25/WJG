@@ -15,7 +15,13 @@ import {
   ArrowUpCircle,
   BookOpen,
   Receipt,
-  Users
+  Users,
+  BarChart3,
+  AlertTriangle,
+  CheckCircle2,
+  MessageSquare,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import {
   Cotizacion,
@@ -24,7 +30,10 @@ import {
   Resina,
   PaymentRecord,
   EgresoTaller,
-  SolicitudInsumo
+  SolicitudInsumo,
+  ConsumoRealProduccion,
+  DatosPagoRegistro,
+  TabType
 } from '../../types';
 import type { UsuarioTaller } from '../../types/usuarios.types';
 import { VentaExpress } from '../../types/pos';
@@ -47,15 +56,28 @@ import {
   WjgBadge,
   WjgButton,
   WjgCard,
+  WjgModal,
+  WjgNumberInput,
   WjgProgressBar,
   WjgSelect,
+  WjgSwitch,
   WjgTabs,
+  WjgTextInput,
   getAlertSurfaceClassName,
   resolvePaymentAlert,
+  toast,
   type WjgTabOption
 } from '../ui';
 import { AbonosLedgerTab } from './AbonosLedgerTab';
 import { EgresosCashflowTab } from './EgresosCashflowTab';
+import { FinanceBiAnalyticsTab } from './FinanceBiAnalyticsTab';
+import {
+  buildTrueCarteraAuditItems,
+  classifyPipelinePendingQuotes,
+  isConfirmedSaleEstado,
+  type CarteraAuditItem
+} from '../../utils/financeAnalyticsHelper';
+import { normalizeVentaItems } from '../../utils/posItemsHelper';
 
 interface FinancialReportViewProps {
   cotizaciones: Cotizacion[];
@@ -64,10 +86,14 @@ interface FinancialReportViewProps {
   resinas: Resina[];
   ventasExpress?: VentaExpress[];
   solicitudesInsumos?: SolicitudInsumo[];
+  consumosReales?: ConsumoRealProduccion[];
   usuarios?: UsuarioTaller[];
   activeOperator?: string;
   onOpenDailyBriefing?: () => void;
   onOpenBackup?: () => void;
+  onActualizarVenta?: (venta: VentaExpress, opciones?: { origen?: 'edicion' | 'abono' | 'revision' }) => Promise<void> | void;
+  onActualizarPagoCotizacion?: (cotId: string, datosPago: DatosPagoRegistro) => Promise<void> | void;
+  onNavigateTab?: (tab: TabType) => void;
   whatsappStatus?: 'operativo' | 'alerta_critica' | 'desconocido';
 }
 
@@ -83,6 +109,7 @@ export interface ItemPedidoUnificado {
   total: number;
   abono: number;
   saldo: number;
+  confirmada: boolean;
   estadoPago: string;
   estadoComercial: string;
   metodoPago?: string;
@@ -92,7 +119,7 @@ export interface ItemPedidoUnificado {
   responsable: string;
 }
 
-type FinanceSubTab = 'resumen' | 'abonos' | 'egresos';
+type FinanceSubTab = 'resumen' | 'abonos' | 'egresos' | 'analitica';
 
 export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
   cotizaciones,
@@ -100,10 +127,14 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
   cuentas,
   ventasExpress = [],
   solicitudesInsumos = [],
+  consumosReales = [],
   usuarios = [],
   activeOperator = 'Taller',
   onOpenDailyBriefing,
   onOpenBackup,
+  onActualizarVenta,
+  onActualizarPagoCotizacion,
+  onNavigateTab,
   whatsappStatus = 'operativo'
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<FinanceSubTab>('resumen');
@@ -111,6 +142,14 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
   const [abonosDetallado, setAbonosDetallado] = useState<PaymentRecord[]>([]);
   const [egresos, setEgresos] = useState<EgresoTaller[]>([]);
   const [cargandoBalance, setCargandoBalance] = useState<boolean>(true);
+  const [showCarteraAudit, setShowCarteraAudit] = useState<boolean>(false);
+  const [showPipelineMes, setShowPipelineMes] = useState<boolean>(true);
+  const [auditModalItem, setAuditModalItem] = useState<CarteraAuditItem | null>(null);
+  const [auditAbono, setAuditAbono] = useState<number>(0);
+  const [auditMetodo, setAuditMetodo] = useState<string>('Bre-B');
+  const [auditEsFiado, setAuditEsFiado] = useState<boolean>(false);
+  const [auditFechaPrometida, setAuditFechaPrometida] = useState<string>('');
+  const [savingAudit, setSavingAudit] = useState<boolean>(false);
 
   const refreshAccountingData = useCallback(async () => {
     setCargandoBalance(true);
@@ -165,6 +204,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
       );
 
       const total = Number(c.total) || 0;
+      const confirmada = isConfirmedSaleEstado(c.estado);
       const abono =
         c.abono !== undefined
           ? Number(c.abono)
@@ -175,12 +215,13 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
           : otAsoc
           ? Number(otAsoc.abono ?? 0)
           : 0;
-      const saldo =
-        c.saldo_pendiente !== undefined
-          ? Number(c.saldo_pendiente)
-          : cuentaAsoc
-          ? Number(cuentaAsoc.saldo_pendiente)
-          : Math.max(0, total - abono);
+      const saldo = !confirmada
+        ? 0
+        : c.saldo_pendiente !== undefined
+        ? Number(c.saldo_pendiente)
+        : cuentaAsoc
+        ? Number(cuentaAsoc.saldo_pendiente)
+        : Math.max(0, total - abono);
 
       const costoItems = (c.items || []).reduce(
         (s, it) => s + (Number(it.costo_base_produccion) || 0),
@@ -205,8 +246,11 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
         total,
         abono,
         saldo,
+        confirmada,
         estadoPago:
-          saldo <= 0 && total > 0
+          !confirmada
+            ? 'Por Confirmar'
+            : saldo <= 0 && total > 0
             ? 'Pagado Total'
             : abono > 0
             ? 'Abono Parcial'
@@ -248,6 +292,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
         total,
         abono,
         saldo,
+        confirmada: true,
         estadoPago:
           saldo <= 0
             ? 'Pagado Total'
@@ -302,6 +347,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
         total,
         abono,
         saldo,
+        confirmada: true,
         estadoPago:
           saldo <= 0 ? 'Pagado Total' : abono > 0 ? 'Abono Parcial' : 'Pendiente',
         estadoComercial: o.estado || 'En Producción',
@@ -387,13 +433,11 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
       const key = p.responsable || UNASSIGNED_OWNER_LABEL;
       const entry = map.get(key) || { nombre: key, cantidad: 0, facturado: 0, recaudado: 0, porCobrar: 0 };
       entry.cantidad += 1;
-      const esConfirmada =
-        p.origen === 'POS' || p.estadoComercial === 'Facturada' || p.estadoComercial === 'Aceptada';
-      if (esConfirmada) {
+      if (p.confirmada) {
         entry.facturado += p.total;
+        entry.porCobrar += p.saldo;
       }
       entry.recaudado += p.abono;
-      entry.porCobrar += p.saldo;
       map.set(key, entry);
     });
 
@@ -446,10 +490,128 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
       ? balanceTaller.total_ingresos_recaudados
       : pedidosFiltrados.reduce((sum, p) => sum + p.abono, 0);
 
+  const carteraAuditItems = useMemo(
+    () => buildTrueCarteraAuditItems({ ventasExpress, cotizaciones, cuentas }),
+    [ventasExpress, cotizaciones, cuentas]
+  );
+
+  const pipelinePendientes = useMemo(
+    () => classifyPipelinePendingQuotes(cotizaciones),
+    [cotizaciones]
+  );
+
+  const productosSugeridos = useMemo(() => {
+    const set = new Set<string>();
+    ventasExpress.forEach(v => {
+      normalizeVentaItems(v).forEach(it => {
+        if (it.nombre_producto.trim()) set.add(it.nombre_producto.trim());
+      });
+    });
+    cotizaciones.forEach(c => {
+      (c.items || []).forEach(it => {
+        if (it.nombre_item?.trim()) set.add(it.nombre_item.trim());
+      });
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [ventasExpress, cotizaciones]);
+
+  const totalCarteraRealLocal = useMemo(
+    () => carteraAuditItems.reduce((sum, item) => sum + item.saldo, 0),
+    [carteraAuditItems]
+  );
+
   const totalSaldoPendiente =
     balanceTaller && usarVistaCanon
       ? balanceTaller.total_por_cobrar
-      : pedidosFiltrados.reduce((sum, p) => sum + p.saldo, 0);
+      : filterEstado === 'todas' && selectedMonth === 'todos' && filterCanal === 'todos' && filterResponsable === 'todos'
+      ? totalCarteraRealLocal
+      : pedidosFiltrados.filter(p => p.confirmada).reduce((sum, p) => sum + p.saldo, 0);
+
+  const openAuditModal = (item: CarteraAuditItem) => {
+    setAuditModalItem(item);
+    setAuditAbono(item.abono);
+    setAuditMetodo(item.sourcePos?.metodo_pago || item.sourceCot?.metodo_pago || 'Bre-B');
+    setAuditEsFiado(item.esFiado);
+    setAuditFechaPrometida(item.fechaPrometida || new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10));
+  };
+
+  const handleLiquidarItem100 = async (item: CarteraAuditItem) => {
+    if (item.tipo === 'POS' && item.sourcePos && onActualizarVenta) {
+      await onActualizarVenta(
+        {
+          ...item.sourcePos,
+          abono: item.sourcePos.total,
+          saldo_pendiente: 0,
+          estado_pago: 'Pagado Total',
+          es_fiado: false,
+          metodo_pago: item.sourcePos.metodo_pago || 'Bre-B'
+        },
+        { origen: 'abono' }
+      );
+      toast.success(`${item.codigo} liquidado 100% en Cartera y Libro.`);
+      await refreshAccountingData();
+      return;
+    }
+    if (item.tipo === 'COTIZACION' && item.sourceCot && onActualizarPagoCotizacion) {
+      await onActualizarPagoCotizacion(item.sourceCot.id, {
+        estado_pago: 'Pagado Total',
+        abono: item.sourceCot.total,
+        saldo_pendiente: 0,
+        metodo_pago: item.sourceCot.metodo_pago || 'Bre-B'
+      });
+      toast.success(`Cotización ${item.codigo} liquidada 100%.`);
+      await refreshAccountingData();
+      return;
+    }
+    toast.info('Abre Cuentas de Cobro para liquidar cuentas manuales.');
+  };
+
+  const handleSaveAuditModal = async () => {
+    if (!auditModalItem) return;
+    setSavingAudit(true);
+    try {
+      const clampedAbono = Math.max(0, Math.min(auditModalItem.total, Number(auditAbono) || 0));
+      const nuevoSaldo = Math.max(0, auditModalItem.total - clampedAbono);
+      const nuevoEstado =
+        nuevoSaldo <= 0
+          ? 'Pagado Total'
+          : auditEsFiado
+          ? 'Fiado / Crédito'
+          : clampedAbono > 0
+          ? 'Abono Parcial'
+          : 'Pendiente';
+
+      if (auditModalItem.tipo === 'POS' && auditModalItem.sourcePos && onActualizarVenta) {
+        await onActualizarVenta(
+          {
+            ...auditModalItem.sourcePos,
+            abono: clampedAbono,
+            saldo_pendiente: nuevoSaldo,
+            estado_pago: nuevoEstado,
+            es_fiado: auditEsFiado && nuevoSaldo > 0,
+            fecha_prometida_pago: nuevoSaldo > 0 ? auditFechaPrometida || undefined : undefined,
+            metodo_pago: auditMetodo
+          },
+          { origen: 'abono' }
+        );
+        toast.success(`Conciliación guardada en ${auditModalItem.codigo}.`);
+        setAuditModalItem(null);
+        await refreshAccountingData();
+      } else if (auditModalItem.tipo === 'COTIZACION' && auditModalItem.sourceCot && onActualizarPagoCotizacion) {
+        await onActualizarPagoCotizacion(auditModalItem.sourceCot.id, {
+          estado_pago: nuevoEstado,
+          abono: clampedAbono,
+          saldo_pendiente: nuevoSaldo,
+          metodo_pago: auditMetodo
+        });
+        toast.success(`Pago actualizado en cotización ${auditModalItem.codigo}.`);
+        setAuditModalItem(null);
+        await refreshAccountingData();
+      }
+    } finally {
+      setSavingAudit(false);
+    }
+  };
 
   const egresosFiltradosMes = useMemo(() => {
     if (selectedMonth === 'todos') return egresos;
@@ -539,6 +701,11 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
       label: 'Egresos & Flujo de Caja',
       icon: <Receipt size={15} />,
       badge: egresos.length || undefined,
+    },
+    {
+      id: 'analitica',
+      label: 'Analítica & Gráficas BI',
+      icon: <BarChart3 size={15} />,
     },
   ];
 
@@ -651,7 +818,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
   };
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', paddingBottom: '50px' }}>
+    <div style={{ maxWidth: '1200px', width: '100%', minWidth: 0, overflowX: 'clip', margin: '0 auto', paddingBottom: '50px' }}>
       {/* Header */}
       <div className="section-header" style={{ flexWrap: 'wrap', gap: '12px' }}>
         <div>
@@ -660,7 +827,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
             Contabilidad Ejecutiva, Recaudos & Flujo de Caja
           </h2>
           <p className="section-subtitle">
-            Balance bidireccional con Supabase: ingresos reales, libro editable de abonos, egresos y saldo por caja
+            Balance bidireccional con Supabase: cartera real auditada, libro editable móvil, egresos y gráficas BI
           </p>
         </div>
 
@@ -693,6 +860,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
       {activeSubTab === 'abonos' && (
         <AbonosLedgerTab
           abonos={abonosDetallado}
+          activeOperator={activeOperator}
           loading={cargandoBalance}
           onRefresh={refreshAccountingData}
         />
@@ -702,8 +870,25 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
         <EgresosCashflowTab
           egresos={egresos}
           solicitudesInsumos={solicitudesInsumos}
+          ordenes={ordenes}
+          productosSugeridos={productosSugeridos}
           activeOperator={activeOperator}
           loading={cargandoBalance}
+          onRefresh={refreshAccountingData}
+        />
+      )}
+
+      {activeSubTab === 'analitica' && (
+        <FinanceBiAnalyticsTab
+          cotizaciones={cotizaciones}
+          ventasExpress={ventasExpress}
+          ordenes={ordenes}
+          egresos={egresos}
+          consumosReales={consumosReales}
+          usuarios={usuarios}
+          activeOperator={activeOperator}
+          mesesDisponibles={mesesDisponibles}
+          productosSugeridos={productosSugeridos}
           onRefresh={refreshAccountingData}
         />
       )}
@@ -1045,31 +1230,46 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
               </div>
             </div>
 
-            {/* Cartera por Cobrar + Facturado */}
+            {/* Bloque 1 — Cartera Real por Cobrar (clickable para auditar) */}
             <div
               style={{
                 background: 'var(--bg-card)',
                 padding: '18px',
                 borderRadius: '14px',
-                border: '1px solid rgba(245, 158, 11, 0.3)',
+                border: '1px solid rgba(245, 158, 11, 0.35)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: '6px'
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <span style={{ fontSize: '0.73rem', fontWeight: 700, color: '#fbbf24', textTransform: 'uppercase' }}>
-                  Cartera Pendiente por Cobrar
-                </span>
-                {balanceTaller && <WjgBadge variant="success">PostgreSQL Core</WjgBadge>}
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '6px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.73rem', fontWeight: 700, color: '#fbbf24', textTransform: 'uppercase' }}>
+                    Cartera Real por Cobrar
+                  </span>
+                  {balanceTaller && <WjgBadge variant="success">PostgreSQL Core</WjgBadge>}
+                </div>
+                <div
+                  className="tabular-nums"
+                  style={{ fontSize: '1.65rem', fontWeight: 800, color: '#fbbf24', fontFamily: 'var(--font-display)' }}
+                >
+                  ${totalSaldoPendiente.toLocaleString('es-CO')}
+                </div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <span>Solo pedidos confirmados ({carteraAuditItems.length} doc.)</span>
+                  <span>Facturado: <strong style={{ color: '#fff' }}>${totalFacturado.toLocaleString('es-CO')}</strong></span>
+                </div>
               </div>
-              <div
-                className="tabular-nums"
-                style={{ fontSize: '1.65rem', fontWeight: 800, color: '#fbbf24', fontFamily: 'var(--font-display)' }}
+              <WjgButton
+                size="sm"
+                variant={showCarteraAudit ? 'warning' : 'secondary'}
+                leftIcon={showCarteraAudit ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                onClick={() => setShowCarteraAudit(prev => !prev)}
+                style={{ width: '100%', marginTop: '4px' }}
               >
-                ${totalSaldoPendiente.toLocaleString('es-CO')}
-              </div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                <span>Facturado total: <strong style={{ color: '#fff' }}>${totalFacturado.toLocaleString('es-CO')}</strong></span>
-                <span>Cotiz: <strong style={{ color: '#38bdf8' }}>${facturadoCotizaciones.toLocaleString('es-CO')}</strong> · POS: <strong style={{ color: '#fbbf24' }}>${facturadoPOS.toLocaleString('es-CO')}</strong></span>
-              </div>
+                {showCarteraAudit ? 'Ocultar Auditoría Cartera' : `Auditar ${carteraAuditItems.length} Cobro(s)`}
+              </WjgButton>
             </div>
 
             {/* Margen & Resina */}
@@ -1096,8 +1296,213 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
             </div>
           </div>
 
-          {/* Resumen Comercial y Cartera por Responsable */}
-          <WjgCard style={{ marginBottom: '20px' }}>
+          {/* Asistente de Auditoría & Conciliación de Cartera Real */}
+          {showCarteraAudit && (
+            <WjgCard
+              alertTone="warning"
+              style={{ marginBottom: '20px', width: '100%', boxSizing: 'border-box' }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: '#fde68a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <AlertTriangle size={17} color="#fbbf24" />
+                    <span>Asistente de Auditoría & Conciliación de Cartera ({carteraAuditItems.length})</span>
+                  </h3>
+                  <p style={{ margin: '3px 0 0', fontSize: '0.76rem', color: '#cbd5e1' }}>
+                    Desglose exacto de cada saldo real pendiente ({`$${totalCarteraRealLocal.toLocaleString('es-CO')}`}). Marca como pagado o corrige abonos/fiados aquí mismo.
+                  </p>
+                </div>
+                <WjgBadge variant="warning">
+                  POS: ${carteraAuditItems.filter(i => i.tipo === 'POS').reduce((s, i) => s + i.saldo, 0).toLocaleString('es-CO')} · Cotiz: ${carteraAuditItems.filter(i => i.tipo === 'COTIZACION').reduce((s, i) => s + i.saldo, 0).toLocaleString('es-CO')}
+                </WjgBadge>
+              </div>
+
+              {carteraAuditItems.length === 0 ? (
+                <div style={{ padding: '16px', textAlign: 'center', color: '#34d399', fontWeight: 700 }}>
+                  ✅ ¡Cartera limpia! No hay saldos pendientes por cobrar.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {carteraAuditItems.map(item => (
+                    <div
+                      key={item.id}
+                      style={{
+                        padding: '12px',
+                        borderRadius: '12px',
+                        background: 'rgba(15, 23, 42, 0.72)',
+                        border: `1px solid ${item.alertaNivel === 'vencido' || item.alertaNivel === 'hoy' ? 'rgba(239, 68, 68, 0.45)' : 'rgba(245, 158, 11, 0.3)'}`,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '8px',
+                        minWidth: 0
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', flexWrap: 'wrap' }}>
+                        <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <WjgBadge variant={item.tipo === 'POS' ? 'cyan' : item.tipo === 'COTIZACION' ? 'info' : 'purple'}>
+                              {item.codigo}
+                            </WjgBadge>
+                            {item.esFiado && <WjgBadge variant="purple">🤝 Fiado</WjgBadge>}
+                            <WjgBadge variant={item.alertaNivel === 'vencido' || item.alertaNivel === 'hoy' ? 'danger' : 'warning'}>
+                              {item.alertaTexto}
+                            </WjgBadge>
+                          </div>
+                          <div style={{ fontWeight: 800, color: '#fff', fontSize: '0.9rem', marginTop: '4px', overflowWrap: 'anywhere' }}>
+                            {item.cliente} {item.telefono ? `· 📱 ${item.telefono}` : ''}
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', overflowWrap: 'anywhere' }}>
+                            {item.descripcion} ({item.responsable} · {item.fecha})
+                          </div>
+                        </div>
+
+                        <div style={{ textAlign: 'left', flexShrink: 0 }}>
+                          <div className="tabular-nums" style={{ fontSize: '1.1rem', fontWeight: 900, color: '#fbbf24' }}>
+                            Debe: ${item.saldo.toLocaleString('es-CO')}
+                          </div>
+                          <div className="tabular-nums" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            Total: ${item.total.toLocaleString('es-CO')} · Abono: ${item.abono.toLocaleString('es-CO')}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="btn-group-mobile">
+                        {item.tipo !== 'CUENTA_COBRO' && (
+                          <WjgButton
+                            size="sm"
+                            variant="save"
+                            leftIcon={<CheckCircle2 size={13} />}
+                            onClick={() => handleLiquidarItem100(item)}
+                          >
+                            Liquidar 100%
+                          </WjgButton>
+                        )}
+                        {item.tipo !== 'CUENTA_COBRO' && (
+                          <WjgButton
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => openAuditModal(item)}
+                          >
+                            Ajustar Abono / Fiado
+                          </WjgButton>
+                        )}
+                        {onNavigateTab && (
+                          <WjgButton
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => onNavigateTab(item.tipo === 'POS' ? 'pos' : item.tipo === 'COTIZACION' ? 'cotizaciones' : 'cuentas')}
+                          >
+                            Ver en módulo →
+                          </WjgButton>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </WjgCard>
+          )}
+
+          {/* Apartado Separado: Pipeline Comercial (Pendientes por Confirmar del Mes + Alerta >=3d) */}
+          <WjgCard
+            style={{
+              marginBottom: '20px',
+              borderColor: pipelinePendientes.conAlerta3d.length > 0 ? 'rgba(239, 68, 68, 0.35)' : 'rgba(56, 189, 248, 0.25)',
+              width: '100%',
+              boxSizing: 'border-box'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <FileText size={16} color="#38bdf8" />
+                  <span>Pipeline Comercial: Cotizaciones Pendientes por Confirmar</span>
+                  <WjgBadge variant="info">
+                    Mes ({pipelinePendientes.delMes.length}): ${pipelinePendientes.totalMesCOP.toLocaleString('es-CO')}
+                  </WjgBadge>
+                  {pipelinePendientes.conAlerta3d.length > 0 && (
+                    <WjgBadge variant="danger">
+                      🔴 {pipelinePendientes.conAlerta3d.length} con &gt;= 3d sin actividad
+                    </WjgBadge>
+                  )}
+                </h3>
+                <p style={{ margin: '3px 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  Separadas de Cartera Real porque aún no han sido aprobadas ({pipelinePendientes.todas.length} cotizaciones por ${pipelinePendientes.totalPipelineCOP.toLocaleString('es-CO')}).
+                </p>
+              </div>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                <WjgButton
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setShowPipelineMes(prev => !prev)}
+                >
+                  {showPipelineMes ? 'Ocultar detalle' : `Ver ${pipelinePendientes.todas.length}`}
+                </WjgButton>
+                {onNavigateTab && (
+                  <WjgButton size="sm" variant="cyan" onClick={() => onNavigateTab('cotizaciones')}>
+                    Ir a Cotizaciones
+                  </WjgButton>
+                )}
+              </div>
+            </div>
+
+            {showPipelineMes && pipelinePendientes.todas.length > 0 && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '8px', marginTop: '12px' }}>
+                {pipelinePendientes.todas.slice(0, 8).map(it => {
+                  const phoneClean = (it.cliente_telefono || '').replace(/\D/g, '');
+                  const waHref = phoneClean
+                    ? `https://wa.me/${phoneClean.length === 10 ? `57${phoneClean}` : phoneClean}?text=${encodeURIComponent(`Hola ${it.cliente_nombre}, te saludamos de WJGEEKS 3D PRO sobre tu cotización ${it.numero_cot}. ¿Deseas confirmarla para agendar producción?`)}`
+                    : '';
+                  return (
+                    <div
+                      key={it.cotizacion.id}
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: '10px',
+                        background: it.alerta3d ? 'rgba(239, 68, 68, 0.1)' : 'rgba(15, 23, 42, 0.55)',
+                        border: `1px solid ${it.alerta3d ? 'rgba(239, 68, 68, 0.4)' : 'rgba(255,255,255,0.08)'}`,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
+                        minWidth: 0
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <span style={{ fontWeight: 800, color: '#38bdf8', fontSize: '0.84rem' }}>
+                          {it.numero_cot} · {it.estado}
+                        </span>
+                        <WjgBadge variant={it.alerta3d ? 'danger' : 'neutral'}>
+                          {it.alerta3d ? `🔴 ${it.diasSinActividad}d sin mov.` : `${it.diasSinActividad}d`}
+                        </WjgBadge>
+                      </div>
+                      <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#fff', overflowWrap: 'anywhere' }}>
+                        {it.cliente_nombre}
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                        <span>{it.responsable} · {it.esMesActual ? 'Este mes' : it.fecha}</span>
+                        <strong className="tabular-nums" style={{ color: '#fff' }}>${it.total.toLocaleString('es-CO')}</strong>
+                      </div>
+                      {waHref && (
+                        <a
+                          href={waHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-secondary btn-sm"
+                          style={{ fontSize: '0.72rem', padding: '4px 8px', textDecoration: 'none', color: '#34d399', borderColor: 'rgba(16, 185, 129, 0.35)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                        >
+                          <MessageSquare size={12} />
+                          <span>Seguimiento WhatsApp</span>
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </WjgCard>
+
+          {/* Bloque 3 — Resumen Comercial y Cartera por Responsable */}
+          <WjgCard style={{ marginBottom: '20px', width: '100%', boxSizing: 'border-box' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1105,7 +1510,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                   <span>Resumen Comercial & Cartera por Responsable</span>
                 </h3>
                 <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                  Seguimiento individual de ventas confirmadas, recaudo y cartera por cobrar (clic para filtrar)
+                  Seguimiento individual de ventas confirmadas, recaudo y cartera real por cobrar (clic para filtrar)
                 </p>
               </div>
               {filterResponsable !== 'todos' && (
@@ -1115,7 +1520,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
               )}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 195px), 1fr))', gap: '10px' }}>
               {resumenPorResponsable.map(rep => {
                 const meta = resolveOwnerMeta(rep.nombre === UNASSIGNED_OWNER_LABEL ? null : rep.nombre);
                 const isSelected =
@@ -1174,25 +1579,28 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
             </div>
           </WjgCard>
 
-          {/* Tabla de Caja Real por Medio de Pago */}
-          <WjgCard style={{ marginBottom: '20px' }}>
+          {/* Bloque 2 — Arqueo Visual por Medio de Pago (Mobile Cards + Desktop Table) */}
+          <WjgCard style={{ marginBottom: '20px', width: '100%', boxSizing: 'border-box' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#fff' }}>
                   Arqueo de Cajas por Medio de Pago (Bre-B · Nequi · Efectivo)
                 </h3>
                 <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-                  Comparativo exacto entre el dinero que entró en abonos y las salidas pagadas desde cada cuenta
+                  Comparativo exacto entre ingresos en abonos y egresos desde cada cuenta
                 </p>
               </div>
-              <div style={{ display: 'flex', gap: '8px' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <WjgButton size="sm" variant="secondary" onClick={() => setActiveSubTab('abonos')}>
-                  Auditar Abonos ({abonosDetallado.length})
+                  Libro Recaudos ({abonosDetallado.length})
+                </WjgButton>
+                <WjgButton size="sm" variant="cyan" leftIcon={<BarChart3 size={13} />} onClick={() => setActiveSubTab('analitica')}>
+                  Ver Gráficas BI
                 </WjgButton>
               </div>
             </div>
 
-            <div style={{ overflowX: 'auto' }}>
+            <div className="wjg-desktop-table-only">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -1229,10 +1637,40 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                 </tbody>
               </table>
             </div>
+
+            <div className="wjg-mobile-cards-only">
+              {resumenCaja.porMetodo
+                .filter(m => m.ingresos > 0 || m.egresos > 0 || m.metodo !== 'OTROS')
+                .map(m => (
+                  <div
+                    key={`mob-caja-${m.metodo}`}
+                    style={{
+                      padding: '12px',
+                      borderRadius: '10px',
+                      background: 'rgba(15, 23, 42, 0.58)',
+                      border: '1px solid rgba(56, 189, 248, 0.2)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <strong style={{ color: '#fff', fontSize: '0.88rem' }}>{m.etiqueta}</strong>
+                      <span className="tabular-nums" style={{ fontWeight: 900, fontSize: '1rem', color: m.neto >= 0 ? '#38bdf8' : '#f87171' }}>
+                        ${m.neto.toLocaleString('es-CO')}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem' }}>
+                      <span style={{ color: '#34d399', fontWeight: 700 }}>+${m.ingresos.toLocaleString('es-CO')} ing.</span>
+                      <span style={{ color: m.egresos > 0 ? '#fb7185' : 'var(--text-muted)', fontWeight: 700 }}>-${m.egresos.toLocaleString('es-CO')} egr.</span>
+                    </div>
+                  </div>
+                ))}
+            </div>
           </WjgCard>
 
-          {/* Tabla Detallada Unificada */}
-          <div style={{ background: 'var(--bg-card)', borderRadius: '14px', border: '1px solid var(--border-subtle)', overflow: 'hidden' }}>
+          {/* Detalle Consolidado Unificado (Mobile Cards + Desktop Table) */}
+          <div style={{ background: 'var(--bg-card)', borderRadius: '14px', border: '1px solid var(--border-subtle)', overflow: 'hidden', width: '100%' }}>
             <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
               <div>
                 <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1248,7 +1686,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
               </span>
             </div>
 
-            <div style={{ overflowX: 'auto' }}>
+            <div className="wjg-desktop-table-only">
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
                 <thead>
                   <tr style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid var(--border-subtle)', textAlign: 'left', color: 'var(--text-muted)' }}>
@@ -1350,8 +1788,8 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                           ${p.saldo.toLocaleString('es-CO')}
                         </td>
                         <td style={{ padding: '10px 14px', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                          <WjgBadge variant={payAlert.badgeVariant}>
-                            {p.estadoPago} ({payAlert.percent ?? 0}%)
+                          <WjgBadge variant={!p.confirmada ? 'neutral' : payAlert.badgeVariant}>
+                            {!p.confirmada ? `Por Confirmar (${p.estadoComercial})` : `${p.estadoPago} (${payAlert.percent ?? 0}%)`}
                           </WjgBadge>
                         </td>
                       </tr>
@@ -1361,7 +1799,129 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                 </tbody>
               </table>
             </div>
+
+            <div className="wjg-mobile-cards-only" style={{ padding: '12px' }}>
+              {pedidosFiltrados.length === 0 ? (
+                <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                  No hay operaciones que coincidan con los filtros seleccionados.
+                </div>
+              ) : (
+                pedidosFiltrados.map((p, idx) => {
+                  const payAlert = resolvePaymentAlert({
+                    total: p.total,
+                    abono: p.abono,
+                    saldoPendiente: p.saldo,
+                    estadoPago: p.estadoPago,
+                  });
+                  return (
+                    <div
+                      key={`mob-op-${p.id || idx}`}
+                      style={{
+                        padding: '12px',
+                        borderRadius: '12px',
+                        background: 'rgba(15, 23, 42, 0.58)',
+                        border: '1px solid rgba(255,255,255,0.08)',
+                        borderLeft: `4px solid ${!p.confirmada ? '#64748b' : payAlert.tokens.accentColor}`,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                          <WjgBadge variant={p.origen === 'POS' ? 'warning' : 'info'}>
+                            {p.origen === 'POS' ? 'VENTA POS' : 'COTIZACIÓN'}
+                          </WjgBadge>
+                          <strong style={{ color: '#fff', fontSize: '0.86rem' }}>{p.numeroDoc}</strong>
+                          {p.otAsociada && <span style={{ color: '#38bdf8', fontSize: '0.74rem', fontWeight: 700 }}>{p.otAsociada}</span>}
+                        </div>
+                        <WjgBadge variant={!p.confirmada ? 'neutral' : payAlert.badgeVariant}>
+                          {!p.confirmada ? 'Por Confirmar' : `${p.estadoPago} (${payAlert.percent ?? 0}%)`}
+                        </WjgBadge>
+                      </div>
+
+                      <div style={{ fontWeight: 800, color: '#fff', fontSize: '0.88rem', overflowWrap: 'anywhere' }}>
+                        👤 {p.clienteNombre}
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: '#cbd5e1', overflowWrap: 'anywhere' }}>
+                        {p.descripcion}
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', flexWrap: 'wrap', gap: '6px' }}>
+                        <span style={{ color: 'var(--text-muted)' }}>📅 {p.fecha} · {p.responsable}</span>
+                        <div className="tabular-nums" style={{ fontWeight: 800 }}>
+                          <span style={{ color: '#fff' }}>${p.total.toLocaleString('es-CO')}</span>
+                          <span style={{ color: '#34d399', marginLeft: '6px' }}>Ab: ${p.abono.toLocaleString('es-CO')}</span>
+                          {p.saldo > 0 && <span style={{ color: '#fbbf24', marginLeft: '6px' }}>Deb: ${p.saldo.toLocaleString('es-CO')}</span>}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </div>
+
+          {/* Modal de Conciliación Rápida de Cartera */}
+          <WjgModal
+            isOpen={Boolean(auditModalItem)}
+            onClose={() => !savingAudit && setAuditModalItem(null)}
+            title={`Conciliar Saldo — ${auditModalItem?.codigo || ''}`}
+            subtitle={`${auditModalItem?.cliente || ''} • Total: $${(auditModalItem?.total || 0).toLocaleString('es-CO')}`}
+            maxWidth="480px"
+            footer={
+              <>
+                <WjgButton variant="secondary" size="sm" onClick={() => setAuditModalItem(null)} disabled={savingAudit}>
+                  Cancelar
+                </WjgButton>
+                <WjgButton variant="save" size="sm" loading={savingAudit} onClick={handleSaveAuditModal}>
+                  Guardar Conciliación
+                </WjgButton>
+              </>
+            }
+          >
+            {auditModalItem && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <WjgNumberInput
+                  label="Total abonado acumulado ($)"
+                  value={auditAbono}
+                  onChange={setAuditAbono}
+                  min={0}
+                  max={auditModalItem.total}
+                  unit="COP"
+                />
+                <div>
+                  <label className="form-label">Medio de pago</label>
+                  <WjgSelect
+                    value={auditMetodo}
+                    onChange={setAuditMetodo}
+                    options={[
+                      { value: 'Bre-B', label: 'Bre-B (Llave Única)' },
+                      { value: 'Nequi', label: 'Nequi' },
+                      { value: 'Efectivo', label: 'Efectivo' },
+                      { value: 'Transferencia', label: 'Transferencia' }
+                    ]}
+                  />
+                </div>
+                {auditModalItem.tipo === 'POS' && auditAbono < auditModalItem.total && (
+                  <>
+                    <WjgSwitch
+                      checked={auditEsFiado}
+                      onChange={setAuditEsFiado}
+                      label="Marcar como Fiado / Crédito"
+                      description="Exige fecha pactada de pago y activa recordatorios"
+                    />
+                    <WjgTextInput
+                      label="Fecha prometida de pago"
+                      type="date"
+                      value={auditFechaPrometida}
+                      onChange={setAuditFechaPrometida}
+                    />
+                  </>
+                )}
+              </div>
+            )}
+          </WjgModal>
         </>
       )}
     </div>

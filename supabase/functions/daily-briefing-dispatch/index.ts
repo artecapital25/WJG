@@ -201,7 +201,7 @@ function fmtCop(n: number): string {
 
 function semaforoEmoji(dias: number, estado: string, stlEstado: string): string {
   if (estado === 'Listo para Entrega') return '🔵';
-  if (dias > STALE_DAYS_THRESHOLD) return '🔴';
+  if (dias >= STALE_DAYS_THRESHOLD) return '🔴';
   if (dias >= 2 || stlEstado === 'Modelado Pendiente') return '🟡';
   return '🟢';
 }
@@ -264,7 +264,7 @@ Deno.serve(async (req: Request) => {
           total: Number(meta.total ?? c.total) || 0,
           responsable: normalizeOwner(meta.vendedor || c.vendedor_nombre),
           dias,
-          estancada: dias > STALE_DAYS_THRESHOLD
+          estancada: dias >= STALE_DAYS_THRESHOLD
         };
       })
       .sort((a: any, b: any) => b.dias - a.dias);
@@ -289,7 +289,7 @@ Deno.serve(async (req: Request) => {
           fechaPago: v.fecha_prometida_pago || '',
           responsable: normalizeOwner(v.creado_por),
           dias,
-          estancada: dias > STALE_DAYS_THRESHOLD
+          estancada: dias >= STALE_DAYS_THRESHOLD
         };
       })
       .sort((a: any, b: any) => b.dias - a.dias);
@@ -317,7 +317,7 @@ Deno.serve(async (req: Request) => {
           stlEstado,
           vendedor: normalizeOwner(meta.vendedor_responsable || row.vendedor_responsable),
           dias,
-          estancada: dias > STALE_DAYS_THRESHOLD,
+          estancada: dias >= STALE_DAYS_THRESHOLD,
           emoji: semaforoEmoji(dias, estadoUi, stlEstado)
         };
       })

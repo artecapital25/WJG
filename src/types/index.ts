@@ -689,9 +689,49 @@ export interface EgresoTaller {
   proveedor_o_beneficiario?: string;
   orden_trabajo_id?: string;
   solicitud_insumo_id?: string;
+  producto_referencia?: string;
   comprobante_url?: string;
   registrado_por?: string;
   notas?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type BiChartType = 'bar' | 'horizontal_bar' | 'line' | 'donut';
+
+export type BiXAxisKey =
+  | 'cliente_tipo'
+  | 'cliente_top'
+  | 'producto'
+  | 'tiempo_mes'
+  | 'responsable'
+  | 'canal'
+  | 'categoria_egreso'
+  | 'metodo_pago'
+  | 'tecnologia';
+
+export type BiYMetricKey =
+  | 'facturado_cop'
+  | 'recaudado_cop'
+  | 'cartera_cop'
+  | 'unidades_vendidas'
+  | 'consumo_material_g'
+  | 'tiempo_promedio_min'
+  | 'gastos_generales_cop'
+  | 'gasto_especifico_producto_cop'
+  | 'utilidad_estimada_cop';
+
+export interface BiSavedChart {
+  id: string;
+  nombre: string;
+  descripcion?: string;
+  chart_type: BiChartType;
+  x_axis: BiXAxisKey;
+  y_metric: BiYMetricKey;
+  period_filter: string;
+  canal_filter: string;
+  responsable_filter: string;
+  creado_por?: string;
   created_at?: string;
   updated_at?: string;
 }

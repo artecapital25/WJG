@@ -23,7 +23,8 @@ import {
   ItemBacklogEmpresa,
   CalendarEvent,
   GoogleCalendarAlertSettings,
-  PlantillaMensaje
+  PlantillaMensaje,
+  BiSavedChart
 } from '../types';
 import { mergeTemplatesWithDefaults } from '../features/messagingTemplates/utils/templateEngine';
 import {
@@ -81,7 +82,8 @@ const STORAGE_KEYS = {
   CONSUMOS_REALES: 'wjg_consumos_reales_produccion',
   CALENDAR_EVENTS: 'wjg_calendar_events',
   GOOGLE_CALENDAR_SETTINGS: 'wjg_google_calendar_settings',
-  PLANTILLAS_MENSAJES: 'wjg_plantillas_mensajes'
+  PLANTILLAS_MENSAJES: 'wjg_plantillas_mensajes',
+  BI_SAVED_CHARTS: 'wjg_bi_saved_charts'
 };
 
 export const BACKLOG_EMPRESA_INICIAL: ItemBacklogEmpresa[] = [
@@ -1082,6 +1084,26 @@ export const StorageService = {
       localStorage.setItem(STORAGE_KEYS.PLANTILLAS_MENSAJES, JSON.stringify(plantillas));
     } catch (e) {
       console.warn('Error saving plantillas mensajes:', e);
+    }
+  },
+
+  getBiSavedCharts: (): BiSavedChart[] => {
+    try {
+      if (typeof localStorage === 'undefined') return [];
+      const raw = localStorage.getItem(STORAGE_KEYS.BI_SAVED_CHARTS);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+
+  saveBiSavedCharts: (charts: BiSavedChart[]) => {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(STORAGE_KEYS.BI_SAVED_CHARTS, JSON.stringify(charts));
+    } catch (e) {
+      console.warn('Error saving BI charts:', e);
     }
   }
 };

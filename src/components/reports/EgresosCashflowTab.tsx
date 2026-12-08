@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { DownloadCloud, Edit3, Plus, Receipt, Trash2 } from 'lucide-react';
-import type { CategoriaEgresoTaller, EgresoTaller, SolicitudInsumo } from '../../types';
+import type { CategoriaEgresoTaller, EgresoTaller, OrdenTrabajo, SolicitudInsumo } from '../../types';
 import { CloudSyncService } from '../../services/cloudSyncService';
 import {
   WjgBadge,
@@ -20,6 +20,8 @@ import {
 interface EgresosCashflowTabProps {
   egresos: EgresoTaller[];
   solicitudesInsumos?: SolicitudInsumo[];
+  ordenes?: OrdenTrabajo[];
+  productosSugeridos?: string[];
   activeOperator?: string;
   loading: boolean;
   onRefresh: () => Promise<void>;
@@ -62,6 +64,8 @@ const inferCategoriaFromSolicitud = (sol: SolicitudInsumo): CategoriaEgresoTalle
 export const EgresosCashflowTab: React.FC<EgresosCashflowTabProps> = ({
   egresos,
   solicitudesInsumos = [],
+  ordenes = [],
+  productosSugeridos = [],
   activeOperator = 'Taller',
   loading,
   onRefresh,
@@ -77,6 +81,8 @@ export const EgresosCashflowTab: React.FC<EgresosCashflowTabProps> = ({
   const [monto, setMonto] = useState(0);
   const [metodoPago, setMetodoPago] = useState('Bre-B');
   const [proveedor, setProveedor] = useState('');
+  const [productoReferencia, setProductoReferencia] = useState('');
+  const [ordenTrabajoId, setOrdenTrabajoId] = useState('');
   const [notas, setNotas] = useState('');
   const [saving, setSaving] = useState(false);
   const [importingSos, setImportingSos] = useState(false);
@@ -139,6 +145,7 @@ export const EgresosCashflowTab: React.FC<EgresosCashflowTabProps> = ({
       return (
         (e.concepto || '').toLowerCase().includes(q) ||
         (e.proveedor_o_beneficiario || '').toLowerCase().includes(q) ||
+        (e.producto_referencia || '').toLowerCase().includes(q) ||
         (e.notas || '').toLowerCase().includes(q) ||
         (CATEGORIA_LABELS[e.categoria] || '').toLowerCase().includes(q)
       );
@@ -153,6 +160,8 @@ export const EgresosCashflowTab: React.FC<EgresosCashflowTabProps> = ({
     setMonto(0);
     setMetodoPago('Bre-B');
     setProveedor('');
+    setProductoReferencia('');
+    setOrdenTrabajoId('');
     setNotas('');
     setModalOpen(true);
   };
@@ -165,6 +174,8 @@ export const EgresosCashflowTab: React.FC<EgresosCashflowTabProps> = ({
     setMonto(Number(eg.monto) || 0);
     setMetodoPago(eg.metodo_pago || 'Bre-B');
     setProveedor(eg.proveedor_o_beneficiario || '');
+    setProductoReferencia(eg.producto_referencia || '');
+    setOrdenTrabajoId(eg.orden_trabajo_id || '');
     setNotas(eg.notas || '');
     setModalOpen(true);
   };
@@ -193,6 +204,8 @@ export const EgresosCashflowTab: React.FC<EgresosCashflowTabProps> = ({
         monto: Math.round(monto),
         metodo_pago: metodoPago,
         proveedor_o_beneficiario: proveedor.trim() || undefined,
+        orden_trabajo_id: ordenTrabajoId || undefined,
+        producto_referencia: productoReferencia.trim() || undefined,
         registrado_por: activeOperator,
         notas: notas.trim() || undefined,
       };
@@ -392,71 +405,137 @@ export const EgresosCashflowTab: React.FC<EgresosCashflowTabProps> = ({
             }
           />
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Categoría</th>
-                  <th>Concepto</th>
-                  <th>Proveedor / Beneficiario</th>
-                  <th>Medio</th>
-                  <th style={{ textAlign: 'right' }}>Monto</th>
-                  <th style={{ textAlign: 'right' }}>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredEgresos.map(eg => (
-                  <tr key={eg.id}>
-                    <td style={{ whiteSpace: 'nowrap', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                      {(eg.fecha || '').slice(0, 10) || '—'}
-                    </td>
-                    <td>
+          <>
+            <div className="wjg-desktop-table-only">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Categoría</th>
+                    <th>Concepto / Producto</th>
+                    <th>Proveedor / Beneficiario</th>
+                    <th>Medio</th>
+                    <th style={{ textAlign: 'right' }}>Monto</th>
+                    <th style={{ textAlign: 'right' }}>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredEgresos.map(eg => (
+                    <tr key={eg.id}>
+                      <td style={{ whiteSpace: 'nowrap', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                        {(eg.fecha || '').slice(0, 10) || '—'}
+                      </td>
+                      <td>
+                        <WjgBadge variant={eg.categoria === 'DEVOLUCION_CLIENTE' ? 'warning' : 'danger'}>
+                          {CATEGORIA_LABELS[eg.categoria] || eg.categoria}
+                        </WjgBadge>
+                      </td>
+                      <td>
+                        <div style={{ fontWeight: 700 }}>{eg.concepto}</div>
+                        {eg.producto_referencia && (
+                          <div style={{ marginTop: '3px' }}>
+                            <WjgBadge variant="cyan">📦 {eg.producto_referencia}</WjgBadge>
+                          </div>
+                        )}
+                        {eg.notas && (
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{eg.notas}</div>
+                        )}
+                      </td>
+                      <td style={{ fontSize: '0.84rem' }}>{eg.proveedor_o_beneficiario || '—'}</td>
+                      <td>
+                        <WjgBadge variant="neutral">{eg.metodo_pago || 'Efectivo'}</WjgBadge>
+                      </td>
+                      <td
+                        className="tabular-nums"
+                        style={{ textAlign: 'right', fontWeight: 800, color: '#fb7185' }}
+                      >
+                        -{formatCOP(Number(eg.monto) || 0)}
+                      </td>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'inline-flex', gap: '6px' }}>
+                          <WjgButton
+                            size="sm"
+                            variant="secondary"
+                            aria-label="Editar egreso"
+                            onClick={() => openEditModal(eg)}
+                            leftIcon={<Edit3 size={13} />}
+                          >
+                            Editar
+                          </WjgButton>
+                          <WjgButton
+                            size="sm"
+                            variant="danger"
+                            aria-label="Eliminar egreso"
+                            onClick={() => setDeleteTarget(eg)}
+                            leftIcon={<Trash2 size={13} />}
+                          />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="wjg-mobile-cards-only">
+              {filteredEgresos.map(eg => (
+                <div
+                  key={`mob-eg-${eg.id}`}
+                  style={{
+                    padding: '12px',
+                    borderRadius: '12px',
+                    background: 'rgba(15, 23, 42, 0.62)',
+                    border: '1px solid rgba(244, 63, 94, 0.25)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                    minWidth: 0
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', minWidth: 0 }}>
                       <WjgBadge variant={eg.categoria === 'DEVOLUCION_CLIENTE' ? 'warning' : 'danger'}>
                         {CATEGORIA_LABELS[eg.categoria] || eg.categoria}
                       </WjgBadge>
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: 700 }}>{eg.concepto}</div>
-                      {eg.notas && (
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{eg.notas}</div>
-                      )}
-                    </td>
-                    <td style={{ fontSize: '0.84rem' }}>{eg.proveedor_o_beneficiario || '—'}</td>
-                    <td>
                       <WjgBadge variant="neutral">{eg.metodo_pago || 'Efectivo'}</WjgBadge>
-                    </td>
-                    <td
-                      className="tabular-nums"
-                      style={{ textAlign: 'right', fontWeight: 800, color: '#fb7185' }}
-                    >
+                      {eg.producto_referencia && (
+                        <WjgBadge variant="cyan">📦 {eg.producto_referencia}</WjgBadge>
+                      )}
+                    </div>
+                    <div className="tabular-nums" style={{ fontSize: '1.08rem', fontWeight: 900, color: '#fb7185', flexShrink: 0 }}>
                       -{formatCOP(Number(eg.monto) || 0)}
-                    </td>
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <div style={{ display: 'inline-flex', gap: '6px' }}>
-                        <WjgButton
-                          size="sm"
-                          variant="secondary"
-                          aria-label="Editar egreso"
-                          onClick={() => openEditModal(eg)}
-                          leftIcon={<Edit3 size={13} />}
-                        >
-                          Editar
-                        </WjgButton>
-                        <WjgButton
-                          size="sm"
-                          variant="danger"
-                          aria-label="Eliminar egreso"
-                          onClick={() => setDeleteTarget(eg)}
-                          leftIcon={<Trash2 size={13} />}
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </div>
+                  </div>
+
+                  <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#fff', overflowWrap: 'anywhere' }}>
+                    {eg.concepto}
+                  </div>
+
+                  {(eg.proveedor_o_beneficiario || eg.notas) && (
+                    <div style={{ fontSize: '0.75rem', color: '#cbd5e1', overflowWrap: 'anywhere' }}>
+                      {eg.proveedor_o_beneficiario ? `Proveedor: ${eg.proveedor_o_beneficiario}` : ''}
+                      {eg.proveedor_o_beneficiario && eg.notas ? ' • ' : ''}
+                      {eg.notas || ''}
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                    <span>📅 {(eg.fecha || '').slice(0, 10) || '—'}</span>
+                    <span>👤 {eg.registrado_por || 'Taller'}</span>
+                  </div>
+
+                  <div className="btn-group-mobile">
+                    <WjgButton size="sm" variant="secondary" leftIcon={<Edit3 size={13} />} onClick={() => openEditModal(eg)}>
+                      Editar
+                    </WjgButton>
+                    <WjgButton size="sm" variant="danger" leftIcon={<Trash2 size={13} />} onClick={() => setDeleteTarget(eg)}>
+                      Eliminar
+                    </WjgButton>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </WjgCard>
 
@@ -517,6 +596,39 @@ export const EgresosCashflowTab: React.FC<EgresosCashflowTabProps> = ({
             onChange={setProveedor}
             placeholder="Ej: 3DMarket Colombia, Enel, MercadoLibre, Cliente..."
           />
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: '10px' }}>
+            <div>
+              <WjgTextInput
+                label="Producto específico (opcional)"
+                list="wjg-egresos-productos-list"
+                value={productoReferencia}
+                onChange={setProductoReferencia}
+                placeholder="Ej: Cascanueces Dorado..."
+              />
+              {productosSugeridos.length > 0 && (
+                <datalist id="wjg-egresos-productos-list">
+                  {productosSugeridos.map(prod => (
+                    <option key={prod} value={prod} />
+                  ))}
+                </datalist>
+              )}
+            </div>
+            <div>
+              <label className="form-label">Orden de Trabajo (opcional)</label>
+              <WjgSelect
+                value={ordenTrabajoId}
+                onChange={setOrdenTrabajoId}
+                options={[
+                  { value: '', label: 'Gasto general (sin OT)' },
+                  ...ordenes.slice(0, 60).map(o => ({
+                    value: o.id,
+                    label: `${o.numero_ot} · ${o.item_nombre}`
+                  }))
+                ]}
+              />
+            </div>
+          </div>
 
           <WjgTextArea
             label="Notas / Comprobante"

@@ -178,7 +178,7 @@ export function resolveRadarSemaforo(
     };
   }
 
-  if (diasSinActividad > STALE_DAYS_THRESHOLD) {
+  if (diasSinActividad >= STALE_DAYS_THRESHOLD) {
     return {
       nivel: 'critico',
       emoji: '🔴',
@@ -254,7 +254,7 @@ export function buildProcessRadarSnapshot(params: {
     })
     .map(c => {
       const diasSinActividad = calcularDiasSinActividad(c.ultima_actividad_at, c.fecha, now);
-      const estancada = diasSinActividad > STALE_DAYS_THRESHOLD;
+      const estancada = diasSinActividad >= STALE_DAYS_THRESHOLD;
       return {
         cotizacion: c,
         numero_cot: c.numero_cot,
@@ -279,7 +279,7 @@ export function buildProcessRadarSnapshot(params: {
     })
     .map(v => {
       const diasSinActividad = calcularDiasSinActividad(v.ultima_actividad_at, v.fecha_venta, now);
-      const estancada = diasSinActividad > STALE_DAYS_THRESHOLD;
+      const estancada = diasSinActividad >= STALE_DAYS_THRESHOLD;
       const totalUnid = (v.cantidad_entregada_total || 0) + (v.cantidad_pendiente_total || 0) || v.cantidad_vendida || 1;
       const pend = v.cantidad_pendiente_total || (v.estado_entrega === 'no_entregado' ? totalUnid : 0);
       const entr = v.cantidad_entregada_total ?? Math.max(0, totalUnid - pend);
@@ -307,7 +307,7 @@ export function buildProcessRadarSnapshot(params: {
     .filter(o => o.estado !== 'Entregado' && String(o.estado) !== 'Cancelado')
     .map(o => {
       const diasSinActividad = calcularDiasSinActividad(o.ultima_actividad_at, o.fecha_creacion, now);
-      const estancada = diasSinActividad > STALE_DAYS_THRESHOLD;
+      const estancada = diasSinActividad >= STALE_DAYS_THRESHOLD;
       const stlEstado = o.stl_estado || 'Modelado Pendiente';
       const ownerResolved = resolveSaleOwnerForOT(o, cotizaciones, ventasExpress);
       return {

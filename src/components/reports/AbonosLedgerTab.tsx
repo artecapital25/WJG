@@ -1,5 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Edit3, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  Edit3,
+  Plus,
+  RefreshCw,
+  ShieldAlert,
+  Trash2
+} from 'lucide-react';
 import type { PaymentRecord } from '../../types';
 import { CloudSyncService } from '../../services/cloudSyncService';
 import { detectarDuplicadosAbonos } from '../../services/inventoryDeductionHelper';
@@ -20,9 +29,20 @@ import {
 
 interface AbonosLedgerTabProps {
   abonos: PaymentRecord[];
+  activeOperator?: string;
   loading: boolean;
   onRefresh: () => Promise<void>;
 }
+
+const ORIGEN_OPTIONS = [
+  { value: 'TODOS', label: 'Todos los orígenes' },
+  { value: 'pos', label: 'POS Express' },
+  { value: 'cotizacion', label: 'Cotización' },
+  { value: 'taller', label: 'Orden de Trabajo' },
+  { value: 'cuenta_cobro', label: 'Cuenta de Cobro' },
+];
+
+const ORIGEN_CREATE_OPTIONS = ORIGEN_OPTIONS.filter(o => o.value !== 'TODOS');
 
 const METODO_OPTIONS = [
   { value: 'TODOS', label: 'Todos los medios de pago' },
@@ -49,12 +69,26 @@ const ORIGEN_BADGE_MAP: Record<string, { label: string; variant: 'info' | 'cyan'
 
 export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
   abonos,
+  activeOperator = 'Taller',
   loading,
   onRefresh,
 }) => {
   const [search, setSearch] = useState('');
   const [filtroMetodo, setFiltroMetodo] = useState('TODOS');
+  const [filtroOrigen, setFiltroOrigen] = useState('TODOS');
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
   const [soloDuplicados, setSoloDuplicados] = useState(false);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newMonto, setNewMonto] = useState(0);
+  const [newMetodo, setNewMetodo] = useState('Bre-B');
+  const [newOrigen, setNewOrigen] = useState<'pos' | 'cotizacion' | 'taller' | 'cuenta_cobro'>('pos');
+  const [newCliente, setNewCliente] = useState('');
+  const [newReferencia, setNewReferencia] = useState('');
+  const [newTipoMov, setNewTipoMov] = useState<'INGRESO' | 'RETENIDO_CANCELACION' | 'AJUSTE'>('INGRESO');
+  const [newNota, setNewNota] = useState('');
+  const [savingCreate, setSavingCreate] = useState(false);
 
   const [editingAbono, setEditingAbono] = useState<PaymentRecord | null>(null);
   const [editMonto, setEditMonto] = useState(0);
@@ -84,10 +118,15 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
     const q = search.trim().toLowerCase();
     return abonos.filter(ab => {
       if (soloDuplicados && !duplicateIds.has(ab.id)) return false;
+      if (filtroOrigen !== 'TODOS' && ab.origen_modulo !== filtroOrigen) return false;
       if (filtroMetodo !== 'TODOS') {
         const m = (ab.metodo_pago || '').toLowerCase();
         if (!m.includes(filtroMetodo.toLowerCase())) return false;
       }
+      const fechaKey = (ab.fecha_pago || ab.created_at || '').slice(0, 10);
+      if (fechaDesde && (!fechaKey || fechaKey < fechaDesde)) return false;
+      if (fechaHasta && (!fechaKey || fechaKey > fechaHasta)) return false;
+
       if (!q) return true;
       return (
         (ab.cliente_nombre || '').toLowerCase().includes(q) ||
@@ -97,12 +136,99 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
         (ab.metodo_pago || '').toLowerCase().includes(q)
       );
     });
-  }, [abonos, search, filtroMetodo, soloDuplicados, duplicateIds]);
+  }, [abonos, search, filtroMetodo, filtroOrigen, fechaDesde, fechaHasta, soloDuplicados, duplicateIds]);
 
   const totalMostrado = useMemo(
     () => filteredAbonos.reduce((acc, a) => acc + (Number(a.monto) || 0), 0),
     [filteredAbonos]
   );
+
+  const resumenMetodos = useMemo(() => {
+    let breB = 0;
+    let nequi = 0;
+    let efectivo = 0;
+    let otros = 0;
+    filteredAbonos.forEach(ab => {
+      const m = (ab.metodo_pago || '').toLowerCase();
+      const val = Number(ab.monto) || 0;
+      if (m.includes('bre')) breB += val;
+      else if (m.includes('nequi')) nequi += val;
+      else if (m.includes('efect')) efectivo += val;
+      else otros += val;
+    });
+    return { breB, nequi, efectivo, otros };
+  }, [filteredAbonos]);
+
+  const handleCreateAbono = async () => {
+    if (newMonto <= 0) {
+      toast.warning('El monto del recaudo debe ser mayor a $0.');
+      return;
+    }
+    setSavingCreate(true);
+    try {
+      const id =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const ok = await CloudSyncService.savePayment(
+        {
+          id,
+          monto: Math.round(newMonto),
+          metodo_pago: newMetodo,
+          origen_modulo: newOrigen,
+          cliente_nombre: newCliente.trim() || 'Cliente / Mostrador',
+          referencia_pago: newReferencia.trim() || 'Registro manual en Libro',
+          tipo_movimiento: newTipoMov,
+          registrado_por: activeOperator,
+          nota: newNota.trim() || undefined,
+          fecha_pago: new Date().toISOString(),
+        },
+        true
+      );
+      if (ok) {
+        toast.success('Movimiento registrado en el Libro de Recaudos.');
+        setCreateOpen(false);
+        setNewMonto(0);
+        setNewCliente('');
+        setNewReferencia('');
+        setNewNota('');
+        await onRefresh();
+      } else {
+        toast.error('No se pudo registrar el movimiento en Supabase.');
+      }
+    } finally {
+      setSavingCreate(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const header = 'Fecha,Origen,Referencia,Cliente,Medio,Monto,RegistradoPor,Tipo,Nota\n';
+    const rows = filteredAbonos
+      .map(ab => {
+        const f = (ab.fecha_pago || ab.created_at || '').slice(0, 19);
+        return [
+          f,
+          ab.origen_modulo || '',
+          `"${(ab.referencia_pago || '').replace(/"/g, '""')}"`,
+          `"${(ab.cliente_nombre || '').replace(/"/g, '""')}"`,
+          ab.metodo_pago || '',
+          Number(ab.monto) || 0,
+          `"${(ab.registrado_por || '').replace(/"/g, '""')}"`,
+          ab.tipo_movimiento || 'INGRESO',
+          `"${(ab.nota || '').replace(/"/g, '""')}"`
+        ].join(',');
+      })
+      .join('\n');
+    const blob = new Blob([`\uFEFF${header}${rows}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Libro_Recaudos_WJGEEKS_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const openEdit = (ab: PaymentRecord) => {
     setEditingAbono(ab);
@@ -199,27 +325,35 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
         </div>
       )}
 
-      <WjgCard>
+      <WjgCard padding="14px" style={{ width: '100%', boxSizing: 'border-box' }}>
         <div
           style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            gap: '12px',
+            gap: '10px',
             flexWrap: 'wrap',
-            marginBottom: '16px',
+            marginBottom: '12px',
           }}
         >
-          <div style={{ display: 'flex', gap: '10px', flex: '1 1 420px', flexWrap: 'wrap' }}>
-            <div style={{ flex: '1 1 240px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 175px), 1fr))', gap: '8px', flex: '1 1 100%', minWidth: 0 }}>
+            <div style={{ minWidth: 0 }}>
               <WjgSearchInput
                 value={search}
                 onChange={setSearch}
-                placeholder="Buscar por cliente, POS/OT, operador o nota..."
+                placeholder="Buscar cliente, POS/OT, nota..."
                 compact
               />
             </div>
-            <div style={{ minWidth: '210px', flex: '0 1 240px' }}>
+            <div style={{ minWidth: 0 }}>
+              <WjgSelect
+                value={filtroOrigen}
+                onChange={setFiltroOrigen}
+                options={ORIGEN_OPTIONS}
+                compact
+              />
+            </div>
+            <div style={{ minWidth: 0 }}>
               <WjgSelect
                 value={filtroMetodo}
                 onChange={setFiltroMetodo}
@@ -227,21 +361,66 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
                 compact
               />
             </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', minWidth: 0 }}>
+              <input
+                type="date"
+                className="form-input"
+                value={fechaDesde}
+                onChange={e => setFechaDesde(e.target.value)}
+                aria-label="Fecha desde"
+                style={{ fontSize: '0.78rem', padding: '6px 8px' }}
+              />
+              <input
+                type="date"
+                className="form-input"
+                value={fechaHasta}
+                onChange={e => setFechaHasta(e.target.value)}
+                aria-label="Fecha hasta"
+                style={{ fontSize: '0.78rem', padding: '6px 8px' }}
+              />
+            </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <WjgBadge variant="success">
-              {filteredAbonos.length} mov. · {formatCOP(totalMostrado)}
-            </WjgBadge>
-            <WjgButton
-              size="sm"
-              variant="secondary"
-              leftIcon={<RefreshCw size={14} />}
-              loading={loading}
-              onClick={onRefresh}
-            >
-              Actualizar
-            </WjgButton>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: '100%', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <WjgBadge variant="success">
+                {filteredAbonos.length} mov. · {formatCOP(totalMostrado)}
+              </WjgBadge>
+              <WjgBadge variant="cyan">Bre-B: {formatCOP(resumenMetodos.breB)}</WjgBadge>
+              <WjgBadge variant="purple">Nequi: {formatCOP(resumenMetodos.nequi)}</WjgBadge>
+              {resumenMetodos.efectivo > 0 && (
+                <WjgBadge variant="warning">Efectivo: {formatCOP(resumenMetodos.efectivo)}</WjgBadge>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <WjgButton
+                size="sm"
+                variant="save"
+                leftIcon={<Plus size={14} />}
+                onClick={() => setCreateOpen(true)}
+              >
+                Registrar Recaudo
+              </WjgButton>
+              <WjgButton
+                size="sm"
+                variant="secondary"
+                leftIcon={<Download size={14} />}
+                onClick={handleExportCsv}
+                disabled={filteredAbonos.length === 0}
+              >
+                CSV
+              </WjgButton>
+              <WjgButton
+                size="sm"
+                variant="secondary"
+                leftIcon={<RefreshCw size={14} />}
+                loading={loading}
+                onClick={onRefresh}
+              >
+                Actualizar
+              </WjgButton>
+            </div>
           </div>
         </div>
 
@@ -252,116 +431,286 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
             description="No hay abonos que coincidan con los filtros actuales en el libro contable."
           />
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Fecha y Hora</th>
-                  <th>Origen / Referencia</th>
-                  <th>Cliente</th>
-                  <th>Medio</th>
-                  <th style={{ textAlign: 'right' }}>Monto</th>
-                  <th>Registrado por</th>
-                  <th>Tipo / Nota</th>
-                  <th style={{ textAlign: 'right' }}>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredAbonos.map(ab => {
-                  const isDup = duplicateIds.has(ab.id);
-                  const origenCfg = ORIGEN_BADGE_MAP[ab.origen_modulo] || {
-                    label: ab.origen_modulo || 'General',
-                    variant: 'neutral' as const,
-                  };
-                  const fechaTxt = ab.fecha_pago || ab.created_at;
-                  const fechaFmt = fechaTxt
-                    ? new Date(fechaTxt).toLocaleString('es-CO', {
-                        dateStyle: 'short',
-                        timeStyle: 'short',
-                      })
-                    : '—';
+          <>
+            {/* Vista Escritorio (Tabla) */}
+            <div className="wjg-desktop-table-only">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha y Hora</th>
+                    <th>Origen / Referencia</th>
+                    <th>Cliente</th>
+                    <th>Medio</th>
+                    <th style={{ textAlign: 'right' }}>Monto</th>
+                    <th>Registrado por</th>
+                    <th>Tipo / Nota</th>
+                    <th style={{ textAlign: 'right' }}>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredAbonos.map(ab => {
+                    const isDup = duplicateIds.has(ab.id);
+                    const origenCfg = ORIGEN_BADGE_MAP[ab.origen_modulo] || {
+                      label: ab.origen_modulo || 'General',
+                      variant: 'neutral' as const,
+                    };
+                    const fechaTxt = ab.fecha_pago || ab.created_at;
+                    const fechaFmt = fechaTxt
+                      ? new Date(fechaTxt).toLocaleString('es-CO', {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                        })
+                      : '—';
 
-                  return (
-                    <tr
-                      key={ab.id}
-                      style={
-                        isDup
-                          ? { background: 'rgba(245, 158, 11, 0.08)' }
-                          : undefined
-                      }
-                    >
-                      <td style={{ whiteSpace: 'nowrap', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                        {fechaFmt}
-                      </td>
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                          <WjgBadge variant={origenCfg.variant}>{origenCfg.label}</WjgBadge>
-                          <span style={{ fontWeight: 700, fontSize: '0.84rem' }}>
-                            {ab.referencia_pago || '—'}
-                          </span>
-                          {isDup && (
-                            <WjgBadge variant="warning" icon={<AlertTriangle size={11} />}>
-                              Posible duplicado
-                            </WjgBadge>
-                          )}
-                        </div>
-                      </td>
-                      <td style={{ fontWeight: 600 }}>{ab.cliente_nombre || 'Cliente / Mostrador'}</td>
-                      <td>
-                        <WjgBadge variant="neutral">{ab.metodo_pago || 'Efectivo'}</WjgBadge>
-                      </td>
-                      <td
-                        className="tabular-nums"
-                        style={{ textAlign: 'right', fontWeight: 800, color: '#34d399' }}
+                    return (
+                      <tr
+                        key={ab.id}
+                        style={
+                          isDup
+                            ? { background: 'rgba(245, 158, 11, 0.08)' }
+                            : undefined
+                        }
                       >
-                        {formatCOP(Number(ab.monto) || 0)}
-                      </td>
-                      <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                        {ab.registrado_por || 'Taller'}
-                      </td>
-                      <td style={{ maxWidth: '240px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        {ab.tipo_movimiento === 'RETENIDO_CANCELACION' && (
-                          <div style={{ marginBottom: '2px' }}>
-                            <WjgBadge variant="warning">Retenido cancelación</WjgBadge>
+                        <td style={{ whiteSpace: 'nowrap', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                          {fechaFmt}
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <WjgBadge variant={origenCfg.variant}>{origenCfg.label}</WjgBadge>
+                            <span style={{ fontWeight: 700, fontSize: '0.84rem' }}>
+                              {ab.referencia_pago || '—'}
+                            </span>
+                            {isDup && (
+                              <WjgBadge variant="warning" icon={<AlertTriangle size={11} />}>
+                                Posible duplicado
+                              </WjgBadge>
+                            )}
                           </div>
-                        )}
-                        {ab.tipo_movimiento === 'AJUSTE' && (
-                          <div style={{ marginBottom: '2px' }}>
-                            <WjgBadge variant="purple">Ajuste manual</WjgBadge>
+                        </td>
+                        <td style={{ fontWeight: 600 }}>{ab.cliente_nombre || 'Cliente / Mostrador'}</td>
+                        <td>
+                          <WjgBadge variant="neutral">{ab.metodo_pago || 'Efectivo'}</WjgBadge>
+                        </td>
+                        <td
+                          className="tabular-nums"
+                          style={{ textAlign: 'right', fontWeight: 800, color: '#34d399' }}
+                        >
+                          {formatCOP(Number(ab.monto) || 0)}
+                        </td>
+                        <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                          {ab.registrado_por || 'Taller'}
+                        </td>
+                        <td style={{ maxWidth: '240px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                          {ab.tipo_movimiento === 'RETENIDO_CANCELACION' && (
+                            <div style={{ marginBottom: '2px' }}>
+                              <WjgBadge variant="warning">Retenido cancelación</WjgBadge>
+                            </div>
+                          )}
+                          {ab.tipo_movimiento === 'AJUSTE' && (
+                            <div style={{ marginBottom: '2px' }}>
+                              <WjgBadge variant="purple">Ajuste manual</WjgBadge>
+                            </div>
+                          )}
+                          <span style={{ display: 'block', wordBreak: 'break-word' }}>
+                            {ab.nota || '—'}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <div style={{ display: 'inline-flex', gap: '6px' }}>
+                            <WjgButton
+                              size="sm"
+                              variant="secondary"
+                              aria-label="Editar abono"
+                              onClick={() => openEdit(ab)}
+                              leftIcon={<Edit3 size={13} />}
+                            >
+                              Editar
+                            </WjgButton>
+                            <WjgButton
+                              size="sm"
+                              variant="danger"
+                              aria-label="Eliminar abono"
+                              onClick={() => setDeleteTarget(ab)}
+                              leftIcon={<Trash2 size={13} />}
+                            />
                           </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Vista Celular (Tarjetas Apiladas Legibles) */}
+            <div className="wjg-mobile-cards-only">
+              {filteredAbonos.map(ab => {
+                const isDup = duplicateIds.has(ab.id);
+                const origenCfg = ORIGEN_BADGE_MAP[ab.origen_modulo] || {
+                  label: ab.origen_modulo || 'General',
+                  variant: 'neutral' as const,
+                };
+                const fechaTxt = ab.fecha_pago || ab.created_at;
+                const fechaFmt = fechaTxt
+                  ? new Date(fechaTxt).toLocaleString('es-CO', {
+                      dateStyle: 'short',
+                      timeStyle: 'short',
+                    })
+                  : '—';
+
+                return (
+                  <div
+                    key={`mob-${ab.id}`}
+                    style={{
+                      padding: '12px',
+                      borderRadius: '12px',
+                      background: isDup ? 'rgba(245, 158, 11, 0.1)' : 'rgba(15, 23, 42, 0.62)',
+                      border: `1px solid ${isDup ? 'rgba(245, 158, 11, 0.45)' : 'rgba(255,255,255,0.08)'}`,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                      minWidth: 0
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', minWidth: 0 }}>
+                        <WjgBadge variant={origenCfg.variant}>{origenCfg.label}</WjgBadge>
+                        <WjgBadge variant="neutral">{ab.metodo_pago || 'Efectivo'}</WjgBadge>
+                        {isDup && (
+                          <WjgBadge variant="warning" icon={<AlertTriangle size={11} />}>
+                            Posible duplicado
+                          </WjgBadge>
                         )}
-                        <span style={{ display: 'block', wordBreak: 'break-word' }}>
-                          {ab.nota || '—'}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'inline-flex', gap: '6px' }}>
-                          <WjgButton
-                            size="sm"
-                            variant="secondary"
-                            aria-label="Editar abono"
-                            onClick={() => openEdit(ab)}
-                            leftIcon={<Edit3 size={13} />}
-                          >
-                            Editar
-                          </WjgButton>
-                          <WjgButton
-                            size="sm"
-                            variant="danger"
-                            aria-label="Eliminar abono"
-                            onClick={() => setDeleteTarget(ab)}
-                            leftIcon={<Trash2 size={13} />}
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                      <div className="tabular-nums" style={{ fontSize: '1.1rem', fontWeight: 900, color: '#34d399', flexShrink: 0 }}>
+                        +{formatCOP(Number(ab.monto) || 0)}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#fff', overflowWrap: 'anywhere' }}>
+                        {ab.cliente_nombre || 'Cliente / Mostrador'}
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: '#38bdf8', fontWeight: 700, overflowWrap: 'anywhere' }}>
+                        Ref: {ab.referencia_pago || '—'}
+                      </div>
+                    </div>
+
+                    {(ab.nota || ab.tipo_movimiento === 'AJUSTE' || ab.tipo_movimiento === 'RETENIDO_CANCELACION') && (
+                      <div style={{ fontSize: '0.75rem', color: '#cbd5e1', background: 'rgba(0,0,0,0.25)', padding: '6px 8px', borderRadius: '8px', overflowWrap: 'anywhere' }}>
+                        {ab.tipo_movimiento === 'AJUSTE' && <strong style={{ color: '#c084fc' }}>[Ajuste Manual] </strong>}
+                        {ab.tipo_movimiento === 'RETENIDO_CANCELACION' && <strong style={{ color: '#fbbf24' }}>[Retenido Cancelación] </strong>}
+                        {ab.nota}
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-muted)', flexWrap: 'wrap', gap: '6px' }}>
+                      <span>📅 {fechaFmt}</span>
+                      <span>👤 {ab.registrado_por || 'Taller'}</span>
+                    </div>
+
+                    <div className="btn-group-mobile">
+                      <WjgButton
+                        size="sm"
+                        variant="secondary"
+                        leftIcon={<Edit3 size={13} />}
+                        onClick={() => openEdit(ab)}
+                      >
+                        Editar
+                      </WjgButton>
+                      <WjgButton
+                        size="sm"
+                        variant="danger"
+                        leftIcon={<Trash2 size={13} />}
+                        onClick={() => setDeleteTarget(ab)}
+                      >
+                        Eliminar
+                      </WjgButton>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
       </WjgCard>
+
+      {/* Modal Crear Nuevo Recaudo / Ajuste Manual */}
+      <WjgModal
+        isOpen={createOpen}
+        onClose={() => !savingCreate && setCreateOpen(false)}
+        title="Registrar Recaudo / Ajuste Contable"
+        subtitle="Ingresa un pago manual o ajuste directo al libro único abonos_pagos"
+        maxWidth="520px"
+        footer={
+          <>
+            <WjgButton variant="secondary" size="sm" onClick={() => setCreateOpen(false)} disabled={savingCreate}>
+              Cancelar
+            </WjgButton>
+            <WjgButton variant="save" size="sm" loading={savingCreate} onClick={handleCreateAbono}>
+              Guardar en Libro
+            </WjgButton>
+          </>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '10px' }}>
+            <WjgNumberInput
+              label="Monto recaudado ($) *"
+              value={newMonto}
+              onChange={setNewMonto}
+              min={1}
+              unit="COP"
+            />
+            <div>
+              <label className="form-label">Medio de pago</label>
+              <WjgSelect value={newMetodo} onChange={setNewMetodo} options={METODO_EDIT_OPTIONS} />
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '10px' }}>
+            <div>
+              <label className="form-label">Módulo origen</label>
+              <WjgSelect
+                value={newOrigen}
+                onChange={val => setNewOrigen(val as 'pos' | 'cotizacion' | 'taller' | 'cuenta_cobro')}
+                options={ORIGEN_CREATE_OPTIONS}
+              />
+            </div>
+            <div>
+              <label className="form-label">Clasificación</label>
+              <WjgSelect
+                value={newTipoMov}
+                onChange={val => setNewTipoMov(val as 'INGRESO' | 'RETENIDO_CANCELACION' | 'AJUSTE')}
+                options={TIPO_MOVIMIENTO_OPTIONS}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '10px' }}>
+            <WjgTextInput
+              label="Cliente"
+              value={newCliente}
+              onChange={setNewCliente}
+              placeholder="Nombre del cliente"
+            />
+            <WjgTextInput
+              label="Referencia (POS / OT / COT)"
+              value={newReferencia}
+              onChange={setNewReferencia}
+              placeholder="Ej: POS-046, 26-077..."
+            />
+          </div>
+
+          <WjgTextArea
+            label="Nota contable"
+            value={newNota}
+            onChange={setNewNota}
+            rows={2}
+            placeholder="Detalle o comprobante..."
+          />
+        </div>
+      </WjgModal>
 
       <WjgModal
         isOpen={!!editingAbono}

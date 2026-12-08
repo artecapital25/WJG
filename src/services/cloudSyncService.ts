@@ -44,7 +44,8 @@ import {
   CalendarEvent,
   PlantillaMensaje,
   NotificacionAuditRecord,
-  TratamientoAbonoOT
+  TratamientoAbonoOT,
+  BiSavedChart
 } from '../types';
 import { DEFAULT_MESSAGE_TEMPLATES } from '../features/messagingTemplates/data/defaultTemplates';
 import { mergeTemplatesWithDefaults } from '../features/messagingTemplates/utils/templateEngine';
@@ -3785,6 +3786,7 @@ export const CloudSyncService = {
         proveedor_o_beneficiario: row.proveedor_o_beneficiario || undefined,
         orden_trabajo_id: row.orden_trabajo_id || undefined,
         solicitud_insumo_id: row.solicitud_insumo_id || undefined,
+        producto_referencia: row.producto_referencia || undefined,
         comprobante_url: row.comprobante_url || undefined,
         registrado_por: row.registrado_por || undefined,
         notas: row.notas || undefined,
@@ -3814,6 +3816,7 @@ export const CloudSyncService = {
         proveedor_o_beneficiario: egreso.proveedor_o_beneficiario || null,
         orden_trabajo_id: otUuid,
         solicitud_insumo_id: egreso.solicitud_insumo_id || null,
+        producto_referencia: egreso.producto_referencia || null,
         comprobante_url: egreso.comprobante_url || null,
         registrado_por: egreso.registrado_por || null,
         notas: egreso.notas || null,
@@ -3838,6 +3841,75 @@ export const CloudSyncService = {
       if (error) return false;
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
       return true;
+    } catch {
+      return false;
+    }
+  },
+
+  async fetchBiSavedCharts(): Promise<BiSavedChart[]> {
+    if (!this.isAvailable()) return [];
+    try {
+      const { data, error } = await supabase!
+        .from('bi_saved_charts')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) {
+        console.warn('Info fetching bi_saved_charts:', error.message);
+        return [];
+      }
+      return (data || []).map((row: any): BiSavedChart => ({
+        id: row.id,
+        nombre: row.nombre || 'Gráfica sin título',
+        descripcion: row.descripcion || undefined,
+        chart_type: row.chart_type || 'bar',
+        x_axis: row.x_axis || 'producto',
+        y_metric: row.y_metric || 'facturado_cop',
+        period_filter: row.period_filter || 'todos',
+        canal_filter: row.canal_filter || 'todos',
+        responsable_filter: row.responsable_filter || 'todos',
+        creado_por: row.creado_por || undefined,
+        created_at: row.created_at,
+        updated_at: row.updated_at
+      }));
+    } catch {
+      return [];
+    }
+  },
+
+  async saveBiSavedChart(chart: BiSavedChart): Promise<boolean> {
+    if (!this.isAvailable()) return false;
+    try {
+      const validId = ensureValidUuid(chart.id);
+      chart.id = validId;
+      const payload = {
+        id: validId,
+        nombre: chart.nombre,
+        descripcion: chart.descripcion || null,
+        chart_type: chart.chart_type,
+        x_axis: chart.x_axis,
+        y_metric: chart.y_metric,
+        period_filter: chart.period_filter || 'todos',
+        canal_filter: chart.canal_filter || 'todos',
+        responsable_filter: chart.responsable_filter || 'todos',
+        creado_por: chart.creado_por || null,
+        updated_at: new Date().toISOString()
+      };
+      const { error } = await supabase!.from('bi_saved_charts').upsert(payload, { onConflict: 'id' });
+      if (error) {
+        console.warn('Error saving bi_saved_chart:', error.message);
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  async deleteBiSavedChart(id: string): Promise<boolean> {
+    if (!this.isAvailable() || !id) return false;
+    try {
+      const { error } = await supabase!.from('bi_saved_charts').delete().eq('id', id);
+      return !error;
     } catch {
       return false;
     }

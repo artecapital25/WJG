@@ -2338,6 +2338,34 @@ input[type="number"],
   transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1), background 0.3s ease;
 }
 
+/* =========================================================
+   TABLAS ESCRITORIO vs TARJETAS MÓVILES (MOBILE-FIRST FINANZAS)
+   ========================================================= */
+
+.wjg-desktop-table-only {
+  display: block;
+  overflow-x: auto;
+  width: 100%;
+}
+
+.wjg-mobile-cards-only {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .wjg-desktop-table-only {
+    display: none !important;
+  }
+
+  .wjg-mobile-cards-only {
+    display: flex !important;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+  }
+}
+
 
 
 
