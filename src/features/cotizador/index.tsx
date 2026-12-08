@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PlusCircle } from 'lucide-react';
 import { CotizadorFormProps } from './types/cotizador.types';
 import { useCotizadorForm } from './hooks/useCotizadorForm';
@@ -14,6 +14,27 @@ import { TarifarioModal } from '../../components/cotizador/TarifarioModal';
 
 export const CotizadorForm: React.FC<CotizadorFormProps> = (props) => {
   const form = useCotizadorForm(props);
+  const summaryActionsRef = useRef<HTMLDivElement | null>(null);
+  const [hideMobileStickyBar, setHideMobileStickyBar] = useState(false);
+
+  const isCatalogReady = props.resinas.length > 0 && props.maquinas.length > 0;
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined' || !summaryActionsRef.current) {
+      setHideMobileStickyBar(false);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setHideMobileStickyBar(Boolean(entries[0]?.isIntersecting));
+      },
+      { threshold: 0.05, rootMargin: '0px 0px 40px 0px' }
+    );
+
+    observer.observe(summaryActionsRef.current);
+    return () => observer.disconnect();
+  }, [Boolean(form.calculoEnVivo), isCatalogReady]);
 
   if (props.resinas.length === 0 || props.maquinas.length === 0) {
     return (
@@ -24,7 +45,7 @@ export const CotizadorForm: React.FC<CotizadorFormProps> = (props) => {
   }
 
   return (
-    <div className="glass-card highlight" style={{ paddingBottom: '26px' }}>
+    <div className="glass-card highlight cotizador-form-shell">
       <form id="cotizador-main-form" onSubmit={form.handleSubmit}>
         <div className="cotizador-two-col-layout">
           {/* COLUMNA IZQUIERDA: ENTRADAS MODULARES */}
@@ -278,6 +299,7 @@ export const CotizadorForm: React.FC<CotizadorFormProps> = (props) => {
               mermaPct={form.tecnologia === 'FDM_FILAMENTO' ? form.mermaPorcentajeFdm : form.mermaPorcentajeResina}
               config={props.config}
               personal={props.personal}
+              actionsRef={summaryActionsRef}
             />
           </div>
         </div>
@@ -285,7 +307,10 @@ export const CotizadorForm: React.FC<CotizadorFormProps> = (props) => {
 
       {/* Barra Flotante Sticky Móvil */}
       {form.calculoEnVivo && (
-        <div className="cotizador-mobile-sticky-bar">
+        <div
+          className={`cotizador-mobile-sticky-bar${hideMobileStickyBar ? ' is-hidden' : ''}`}
+          aria-hidden={hideMobileStickyBar}
+        >
           <div className="tabular-nums" style={{ minWidth: 0 }}>
             <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
               Costo: ${form.calculoEnVivo.costo_base_produccion.toLocaleString('es-CO')} •{' '}

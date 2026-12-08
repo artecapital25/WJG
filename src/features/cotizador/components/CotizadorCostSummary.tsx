@@ -47,6 +47,7 @@ interface CotizadorCostSummaryProps {
   mermaPct?: number;
   config?: ConfiguracionTaller;
   personal?: Personal[];
+  actionsRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 const TIERS_MARGEN = [
@@ -79,7 +80,8 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
   precioMinimoTrabajo = 15000,
   mermaPct = 0.20,
   config,
-  personal = []
+  personal = [],
+  actionsRef
 }) => {
   const [copiadoWa, setCopiadoWa] = useState(false);
   const [showShareTeamModal, setShowShareTeamModal] = useState(false);
@@ -799,7 +801,7 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
         )}
 
         {/* Acciones: Agregar Pieza + Enviar al Equipo (WA) + Copiar Precio Rápido */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div ref={actionsRef} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <WjgButton
             type="submit"
             variant={piezaEnEdicion ? 'warning' : 'quote'}

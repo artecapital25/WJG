@@ -2100,11 +2100,19 @@ input[type="number"],
   transition: width 0.3s ease;
 }
 
+.cotizador-form-shell {
+  padding-bottom: 26px;
+}
+
 .cotizador-mobile-sticky-bar {
   display: none;
 }
 
 @media (max-width: 1099px) {
+  .cotizador-form-shell {
+    padding-bottom: calc(108px + env(safe-area-inset-bottom));
+  }
+
   .cotizador-mobile-sticky-bar {
     position: fixed;
     left: 12px;
@@ -2122,6 +2130,13 @@ input[type="number"],
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  .cotizador-mobile-sticky-bar.is-hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(16px);
   }
 }
 
