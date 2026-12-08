@@ -6,13 +6,11 @@ import {
   CheckCircle2, 
   AlertCircle, 
   Plus,
-  Search,
   ArrowUpDown,
   X,
   User,
   UserPlus,
   UserCheck,
-  Users,
   Image as ImageIcon,
   Edit,
   RotateCw,
@@ -25,7 +23,8 @@ import {
 import confetti from 'canvas-confetti';
 import { CalendarEvent, Cotizacion, EstadoCotizacion, EstadoRevisionDocumento, ConfiguracionTaller, OrdenTrabajo, DatosPagoRegistro, ModoMargen } from '../../types';
 import { UsuarioTaller } from '../../types/usuarios.types';
-import { WjgAlertBanner, WjgButton, WjgProgressBar, WjgSearchInput, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
+import { WjgAlertBanner, WjgButton, WjgProgressBar, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
+import { SalesFilterToolbar } from '../common/SalesFilterToolbar';
 import { ModuleAlertBar } from '../alerts/ModuleAlertBar';
 import {
   buildCotizacionAlertCandidate,
@@ -47,7 +46,7 @@ import { ModalRegistrarPago } from '../common/ModalRegistrarPago';
 import { StorageService } from '../../services/storageService';
 import { CatalogoClientesStats, FiltroTipoCliente, coincideBusquedaCliente } from '../../utils/customerClassification';
 import { OwnerBadgeSelector } from '../common/OwnerBadgeSelector';
-import { getOwnerFilterOptions, matchesOwnerFilter } from '../../utils/salesOwnership';
+import { matchesOwnerFilter } from '../../utils/salesOwnership';
 
 interface CotizacionesListProps {
   cotizaciones: Cotizacion[];
@@ -282,7 +281,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
   };
 
   return (
-    <div>
+    <div style={{ width: '100%', minWidth: 0, overflowX: 'clip' }}>
       {/* Encabezado */}
       <div className="section-header">
         <div>
@@ -343,189 +342,99 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
         onAlertEventSaved={onAlertEventSaved}
       />
 
-      {/* Barra de Búsqueda, Filtro por Cliente y Ordenamiento */}
-      <div className="glass-card" style={{ padding: '16px', marginBottom: '16px' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', alignItems: 'center' }}>
-          
-          {/* Búsqueda Multicriterio por Cliente, Número o Ítem */}
-          <WjgSearchInput
-            label="BUSCAR POR CLIENTE, N° O ÍTEM"
-            compact
-            value={busqueda}
-            onChange={setBusqueda}
-            placeholder="Ej: Juan Pérez, 320..., 25-073, Figura..."
-          />
+      {/* Barra Unificada de Búsqueda, Filtros y Pestañas de Estado */}
+      <SalesFilterToolbar
+        busqueda={busqueda}
+        onBusquedaChange={setBusqueda}
+        searchLabel="BUSCAR POR CLIENTE, N° O ÍTEM"
+        searchPlaceholder="Ej: Juan Pérez, 320..., 25-073, Figura..."
+        filtroEstado={filtroEstado}
+        onFiltroEstadoChange={setFiltroEstado}
+        estadoTabs={[
+          { id: 'todos', label: 'Todas', badge: cotizaciones.length },
+          { id: 'Parcial', label: '🟡 Parciales', badge: cotizaciones.filter(c => c.estado === 'Parcial').length },
+          { id: 'Facturada', label: 'Facturadas', badge: cotizaciones.filter(c => c.estado === 'Facturada').length },
+          { id: 'Aceptada', label: 'Aceptadas', badge: cotizaciones.filter(c => c.estado === 'Aceptada').length },
+          { id: 'Enviada', label: 'Enviadas', badge: cotizaciones.filter(c => c.estado === 'Enviada').length },
+          { id: 'Borrador', label: 'Borradores', badge: cotizaciones.filter(c => c.estado === 'Borrador').length }
+        ]}
+        filtroTipoCliente={filtroTipoCliente}
+        onFiltroTipoClienteChange={setFiltroTipoCliente}
+        conteosTipoCliente={conteosTipoCliente}
+        filtroResponsable={filtroResponsable}
+        onFiltroResponsableChange={setFiltroResponsable}
+        usuarios={usuarios}
+        activeOperator={activeOperator}
+        extraSelects={
+          <>
+            <div style={{ minWidth: 0 }}>
+              <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <User size={13} color="var(--brand-blue)" />
+                FILTRAR POR CLIENTE
+              </label>
+              <WjgSelect
+                compact
+                value={clienteSeleccionado}
+                onChange={setClienteSeleccionado}
+                searchPlaceholder="Buscar cliente..."
+                options={[
+                  { value: 'todos', label: `Todos los clientes (${listaClientesUnicos.length})` },
+                  ...listaClientesUnicos.map(({ nombre, count }) => ({
+                    value: nombre,
+                    label: nombre,
+                    badge: `${count}`,
+                  })),
+                ]}
+              />
+            </div>
 
-          {/* Filtro por Cliente */}
-          <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <User size={13} color="var(--brand-blue)" />
-              FILTRAR POR CLIENTE
-            </label>
-            <WjgSelect
-              compact
-              value={clienteSeleccionado}
-              onChange={setClienteSeleccionado}
-              searchPlaceholder="Buscar cliente..."
-              options={[
-                { value: 'todos', label: `Todos los clientes (${listaClientesUnicos.length})` },
-                ...listaClientesUnicos.map(({ nombre, count }) => ({
-                  value: nombre,
-                  label: nombre,
-                  badge: `${count}`,
-                })),
-              ]}
-            />
-          </div>
+            <div style={{ minWidth: 0 }}>
+              <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <ArrowUpDown size={13} color="var(--brand-purple)" />
+                ORDENAR POR
+              </label>
+              <WjgSelect
+                compact
+                value={criterioOrden}
+                onChange={(val) => setCriterioOrden(val as TipoOrden)}
+                options={[
+                  { value: 'reciente', label: '⚡ Más reciente a más antigua', subtitle: '25-073 → 25-001' },
+                  { value: 'antigua', label: '🕰️ Más antigua a más reciente', subtitle: '25-001 → 25-073' },
+                  { value: 'cliente_az', label: '👤 Cliente (A ➔ Z)' },
+                  { value: 'cliente_za', label: '👤 Cliente (Z ➔ A)' },
+                  { value: 'monto_desc', label: '💰 Mayor a menor valor ($$$ → $)' },
+                  { value: 'monto_asc', label: '💵 Menor a mayor valor ($ → $$$)' },
+                ]}
+              />
+            </div>
 
-          {/* Ordenamiento */}
-          <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <ArrowUpDown size={13} color="var(--brand-purple)" />
-              ORDENAR POR
-            </label>
-            <WjgSelect
-              compact
-              value={criterioOrden}
-              onChange={(val) => setCriterioOrden(val as TipoOrden)}
-              options={[
-                { value: 'reciente', label: '⚡ Más reciente a más antigua', subtitle: '25-073 → 25-001' },
-                { value: 'antigua', label: '🕰️ Más antigua a más reciente', subtitle: '25-001 → 25-073' },
-                { value: 'cliente_az', label: '👤 Cliente (A ➔ Z)' },
-                { value: 'cliente_za', label: '👤 Cliente (Z ➔ A)' },
-                { value: 'monto_desc', label: '💰 Mayor a menor valor ($$$ → $)' },
-                { value: 'monto_asc', label: '💵 Menor a mayor valor ($ → $$$)' },
-              ]}
-            />
-          </div>
-
-          {/* Filtro por Estado de Pago */}
-          <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <CreditCard size={13} color="#10b981" />
-              ESTADO DE PAGO
-            </label>
-            <WjgSelect
-              compact
-              value={filtroPago}
-              onChange={(val) => setFiltroPago(val as any)}
-              options={[
-                { value: 'todos', label: 'Todos los pagos' },
-                { value: 'pagado', label: '🟢 Pagado Total' },
-                { value: 'abono', label: '🟡 Con Abono Parcial' },
-                { value: 'pendiente', label: '🔴 Sin Pago / Pendiente' },
-              ]}
-            />
-          </div>
-
-          {/* Filtro por Responsable */}
-          <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <Users size={13} color="#a855f7" />
-              RESPONSABLE
-            </label>
-            <WjgSelect
-              compact
-              value={filtroResponsable}
-              onChange={setFiltroResponsable}
-              options={getOwnerFilterOptions(usuarios, activeOperator)}
-            />
-          </div>
-        </div>
-
-        {/* Segmentador Rápido por Tipo de Cliente (Nuevos vs Recurrentes) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <Users size={13} color="var(--brand-cyan)" />
-            TIPO DE CLIENTE:
-          </span>
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={() => setFiltroTipoCliente('todos')}
-              className={`btn btn-sm ${filtroTipoCliente === 'todos' ? 'btn-primary' : 'btn-secondary'}`}
-              style={{ padding: '3px 10px', fontSize: '0.78rem', borderRadius: '6px' }}
-            >
-              Todos ({conteosTipoCliente.todos})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFiltroTipoCliente('nuevos')}
-              className={`btn btn-sm ${filtroTipoCliente === 'nuevos' ? 'btn-primary' : 'btn-secondary'}`}
-              style={{ 
-                padding: '3px 10px', 
-                fontSize: '0.78rem', 
-                borderRadius: '6px',
-                borderColor: filtroTipoCliente === 'nuevos' ? undefined : 'rgba(16, 185, 129, 0.4)',
-                color: filtroTipoCliente === 'nuevos' ? undefined : '#34d399'
-              }}
-            >
-              <UserPlus size={12} style={{ marginRight: '4px' }} />
-              Nuevos ({conteosTipoCliente.nuevos})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFiltroTipoCliente('recurrentes')}
-              className={`btn btn-sm ${filtroTipoCliente === 'recurrentes' ? 'btn-primary' : 'btn-secondary'}`}
-              style={{ 
-                padding: '3px 10px', 
-                fontSize: '0.78rem', 
-                borderRadius: '6px',
-                borderColor: filtroTipoCliente === 'recurrentes' ? undefined : 'rgba(59, 130, 246, 0.4)',
-                color: filtroTipoCliente === 'recurrentes' ? undefined : '#60a5fa'
-              }}
-            >
-              <UserCheck size={12} style={{ marginRight: '4px' }} />
-              Recurrentes ({conteosTipoCliente.recurrentes})
-            </button>
-          </div>
-        </div>
-
-        {/* Resumen de estado de los filtros */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid rgba(255,255,255,0.06)', flexWrap: 'wrap', gap: '8px' }}>
-          <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+            <div style={{ minWidth: 0 }}>
+              <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <CreditCard size={13} color="#10b981" />
+                ESTADO DE PAGO
+              </label>
+              <WjgSelect
+                compact
+                value={filtroPago}
+                onChange={(val) => setFiltroPago(val as any)}
+                options={[
+                  { value: 'todos', label: 'Todos los pagos' },
+                  { value: 'pagado', label: '🟢 Pagado Total' },
+                  { value: 'abono', label: '🟡 Con Abono Parcial' },
+                  { value: 'pendiente', label: '🔴 Sin Pago / Pendiente' },
+                ]}
+              />
+            </div>
+          </>
+        }
+        summaryText={
+          <>
             Mostrando <strong style={{ color: 'var(--brand-cyan)' }}>{cotizacionesProcesadas.length}</strong> de <strong>{cotizaciones.length}</strong> cotizaciones
-          </span>
-
-          {hayFiltrosActivos && (
-            <button 
-              className="btn btn-secondary btn-sm"
-              style={{ padding: '4px 10px', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '4px' }}
-              onClick={limpiarFiltros}
-            >
-              <X size={13} />
-              <span>Limpiar filtros</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Pestañas de Filtro por Estado */}
-      <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '12px', marginBottom: '16px' }}>
-        {[
-          { id: 'todos', label: 'Todas' },
-          { id: 'Parcial', label: '🟡 Parciales' },
-          { id: 'Facturada', label: 'Facturadas' },
-          { id: 'Aceptada', label: 'Aceptadas' },
-          { id: 'Enviada', label: 'Enviadas' },
-          { id: 'Borrador', label: 'Borradores' }
-        ].map(({ id, label }) => {
-          const count = id === 'todos' 
-            ? cotizaciones.length 
-            : cotizaciones.filter(c => c.estado === id).length;
-
-          return (
-            <button 
-              key={id}
-              className={`btn btn-sm ${filtroEstado === id ? 'btn-cyan' : 'btn-secondary'}`}
-              onClick={() => setFiltroEstado(id)}
-              style={{ whiteSpace: 'nowrap' }}
-            >
-              {label} ({count})
-            </button>
-          );
-        })}
-      </div>
+          </>
+        }
+        hasActiveFilters={hayFiltrosActivos}
+        onClearFilters={limpiarFiltros}
+      />
 
       {/* Lista de Cotizaciones */}
       {cotizacionesProcesadas.length === 0 ? (

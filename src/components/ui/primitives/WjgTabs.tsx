@@ -5,6 +5,7 @@ export interface WjgTabOption<T extends string = string> {
   label: string;
   icon?: React.ReactNode;
   badge?: number | string;
+  accentColor?: string;
 }
 
 export interface WjgTabsProps<T extends string = string> {
@@ -47,7 +48,14 @@ export function WjgTabs<T extends string = string>({
             aria-selected={isActive}
             className={`btn btn-sm ${isActive ? 'btn-primary' : 'btn-secondary'}`}
             onClick={() => onChange(tab.id)}
-            style={{ fontWeight: isActive ? 800 : 600, whiteSpace: 'nowrap' }}
+            style={{
+              fontWeight: isActive ? 800 : 600,
+              whiteSpace: 'normal',
+              minWidth: 0,
+              maxWidth: '100%',
+              textAlign: 'center',
+              color: !isActive && tab.accentColor ? tab.accentColor : undefined,
+            }}
           >
             {tab.icon}
             <span>{tab.label}</span>

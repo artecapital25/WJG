@@ -44,7 +44,17 @@ export const DocumentDispatchActions: React.FC<DocumentDispatchActionsProps> = (
 
   return (
     <>
-      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+      <div
+        className="wjg-dispatch-actions"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          flexWrap: 'wrap',
+          width: '100%',
+          minWidth: 0
+        }}
+      >
         <WjgBadge
           variant={esAprobada ? 'success' : esEnRevision ? 'warning' : 'neutral'}
           icon={esAprobada ? <ShieldCheck size={11} /> : <Eye size={11} />}

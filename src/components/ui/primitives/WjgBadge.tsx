@@ -42,7 +42,10 @@ export const WjgBadge: React.FC<WjgBadgeProps> = ({
         backgroundColor: palette.bg,
         border: `1px solid ${palette.border}`,
         color: palette.color,
-        whiteSpace: 'nowrap',
+        whiteSpace: 'normal',
+        maxWidth: '100%',
+        lineHeight: 1.25,
+        wordBreak: 'break-word',
         ...style,
       }}
     >

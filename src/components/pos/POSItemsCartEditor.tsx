@@ -223,7 +223,10 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
               padding: '12px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '10px'
+              gap: '10px',
+              minWidth: 0,
+              maxWidth: '100%',
+              boxSizing: 'border-box'
             }}
           >
             {/* Cabecera del casillero */}
@@ -298,7 +301,7 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
             </div>
 
             {/* Foto + Stock Vitrina */}
-            <div style={{ display: 'grid', gridTemplateColumns: '92px 1fr', gap: '10px', alignItems: 'start' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '92px minmax(0, 1fr)', gap: '10px', alignItems: 'start', minWidth: 0 }}>
               <div>
                 {item.foto_url ? (
                   <div style={{ position: 'relative', width: '92px', height: '92px', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border-subtle)' }}>
@@ -438,7 +441,7 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
             </div>
 
             {/* Cantidad y Precio Unitario */}
-            <div style={{ display: 'grid', gridTemplateColumns: '95px 1fr 1fr', gap: '8px', alignItems: 'end' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 92px), 1fr))', gap: '8px', alignItems: 'end', minWidth: 0 }}>
               <div>
                 <label style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '3px' }}>
                   Cant.
@@ -538,7 +541,7 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
                 )}
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '6px', minWidth: 0 }}>
                 <button
                   type="button"
                   onClick={() => handleSetEstadoEntrega(idx, 'entregado')}
@@ -601,9 +604,10 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
                     background: 'rgba(245, 158, 11, 0.1)',
                     border: '1px solid rgba(245, 158, 11, 0.35)',
                     display: 'grid',
-                    gridTemplateColumns: '1fr 1fr',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 125px), 1fr))',
                     gap: '8px',
-                    alignItems: 'center'
+                    alignItems: 'center',
+                    minWidth: 0
                   }}
                 >
                   <div>
@@ -670,7 +674,7 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
                     <Wrench size={11} />
                     <span>OT automática para Taller (Juan) • Diseño 3D:</span>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 125px), 1fr))', gap: '6px', minWidth: 0 }}>
                     <button
                       type="button"
                       onClick={() => updateItemAt(idx, { estado_diseno: 'ya_realizado' })}
@@ -714,7 +718,7 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
                       <span>Req. Diseño (Germán)</span>
                     </button>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', marginTop: '6px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 125px), 1fr))', gap: '6px', marginTop: '6px', minWidth: 0 }}>
                     <input
                       type="url"
                       className="form-input"
