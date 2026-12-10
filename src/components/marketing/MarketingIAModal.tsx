@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { ProductoStock } from '../../types';
 import { openWhatsApp } from '../../services/whatsappService';
-import { WjgSelect } from '../ui/WjgSelect';
+import { WjgNumberInput, WjgSelect } from '../ui';
 
 interface MarketingIAModalProps {
   isOpen: boolean;
@@ -216,13 +216,15 @@ export const MarketingIAModal: React.FC<MarketingIAModalProps> = ({
               <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '4px' }}>
                 Precio COP:
               </label>
-              <input
-                type="number"
-                value={customPrecio || ''}
-                onChange={(e) => setCustomPrecio(Number(e.target.value))}
+              <WjgNumberInput
+                value={customPrecio}
+                onChange={setCustomPrecio}
+                baseValue={0}
+                min={0}
+                inputMode="numeric"
+                compact
                 placeholder="Ej: 120000"
-                style={{
-                  width: '100%',
+                inputStyle={{
                   padding: '8px 12px',
                   borderRadius: '8px',
                   backgroundColor: '#1e293b',

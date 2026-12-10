@@ -2248,24 +2248,24 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
                   <span>Tarifa de Energía Eléctrica (COP / kWh)</span>
                   <span style={{ fontSize: '0.72rem', color: '#38bdf8' }}>⚡ Actualiza toda la maquinaria</span>
                 </label>
-                <input 
-                  type="number" 
-                  className="form-input" 
+                <WjgNumberInput
                   value={tarifaKwh}
-                  onChange={e => setTarifaKwh(parseFloat(e.target.value) || 0)}
+                  onChange={setTarifaKwh}
+                  baseValue={0}
+                  min={0}
                   title="Costo de la energía del taller (ej. $834 COP/kWh)"
                   required
                 />
               </div>
 
               <div className="form-group">
-                <label className="form-label">Factor de Merma / Soportes de Resina</label>
-                <input 
-                  type="number" 
-                  step="0.05"
-                  className="form-input" 
+                <WjgNumberInput
+                  label="Factor de Merma / Soportes de Resina"
                   value={margenMerma}
-                  onChange={e => setMargenMerma(parseFloat(e.target.value) || 1.4)}
+                  onChange={setMargenMerma}
+                  baseValue={1.4}
+                  min={1}
+                  step={0.05}
                   title="1.4 equivale al 40% de merma"
                   required
                 />
@@ -2316,116 +2316,99 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
               </h4>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
                 <div className="form-group">
-                  <label className="form-label">Factor Merma Filamento FDM (ej: 1.15 = +15%)</label>
-                  <input
-                    type="number"
-                    min="1"
-                    step="0.01"
-                    className="form-input"
+                  <WjgNumberInput
+                    label="Factor Merma Filamento FDM (ej: 1.15 = +15%)"
                     value={margenMermaFdm}
-                    onChange={e => setMargenMermaFdm(parseFloat(e.target.value) || 1.15)}
+                    onChange={setMargenMermaFdm}
+                    baseValue={1.15}
+                    min={1}
+                    step={0.01}
                   />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Tasa Fallo / Reimpresión SLA (%)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    className="form-input"
-                    value={tasaFalloSlaPct === 0 ? '' : tasaFalloSlaPct}
-                    onChange={e => setTasaFalloSlaPct(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
+                  <WjgNumberInput
+                    label="Tasa Fallo / Reimpresión SLA (%)"
+                    value={tasaFalloSlaPct}
+                    onChange={setTasaFalloSlaPct}
+                    baseValue={0}
+                    min={0}
                     placeholder="8"
                   />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Tasa Fallo / Reimpresión FDM (%)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    className="form-input"
-                    value={tasaFalloFdmPct === 0 ? '' : tasaFalloFdmPct}
-                    onChange={e => setTasaFalloFdmPct(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
+                  <WjgNumberInput
+                    label="Tasa Fallo / Reimpresión FDM (%)"
+                    value={tasaFalloFdmPct}
+                    onChange={setTasaFalloFdmPct}
+                    baseValue={0}
+                    min={0}
                     placeholder="5"
                   />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Gastos Fijos / Overhead Mensual (COP)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    className="form-input"
-                    value={gastosFijosMensuales === 0 ? '' : gastosFijosMensuales}
-                    onChange={e => setGastosFijosMensuales(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
+                  <WjgNumberInput
+                    label="Gastos Fijos / Overhead Mensual (COP)"
+                    value={gastosFijosMensuales}
+                    onChange={setGastosFijosMensuales}
+                    baseValue={0}
+                    min={0}
                     placeholder="0"
                   />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Horas Facturables por Mes</label>
-                  <input
-                    type="number"
-                    min="1"
-                    step="any"
-                    className="form-input"
+                  <WjgNumberInput
+                    label="Horas Facturables por Mes"
                     value={horasFacturablesMes}
-                    onChange={e => setHorasFacturablesMes(parseFloat(e.target.value) || 160)}
+                    onChange={setHorasFacturablesMes}
+                    baseValue={160}
+                    min={1}
                   />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Consumibles SLA Base por Impresión (COP)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    className="form-input"
-                    value={consumiblesSlaPorImpresion === 0 ? '' : consumiblesSlaPorImpresion}
-                    onChange={e => setConsumiblesSlaPorImpresion(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
+                  <WjgNumberInput
+                    label="Consumibles SLA Base por Impresión (COP)"
+                    value={consumiblesSlaPorImpresion}
+                    onChange={setConsumiblesSlaPorImpresion}
+                    baseValue={0}
+                    min={0}
                     placeholder="0"
                   />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Precio Mínimo por Trabajo (COP)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    className="form-input"
-                    value={precioMinimoTrabajo === 0 ? '' : precioMinimoTrabajo}
-                    onChange={e => setPrecioMinimoTrabajo(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
+                  <WjgNumberInput
+                    label="Precio Mínimo por Trabajo (COP)"
+                    value={precioMinimoTrabajo}
+                    onChange={setPrecioMinimoTrabajo}
+                    baseValue={0}
+                    min={0}
                     placeholder="15000"
                   />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Comisión Pasarela Default (%)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    className="form-input"
-                    value={comisionPasarelaDefaultPct === 0 ? '' : comisionPasarelaDefaultPct}
-                    onChange={e => setComisionPasarelaDefaultPct(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
+                  <WjgNumberInput
+                    label="Comisión Pasarela Default (%)"
+                    value={comisionPasarelaDefaultPct}
+                    onChange={setComisionPasarelaDefaultPct}
+                    baseValue={0}
+                    min={0}
                     placeholder="0"
                   />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Piso de Alerta Margen Real (%)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    className="form-input"
-                    value={pisoMargenAlertaPct === 0 ? '' : pisoMargenAlertaPct}
-                    onChange={e => setPisoMargenAlertaPct(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
+                  <WjgNumberInput
+                    label="Piso de Alerta Margen Real (%)"
+                    value={pisoMargenAlertaPct}
+                    onChange={setPisoMargenAlertaPct}
+                    baseValue={0}
+                    min={0}
                     placeholder="20"
                   />
                 </div>
@@ -2772,44 +2755,45 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                   <div className="form-group">
-                    <label className="form-label">Precio Compra Envase ($)</label>
-                    <input 
-                      type="number" 
-                      className="form-input" 
+                    <WjgNumberInput
+                      label="Precio Compra Envase ($)"
                       value={itemEnEdicion.precio_compra}
-                      onChange={e => setItemEnEdicion({ ...itemEnEdicion, precio_compra: parseFloat(e.target.value) || 0 })}
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, precio_compra: val })}
+                      baseValue={0}
+                      min={0}
+                      allowZeroSubmit
                       required
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Peso del Bote (Gramos)</label>
-                    <input 
-                      type="number" 
-                      className="form-input" 
+                    <WjgNumberInput
+                      label="Peso del Bote (Gramos)"
                       value={itemEnEdicion.peso_g}
-                      onChange={e => setItemEnEdicion({ ...itemEnEdicion, peso_g: parseFloat(e.target.value) || 1000 })}
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, peso_g: val })}
+                      baseValue={1000}
+                      min={1}
                       required
                     />
                   </div>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                   <div className="form-group">
-                    <label className="form-label">Densidad (g/cm³)</label>
-                    <input 
-                      type="number" 
-                      step="0.01"
-                      className="form-input" 
+                    <WjgNumberInput
+                      label="Densidad (g/cm³)"
                       value={itemEnEdicion.densidad_g_cm3}
-                      onChange={e => setItemEnEdicion({ ...itemEnEdicion, densidad_g_cm3: parseFloat(e.target.value) || 1.13 })}
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, densidad_g_cm3: val })}
+                      baseValue={1.13}
+                      min={0}
+                      step={0.01}
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Velocidad (mm/h)</label>
-                    <input 
-                      type="number" 
-                      className="form-input" 
+                    <WjgNumberInput
+                      label="Velocidad (mm/h)"
                       value={itemEnEdicion.velocidad_impresion_mm_h}
-                      onChange={e => setItemEnEdicion({ ...itemEnEdicion, velocidad_impresion_mm_h: parseFloat(e.target.value) || 20 })}
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, velocidad_impresion_mm_h: val })}
+                      baseValue={20}
+                      min={1}
                     />
                   </div>
                 </div>
@@ -2878,39 +2862,39 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Stock en Bodega (g)</label>
-                    <div className="input-with-unit">
-                      <input 
-                        type="number" 
-                        className="form-input" 
-                        value={itemEnEdicion.stock_actual_g}
-                        onChange={e => setItemEnEdicion({ ...itemEnEdicion, stock_actual_g: parseFloat(e.target.value) || 0 })}
-                        placeholder="Gramos"
-                        required
-                      />
-                      <span className="input-unit-badge">g</span>
-                    </div>
+                    <WjgNumberInput
+                      label="Stock en Bodega (g)"
+                      value={itemEnEdicion.stock_actual_g}
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, stock_actual_g: val })}
+                      baseValue={0}
+                      min={0}
+                      unit="g"
+                      placeholder="Gramos"
+                      allowZeroSubmit
+                      required
+                    />
                   </div>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                   <div className="form-group">
-                    <label className="form-label">Precio Compra Rollo (COP) *</label>
-                    <input 
-                      type="number" 
-                      className="form-input" 
+                    <WjgNumberInput
+                      label="Precio Compra Rollo (COP) *"
                       value={itemEnEdicion.precio_compra}
-                      onChange={e => setItemEnEdicion({ ...itemEnEdicion, precio_compra: parseFloat(e.target.value) || 0 })}
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, precio_compra: val })}
+                      baseValue={0}
+                      min={0}
+                      allowZeroSubmit
                       required
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Peso Total Rollo (g)</label>
-                    <input 
-                      type="number" 
-                      className="form-input" 
+                    <WjgNumberInput
+                      label="Peso Total Rollo (g)"
                       value={itemEnEdicion.peso_bobina_g}
-                      onChange={e => setItemEnEdicion({ ...itemEnEdicion, peso_bobina_g: parseFloat(e.target.value) || 1000 })}
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, peso_bobina_g: val })}
+                      baseValue={1000}
+                      min={1}
                       required
                     />
                   </div>
@@ -2918,34 +2902,33 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
                   <div className="form-group">
-                    <label className="form-label">Temp. Boquilla (°C)</label>
-                    <input 
-                      type="number" 
-                      className="form-input" 
+                    <WjgNumberInput
+                      label="Temp. Boquilla (°C)"
                       value={itemEnEdicion.temperatura_nozzle}
-                      onChange={e => setItemEnEdicion({ ...itemEnEdicion, temperatura_nozzle: parseFloat(e.target.value) || 215 })}
-                      placeholder="215"
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, temperatura_nozzle: val })}
+                      baseValue={215}
+                      min={0}
+                      integer
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Temp. Cama (°C)</label>
-                    <input 
-                      type="number" 
-                      className="form-input" 
+                    <WjgNumberInput
+                      label="Temp. Cama (°C)"
                       value={itemEnEdicion.temperatura_bed}
-                      onChange={e => setItemEnEdicion({ ...itemEnEdicion, temperatura_bed: parseFloat(e.target.value) || 60 })}
-                      placeholder="60"
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, temperatura_bed: val })}
+                      baseValue={60}
+                      min={0}
+                      integer
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Densidad (g/cm³)</label>
-                    <input 
-                      type="number" 
-                      step="0.01"
-                      className="form-input" 
+                    <WjgNumberInput
+                      label="Densidad (g/cm³)"
                       value={itemEnEdicion.densidad_g_cm3}
-                      onChange={e => setItemEnEdicion({ ...itemEnEdicion, densidad_g_cm3: parseFloat(e.target.value) || 1.24 })}
-                      placeholder="1.24"
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, densidad_g_cm3: val })}
+                      baseValue={1.24}
+                      min={0}
+                      step={0.01}
                     />
                   </div>
                 </div>
@@ -3020,35 +3003,34 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
                   <div className="form-group">
-                    <label className="form-label">Costo Total ($ COP)</label>
-                    <input 
-                      type="number" 
-                      step="any"
-                      className="form-input" 
+                    <WjgNumberInput
+                      label="Costo Total ($ COP)"
                       value={itemEnEdicion.costo_total}
-                      onChange={e => setItemEnEdicion({ ...itemEnEdicion, costo_total: parseFloat(e.target.value) || 0 })}
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, costo_total: val })}
+                      baseValue={0}
+                      min={0}
+                      allowZeroSubmit
                       required
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Presentación (ml, g, rollo, und)</label>
-                    <input 
-                      type="number" 
-                      step="any"
-                      className="form-input" 
+                    <WjgNumberInput
+                      label="Presentación (ml, g, rollo, und)"
                       value={itemEnEdicion.presentacion}
-                      onChange={e => setItemEnEdicion({ ...itemEnEdicion, presentacion: parseFloat(e.target.value) || 0.01 })}
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, presentacion: val })}
+                      baseValue={0.01}
+                      min={0.01}
                       required
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Stock Bodega (Decimal)</label>
-                    <input 
-                      type="number" 
-                      step="any"
-                      className="form-input" 
-                      value={itemEnEdicion.stock_actual !== undefined ? itemEnEdicion.stock_actual : itemEnEdicion.presentacion}
-                      onChange={e => setItemEnEdicion({ ...itemEnEdicion, stock_actual: parseFloat(e.target.value) || 0 })}
+                    <WjgNumberInput
+                      label="Stock Bodega (Decimal)"
+                      value={itemEnEdicion.stock_actual ?? itemEnEdicion.presentacion}
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, stock_actual: val })}
+                      baseValue={0}
+                      min={0}
+                      allowZeroSubmit
                       placeholder="Ej: 4.8"
                     />
                   </div>
@@ -3154,23 +3136,20 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
                         </button>
                       </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                      <input 
-                        type="number" 
-                        step={unidadPotencia === 'W' ? "1" : "0.001"}
-                        className="form-input" 
-                        value={unidadPotencia === 'W' ? Math.round((Number(itemEnEdicion.consumo_kwh) || 0) * 1000) : itemEnEdicion.consumo_kwh}
-                        onChange={e => {
-                          const val = parseFloat(e.target.value) || 0;
-                          const kwh = unidadPotencia === 'W' ? val / 1000 : val;
-                          setItemEnEdicion({ ...itemEnEdicion, consumo_kwh: kwh });
-                        }}
-                        required
-                      />
-                      <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#38bdf8', whiteSpace: 'nowrap' }}>
-                        {unidadPotencia === 'W' ? 'W' : 'kW'}
-                      </span>
-                    </div>
+                    <WjgNumberInput
+                      value={unidadPotencia === 'W' ? Math.round((Number(itemEnEdicion.consumo_kwh) || 0) * 1000) : itemEnEdicion.consumo_kwh}
+                      onChange={val => {
+                        const kwh = unidadPotencia === 'W' ? val / 1000 : val;
+                        setItemEnEdicion({ ...itemEnEdicion, consumo_kwh: kwh });
+                      }}
+                      baseValue={0}
+                      min={0}
+                      step={unidadPotencia === 'W' ? 1 : 0.001}
+                      allowZeroSubmit
+                      required
+                      unit={unidadPotencia === 'W' ? 'W' : 'kW'}
+                      unitStyle={{ color: '#38bdf8', fontWeight: 700 }}
+                    />
                     <span style={{ fontSize: '0.7rem', color: '#38bdf8', display: 'block', marginTop: '2px' }}>
                       ⚡ {Math.round((Number(itemEnEdicion.consumo_kwh) || 0) * 1000)}W = ${(((Number(itemEnEdicion.consumo_kwh) || 0) * (config.tarifa_kwh || 834)) / 60).toFixed(2)}/min luz
                     </span>
@@ -3235,38 +3214,32 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
                 {/* Depreciación y Amortización del Equipo */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginTop: '10px', background: 'rgba(15, 23, 42, 0.55)', padding: '12px', borderRadius: '8px', border: '1px solid rgba(56, 189, 248, 0.2)' }}>
                   <div className="form-group" style={{ margin: 0 }}>
-                    <label className="form-label" style={{ fontSize: '0.74rem' }}>Precio Compra Máquina (COP)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      className="form-input"
-                      value={!itemEnEdicion.precio_compra ? '' : itemEnEdicion.precio_compra}
-                      onChange={e => setItemEnEdicion({ ...itemEnEdicion, precio_compra: e.target.value === '' ? 0 : parseFloat(e.target.value) || 0 })}
+                    <WjgNumberInput
+                      label={<span style={{ fontSize: '0.74rem' }}>Precio Compra Máquina (COP)</span>}
+                      value={itemEnEdicion.precio_compra || 0}
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, precio_compra: val })}
+                      baseValue={0}
+                      min={0}
                       placeholder="Ej: 1800000"
                     />
                   </div>
                   <div className="form-group" style={{ margin: 0 }}>
-                    <label className="form-label" style={{ fontSize: '0.74rem' }}>Vida Útil Estimada (Horas)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      className="form-input"
-                      value={!itemEnEdicion.vida_util_horas ? '' : itemEnEdicion.vida_util_horas}
-                      onChange={e => setItemEnEdicion({ ...itemEnEdicion, vida_util_horas: e.target.value === '' ? 0 : parseFloat(e.target.value) || 0 })}
+                    <WjgNumberInput
+                      label={<span style={{ fontSize: '0.74rem' }}>Vida Útil Estimada (Horas)</span>}
+                      value={itemEnEdicion.vida_util_horas || 0}
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, vida_util_horas: val })}
+                      baseValue={0}
+                      min={0}
                       placeholder="Ej: 4000"
                     />
                   </div>
                   <div className="form-group" style={{ margin: 0 }}>
-                    <label className="form-label" style={{ fontSize: '0.74rem' }}>Mantenimiento Mensual (COP)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      className="form-input"
-                      value={!itemEnEdicion.mantenimiento_mensual ? '' : itemEnEdicion.mantenimiento_mensual}
-                      onChange={e => setItemEnEdicion({ ...itemEnEdicion, mantenimiento_mensual: e.target.value === '' ? 0 : parseFloat(e.target.value) || 0 })}
+                    <WjgNumberInput
+                      label={<span style={{ fontSize: '0.74rem' }}>Mantenimiento Mensual (COP)</span>}
+                      value={itemEnEdicion.mantenimiento_mensual || 0}
+                      onChange={val => setItemEnEdicion({ ...itemEnEdicion, mantenimiento_mensual: val })}
+                      baseValue={0}
+                      min={0}
                       placeholder="Ej: 35000"
                     />
                   </div>
@@ -3468,21 +3441,23 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
                             value={nuevoRepuesto.nombre}
                             onChange={e => setNuevoRepuesto({ ...nuevoRepuesto, nombre: e.target.value })}
                           />
-                          <input 
-                            type="number"
-                            className="form-input"
-                            style={{ fontSize: '0.75rem', padding: '6px 8px' }}
+                          <WjgNumberInput
+                            value={nuevoRepuesto.costo_compra === '' ? 0 : Number(nuevoRepuesto.costo_compra)}
+                            onChange={val => setNuevoRepuesto({ ...nuevoRepuesto, costo_compra: val === 0 ? '' : String(val) })}
+                            baseValue={0}
+                            min={0}
+                            compact
                             placeholder="Costo COP"
-                            value={nuevoRepuesto.costo_compra}
-                            onChange={e => setNuevoRepuesto({ ...nuevoRepuesto, costo_compra: e.target.value })}
+                            inputStyle={{ fontSize: '0.75rem' }}
                           />
-                          <input 
-                            type="number"
-                            className="form-input"
-                            style={{ fontSize: '0.75rem', padding: '6px 8px' }}
+                          <WjgNumberInput
+                            value={nuevoRepuesto.vida_util_horas === '' ? 0 : Number(nuevoRepuesto.vida_util_horas)}
+                            onChange={val => setNuevoRepuesto({ ...nuevoRepuesto, vida_util_horas: val === 0 ? '' : String(val) })}
+                            baseValue={0}
+                            min={0}
+                            compact
                             placeholder="Horas uso"
-                            value={nuevoRepuesto.vida_util_horas}
-                            onChange={e => setNuevoRepuesto({ ...nuevoRepuesto, vida_util_horas: e.target.value })}
+                            inputStyle={{ fontSize: '0.75rem' }}
                           />
                           <button
                             type="button"
@@ -3538,14 +3513,13 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Costo por Hora (COP)</label>
-                  <input 
-                    type="number" 
-                    min="0"
-                    step="any"
-                    className="form-input" 
-                    value={itemEnEdicion.costo_hora === 0 ? '' : itemEnEdicion.costo_hora}
-                    onChange={e => setItemEnEdicion({ ...itemEnEdicion, costo_hora: e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0) })}
+                  <WjgNumberInput
+                    label="Costo por Hora (COP)"
+                    value={itemEnEdicion.costo_hora}
+                    onChange={val => setItemEnEdicion({ ...itemEnEdicion, costo_hora: val })}
+                    baseValue={0}
+                    min={0}
+                    allowZeroSubmit
                     required
                   />
                 </div>

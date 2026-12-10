@@ -19,7 +19,7 @@ import {
   Store
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { WjgButton, WjgConfirmModal, WjgModal, WjgProgressBar, WjgSearchInput, WjgSelect, WjgSwitch, WjgTextArea, WjgTextInput, getAlertSurfaceClassName, resolveSupplyRequestAlert, toast } from '../ui';
+import { WjgButton, WjgConfirmModal, WjgModal, WjgNumberInput, WjgProgressBar, WjgSearchInput, WjgSelect, WjgSwitch, WjgTextArea, WjgTextInput, getAlertSurfaceClassName, resolveSupplyRequestAlert, toast } from '../ui';
 import {
   TareaEquipo,
   IntegranteEquipo,
@@ -1408,13 +1408,11 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
                   <label style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>
                     CANTIDAD:
                   </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    className="form-input"
-                    value={cantidadInsumo === 0 ? '' : cantidadInsumo}
-                    onChange={e => setCantidadInsumo(e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))}
+                  <WjgNumberInput
+                    value={cantidadInsumo}
+                    onChange={setCantidadInsumo}
+                    baseValue={1}
+                    min={1}
                     required
                   />
                 </div>
@@ -1625,28 +1623,24 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
                     <label style={{ fontSize: '0.71rem', color: 'var(--text-muted)', display: 'block', marginBottom: '3px' }}>
                       COSTO ESTIMADO ($ COP):
                     </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      className="form-input"
+                    <WjgNumberInput
+                      value={costoEstimado}
+                      onChange={setCostoEstimado}
+                      baseValue={0}
+                      min={0}
                       placeholder="0"
-                      value={costoEstimado === 0 ? '' : costoEstimado}
-                      onChange={e => setCostoEstimado(e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))}
                     />
                   </div>
                   <div>
                     <label style={{ fontSize: '0.71rem', color: 'var(--text-muted)', display: 'block', marginBottom: '3px' }}>
                       COSTO REAL PAGADO ($ COP):
                     </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      className="form-input"
+                    <WjgNumberInput
+                      value={costoReal}
+                      onChange={setCostoReal}
+                      baseValue={0}
+                      min={0}
                       placeholder="0"
-                      value={costoReal === 0 ? '' : costoReal}
-                      onChange={e => setCostoReal(e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))}
                     />
                   </div>
                 </div>

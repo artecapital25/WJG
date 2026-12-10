@@ -22,7 +22,7 @@ import {
   Resina,
   TecnologiaFabricacion
 } from '../../../types';
-import { WjgConfirmModal, WjgSelect, toast } from '../../../components/ui';
+import { WjgConfirmModal, WjgNumberInput, WjgSelect, toast } from '../../../components/ui';
 
 interface ModalConsumoRealOTProps {
   isOpen: boolean;
@@ -445,37 +445,28 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
                 </div>
 
                 <div className="form-group" style={{ margin: 0 }}>
-                  <label className="form-label" style={{ fontSize: '0.74rem' }}>
-                    Gramos Reales Consumidos (incl. soportes/fallos)
-                  </label>
-                  <div className="input-with-unit">
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      className="form-input tabular-nums"
-                      value={materialRealG === 0 ? '' : materialRealG}
-                      onChange={e => setMaterialRealG(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
-                      placeholder={materialEstimadoTotalG ? `Est: ${materialEstimadoTotalG}g` : '0'}
-                    />
-                    <span className="input-unit-badge">g {materialEstimadoTotalG > 0 ? `(Est ${materialEstimadoTotalG}g)` : ''}</span>
-                  </div>
+                  <WjgNumberInput
+                    label={<span style={{ fontSize: '0.74rem' }}>Gramos Reales Consumidos (incl. soportes/fallos)</span>}
+                    value={materialRealG}
+                    onChange={setMaterialRealG}
+                    baseValue={0}
+                    min={0}
+                    placeholder={materialEstimadoTotalG ? `Est: ${materialEstimadoTotalG}g` : '0'}
+                    unit={`g ${materialEstimadoTotalG > 0 ? `(Est ${materialEstimadoTotalG}g)` : ''}`.trim()}
+                  />
                 </div>
 
                 <div className="form-group" style={{ margin: 0 }}>
-                  <label className="form-label" style={{ fontSize: '0.74rem' }}>Tiempo Real Impresión (min)</label>
-                  <div className="input-with-unit">
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      className="form-input tabular-nums"
-                      value={tiempoRealImpresionMin === 0 ? '' : tiempoRealImpresionMin}
-                      onChange={e => setTiempoRealImpresionMin(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
-                      placeholder="min"
-                    />
-                    <span className="input-unit-badge">min</span>
-                  </div>
+                  <WjgNumberInput
+                    label={<span style={{ fontSize: '0.74rem' }}>Tiempo Real Impresión (min)</span>}
+                    value={tiempoRealImpresionMin}
+                    onChange={setTiempoRealImpresionMin}
+                    baseValue={0}
+                    min={0}
+                    integer
+                    placeholder="min"
+                    unit="min"
+                  />
                 </div>
               </div>
             </div>
@@ -484,21 +475,20 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
           {/* Mano de Obra y Fallos */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', background: 'rgba(15, 23, 42, 0.7)', borderRadius: '10px', padding: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
             <div className="form-group" style={{ margin: 0 }}>
-              <label className="form-label" style={{ fontSize: '0.74rem' }}>
-                {etapa === 'PINTURA_ACABADOS' ? 'Minutos Reales de Pintura / Acabado' : 'Minutos Reales Limpieza / Postproceso'}
-              </label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  className="form-input tabular-nums"
-                  value={tiempoRealManoObraMin === 0 ? '' : tiempoRealManoObraMin}
-                  onChange={e => setTiempoRealManoObraMin(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
-                  placeholder="0"
-                />
-                <span className="input-unit-badge">min</span>
-              </div>
+              <WjgNumberInput
+                label={
+                  <span style={{ fontSize: '0.74rem' }}>
+                    {etapa === 'PINTURA_ACABADOS' ? 'Minutos Reales de Pintura / Acabado' : 'Minutos Reales Limpieza / Postproceso'}
+                  </span>
+                }
+                value={tiempoRealManoObraMin}
+                onChange={setTiempoRealManoObraMin}
+                baseValue={0}
+                min={0}
+                integer
+                placeholder="0"
+                unit="min"
+              />
             </div>
 
             <div className="form-group" style={{ margin: 0 }}>
@@ -513,18 +503,15 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
                 <span>¿Hubo fallo / reimpresión?</span>
               </label>
               {huboFallo && (
-                <div className="input-with-unit">
-                  <input
-                    type="number"
-                    min="1"
-                    step="1"
-                    className="form-input tabular-nums"
-                    value={piezasFallidas === 0 ? '' : piezasFallidas}
-                    onChange={e => setPiezasFallidas(e.target.value === '' ? 1 : parseInt(e.target.value, 10) || 1)}
-                    placeholder="1"
-                  />
-                  <span className="input-unit-badge">piezas fallidas</span>
-                </div>
+                <WjgNumberInput
+                  value={piezasFallidas}
+                  onChange={setPiezasFallidas}
+                  baseValue={0}
+                  min={0}
+                  integer
+                  placeholder="0"
+                  unit="piezas fallidas"
+                />
               )}
             </div>
           </div>
@@ -606,29 +593,25 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
                           placeholder="Ej: Guantes nitrilo negro"
                         />
                       )}
-                      <div className="input-with-unit" style={{ width: '92px' }}>
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          className="form-input tabular-nums"
-                          value={row.cantidad === 0 ? '' : row.cantidad}
-                          onChange={e => handleUpdateFila(row.tempId, { cantidad: e.target.value === '' ? 0 : parseFloat(e.target.value) || 0 })}
-                        />
-                        <span className="input-unit-badge">{row.unidad}</span>
-                      </div>
-                      <div className="input-with-unit" style={{ width: '105px' }}>
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          className="form-input tabular-nums"
-                          value={row.costoUnitario === 0 ? '' : row.costoUnitario}
-                          onChange={e => handleUpdateFila(row.tempId, { costoUnitario: e.target.value === '' ? 0 : parseFloat(e.target.value) || 0 })}
-                          placeholder="$ c/u"
-                        />
-                        <span className="input-unit-badge">$/{row.unidad}</span>
-                      </div>
+                      <WjgNumberInput
+                        value={row.cantidad}
+                        onChange={val => handleUpdateFila(row.tempId, { cantidad: val })}
+                        baseValue={0}
+                        min={0}
+                        compact
+                        unit={row.unidad}
+                        style={{ width: '92px' }}
+                      />
+                      <WjgNumberInput
+                        value={row.costoUnitario}
+                        onChange={val => handleUpdateFila(row.tempId, { costoUnitario: val })}
+                        baseValue={0}
+                        min={0}
+                        compact
+                        placeholder="$ c/u"
+                        unit={`$/${row.unidad}`}
+                        style={{ width: '105px' }}
+                      />
                       <button type="button" className="btn btn-danger btn-sm" onClick={() => handleRemoveFila(row.tempId)}>
                         <Trash2 size={13} />
                       </button>

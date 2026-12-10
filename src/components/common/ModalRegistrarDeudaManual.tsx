@@ -9,6 +9,7 @@ import {
   Plus
 } from 'lucide-react';
 import { CuentaCobro, Cliente, EstadoPago } from '../../types';
+import { WjgNumberInput } from '../ui';
 
 interface ModalRegistrarDeudaManualProps {
   isOpen: boolean;
@@ -336,16 +337,14 @@ export const ModalRegistrarDeudaManual: React.FC<ModalRegistrarDeudaManualProps>
                 <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
                   VALOR TOTAL DE LA DEUDA ($ COP) *
                 </label>
-                <input
+                <WjgNumberInput
                   id="input-monto-total"
-                  type="number"
+                  value={montoTotal}
+                  onChange={setMontoTotal}
+                  baseValue={0}
+                  min={0}
                   inputMode="numeric"
-                  className="input-field"
                   placeholder="Ej: 85000"
-                  value={montoTotal === 0 ? '' : montoTotal}
-                  onChange={e => setMontoTotal(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
-                  min="0"
-                  step="any"
                   required
                 />
               </div>
@@ -354,16 +353,14 @@ export const ModalRegistrarDeudaManual: React.FC<ModalRegistrarDeudaManualProps>
                 <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 700, marginBottom: '4px' }}>
                   ABONO O ANTICIPO INICIAL ($ COP)
                 </label>
-                <input
+                <WjgNumberInput
                   id="input-abono-inicial"
-                  type="number"
+                  value={abonoInicial}
+                  onChange={setAbonoInicial}
+                  baseValue={0}
+                  min={0}
                   inputMode="numeric"
-                  className="input-field"
                   placeholder="0"
-                  value={abonoInicial === 0 ? '' : abonoInicial}
-                  onChange={e => setAbonoInicial(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
-                  min="0"
-                  step="any"
                 />
               </div>
             </div>

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { WjgButton, WjgSelect } from '../ui';
+import { WjgButton, WjgNumberInput, WjgSelect } from '../ui';
 import { 
   Box, 
   UploadCloud, 
@@ -420,30 +420,15 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
     return Math.max(20, Math.round((estimacionFilamento.gramosTotales / 9) * 60 + 15));
   }, [estimacionFilamento.gramosTotales]);
 
-  // Ajustar escala proporcional al escribir en cualquiera de los ejes
-  const handleCambioAlturaZ = (valStr: string) => {
-    setAlturaDeseadaZ(valStr);
-    const zNum = parseFloat(valStr);
-    if (!isNaN(zNum) && zNum > 0 && orientacionMetrics && orientacionMetrics.size.z > 0) {
-      const nuevaEscala = (zNum / orientacionMetrics.size.z) * 100;
-      setEscalaPorcentaje(Number(nuevaEscala.toFixed(1)));
-    }
-  };
+  // Ajustar escala proporcional al escribir en cualquiera de los ejes (helper único sin duplicación)
+  const handleCambioDimensionEje = (axis: 'z' | 'x' | 'y', val: number) => {
+    const valStr = val <= 0 ? '' : String(val);
+    if (axis === 'z') setAlturaDeseadaZ(valStr);
+    else if (axis === 'x') setAnchoDeseadoX(valStr);
+    else setFondoDeseadoY(valStr);
 
-  const handleCambioAnchoX = (valStr: string) => {
-    setAnchoDeseadoX(valStr);
-    const xNum = parseFloat(valStr);
-    if (!isNaN(xNum) && xNum > 0 && orientacionMetrics && orientacionMetrics.size.x > 0) {
-      const nuevaEscala = (xNum / orientacionMetrics.size.x) * 100;
-      setEscalaPorcentaje(Number(nuevaEscala.toFixed(1)));
-    }
-  };
-
-  const handleCambioFondoY = (valStr: string) => {
-    setFondoDeseadoY(valStr);
-    const yNum = parseFloat(valStr);
-    if (!isNaN(yNum) && yNum > 0 && orientacionMetrics && orientacionMetrics.size.y > 0) {
-      const nuevaEscala = (yNum / orientacionMetrics.size.y) * 100;
+    if (val > 0 && orientacionMetrics && orientacionMetrics.size[axis] > 0) {
+      const nuevaEscala = (val / orientacionMetrics.size[axis]) * 100;
       setEscalaPorcentaje(Number(nuevaEscala.toFixed(1)));
     }
   };
@@ -1580,50 +1565,29 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
 
             {/* Controles de Escala Proporcional en X, Y, Z */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '12px' }}>
-              <div>
-                <label className="form-label" style={{ fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={{ color: 'var(--brand-cyan)', fontWeight: 800 }}>Z</span> (Alto mm)
-                </label>
-                <input 
-                  type="number" 
-                  step="any"
-                  className="form-input" 
-                  placeholder="Alto Z"
-                  value={alturaDeseadaZ}
-                  onChange={(e) => handleCambioAlturaZ(e.target.value)}
-                  disabled={!analysis}
-                />
-              </div>
-
-              <div>
-                <label className="form-label" style={{ fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={{ color: 'var(--brand-blue)', fontWeight: 800 }}>X</span> (Ancho mm)
-                </label>
-                <input 
-                  type="number" 
-                  step="any"
-                  className="form-input" 
-                  placeholder="Ancho X"
-                  value={anchoDeseadoX}
-                  onChange={(e) => handleCambioAnchoX(e.target.value)}
-                  disabled={!analysis}
-                />
-              </div>
-
-              <div>
-                <label className="form-label" style={{ fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={{ color: 'var(--brand-purple)', fontWeight: 800 }}>Y</span> (Fondo mm)
-                </label>
-                <input 
-                  type="number" 
-                  step="any"
-                  className="form-input" 
-                  placeholder="Fondo Y"
-                  value={fondoDeseadoY}
-                  onChange={(e) => handleCambioFondoY(e.target.value)}
-                  disabled={!analysis}
-                />
-              </div>
+              {(
+                [
+                  { axis: 'z' as const, badge: 'Z', label: '(Alto mm)', color: 'var(--brand-cyan)', placeholder: 'Alto Z', valueStr: alturaDeseadaZ },
+                  { axis: 'x' as const, badge: 'X', label: '(Ancho mm)', color: 'var(--brand-blue)', placeholder: 'Ancho X', valueStr: anchoDeseadoX },
+                  { axis: 'y' as const, badge: 'Y', label: '(Fondo mm)', color: 'var(--brand-purple)', placeholder: 'Fondo Y', valueStr: fondoDeseadoY }
+                ]
+              ).map(({ axis, badge, label, color, placeholder, valueStr }) => (
+                <div key={axis}>
+                  <WjgNumberInput
+                    label={
+                      <span style={{ fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ color, fontWeight: 800 }}>{badge}</span> {label}
+                      </span>
+                    }
+                    value={valueStr === '' ? 0 : Number(valueStr)}
+                    onChange={val => handleCambioDimensionEje(axis, val)}
+                    baseValue={0}
+                    min={0}
+                    placeholder={placeholder}
+                    disabled={!analysis}
+                  />
+                </div>
+              ))}
             </div>
 
             {/* Slider de porcentaje y atajos de escala */}
@@ -1896,14 +1860,15 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                 <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                   🔗 Costo de compra del archivo STL (COP, opcional):
                 </span>
-                <input
-                  type="number"
-                  step="any"
-                  className="form-input"
-                  style={{ width: '130px', minHeight: '32px', fontSize: '0.8rem' }}
+                <WjgNumberInput
+                  value={costoLicenciaSTL}
+                  onChange={setCostoLicenciaSTL}
+                  baseValue={0}
+                  min={0}
+                  compact
                   placeholder="$0"
-                  value={costoLicenciaSTL || ''}
-                  onChange={(e) => setCostoLicenciaSTL(Math.max(0, Number(e.target.value) || 0))}
+                  style={{ width: '130px' }}
+                  inputStyle={{ minHeight: '32px', fontSize: '0.8rem' }}
                 />
               </div>
             )}

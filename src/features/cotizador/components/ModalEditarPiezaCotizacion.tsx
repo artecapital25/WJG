@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { PiezaCotizada, Resina, Maquina, MaquinaInvolucrada, EnlaceReferenciaCompra } from '../../../types';
 import { detect3DPlatform, formatExternalUrl } from '../../../services/platformUtils';
-import { WjgSelect } from '../../../components/ui/WjgSelect';
+import { WjgNumberInput, WjgSelect } from '../../../components/ui';
 
 interface ModalEditarPiezaCotizacionProps {
   isOpen: boolean;
@@ -177,28 +177,25 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
           {/* 2. Cantidad y Precio */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
             <div className="form-group">
-              <label className="form-label" style={{ fontWeight: 600 }}>Cantidad</label>
-              <input
-                type="number"
-                min="1"
-                step="any"
-                className="form-input"
+              <WjgNumberInput
+                label="Cantidad"
                 value={editCantidad}
-                onChange={e => setEditCantidad(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                onChange={setEditCantidad}
+                baseValue={1}
+                min={1}
+                integer
                 required
               />
             </div>
 
             <div className="form-group">
-              <label className="form-label" style={{ fontWeight: 600 }}>Precio Unitario (COP) *</label>
-              <input 
-                type="number" 
-                inputMode="numeric"
-                min="0"
-                step="any"
-                className="form-input" 
+              <WjgNumberInput
+                label="Precio Unitario (COP) *"
                 value={editPrecioUnitario}
-                onChange={e => setEditPrecioUnitario(Math.max(0, parseFloat(e.target.value) || 0))}
+                onChange={setEditPrecioUnitario}
+                baseValue={0}
+                min={0}
+                inputMode="numeric"
                 required
               />
             </div>
@@ -268,14 +265,12 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
                 <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
                   Z: Alto (↕️ mm)
                 </label>
-                <input 
-                  type="number"
-                  min="0"
-                  step="any"
-                  className="form-input" 
-                  style={{ padding: '6px 8px', fontSize: '0.82rem' }}
+                <WjgNumberInput
                   value={editAltoMm}
-                  onChange={e => setEditAltoMm(Math.max(0, parseFloat(e.target.value) || 0))}
+                  onChange={setEditAltoMm}
+                  baseValue={0}
+                  min={0}
+                  compact
                   placeholder="Alto Z"
                 />
               </div>
@@ -284,14 +279,12 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
                 <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
                   X: Ancho (↔️ mm)
                 </label>
-                <input 
-                  type="number"
-                  min="0"
-                  step="any"
-                  className="form-input" 
-                  style={{ padding: '6px 8px', fontSize: '0.82rem' }}
+                <WjgNumberInput
                   value={editAnchoMm}
-                  onChange={e => setEditAnchoMm(Math.max(0, parseFloat(e.target.value) || 0))}
+                  onChange={setEditAnchoMm}
+                  baseValue={0}
+                  min={0}
+                  compact
                   placeholder="Ancho X"
                 />
               </div>
@@ -300,14 +293,12 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
                 <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
                   Y: Fondo (↗️ mm)
                 </label>
-                <input 
-                  type="number"
-                  min="0"
-                  step="any"
-                  className="form-input" 
-                  style={{ padding: '6px 8px', fontSize: '0.82rem' }}
+                <WjgNumberInput
                   value={editProfundidadMm}
-                  onChange={e => setEditProfundidadMm(Math.max(0, parseFloat(e.target.value) || 0))}
+                  onChange={setEditProfundidadMm}
+                  baseValue={0}
+                  min={0}
+                  compact
                   placeholder="Fondo Y"
                 />
               </div>
@@ -506,14 +497,14 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
                       <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>
                         Minutos
                       </label>
-                      <input 
-                        type="number"
-                        min="0"
-                        step="any"
-                        className="form-input"
-                        style={{ padding: '6px 8px', fontSize: '0.78rem' }}
+                      <WjgNumberInput
                         value={mExtra.tiempo_min}
-                        onChange={e => handleUpdateModalExtraProcess(idx, 'tiempo_min', Math.max(0, parseInt(e.target.value, 10) || 0))}
+                        onChange={val => handleUpdateModalExtraProcess(idx, 'tiempo_min', val)}
+                        baseValue={0}
+                        min={0}
+                        integer
+                        compact
+                        inputStyle={{ fontSize: '0.78rem' }}
                       />
                     </div>
 

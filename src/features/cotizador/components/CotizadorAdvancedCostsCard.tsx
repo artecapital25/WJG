@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, ShieldAlert, Sliders, Truck, CreditCard, FileCode } from 'lucide-react';
 import { NivelComplejidad, PiezaCotizada } from '../../../types';
-import { WjgSelect } from '../../../components/ui/WjgSelect';
+import { WjgNumberInput, WjgSelect } from '../../../components/ui';
 
 interface CotizadorAdvancedCostsCardProps {
   modoVista: 'rapido' | 'avanzado';
@@ -95,18 +95,14 @@ export const CotizadorAdvancedCostsCard: React.FC<CotizadorAdvancedCostsCardProp
                 <FileCode size={13} color="#ec4899" />
                 <span>Archivo 3D Comprado (Total Lote)</span>
               </label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  className="form-input"
-                  value={costoModeloComprado === 0 ? '' : costoModeloComprado}
-                  onChange={e => setCostoModeloComprado(e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))}
-                  placeholder="0"
-                />
-                <span className="input-unit-badge">COP</span>
-              </div>
+              <WjgNumberInput
+                value={costoModeloComprado}
+                onChange={setCostoModeloComprado}
+                baseValue={0}
+                min={0}
+                placeholder="0"
+                unit="COP"
+              />
               <label style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '8px', fontSize: '0.75rem', color: '#cbd5e1', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
@@ -125,18 +121,14 @@ export const CotizadorAdvancedCostsCard: React.FC<CotizadorAdvancedCostsCardProp
                 <Truck size={13} color="#38bdf8" />
                 <span>Envío / Domicilio (por figura)</span>
               </label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  className="form-input"
-                  value={costoEnvio === 0 ? '' : costoEnvio}
-                  onChange={e => setCostoEnvio(e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))}
-                  placeholder="0"
-                />
-                <span className="input-unit-badge">COP</span>
-              </div>
+              <WjgNumberInput
+                value={costoEnvio}
+                onChange={setCostoEnvio}
+                baseValue={0}
+                min={0}
+                placeholder="0"
+                unit="COP"
+              />
               <span style={{ fontSize: '0.7rem', color: 'var(--text-subtle)', display: 'block', marginTop: '6px' }}>
                 Se cobra unitario (sin prorratear lote).
               </span>
@@ -164,19 +156,15 @@ export const CotizadorAdvancedCostsCard: React.FC<CotizadorAdvancedCostsCardProp
                 <ShieldAlert size={13} color="#ef4444" />
                 <span>Tasa de Fallo / Riesgo</span>
               </label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  min="0"
-                  max="60"
-                  step="any"
-                  className="form-input"
-                  value={tasaFalloPct === 0 ? '' : tasaFalloPct}
-                  onChange={e => setTasaFalloPct(e.target.value === '' ? 0 : Math.min(60, Math.max(0, parseFloat(e.target.value) || 0)))}
-                  placeholder="0"
-                />
-                <span className="input-unit-badge">%</span>
-              </div>
+              <WjgNumberInput
+                value={tasaFalloPct}
+                onChange={setTasaFalloPct}
+                baseValue={0}
+                min={0}
+                max={60}
+                placeholder="0"
+                unit="%"
+              />
               <span style={{ fontSize: '0.7rem', color: '#fca5a5', display: 'block', marginTop: '4px' }}>
                 Respaldo: +${(calculoEnVivo?.costo_riesgo_fallo || 0).toLocaleString('es-CO')} COP
               </span>
@@ -187,19 +175,15 @@ export const CotizadorAdvancedCostsCard: React.FC<CotizadorAdvancedCostsCardProp
                 <CreditCard size={13} color="#ec4899" />
                 <span>Comisión Pasarela / Canal</span>
               </label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  min="0"
-                  max="50"
-                  step="any"
-                  className="form-input"
-                  value={comisionPasarelaPct === 0 ? '' : comisionPasarelaPct}
-                  onChange={e => setComisionPasarelaPct(e.target.value === '' ? 0 : Math.min(50, Math.max(0, parseFloat(e.target.value) || 0)))}
-                  placeholder="0"
-                />
-                <span className="input-unit-badge">%</span>
-              </div>
+              <WjgNumberInput
+                value={comisionPasarelaPct}
+                onChange={setComisionPasarelaPct}
+                baseValue={0}
+                min={0}
+                max={50}
+                placeholder="0"
+                unit="%"
+              />
               <div style={{ display: 'flex', gap: '4px', marginTop: '6px', flexWrap: 'wrap' }}>
                 {[
                   { label: 'Directo 0%', v: 0 },

@@ -12,7 +12,7 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { ConfiguracionTaller, ModoMargen, Personal, PiezaCotizada, TipoObjetivoPrecio } from '../../../types';
-import { WjgButton, WjgModal, WjgSelect, toast } from '../../../components/ui';
+import { WjgButton, WjgModal, WjgNumberInput, WjgSelect, toast } from '../../../components/ui';
 import { WhatsAppGatewayService } from '../../../services/whatsappGatewayService';
 import { LISTA_MIEMBROS_WJG } from '../../../services/whatsappService';
 import {
@@ -480,20 +480,14 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
               <DollarSign size={12} style={{ display: 'inline', marginRight: '2px' }} />
               Ganancia Neta Deseada por Pieza (COP)
             </label>
-            <div className="input-with-unit">
-              <input
-                type="number"
-                min="0"
-                step="any"
-                className="form-input tabular-nums"
-                value={gananciaDeseadaCop === 0 ? '' : gananciaDeseadaCop}
-                onChange={e =>
-                  setGananciaDeseadaCop(e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))
-                }
-                placeholder="Ej: 25000"
-              />
-              <span className="input-unit-badge">COP c/u</span>
-            </div>
+            <WjgNumberInput
+              value={gananciaDeseadaCop}
+              onChange={setGananciaDeseadaCop}
+              baseValue={0}
+              min={0}
+              placeholder="Ej: 25000"
+              unit="COP c/u"
+            />
             <div style={{ fontSize: '0.68rem', color: '#94a3b8', marginTop: '4px' }}>
               Ganancia Inversa: el sistema calcula el precio para que te queden exactamente esos COP libres tras costos y pasarela.
             </div>

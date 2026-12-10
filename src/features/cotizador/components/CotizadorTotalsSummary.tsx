@@ -2,7 +2,7 @@ import React from 'react';
 import { Save, Send, FileDown, X, Clock, Calendar, Check, Plus, Lock, AlertTriangle } from 'lucide-react';
 import { CotizadorTotalsSummaryProps } from '../types/cotizador.types';
 import { NOTAS_RAPIDAS_SUGERIDAS, toggleNotaRapida } from '../../../utils/businessDays';
-import { WjgSelect } from '../../../components/ui/WjgSelect';
+import { WjgNumberInput, WjgSelect } from '../../../components/ui';
 import { getAssignableOwners, normalizeOwnerName } from '../../../utils/salesOwnership';
 
 export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = React.memo(({
@@ -135,16 +135,15 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
               ))}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <input 
-                type="number" 
-                className="form-input" 
-                min="0" 
-                max="100" 
-                step="any"
+              <WjgNumberInput
+                value={descuentoPorcentaje}
+                onChange={setDescuentoPorcentaje}
+                baseValue={0}
+                min={0}
+                max={100}
                 placeholder="Otro %"
-                value={descuentoPorcentaje === 0 ? '' : descuentoPorcentaje}
-                onChange={e => setDescuentoPorcentaje(Math.max(0, Math.min(100, parseFloat(e.target.value) || 0)))}
-                style={{ fontSize: '0.85rem' }}
+                style={{ flex: 1 }}
+                inputStyle={{ fontSize: '0.85rem' }}
               />
               <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>% manual</span>
             </div>
@@ -185,16 +184,15 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
               </button>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <input 
-                type="number" 
-                className="form-input" 
-                min="0" 
-                max="100" 
-                step="any"
+              <WjgNumberInput
+                value={ivaPorcentaje}
+                onChange={setIvaPorcentaje}
+                baseValue={0}
+                min={0}
+                max={100}
                 placeholder="Otro % IVA"
-                value={ivaPorcentaje === 0 ? '' : ivaPorcentaje}
-                onChange={e => setIvaPorcentaje(Math.max(0, Math.min(100, parseFloat(e.target.value) || 0)))}
-                style={{ fontSize: '0.85rem' }}
+                style={{ flex: 1 }}
+                inputStyle={{ fontSize: '0.85rem' }}
               />
               <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>% manual</span>
             </div>

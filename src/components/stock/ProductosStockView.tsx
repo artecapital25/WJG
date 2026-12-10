@@ -969,12 +969,13 @@ ${itemsText}
                 <WjgNumberInput
                   label="Unidades en Stock *"
                   unit="und"
+                  baseValue={0}
                   min={0}
-                  step="any"
+                  integer
+                  allowZeroSubmit
                   required
-                  allowZeroDisplay
                   value={editingItem.stock_actual}
-                  onChange={val => setEditingItem({ ...editingItem, stock_actual: Math.round(val) })}
+                  onChange={val => setEditingItem({ ...editingItem, stock_actual: val })}
                 />
               </div>
             </div>

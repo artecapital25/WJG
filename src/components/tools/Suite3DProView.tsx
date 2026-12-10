@@ -10,7 +10,7 @@ import {
   Truck
 } from 'lucide-react';
 import { ConfiguracionTaller, Filamento, Maquina, Resina } from '../../types';
-import { WjgSelect } from '../ui/WjgSelect';
+import { WjgNumberInput, WjgSelect } from '../ui';
 import {
   calcularCamaMultiPieza,
   calcularEnvioVolumetricoColombia,
@@ -294,52 +294,43 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
             </div>
 
             <div className="form-group">
-              <label className="form-label">
-                Valor ({convModo === 'volumen_cm3' ? 'cm³ / ml' : convModo === 'gramos' ? 'gramos' : 'metros'})
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                className="form-input tabular-nums"
-                value={convValor === 0 ? '' : convValor}
-                onChange={e => setConvValor(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
+              <WjgNumberInput
+                label={`Valor (${convModo === 'volumen_cm3' ? 'cm³ / ml' : convModo === 'gramos' ? 'gramos' : 'metros'})`}
+                value={convValor}
+                onChange={setConvValor}
+                baseValue={0}
+                min={0}
               />
             </div>
 
             <div className="form-group">
-              <label className="form-label">Densidad (g/cm³)</label>
-              <input
-                type="number"
-                min="0.1"
-                step="any"
-                className="form-input tabular-nums"
-                value={convDensidad === 0 ? '' : convDensidad}
-                onChange={e => setConvDensidad(e.target.value === '' ? 1.1 : parseFloat(e.target.value) || 1.1)}
+              <WjgNumberInput
+                label="Densidad (g/cm³)"
+                value={convDensidad}
+                onChange={setConvDensidad}
+                baseValue={1.1}
+                min={0.1}
+                step={0.01}
               />
             </div>
 
             <div className="form-group">
-              <label className="form-label">Costo por Gramo (COP)</label>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                className="form-input tabular-nums"
-                value={convCostoG === 0 ? '' : convCostoG}
-                onChange={e => setConvCostoG(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
+              <WjgNumberInput
+                label="Costo por Gramo (COP)"
+                value={convCostoG}
+                onChange={setConvCostoG}
+                baseValue={0}
+                min={0}
               />
             </div>
 
             <div className="form-group">
-              <label className="form-label">Merma / Soportes (%)</label>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                className="form-input tabular-nums"
-                value={convMermaPct === 0 ? '' : convMermaPct}
-                onChange={e => setConvMermaPct(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
+              <WjgNumberInput
+                label="Merma / Soportes (%)"
+                value={convMermaPct}
+                onChange={setConvMermaPct}
+                baseValue={0}
+                min={0}
               />
             </div>
 
@@ -412,24 +403,19 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '12px', marginBottom: '16px' }}>
             <div className="form-group">
-              <label className="form-label">Altura Original STL (mm)</label>
-              <input type="number" min="1" step="any" className="form-input tabular-nums" value={escActualMm === 0 ? '' : escActualMm} onChange={e => setEscActualMm(e.target.value === '' ? 1 : parseFloat(e.target.value) || 1)} />
+              <WjgNumberInput label="Altura Original STL (mm)" value={escActualMm} onChange={setEscActualMm} baseValue={1} min={1} />
             </div>
             <div className="form-group">
-              <label className="form-label">Altura Deseada Cliente (mm)</label>
-              <input type="number" min="1" step="any" className="form-input tabular-nums" value={escObjetivoMm === 0 ? '' : escObjetivoMm} onChange={e => setEscObjetivoMm(e.target.value === '' ? 1 : parseFloat(e.target.value) || 1)} />
+              <WjgNumberInput label="Altura Deseada Cliente (mm)" value={escObjetivoMm} onChange={setEscObjetivoMm} baseValue={1} min={1} />
             </div>
             <div className="form-group">
-              <label className="form-label">Peso Original Slicer (g)</label>
-              <input type="number" min="0" step="any" className="form-input tabular-nums" value={escPesoG === 0 ? '' : escPesoG} onChange={e => setEscPesoG(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)} />
+              <WjgNumberInput label="Peso Original Slicer (g)" value={escPesoG} onChange={setEscPesoG} baseValue={0} min={0} />
             </div>
             <div className="form-group">
-              <label className="form-label">Tiempo Original (min)</label>
-              <input type="number" min="0" step="any" className="form-input tabular-nums" value={escTiempoMin === 0 ? '' : escTiempoMin} onChange={e => setEscTiempoMin(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)} />
+              <WjgNumberInput label="Tiempo Original (min)" value={escTiempoMin} onChange={setEscTiempoMin} baseValue={0} min={0} />
             </div>
             <div className="form-group">
-              <label className="form-label">Costo Material ($/g)</label>
-              <input type="number" min="0" step="any" className="form-input tabular-nums" value={escCostoG === 0 ? '' : escCostoG} onChange={e => setEscCostoG(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)} />
+              <WjgNumberInput label="Costo Material ($/g)" value={escCostoG} onChange={setEscCostoG} baseValue={0} min={0} />
             </div>
           </div>
 
@@ -498,32 +484,25 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '12px', marginBottom: '16px' }}>
             <div className="form-group">
-              <label className="form-label">Ancho Cama (mm)</label>
-              <input type="number" min="10" step="any" className="form-input tabular-nums" value={camaAnchoMm === 0 ? '' : camaAnchoMm} onChange={e => setCamaAnchoMm(e.target.value === '' ? 10 : parseFloat(e.target.value) || 10)} />
+              <WjgNumberInput label="Ancho Cama (mm)" value={camaAnchoMm} onChange={setCamaAnchoMm} baseValue={10} min={10} />
             </div>
             <div className="form-group">
-              <label className="form-label">Prof. Cama (mm)</label>
-              <input type="number" min="10" step="any" className="form-input tabular-nums" value={camaProfMm === 0 ? '' : camaProfMm} onChange={e => setCamaProfMm(e.target.value === '' ? 10 : parseFloat(e.target.value) || 10)} />
+              <WjgNumberInput label="Prof. Cama (mm)" value={camaProfMm} onChange={setCamaProfMm} baseValue={10} min={10} />
             </div>
             <div className="form-group">
-              <label className="form-label">Ancho Pieza (mm)</label>
-              <input type="number" min="1" step="any" className="form-input tabular-nums" value={piezaAnchoMm === 0 ? '' : piezaAnchoMm} onChange={e => setPiezaAnchoMm(e.target.value === '' ? 1 : parseFloat(e.target.value) || 1)} />
+              <WjgNumberInput label="Ancho Pieza (mm)" value={piezaAnchoMm} onChange={setPiezaAnchoMm} baseValue={1} min={1} />
             </div>
             <div className="form-group">
-              <label className="form-label">Prof. Pieza (mm)</label>
-              <input type="number" min="1" step="any" className="form-input tabular-nums" value={piezaProfMm === 0 ? '' : piezaProfMm} onChange={e => setPiezaProfMm(e.target.value === '' ? 1 : parseFloat(e.target.value) || 1)} />
+              <WjgNumberInput label="Prof. Pieza (mm)" value={piezaProfMm} onChange={setPiezaProfMm} baseValue={1} min={1} />
             </div>
             <div className="form-group">
-              <label className="form-label">Separación / Brim (mm)</label>
-              <input type="number" min="0" step="any" className="form-input tabular-nums" value={margenMm === 0 ? '' : margenMm} onChange={e => setMargenMm(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)} />
+              <WjgNumberInput label="Separación / Brim (mm)" value={margenMm} onChange={setMargenMm} baseValue={0} min={0} />
             </div>
             <div className="form-group">
-              <label className="form-label">Cantidad Pedido (und)</label>
-              <input type="number" min="1" step="1" className="form-input tabular-nums" value={cantidadPedido === 0 ? '' : cantidadPedido} onChange={e => setCantidadPedido(e.target.value === '' ? 1 : parseInt(e.target.value, 10) || 1)} />
+              <WjgNumberInput label="Cantidad Pedido (und)" value={cantidadPedido} onChange={setCantidadPedido} baseValue={1} min={1} step={1} integer />
             </div>
             <div className="form-group">
-              <label className="form-label">Tiempo por Cama (min)</label>
-              <input type="number" min="0" step="any" className="form-input tabular-nums" value={tiempoCamaMin === 0 ? '' : tiempoCamaMin} onChange={e => setTiempoCamaMin(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)} />
+              <WjgNumberInput label="Tiempo por Cama (min)" value={tiempoCamaMin} onChange={setTiempoCamaMin} baseValue={0} min={0} />
             </div>
           </div>
 
@@ -597,23 +576,19 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
             </div>
 
             <div className="form-group">
-              <label className="form-label">Altura Z Pieza (mm)</label>
-              <input type="number" min="1" step="any" className="form-input tabular-nums" value={capaAlturaMm === 0 ? '' : capaAlturaMm} onChange={e => setCapaAlturaMm(e.target.value === '' ? 1 : parseFloat(e.target.value) || 1)} />
+              <WjgNumberInput label="Altura Z Pieza (mm)" value={capaAlturaMm} onChange={setCapaAlturaMm} baseValue={1} min={1} />
             </div>
 
             <div className="form-group">
-              <label className="form-label">Capa Base (mm)</label>
-              <input type="number" min="0.01" step="any" className="form-input tabular-nums" value={capaBaseMm === 0 ? '' : capaBaseMm} onChange={e => setCapaBaseMm(e.target.value === '' ? 0.05 : parseFloat(e.target.value) || 0.05)} />
+              <WjgNumberInput label="Capa Base (mm)" value={capaBaseMm} onChange={setCapaBaseMm} baseValue={0.05} min={0.01} step={0.01} />
             </div>
 
             <div className="form-group">
-              <label className="form-label">Tiempo Base Slicer (min)</label>
-              <input type="number" min="1" step="any" className="form-input tabular-nums" value={capaTiempoBaseMin === 0 ? '' : capaTiempoBaseMin} onChange={e => setCapaTiempoBaseMin(e.target.value === '' ? 1 : parseFloat(e.target.value) || 1)} />
+              <WjgNumberInput label="Tiempo Base Slicer (min)" value={capaTiempoBaseMin} onChange={setCapaTiempoBaseMin} baseValue={1} min={1} />
             </div>
 
             <div className="form-group">
-              <label className="form-label">Nueva Capa Objetivo (mm)</label>
-              <input type="number" min="0.01" step="any" className="form-input tabular-nums" value={capaNuevaMm === 0 ? '' : capaNuevaMm} onChange={e => setCapaNuevaMm(e.target.value === '' ? 0.03 : parseFloat(e.target.value) || 0.03)} />
+              <WjgNumberInput label="Nueva Capa Objetivo (mm)" value={capaNuevaMm} onChange={setCapaNuevaMm} baseValue={0.03} min={0.01} step={0.01} />
             </div>
           </div>
 
@@ -670,20 +645,16 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '12px', marginBottom: '16px' }}>
             <div className="form-group">
-              <label className="form-label">Largo Caja (cm)</label>
-              <input type="number" min="1" step="any" className="form-input tabular-nums" value={envLargoCm === 0 ? '' : envLargoCm} onChange={e => setEnvLargoCm(e.target.value === '' ? 1 : parseFloat(e.target.value) || 1)} />
+              <WjgNumberInput label="Largo Caja (cm)" value={envLargoCm} onChange={setEnvLargoCm} baseValue={1} min={1} />
             </div>
             <div className="form-group">
-              <label className="form-label">Ancho Caja (cm)</label>
-              <input type="number" min="1" step="any" className="form-input tabular-nums" value={envAnchoCm === 0 ? '' : envAnchoCm} onChange={e => setEnvAnchoCm(e.target.value === '' ? 1 : parseFloat(e.target.value) || 1)} />
+              <WjgNumberInput label="Ancho Caja (cm)" value={envAnchoCm} onChange={setEnvAnchoCm} baseValue={1} min={1} />
             </div>
             <div className="form-group">
-              <label className="form-label">Alto Caja (cm)</label>
-              <input type="number" min="1" step="any" className="form-input tabular-nums" value={envAltoCm === 0 ? '' : envAltoCm} onChange={e => setEnvAltoCm(e.target.value === '' ? 1 : parseFloat(e.target.value) || 1)} />
+              <WjgNumberInput label="Alto Caja (cm)" value={envAltoCm} onChange={setEnvAltoCm} baseValue={1} min={1} />
             </div>
             <div className="form-group">
-              <label className="form-label">Peso Báscula Real (kg)</label>
-              <input type="number" min="0.05" step="any" className="form-input tabular-nums" value={envPesoKg === 0 ? '' : envPesoKg} onChange={e => setEnvPesoKg(e.target.value === '' ? 0.1 : parseFloat(e.target.value) || 0.1)} />
+              <WjgNumberInput label="Peso Báscula Real (kg)" value={envPesoKg} onChange={setEnvPesoKg} baseValue={0.1} min={0.05} step={0.05} />
             </div>
             <div className="form-group">
               <label className="form-label">Divisor Volumétrico</label>

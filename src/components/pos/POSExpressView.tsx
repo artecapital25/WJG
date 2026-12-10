@@ -23,7 +23,7 @@ import {
   X
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { WjgBadge, WjgButton, WjgProgressBar, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
+import { WjgBadge, WjgButton, WjgNumberInput, WjgProgressBar, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
 import { SalesFilterToolbar } from '../common/SalesFilterToolbar';
 import {
   VentaExpress,
@@ -1119,14 +1119,12 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                 <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
                   PRECIO TOTAL (COP):
                 </label>
-                <input 
-                  type="number" 
+                <WjgNumberInput
+                  value={total === '' ? 0 : total}
+                  onChange={v => setTotal(v === 0 ? '' : v)}
+                  baseValue={0}
+                  min={0}
                   inputMode="numeric"
-                  className="form-input"
-                  value={total}
-                  onChange={e => setTotal(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
-                  min="0"
-                  step="any"
                   required
                 />
               </div>
@@ -1135,14 +1133,12 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                 <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
                   ABONO ACTUAL (COP):
                 </label>
-                <input 
-                  type="number" 
+                <WjgNumberInput
+                  value={abono === '' ? 0 : abono}
+                  onChange={v => setAbono(v === 0 ? '' : v)}
+                  baseValue={0}
+                  min={0}
                   inputMode="numeric"
-                  className="form-input"
-                  value={abono}
-                  onChange={e => setAbono(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
-                  min="0"
-                  step="any"
                 />
               </div>
             </div>
@@ -1980,17 +1976,15 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                     <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
                       ABONO TOTAL RECIBIDO ACUMULADO (COP):
                     </label>
-                    <input
-                      type="number"
-                      className="form-input"
-                      value={abonoTotalModal === 0 ? '' : abonoTotalModal}
-                      onChange={e => setAbonoTotalModal(e.target.value === '' ? 0 : Number(e.target.value))}
-                      min="0"
-                      step="any"
+                    <WjgNumberInput
+                      value={abonoTotalModal}
+                      onChange={setAbonoTotalModal}
+                      baseValue={0}
+                      min={0}
                       max={ventaParaAbono.total}
                       autoFocus
                       required={estadoPagoModal === 'Abono Parcial'}
-                      style={{ fontSize: '1.15rem', fontWeight: 800, padding: '10px 12px' }}
+                      inputStyle={{ fontSize: '1.15rem', fontWeight: 800, padding: '10px 12px' }}
                     />
                     <div style={{ display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
                       <button

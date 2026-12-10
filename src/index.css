@@ -913,10 +913,39 @@ body {
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
 }
 
+.form-input::placeholder,
+.form-textarea::placeholder {
+  color: rgba(148, 163, 184, 0.58);
+  font-weight: 500;
+  opacity: 1;
+}
+
+.wjg-number-input--watermark::placeholder {
+  color: rgba(148, 163, 184, 0.72);
+  font-weight: 600;
+  opacity: 1;
+}
+
+.wjg-number-input--compact {
+  min-height: 36px;
+  padding: 6px 8px;
+  font-size: 0.82rem;
+}
+
 .input-with-unit {
   position: relative;
   display: flex;
   align-items: center;
+}
+
+.input-prefix-badge {
+  position: absolute;
+  left: 10px;
+  color: var(--text-subtle);
+  font-size: 0.85rem;
+  font-weight: 700;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .input-unit-badge {

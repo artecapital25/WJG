@@ -11,6 +11,7 @@ import {
   Copy
 } from 'lucide-react';
 import { EstadoPago, DatosPagoRegistro } from '../../types';
+import { WjgNumberInput } from '../ui';
 
 interface ModalRegistrarPagoProps {
   isOpen: boolean;
@@ -550,29 +551,24 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
                       </div>
                     </div>
 
-                    <div style={{ position: 'relative' }}>
-                      <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#fbbf24', fontWeight: 800 }}>
-                        +$
-                      </span>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min="0"
-                        max={saldoRestantePrevio}
-                        step="any"
-                        value={montoIncremental}
-                        onChange={(e) => setMontoIncremental(parseFloat(e.target.value) || 0)}
-                        className="form-input"
-                        style={{
-                          paddingLeft: '32px',
-                          fontSize: '1.1rem',
-                          fontWeight: 800,
-                          color: '#fbbf24',
-                          borderColor: 'rgba(245, 158, 11, 0.6)'
-                        }}
-                        placeholder={`Ej: ${saldoRestantePrevio}`}
-                      />
-                    </div>
+                    <WjgNumberInput
+                      value={montoIncremental}
+                      onChange={setMontoIncremental}
+                      baseValue={0}
+                      min={0}
+                      max={saldoRestantePrevio}
+                      prefix="+$"
+                      prefixStyle={{ color: '#fbbf24', fontWeight: 800 }}
+                      inputMode="numeric"
+                      placeholder={`Ej: ${saldoRestantePrevio}`}
+                      inputStyle={{
+                        paddingLeft: '32px',
+                        fontSize: '1.1rem',
+                        fontWeight: 800,
+                        color: '#fbbf24',
+                        borderColor: 'rgba(245, 158, 11, 0.6)'
+                      }}
+                    />
 
                     <div style={{
                       background: 'rgba(0,0,0,0.25)',
@@ -602,28 +598,23 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
                     <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                       Monto total acumulado que habrá abonado:
                     </label>
-                    <div style={{ position: 'relative' }}>
-                      <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#fbbf24', fontWeight: 800 }}>
-                        $
-                      </span>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        min="0"
-                        max={montoTotal}
-                        step="any"
-                        value={montoAbono}
-                        onChange={(e) => setMontoAbono(parseFloat(e.target.value) || 0)}
-                        className="form-input"
-                        style={{
-                          paddingLeft: '28px',
-                          fontSize: '1.05rem',
-                          fontWeight: 700,
-                          color: '#fbbf24',
-                          borderColor: 'rgba(245, 158, 11, 0.5)'
-                        }}
-                      />
-                    </div>
+                    <WjgNumberInput
+                      value={montoAbono}
+                      onChange={setMontoAbono}
+                      baseValue={0}
+                      min={0}
+                      max={montoTotal}
+                      prefix="$"
+                      prefixStyle={{ color: '#fbbf24', fontWeight: 800 }}
+                      inputMode="numeric"
+                      inputStyle={{
+                        paddingLeft: '28px',
+                        fontSize: '1.05rem',
+                        fontWeight: 700,
+                        color: '#fbbf24',
+                        borderColor: 'rgba(245, 158, 11, 0.5)'
+                      }}
+                    />
                   </div>
                 )}
               </div>
@@ -686,29 +677,24 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
                 </div>
 
                 {/* Input manual del valor */}
-                <div style={{ position: 'relative' }}>
-                  <span style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#fbbf24', fontWeight: 800 }}>
-                    $
-                  </span>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min="0"
-                    max={montoTotal}
-                    step="any"
-                    value={montoAbono}
-                    onChange={(e) => setMontoAbono(parseFloat(e.target.value) || 0)}
-                    className="form-input"
-                    style={{
-                      paddingLeft: '28px',
-                      fontSize: '1.05rem',
-                      fontWeight: 700,
-                      color: '#fbbf24',
-                      borderColor: 'rgba(245, 158, 11, 0.5)'
-                    }}
-                    placeholder="Ingresa el valor recibido"
-                  />
-                </div>
+                <WjgNumberInput
+                  value={montoAbono}
+                  onChange={setMontoAbono}
+                  baseValue={0}
+                  min={0}
+                  max={montoTotal}
+                  prefix="$"
+                  prefixStyle={{ color: '#fbbf24', fontWeight: 800 }}
+                  inputMode="numeric"
+                  placeholder="Ingresa el valor recibido"
+                  inputStyle={{
+                    paddingLeft: '28px',
+                    fontSize: '1.05rem',
+                    fontWeight: 700,
+                    color: '#fbbf24',
+                    borderColor: 'rgba(245, 158, 11, 0.5)'
+                  }}
+                />
               </>
             )}
 

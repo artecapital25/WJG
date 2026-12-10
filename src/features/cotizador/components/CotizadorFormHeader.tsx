@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { AlertTriangle, Box, RotateCcw, Sparkles, Sliders, Upload, Zap } from 'lucide-react';
 import { PiezaCotizada, TEMATICAS_SUGERIDAS, TecnologiaFabricacion } from '../../../types';
 import { SlicerParsedResult } from '../../../services/slicerParserService';
-import { WjgBadge, WjgButton } from '../../../components/ui';
+import { WjgBadge, WjgButton, WjgNumberInput } from '../../../components/ui';
 
 interface CotizadorFormHeaderProps {
   piezaEnEdicion?: PiezaCotizada | null;
@@ -170,19 +170,16 @@ export const CotizadorFormHeader: React.FC<CotizadorFormHeaderProps> = ({
         </div>
 
         <div className="form-group" style={{ margin: 0 }}>
-          <label className="form-label">Cantidad (Lote)</label>
-          <div className="input-with-unit">
-            <input
-              type="number"
-              className="form-input"
-              min="1"
-              step="any"
-              value={cantidad === 0 ? '' : cantidad}
-              onChange={e => setCantidad(Math.max(1, parseInt(e.target.value, 10) || 1))}
-              required
-            />
-            <span className="input-unit-badge">und</span>
-          </div>
+          <WjgNumberInput
+            label="Cantidad (Lote)"
+            value={cantidad}
+            onChange={setCantidad}
+            baseValue={1}
+            min={1}
+            integer
+            unit="und"
+            required
+          />
         </div>
       </div>
 

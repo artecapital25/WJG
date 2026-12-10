@@ -7,8 +7,7 @@ import {
 } from 'lucide-react';
 import { OrdenTrabajo, EstadoOT } from '../../types';
 import { findTeamContactByName, MessagingHubService } from '../../services/messaging';
-import { toast } from '../ui';
-import { WjgSelect } from '../ui/WjgSelect';
+import { WjgNumberInput, WjgSelect, toast } from '../ui';
 
 interface OTCardProps {
   ot: OrdenTrabajo;
@@ -420,16 +419,17 @@ export const OTCard: React.FC<OTCardProps> = ({
                 <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '4px' }}>
                   Monto del Abono (COP):
                 </label>
-                <input
-                  type="number"
-                  required
+                <WjgNumberInput
+                  value={montoAbono}
+                  onChange={setMontoAbono}
+                  baseValue={0}
                   min={1000}
                   max={saldo > 0 ? saldo : undefined}
-                  value={montoAbono || ''}
-                  onChange={(e) => setMontoAbono(Number(e.target.value))}
+                  inputMode="numeric"
+                  compact
+                  required
                   placeholder={`Mínimo sugerido: $${faltante50.toLocaleString('es-CO')}`}
-                  style={{
-                    width: '100%',
+                  inputStyle={{
                     padding: '8px 12px',
                     borderRadius: '8px',
                     backgroundColor: '#0f172a',

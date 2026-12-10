@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { Maquina, Personal, PiezaCotizada, TecnologiaFabricacion, NivelComplejidad } from '../../../types';
 import { ItemMaquinaExtraForm } from '../types/cotizador.types';
 import { MULTIPLICADOR_COMPLEJIDAD } from '../utils/pricingCalculator';
-import { WjgSelect } from '../../../components/ui/WjgSelect';
+import { WjgNumberInput, WjgSelect } from '../../../components/ui';
 
 interface CotizadorProcessesCardProps {
   tecnologia?: TecnologiaFabricacion;
@@ -211,17 +211,15 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
                 </div>
 
                 {tiempoCuradoPersonalizado && (
-                  <div className="input-with-unit">
-                    <input 
-                      type="number" 
-                      step="any"
-                      className="form-input" 
-                      value={tiempoCuradoMin}
-                      onChange={e => setTiempoCuradoMin(Math.max(1, parseInt(e.target.value) || 0))}
-                      placeholder="Minutos"
-                    />
-                    <span className="input-unit-badge">min</span>
-                  </div>
+                  <WjgNumberInput
+                    value={tiempoCuradoMin}
+                    onChange={setTiempoCuradoMin}
+                    baseValue={0}
+                    min={0}
+                    integer
+                    placeholder="0"
+                    unit="min"
+                  />
                 )}
               </div>
 
@@ -290,17 +288,15 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
                 </div>
 
                 {!tiempoCompresorSincronizado && (
-                  <div className="input-with-unit">
-                    <input 
-                      type="number" 
-                      step="any"
-                      className="form-input" 
-                      value={tiempoCompresorMin}
-                      onChange={e => setTiempoCompresorMin(Math.max(0, parseInt(e.target.value) || 0))}
-                      placeholder="Minutos"
-                    />
-                    <span className="input-unit-badge">min</span>
-                  </div>
+                  <WjgNumberInput
+                    value={tiempoCompresorMin}
+                    onChange={setTiempoCompresorMin}
+                    baseValue={0}
+                    min={0}
+                    integer
+                    placeholder="0"
+                    unit="min"
+                  />
                 )}
               </div>
 
@@ -376,18 +372,18 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
 
                     <div>
                       <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Minutos</label>
-                      <div className="input-with-unit">
-                        <input 
-                          type="number"
-                          step="any"
-                          className="form-input"
-                          style={{ padding: '6px 8px', fontSize: '0.78rem' }}
-                          value={extra.tiempoMin}
-                          onChange={e => handleUpdateMaquinaAdicional(extra.tempId, 'tiempoMin', Math.max(0, parseInt(e.target.value) || 0))}
-                          placeholder="Min"
-                        />
-                        <span className="input-unit-badge" style={{ fontSize: '0.65rem' }}>m</span>
-                      </div>
+                      <WjgNumberInput
+                        value={extra.tiempoMin}
+                        onChange={val => handleUpdateMaquinaAdicional(extra.tempId, 'tiempoMin', val)}
+                        baseValue={0}
+                        min={0}
+                        integer
+                        compact
+                        placeholder="0"
+                        unit="m"
+                        unitStyle={{ fontSize: '0.65rem' }}
+                        inputStyle={{ paddingRight: '26px', fontSize: '0.78rem' }}
+                      />
                     </div>
 
                     <div style={{ textAlign: 'right', minWidth: '70px' }}>
@@ -451,19 +447,16 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
                 <span>Pintura</span>
                 <span style={{ color: '#34d399' }}>${costoPinturaMO.toLocaleString('es-CO')}</span>
               </label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  className="form-input"
-                  disabled={!vaPintado}
-                  value={tiempoPinturaMin === 0 ? '' : tiempoPinturaMin}
-                  onChange={e => setTiempoPinturaMin(e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0))}
-                  placeholder="0"
-                />
-                <span className="input-unit-badge">min</span>
-              </div>
+              <WjgNumberInput
+                disabled={!vaPintado}
+                value={tiempoPinturaMin}
+                onChange={setTiempoPinturaMin}
+                baseValue={0}
+                min={0}
+                integer
+                placeholder="0"
+                unit="min"
+              />
               {setOperadorPinturaId && opcionesPersonal.length > 0 && vaPintado && (
                 <div style={{ marginTop: '6px' }}>
                   <WjgSelect
@@ -482,18 +475,15 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
                 <span>Armado/Soportes</span>
                 <span style={{ color: '#34d399' }}>${costoArmadoMO.toLocaleString('es-CO')}</span>
               </label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  className="form-input"
-                  value={tiempoArmadoMin === 0 ? '' : tiempoArmadoMin}
-                  onChange={e => setTiempoArmadoMin(e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0))}
-                  placeholder="0"
-                />
-                <span className="input-unit-badge">min</span>
-              </div>
+              <WjgNumberInput
+                value={tiempoArmadoMin}
+                onChange={setTiempoArmadoMin}
+                baseValue={0}
+                min={0}
+                integer
+                placeholder="0"
+                unit="min"
+              />
               {setOperadorArmadoId && opcionesPersonal.length > 0 && (
                 <div style={{ marginTop: '6px' }}>
                   <WjgSelect
@@ -512,18 +502,15 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
                 <span>Diseño 3D</span>
                 <span style={{ color: '#34d399' }}>${costoDisenoMO.toLocaleString('es-CO')}</span>
               </label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  className="form-input"
-                  value={tiempoDesarrolloMin === 0 ? '' : tiempoDesarrolloMin}
-                  onChange={e => setTiempoDesarrolloMin(e.target.value === '' ? 0 : Math.max(0, parseInt(e.target.value, 10) || 0))}
-                  placeholder="0"
-                />
-                <span className="input-unit-badge">min</span>
-              </div>
+              <WjgNumberInput
+                value={tiempoDesarrolloMin}
+                onChange={setTiempoDesarrolloMin}
+                baseValue={0}
+                min={0}
+                integer
+                placeholder="0"
+                unit="min"
+              />
               {setOperadorDisenoId && opcionesPersonal.length > 0 && (
                 <div style={{ marginTop: '6px' }}>
                   <WjgSelect

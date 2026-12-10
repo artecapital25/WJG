@@ -571,9 +571,10 @@ export const TarifarioItemModal: React.FC<TarifarioItemModalProps> = ({
                   <WjgNumberInput
                     value={linea.cantidad}
                     onChange={val => handleUpdateLineaReceta(idx, { cantidad: val })}
+                    baseValue={1}
                     min={0}
                     step="any"
-                    allowZeroDisplay
+                    compact
                   />
 
                   <WjgTextInput

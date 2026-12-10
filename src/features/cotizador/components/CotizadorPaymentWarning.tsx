@@ -1,6 +1,7 @@
 import React from 'react';
 import { CreditCard, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { CotizadorPaymentWarningProps } from '../types/cotizador.types';
+import { WjgNumberInput } from '../../../components/ui';
 
 export const CotizadorPaymentWarning: React.FC<CotizadorPaymentWarningProps> = React.memo(({
   total,
@@ -114,20 +115,18 @@ export const CotizadorPaymentWarning: React.FC<CotizadorPaymentWarningProps> = R
             </div>
           </div>
 
-          <div style={{ position: 'relative' }}>
-            <span style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#fbbf24', fontWeight: 700 }}>$</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min="0"
-              max={total}
-              step="any"
-              className="form-input"
-              style={{ paddingLeft: '24px', fontWeight: 700, color: '#fbbf24' }}
-              value={abonoInicial}
-              onChange={(e) => setAbonoInicial(parseFloat(e.target.value) || 0)}
-            />
-          </div>
+          <WjgNumberInput
+            value={abonoInicial}
+            onChange={setAbonoInicial}
+            baseValue={0}
+            min={0}
+            max={total}
+            prefix="$"
+            prefixStyle={{ color: '#fbbf24' }}
+            inputMode="numeric"
+            placeholder="0"
+            inputStyle={{ fontWeight: 700, color: '#fbbf24' }}
+          />
 
           {/* Banner de Advertencia de la Regla del 50% */}
           {!cumple50 ? (

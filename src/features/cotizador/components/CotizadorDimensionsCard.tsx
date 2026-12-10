@@ -12,6 +12,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { getQuickSearchUrls } from '../../../services/platformUtils';
+import { WjgNumberInput } from '../../../components/ui';
 
 interface CotizadorDimensionsCardProps {
   altoMm: number;
@@ -155,21 +156,16 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
           <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <span style={{ color: 'var(--brand-cyan)', fontWeight: 800 }}>Z</span> — Altura (Vertical)
           </label>
-          <div className="input-with-unit">
-            <input 
-              type="number" 
-              step="any"
-              className="form-input" 
-              value={unidadMedida === 'cm' ? Number((altoMm / 10).toFixed(2)) : altoMm} 
-              onChange={e => {
-                const val = parseFloat(e.target.value) || 0;
-                setAltoMm(Math.max(0, unidadMedida === 'cm' ? Number((val * 10).toFixed(1)) : val));
-              }} 
-              title="Alto vertical en Z"
-              placeholder="Alto"
-            />
-            <span className="input-unit-badge">{unidadMedida} (Z)</span>
-          </div>
+          <WjgNumberInput
+            value={unidadMedida === 'cm' ? Number((altoMm / 10).toFixed(2)) : altoMm}
+            onChange={val => setAltoMm(Math.max(0, unidadMedida === 'cm' ? Number((val * 10).toFixed(1)) : val))}
+            baseValue={0}
+            min={0}
+            step="any"
+            unit={`${unidadMedida} (Z)`}
+            title="Alto vertical en Z"
+            placeholder="0"
+          />
           <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)', display: 'block', marginTop: '3px' }}>
             ↕️ {unidadMedida === 'cm' ? `${altoMm} mm` : `${(altoMm / 10).toFixed(1)} cm`}
           </span>
@@ -180,21 +176,16 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
           <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <span style={{ color: 'var(--brand-blue)', fontWeight: 800 }}>X</span> — Ancho (Horizontal)
           </label>
-          <div className="input-with-unit">
-            <input 
-              type="number" 
-              step="any"
-              className="form-input" 
-              value={unidadMedida === 'cm' ? Number((anchoMm / 10).toFixed(2)) : anchoMm} 
-              onChange={e => {
-                const val = parseFloat(e.target.value) || 0;
-                setAnchoMm(Math.max(0, unidadMedida === 'cm' ? Number((val * 10).toFixed(1)) : val));
-              }} 
-              title="Ancho horizontal en X"
-              placeholder="Ancho"
-            />
-            <span className="input-unit-badge">{unidadMedida} (X)</span>
-          </div>
+          <WjgNumberInput
+            value={unidadMedida === 'cm' ? Number((anchoMm / 10).toFixed(2)) : anchoMm}
+            onChange={val => setAnchoMm(Math.max(0, unidadMedida === 'cm' ? Number((val * 10).toFixed(1)) : val))}
+            baseValue={0}
+            min={0}
+            step="any"
+            unit={`${unidadMedida} (X)`}
+            title="Ancho horizontal en X"
+            placeholder="0"
+          />
           <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)', display: 'block', marginTop: '3px' }}>
             ↔️ {unidadMedida === 'cm' ? `${anchoMm} mm` : `${(anchoMm / 10).toFixed(1)} cm`}
           </span>
@@ -205,21 +196,16 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
           <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <span style={{ color: 'var(--brand-purple)', fontWeight: 800 }}>Y</span> — Fondo (Profundidad)
           </label>
-          <div className="input-with-unit">
-            <input 
-              type="number" 
-              step="any"
-              className="form-input" 
-              value={unidadMedida === 'cm' ? Number((profundidadMm / 10).toFixed(2)) : profundidadMm} 
-              onChange={e => {
-                const val = parseFloat(e.target.value) || 0;
-                setProfundidadMm(Math.max(0, unidadMedida === 'cm' ? Number((val * 10).toFixed(1)) : val));
-              }} 
-              title="Profundidad en Y"
-              placeholder="Prof"
-            />
-            <span className="input-unit-badge">{unidadMedida} (Y)</span>
-          </div>
+          <WjgNumberInput
+            value={unidadMedida === 'cm' ? Number((profundidadMm / 10).toFixed(2)) : profundidadMm}
+            onChange={val => setProfundidadMm(Math.max(0, unidadMedida === 'cm' ? Number((val * 10).toFixed(1)) : val))}
+            baseValue={0}
+            min={0}
+            step="any"
+            unit={`${unidadMedida} (Y)`}
+            title="Profundidad en Y"
+            placeholder="0"
+          />
           <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)', display: 'block', marginTop: '3px' }}>
             ↗️ {unidadMedida === 'cm' ? `${profundidadMm} mm` : `${(profundidadMm / 10).toFixed(1)} cm`}
           </span>

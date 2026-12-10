@@ -91,9 +91,13 @@ Sistema de diseño oficial del taller y plataforma de gestión **WJGEEKS 3D PRO*
   - En **POS Express**, toda venta muestra el botón `Abonar` (si tiene saldo) o `Cambiar Pago` (si ya está pagada) para corregir pagos o revertir estados de inmediato.
 - **Modal de Corrección de Pagos (3 Estados):** Selector directo `Sin Pago ($0)` | `Abono Parcial` | `Pagado 100%`, monto libre acumulado sin bloqueo de múltiplos, selector de método (`Bre-B`, `Nequi`, `Efectivo`, `Transferencia`, `Tarjeta`) y alerta visual ámbar cuando la modificación reduce el abono y ajusta el ledger `abonos_pagos`.
 
-### Regla Estricta para `<input type="number">`
+### Regla Estricta para `<input type="number">` y `WjgNumberInput`
 - **Prohibido** colocar atributos `step="500"`, `step="1000"` o `step="5000"` sobre montos financieros: provocan errores nativos HTML5 de validez modular al ingresar valores exactos (ej. `$80.000` con `min="1"` o `$78.500`).
-- **Obligatorio:** Usar `min="0" step="any"` (o `min="1" step="any"` en minutos positivos) y permitir borrado limpio (`value === 0 ? '' : value`).
+- **Primitive Obligatoria (`WjgNumberInput`):** El **100% de la plataforma** (sin excepciones ni `<input type="number">` crudos fuera del primitivo) debe usar `src/components/ui/primitives/WjgNumberInput.tsx` con `step="any"` por defecto y `baseValue` en **marca de agua gris no intrusiva**:
+  - **Marca de agua sin interferencia:** Cuando el valor coincide con `baseValue` (ej. `1` en cantidades, `0` en stock/montos/gramos, o bases técnicas como `1000`g / `1.4` merma), el campo se muestra vacío con `placeholder` gris para que al escribir cualquier dígito se reemplace limpiamente sin quedar `15`, `51` ni `05`.
+  - **Edición inteligente:** Si el valor guardado difiere de `baseValue`, se muestra normal y se autoselecciona al enfocar (`selectOnFocus`); si el usuario borra el campo y sale (`onBlur`), se restaura `baseValue`.
+  - **Validación `min`/`max` en `onBlur`:** Nunca recortar contra `min`/`max` en cada pulsación de tecla (`onChange`), permitiendo escribir cifras como `200` (`min={10}`) o `0.5` sin cortes intermedios.
+  - **Rueda del mouse y spinners `▲/▼`:** Se bloquean cambios accidentales con la rueda del mouse (`disableWheel`) y al pulsar `ArrowUp`/`ArrowDown` o los spinners `▲/▼` sobre una marca de agua base se inicia el incremento desde `baseValue`.
 
 ### Patrones Cotizador 2.0 & Consumos Reales de Producción
 - **Layout 2 Columnas Sticky (`.cotizador-two-col-layout` + `.cotizador-sticky-sidebar`):** En escritorio (`>= 1024px`), el formulario ocupa `60%` a la izquierda y el resumen financiero permanece visible (`position: sticky`) en `40%` a la derecha; en móvil apila en `1fr` acompañado por una barra flotante fija inferior (`.cotizador-mobile-sticky-bar`) con Costo, Utilidad Neta, Precio Unitario y botón Guardar/Agregar.

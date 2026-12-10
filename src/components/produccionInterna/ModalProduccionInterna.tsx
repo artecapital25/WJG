@@ -14,7 +14,7 @@ import {
   Maquina, 
   ConfiguracionTaller 
 } from '../../types';
-import { WjgSelect } from '../ui/WjgSelect';
+import { WjgNumberInput, WjgSelect } from '../ui';
 
 interface ModalProduccionInternaProps {
   isOpen: boolean;
@@ -374,26 +374,25 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
               {/* Grid Peso, Tiempo y Responsable */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px', marginBottom: '14px' }}>
                 <div className="form-group">
-                  <label className="form-label" style={{ fontWeight: 700 }}>Peso Consumido (g)</label>
-                  <input
-                    type="number"
-                    min="1"
-                    step="0.5"
-                    className="form-input"
+                  <WjgNumberInput
+                    label={<span style={{ fontWeight: 700 }}>Peso Consumido (g)</span>}
                     value={pesoConsumidoG}
-                    onChange={e => setPesoConsumidoG(parseFloat(e.target.value) || 0)}
+                    onChange={setPesoConsumidoG}
+                    baseValue={0}
+                    min={1}
+                    step={0.5}
                     required
                   />
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label" style={{ fontWeight: 700 }}>Tiempo Impresión (min)</label>
-                  <input
-                    type="number"
-                    min="1"
-                    className="form-input"
+                  <WjgNumberInput
+                    label={<span style={{ fontWeight: 700 }}>Tiempo Impresión (min)</span>}
                     value={tiempoMinutos}
-                    onChange={e => setTiempoMinutos(parseInt(e.target.value, 10) || 0)}
+                    onChange={setTiempoMinutos}
+                    baseValue={0}
+                    min={1}
+                    integer
                     required
                   />
                   <span style={{ fontSize: '0.7rem', color: '#94a3b8', display: 'block', marginTop: '2px' }}>

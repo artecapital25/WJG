@@ -18,7 +18,7 @@ import {
 } from '../types/cotizador.types';
 import { calcularCostoInsumoItem } from '../utils/pricingCalculator';
 import { detect3DPlatform } from '../../../services/platformUtils';
-import { WjgSelect } from '../../../components/ui/WjgSelect';
+import { WjgNumberInput, WjgSelect } from '../../../components/ui';
 
 interface CotizadorDynamicListsProps {
   vaPintado: boolean;
@@ -162,18 +162,15 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                       />
                     </div>
 
-                    <div className="input-with-unit" style={{ width: '100px' }}>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        className="form-input"
-                        value={p.cantidadMl === 0 ? '' : p.cantidadMl}
-                        onChange={e => handleUpdatePintura(p.tempId, 'cantidadMl', e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
-                        placeholder="ml"
-                      />
-                      <span className="input-unit-badge">ml</span>
-                    </div>
+                    <WjgNumberInput
+                      value={p.cantidadMl}
+                      onChange={val => handleUpdatePintura(p.tempId, 'cantidadMl', val)}
+                      baseValue={0}
+                      min={0}
+                      placeholder="0"
+                      unit="ml"
+                      style={{ width: '100px' }}
+                    />
 
                     <div
                       className="tabular-nums"
@@ -371,20 +368,16 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                       </button>
                     </div>
 
-                    <div className="input-with-unit" style={{ width: '105px' }}>
-                      <input
-                        type="number"
-                        step="any"
-                        min="0"
-                        className="form-input"
-                        value={valActual === 0 ? '' : valActual}
-                        onChange={e => handleUpdateHerraje(h.tempId, 'valorEntrada', e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
-                        placeholder={modo === 'porcentaje' ? 'Ej: 5' : 'Ej: 0.2'}
-                      />
-                      <span className="input-unit-badge" style={{ color: modo === 'porcentaje' ? '#fbbf24' : 'var(--brand-cyan)', fontWeight: 700 }}>
-                        {modo === 'porcentaje' ? '%' : 'und'}
-                      </span>
-                    </div>
+                    <WjgNumberInput
+                      value={valActual}
+                      onChange={val => handleUpdateHerraje(h.tempId, 'valorEntrada', val)}
+                      baseValue={0}
+                      min={0}
+                      placeholder={modo === 'porcentaje' ? 'Ej: 5' : 'Ej: 0.2'}
+                      unit={modo === 'porcentaje' ? '%' : 'und'}
+                      unitStyle={{ color: modo === 'porcentaje' ? '#fbbf24' : 'var(--brand-cyan)', fontWeight: 700 }}
+                      style={{ width: '105px' }}
+                    />
 
                     <div
                       className="tabular-nums"
@@ -549,18 +542,15 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                     />
                   </div>
 
-                  <div className="input-with-unit" style={{ width: '95px' }}>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      className="form-input"
-                      value={emp.cantidad === 0 ? '' : emp.cantidad}
-                      onChange={e => handleUpdateEmpaque(emp.tempId, 'cantidad', e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
-                      placeholder="Cant"
-                    />
-                    <span className="input-unit-badge">und</span>
-                  </div>
+                  <WjgNumberInput
+                    value={emp.cantidad}
+                    onChange={val => handleUpdateEmpaque(emp.tempId, 'cantidad', val)}
+                    baseValue={1}
+                    min={0}
+                    placeholder="1"
+                    unit="und"
+                    style={{ width: '95px' }}
+                  />
 
                   <div className="tabular-nums" style={{ minWidth: '75px', textAlign: 'right', fontSize: '0.82rem', fontWeight: 700, color: '#4ade80' }}>
                     {fmtCop(subtotalEmp)}
@@ -656,15 +646,14 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                       <Link2 size={12} style={{ position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', opacity: 0.5 }} />
                     </div>
 
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      className="form-input"
-                      style={{ fontSize: '0.75rem', padding: '6px 8px' }}
-                      value={!enl.costoEstimado ? '' : enl.costoEstimado}
-                      onChange={e => handleUpdateEnlaceCompra(enl.tempId, 'costoEstimado', e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
+                    <WjgNumberInput
+                      value={enl.costoEstimado || 0}
+                      onChange={val => handleUpdateEnlaceCompra(enl.tempId, 'costoEstimado', val)}
+                      baseValue={0}
+                      min={0}
+                      compact
                       placeholder="$ Costo"
+                      inputStyle={{ fontSize: '0.75rem' }}
                     />
 
                     {enl.url && (

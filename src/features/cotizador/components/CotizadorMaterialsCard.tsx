@@ -1,7 +1,7 @@
 import React from 'react';
 import { Scale, Zap, Upload, Layers } from 'lucide-react';
 import { Resina, Filamento, Maquina, PiezaCotizada, TecnologiaFabricacion } from '../../../types';
-import { WjgSelect } from '../../../components/ui/WjgSelect';
+import { WjgNumberInput, WjgSelect } from '../../../components/ui';
 
 interface CotizadorMaterialsCardProps {
   resinas: Resina[];
@@ -290,19 +290,15 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
 
             {modoCalculoResina === 'manual' && (
               <div>
-                <label className="form-label">Peso Slicer (Gramos)</label>
-                <div className="input-with-unit">
-                  <input 
-                    type="number" 
-                    className="form-input" 
-                    value={pesoResinaManualG === 0 ? '' : pesoResinaManualG}
-                    onChange={e => setPesoResinaManualG(e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))}
-                    placeholder="Gramos"
-                    min="0"
-                    step="any"
-                  />
-                  <span className="input-unit-badge">g</span>
-                </div>
+                <WjgNumberInput
+                  label="Peso Slicer (Gramos)"
+                  value={pesoResinaManualG}
+                  onChange={setPesoResinaManualG}
+                  baseValue={0}
+                  min={0}
+                  placeholder="0"
+                  unit="g"
+                />
               </div>
             )}
 
@@ -311,18 +307,14 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
                 <span>% Merma Resina</span>
                 <span style={{ fontSize: '0.7rem', color: 'var(--brand-cyan)' }}>Lavado / Tina</span>
               </label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  className="form-input"
-                  value={mermaPorcentajeResina === 0 ? '' : mermaPorcentajeResina}
-                  onChange={e => setMermaPorcentajeResina && setMermaPorcentajeResina(e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))}
-                  placeholder="10"
-                  min="0"
-                  step="any"
-                />
-                <span className="input-unit-badge">%</span>
-              </div>
+              <WjgNumberInput
+                value={mermaPorcentajeResina}
+                onChange={val => setMermaPorcentajeResina?.(val)}
+                baseValue={0}
+                min={0}
+                placeholder="10"
+                unit="%"
+              />
             </div>
           </div>
 
@@ -423,26 +415,23 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
               </div>
 
               <div>
-                <label className="form-label">Tiempo Estimado Slicer</label>
-                <div className="input-with-unit">
-                  <input 
-                    type="number" 
-                    className="form-input" 
-                    value={
-                      tiempoImpresionModo === 'manual'
-                        ? (tiempoImpresionManualMin === 0 ? '' : tiempoImpresionManualMin)
-                        : Math.round(calculoEnVivo?.tiempo_impresion_min || ((altoMm / (resinaActual?.velocidad_impresion_mm_h || 20)) * 60))
-                    }
-                    onChange={e => {
-                      setTiempoImpresionModo('manual');
-                      setTiempoImpresionManualMin(e.target.value === '' ? 0 : Math.max(1, parseInt(e.target.value, 10) || 1));
-                    }}
-                    min="1"
-                    step="any"
-                    placeholder="Minutos"
-                  />
-                  <span className="input-unit-badge">min</span>
-                </div>
+                <WjgNumberInput
+                  label="Tiempo Estimado Slicer"
+                  value={
+                    tiempoImpresionModo === 'manual'
+                      ? tiempoImpresionManualMin
+                      : Math.round(calculoEnVivo?.tiempo_impresion_min || ((altoMm / (resinaActual?.velocidad_impresion_mm_h || 20)) * 60))
+                  }
+                  onChange={val => {
+                    setTiempoImpresionModo('manual');
+                    setTiempoImpresionManualMin(val);
+                  }}
+                  baseValue={0}
+                  min={1}
+                  integer
+                  placeholder="Minutos"
+                  unit="min"
+                />
               </div>
             </div>
 
@@ -475,18 +464,15 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
               <div style={{ fontSize: '0.76rem', color: '#cbd5e1' }}>
                 🧤 <strong style={{ color: '#22d3ee' }}>Consumibles SLA por impresión</strong> (guantes nitrilo, papel, filtros 190µm)
               </div>
-              <div className="input-with-unit" style={{ width: '150px' }}>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  className="form-input"
-                  value={consumiblesSlaExtra === 0 ? '' : consumiblesSlaExtra}
-                  onChange={e => setConsumiblesSlaExtra(e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))}
-                  placeholder="1500"
-                />
-                <span className="input-unit-badge">COP</span>
-              </div>
+              <WjgNumberInput
+                value={consumiblesSlaExtra}
+                onChange={setConsumiblesSlaExtra}
+                baseValue={0}
+                min={0}
+                placeholder="1500"
+                unit="COP"
+                style={{ width: '150px' }}
+              />
             </div>
           )}
         </>
@@ -571,19 +557,15 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
             </div>
 
             <div>
-              <label className="form-label">Peso Slicer (Gramos)</label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  className="form-input"
-                  min="0"
-                  step="any"
-                  value={pesoFilamentoG === 0 ? '' : pesoFilamentoG}
-                  onChange={e => setPesoFilamentoG && setPesoFilamentoG(e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))}
-                  placeholder="Gramos"
-                />
-                <span className="input-unit-badge">g</span>
-              </div>
+              <WjgNumberInput
+                label="Peso Slicer (Gramos)"
+                value={pesoFilamentoG}
+                onChange={val => setPesoFilamentoG?.(val)}
+                baseValue={0}
+                min={0}
+                placeholder="0"
+                unit="g"
+              />
             </div>
 
             <div>
@@ -591,36 +573,28 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
                 <span>% Merma / Soportes</span>
                 <span style={{ fontSize: '0.7rem', color: 'var(--brand-cyan)' }}>Desperdicio</span>
               </label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  className="form-input"
-                  min="0"
-                  step="any"
-                  value={mermaPorcentajeFdm === 0 ? '' : mermaPorcentajeFdm}
-                  onChange={e => setMermaPorcentajeFdm && setMermaPorcentajeFdm(e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))}
-                  placeholder="5"
-                />
-                <span className="input-unit-badge">%</span>
-              </div>
+              <WjgNumberInput
+                value={mermaPorcentajeFdm}
+                onChange={val => setMermaPorcentajeFdm?.(val)}
+                baseValue={0}
+                min={0}
+                placeholder="5"
+                unit="%"
+              />
             </div>
 
             <div>
-              <label className="form-label">Costo Rollo Filamento</label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  className="form-input"
-                  min="0"
-                  step="any"
-                  value={filamentoActual ? Math.round(filamentoActual.costo_gramo * 1000) : (costoRolloKg === 0 ? '' : costoRolloKg)}
-                  onChange={e => setCostoRolloKg && setCostoRolloKg(e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))}
-                  placeholder="COP por kg"
-                  readOnly={Boolean(filamentoActual)}
-                  style={filamentoActual ? { background: 'rgba(255,255,255,0.04)', color: 'var(--text-muted)' } : {}}
-                />
-                <span className="input-unit-badge">$/kg</span>
-              </div>
+              <WjgNumberInput
+                label="Costo Rollo Filamento"
+                value={filamentoActual ? Math.round(filamentoActual.costo_gramo * 1000) : costoRolloKg}
+                onChange={val => setCostoRolloKg?.(val)}
+                baseValue={0}
+                min={0}
+                readOnly={Boolean(filamentoActual)}
+                placeholder="COP por kg"
+                unit="$/kg"
+                inputStyle={filamentoActual ? { background: 'rgba(255,255,255,0.04)', color: 'var(--text-muted)' } : undefined}
+              />
             </div>
           </div>
 
@@ -688,19 +662,15 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
                     </div>
                   </div>
                   <div>
-                    <label className="form-label">Purga exacta (opcional)</label>
-                    <div className="input-with-unit">
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        className="form-input"
-                        value={amsPurgaGramosManual === 0 ? '' : amsPurgaGramosManual}
-                        onChange={e => setAmsPurgaGramosManual?.(e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))}
-                        placeholder="Auto %"
-                      />
-                      <span className="input-unit-badge">g</span>
-                    </div>
+                    <WjgNumberInput
+                      label="Purga exacta (opcional)"
+                      value={amsPurgaGramosManual}
+                      onChange={val => setAmsPurgaGramosManual?.(val)}
+                      baseValue={0}
+                      min={0}
+                      placeholder="Auto %"
+                      unit="g"
+                    />
                   </div>
                 </div>
               )}
@@ -733,19 +703,16 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
             </div>
 
             <div>
-              <label className="form-label">Tiempo Estimado Slicer</label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  className="form-input"
-                  value={tiempoFDMMin === 0 ? '' : tiempoFDMMin}
-                  onChange={e => setTiempoFDMMin && setTiempoFDMMin(e.target.value === '' ? 0 : Math.max(1, parseInt(e.target.value, 10) || 1))}
-                  min="1"
-                  step="any"
-                  placeholder="Minutos"
-                />
-                <span className="input-unit-badge">min</span>
-              </div>
+              <WjgNumberInput
+                label="Tiempo Estimado Slicer"
+                value={tiempoFDMMin}
+                onChange={val => setTiempoFDMMin?.(val)}
+                baseValue={0}
+                min={1}
+                integer
+                placeholder="Minutos"
+                unit="min"
+              />
             </div>
           </div>
 
@@ -797,18 +764,16 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
             </div>
 
             <div>
-              <label className="form-label">Espesor Lámina</label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  className="form-input"
-                  value={espesorLaminaMm}
-                  onChange={e => setEspesorLaminaMm && setEspesorLaminaMm(Math.max(1, parseFloat(e.target.value) || 1))}
-                  placeholder="Espesor mm"
-                  step="any"
-                />
-                <span className="input-unit-badge">mm</span>
-              </div>
+              <WjgNumberInput
+                label="Espesor Lámina"
+                value={espesorLaminaMm}
+                onChange={val => setEspesorLaminaMm?.(val)}
+                baseValue={1}
+                min={1}
+                step="any"
+                placeholder="1"
+                unit="mm"
+              />
             </div>
           </div>
 
@@ -826,18 +791,16 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
             </div>
 
             <div>
-              <label className="form-label">Tiempo Máquina Láser</label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  step="any"
-                  className="form-input"
-                  value={tiempoLaserMin}
-                  onChange={e => setTiempoLaserMin && setTiempoLaserMin(Math.max(1, parseInt(e.target.value) || 1))}
-                  placeholder="Minutos"
-                />
-                <span className="input-unit-badge">min</span>
-              </div>
+              <WjgNumberInput
+                label="Tiempo Máquina Láser"
+                value={tiempoLaserMin}
+                onChange={val => setTiempoLaserMin?.(val)}
+                baseValue={1}
+                min={1}
+                integer
+                placeholder="1"
+                unit="min"
+              />
             </div>
           </div>
 
@@ -867,34 +830,28 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
             </div>
 
             <div>
-              <label className="form-label">Costo Material Bloque ($ COP)</label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  className="form-input"
-                  value={costoBloqueMaterial === 0 ? '' : costoBloqueMaterial}
-                  onChange={e => setCostoBloqueMaterial && setCostoBloqueMaterial(e.target.value === '' ? 0 : Math.max(0, parseFloat(e.target.value) || 0))}
-                  placeholder="Costo material"
-                  min="0"
-                  step="any"
-                />
-                <span className="input-unit-badge">COP</span>
-              </div>
+              <WjgNumberInput
+                label="Costo Material Bloque ($ COP)"
+                value={costoBloqueMaterial}
+                onChange={val => setCostoBloqueMaterial?.(val)}
+                baseValue={0}
+                min={0}
+                placeholder="0"
+                unit="COP"
+              />
             </div>
 
             <div>
-              <label className="form-label">Tiempo de Mecanizado</label>
-              <div className="input-with-unit">
-                <input
-                  type="number"
-                  step="any"
-                  className="form-input"
-                  value={tiempoMecanizadoMin}
-                  onChange={e => setTiempoMecanizadoMin && setTiempoMecanizadoMin(Math.max(1, parseInt(e.target.value) || 1))}
-                  placeholder="Minutos"
-                />
-                <span className="input-unit-badge">min</span>
-              </div>
+              <WjgNumberInput
+                label="Tiempo de Mecanizado"
+                value={tiempoMecanizadoMin}
+                onChange={val => setTiempoMecanizadoMin?.(val)}
+                baseValue={1}
+                min={1}
+                integer
+                placeholder="1"
+                unit="min"
+              />
             </div>
           </div>
 

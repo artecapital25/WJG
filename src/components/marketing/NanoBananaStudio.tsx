@@ -31,7 +31,7 @@ import {
 } from '../../services/imageGenerationService';
 import { openWhatsApp } from '../../services/whatsappService';
 import { toast } from '../ui/ToastProvider';
-import { WjgSelect } from '../ui/WjgSelect';
+import { WjgNumberInput, WjgSelect } from '../ui';
 
 interface NanoBananaStudioProps {
   productosStock: ProductoStock[];
@@ -380,13 +380,14 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
                   <label style={{ display: 'block', fontSize: '0.74rem', color: '#94a3b8', marginBottom: '4px' }}>
                     Precio COP:
                   </label>
-                  <input
-                    type="number"
-                    value={precioCOP || ''}
-                    onChange={e => setPrecioCOP(Number(e.target.value))}
+                  <WjgNumberInput
+                    value={precioCOP}
+                    onChange={setPrecioCOP}
+                    baseValue={0}
+                    min={0}
+                    compact
                     placeholder="Ej: 100000"
-                    style={{
-                      width: '100%',
+                    inputStyle={{
                       padding: '8px 12px',
                       borderRadius: '8px',
                       backgroundColor: '#1e293b',

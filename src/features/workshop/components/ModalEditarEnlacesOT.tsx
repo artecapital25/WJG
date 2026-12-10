@@ -3,6 +3,7 @@ import { ShoppingCart, Trash2, Plus } from 'lucide-react';
 import { OrdenTrabajo } from '../../../types';
 import { ModalLinkItem } from '../types/workshop.types';
 import { detect3DPlatform } from '../../../services/platformUtils';
+import { WjgNumberInput } from '../../../components/ui';
 
 interface ModalEditarEnlacesOTProps {
   ot: OrdenTrabajo | null;
@@ -108,17 +109,17 @@ export const ModalEditarEnlacesOT: React.FC<ModalEditarEnlacesOTProps> = ({
                       required
                     />
 
-                    <div className="input-with-unit" style={{ width: '100%' }}>
-                      <input 
-                        type="number" 
-                        className="form-input" 
-                        placeholder="Costo Estimado de Compra ($ COP)"
-                        value={link.costo_estimado || ''}
-                        onChange={e => onUpdateModalLink(idx, 'costo_estimado', parseFloat(e.target.value) || 0)}
-                        style={{ fontSize: '0.78rem', padding: '6px 8px' }}
-                      />
-                      <span className="input-unit-badge">COP</span>
-                    </div>
+                    <WjgNumberInput
+                      value={link.costo_estimado || 0}
+                      onChange={val => onUpdateModalLink(idx, 'costo_estimado', val)}
+                      baseValue={0}
+                      min={0}
+                      compact
+                      placeholder="Costo Estimado de Compra ($ COP)"
+                      unit="COP"
+                      style={{ width: '100%' }}
+                      inputStyle={{ fontSize: '0.78rem' }}
+                    />
                   </div>
                 </div>
               );

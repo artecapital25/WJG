@@ -27,7 +27,7 @@ import {
   normalizePosItem,
   summarizeVentaItems
 } from '../../utils/posItemsHelper';
-import { WjgBadge, WjgButton, WjgSelect, toast } from '../ui';
+import { WjgBadge, WjgButton, WjgNumberInput, WjgSelect, toast } from '../ui';
 
 const PRODUCTOS_SUGERIDOS = [
   'Figura Personalizada en Resina',
@@ -446,19 +446,16 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
                 <label style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '3px' }}>
                   Cant.
                 </label>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  className="form-input"
-                  min="1"
-                  max="999"
-                  step="1"
+                <WjgNumberInput
                   value={item.cantidad}
-                  onChange={e => {
-                    const nuevaCant = Math.max(1, parseInt(e.target.value, 10) || 1);
-                    updateItemAt(idx, { cantidad: nuevaCant });
-                  }}
-                  style={{ textAlign: 'center', fontWeight: 800 }}
+                  onChange={val => updateItemAt(idx, { cantidad: val })}
+                  baseValue={1}
+                  min={1}
+                  max={999}
+                  step={1}
+                  integer
+                  inputMode="numeric"
+                  inputStyle={{ textAlign: 'center', fontWeight: 800 }}
                 />
               </div>
 
@@ -466,19 +463,13 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
                 <label style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '3px' }}>
                   Precio Unit. (COP) *
                 </label>
-                <input
-                  type="number"
+                <WjgNumberInput
+                  value={item.precio_unitario}
+                  onChange={val => updateItemAt(idx, { precio_unitario: val })}
+                  baseValue={0}
+                  min={0}
                   inputMode="numeric"
-                  className="form-input"
-                  min="0"
-                  step="any"
-                  value={item.precio_unitario === 0 ? '' : item.precio_unitario}
                   placeholder="Ej: 45000"
-                  onChange={e =>
-                    updateItemAt(idx, {
-                      precio_unitario: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value))
-                    })
-                  }
                   required
                 />
               </div>
@@ -614,22 +605,16 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
                     <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#fcd34d', display: 'block', marginBottom: '3px' }}>
                       Entregadas hoy (Stock):
                     </label>
-                    <input
-                      type="number"
-                      className="form-input"
-                      min="1"
-                      max={Math.max(1, item.cantidad - 1)}
-                      step="1"
+                    <WjgNumberInput
                       value={item.cantidad_entregada}
-                      onChange={e =>
-                        updateItemAt(idx, {
-                          cantidad_entregada: Math.max(
-                            1,
-                            Math.min(item.cantidad - 1, parseInt(e.target.value, 10) || 1)
-                          )
-                        })
-                      }
-                      style={{ textAlign: 'center', fontWeight: 800, padding: '4px 8px' }}
+                      onChange={val => updateItemAt(idx, { cantidad_entregada: val })}
+                      baseValue={1}
+                      min={1}
+                      max={Math.max(1, item.cantidad - 1)}
+                      step={1}
+                      integer
+                      compact
+                      inputStyle={{ textAlign: 'center', fontWeight: 800 }}
                     />
                   </div>
                   <div style={{ fontSize: '0.74rem', color: '#e2e8f0' }}>
