@@ -52,6 +52,7 @@ import {
 interface ProductosStockViewProps {
   productos: ProductoStock[];
   onUpdateProductos: (items: ProductoStock[]) => void;
+  onDeleteProducto?: (id: string, nombre: string) => Promise<{ success: boolean; error?: string }>;
   onAgregarACotizacion?: (pieza: PiezaCotizada) => void;
   onNavigateToCotizador?: () => void;
   onRefreshStock?: () => Promise<ProductoStock[] | null>;
@@ -81,6 +82,7 @@ const CATEGORIAS_PREDEFINIDAS = [
 export const ProductosStockView: React.FC<ProductosStockViewProps> = ({
   productos,
   onUpdateProductos,
+  onDeleteProducto,
   onAgregarACotizacion,
   onNavigateToCotizador,
   onRefreshStock,
@@ -117,6 +119,7 @@ export const ProductosStockView: React.FC<ProductosStockViewProps> = ({
   const [editingItem, setEditingItem] = useState<any | null>(null);
   const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null);
   const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<{ id: string; nombre: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
   // Estados de retroalimentación
   const [copiedCatalog, setCopiedCatalog] = useState<boolean>(false);
@@ -281,12 +284,27 @@ export const ProductosStockView: React.FC<ProductosStockViewProps> = ({
     setDeleteConfirmTarget({ id, nombre });
   };
 
-  const confirmDeleteProduct = () => {
-    if (!deleteConfirmTarget) return;
-    const updated = productos.filter(p => p.id !== deleteConfirmTarget.id);
-    onUpdateProductos(updated);
-    toast.success(`Producto "${deleteConfirmTarget.nombre}" eliminado del stock.`);
-    setDeleteConfirmTarget(null);
+  const confirmDeleteProduct = async () => {
+    if (!deleteConfirmTarget || isDeleting) return;
+    const { id, nombre } = deleteConfirmTarget;
+    try {
+      setIsDeleting(true);
+      if (onDeleteProducto) {
+        const res = await onDeleteProducto(id, nombre);
+        if (res.success) {
+          toast.success(`Producto "${nombre}" eliminado del stock y de Supabase.`);
+        } else {
+          toast.error(`No se pudo eliminar "${nombre}": ${res.error || 'Error de sincronización.'}`);
+        }
+      } else {
+        const updated = productos.filter(p => p.id !== id);
+        onUpdateProductos(updated);
+        toast.success(`Producto "${nombre}" eliminado del stock.`);
+      }
+    } finally {
+      setIsDeleting(false);
+      setDeleteConfirmTarget(null);
+    }
   };
 
   // Enviar Producto Directamente a la Cotización en Borrador
@@ -1073,8 +1091,11 @@ ${itemsText}
 
       <WjgConfirmModal
         isOpen={Boolean(deleteConfirmTarget)}
-        onClose={() => setDeleteConfirmTarget(null)}
+        onClose={() => {
+          if (!isDeleting) setDeleteConfirmTarget(null);
+        }}
         onConfirm={confirmDeleteProduct}
+        loading={isDeleting}
         title="Eliminar Producto de Stock"
         message={
           deleteConfirmTarget

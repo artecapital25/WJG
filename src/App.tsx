@@ -1133,6 +1133,7 @@ export const App: React.FC = () => {
       },
       async () => {
         // Sincronización en tiempo real de productos_stock
+        if (isEntityInGracePeriod('stock')) return;
         const freshStock = await CloudSyncService.fetchProductosStock();
         if (freshStock !== null) {
           setProductosStock(freshStock);
@@ -3174,11 +3175,53 @@ export const App: React.FC = () => {
   };
 
   const handleUpdateProductosStock = (items: ProductoStock[]) => {
+    markLocalMutation('stock');
+    const prevById = new Map(productosStock.map(p => [p.id, p]));
+    const nextIds = new Set(items.map(p => p.id));
+    const changedItems = items.filter(prod => {
+      const prev = prevById.get(prod.id);
+      return !prev || JSON.stringify(prev) !== JSON.stringify(prod);
+    });
+    const removedItems = productosStock.filter(p => !nextIds.has(p.id));
+
     setProductosStock(items);
     StorageService.saveProductosStock(items);
-    // Sincronizar en Supabase
-    items.forEach(prod => CloudSyncService.saveProductoStock(prod));
     runAlertAutoCloseReconciliation({ productosStock: items });
+
+    if (CloudSyncService.isAvailable()) {
+      const tasks: Promise<unknown>[] = [
+        ...changedItems.map(prod => CloudSyncService.saveProductoStock(prod)),
+        ...removedItems.map(rem => CloudSyncService.deleteProductoStock(rem.id)),
+      ];
+      if (tasks.length > 0) {
+        Promise.all(tasks).finally(() => markLocalMutation('stock'));
+      }
+    }
+  };
+
+  const handleDeleteProductoStock = async (id: string, _nombre?: string): Promise<{ success: boolean; error?: string }> => {
+    markLocalMutation('stock');
+    const prevStock = productosStock;
+    const updated = productosStock.filter(p => p.id !== id);
+    setProductosStock(updated);
+    StorageService.saveProductosStock(updated);
+    runAlertAutoCloseReconciliation({ productosStock: updated });
+
+    if (!CloudSyncService.isAvailable()) {
+      return { success: true };
+    }
+
+    const res = await CloudSyncService.deleteProductoStock(id);
+    markLocalMutation('stock');
+    if (!res.success) {
+      // Rollback local si Supabase rechazó la eliminación
+      setProductosStock(prevStock);
+      StorageService.saveProductosStock(prevStock);
+      runAlertAutoCloseReconciliation({ productosStock: prevStock });
+      return { success: false, error: res.error || 'No se pudo eliminar el producto en Supabase.' };
+    }
+
+    return { success: true };
   };
 
   const handleGuardarVentaExpress = async (nuevaVenta: VentaExpress) => {
@@ -5403,6 +5446,7 @@ export const App: React.FC = () => {
                 <ProductosStockView
                   productos={productosStock}
                   onUpdateProductos={handleUpdateProductosStock}
+                  onDeleteProducto={handleDeleteProductoStock}
                   onAgregarACotizacion={(pieza) => {
                     handleAgregarPieza(pieza);
                   }}

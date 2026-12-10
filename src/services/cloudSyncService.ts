@@ -2305,6 +2305,7 @@ export const CloudSyncService = {
         categoria: row.categoria || 'Figuras & Miniaturas',
         precio_unitario: Number(row.precio_unitario ?? row.precio_venta) || 0,
         stock_actual: Number(row.stock_actual) || 0,
+        stock_minimo: row.stock_minimo !== undefined && row.stock_minimo !== null ? Number(row.stock_minimo) : undefined,
         descripcion: row.descripcion || '',
         dimensiones: row.dimensiones || '',
         material: row.material || 'Resina UV Alta Definición',
@@ -2348,6 +2349,56 @@ export const CloudSyncService = {
     } catch (e) {
       console.warn('Exception in saveProductoStock:', e);
       return false;
+    }
+  },
+
+  // 19.1 Eliminar Producto en Stock de Supabase
+  async deleteProductoStock(id: string): Promise<{ success: boolean; error?: string }> {
+    if (!this.isAvailable()) {
+      return { success: false, error: 'Supabase no está disponible en este momento.' };
+    }
+    const cleanId = String(id || '').trim();
+    if (!cleanId) {
+      return { success: false, error: 'ID de producto inválido.' };
+    }
+    try {
+      // Nota: productos_stock.id es tipo TEXT (puede ser UUID o 'prod-...'), NO filtrar por UUID_REGEX.
+      const { data: deletedRows, error } = await supabase!
+        .from('productos_stock')
+        .delete()
+        .eq('id', cleanId)
+        .select('id');
+
+      if (error) {
+        console.warn('Error deleting producto_stock in Supabase:', error.message);
+        return { success: false, error: error.message };
+      }
+
+      // Si PostgREST devolvió 0 filas, validar si el registro aún existe (bloqueo silencioso por RLS)
+      if (!deletedRows || deletedRows.length === 0) {
+        const { data: stillThere, error: checkError } = await supabase!
+          .from('productos_stock')
+          .select('id')
+          .eq('id', cleanId)
+          .maybeSingle();
+
+        if (checkError) {
+          console.warn('Error verifying producto_stock deletion:', checkError.message);
+          return { success: false, error: checkError.message };
+        }
+        if (stillThere) {
+          return {
+            success: false,
+            error: 'Supabase rechazó la eliminación del producto (verifica permisos de sesión/RLS).'
+          };
+        }
+      }
+
+      this.broadcastChange('stock', 'delete');
+      return { success: true };
+    } catch (e: any) {
+      console.warn('Exception in deleteProductoStock:', e);
+      return { success: false, error: e?.message || 'Error inesperado eliminando producto de stock.' };
     }
   },
 
