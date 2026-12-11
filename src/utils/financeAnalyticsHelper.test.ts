@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BI_PRESETS,
   buildBiChartDataset,
   buildTrueCarteraAuditItems,
   classifyPipelinePendingQuotes,
+  formatBiCompactValue,
   isConfirmedSaleEstado
 } from './financeAnalyticsHelper';
 import type {
@@ -360,5 +362,29 @@ describe('financeAnalyticsHelper — Cartera Real, Pipeline >=3d y Analítica BI
       egresos
     });
     expect(dsGastosGen.totalValue).toBe(165000);
+    expect(dsGastosGen.points[0].sharePct).toBeCloseTo(72.7, 1);
+
+    const dsIngVsEgr = buildBiChartDataset({
+      xAxis: 'tiempo_mes',
+      yMetric: 'facturado_cop',
+      cotizaciones,
+      egresos
+    });
+    expect(dsIngVsEgr.secondaryLabel).toBe('Egresos del mes');
+    expect(dsIngVsEgr.secondaryUnit).toBe('COP');
+    expect(dsIngVsEgr.points).toHaveLength(2);
+    expect(dsIngVsEgr.points[0].key).toBe('2026-11');
+    expect(dsIngVsEgr.points[0].value).toBe(140000);
+    expect(dsIngVsEgr.points[0].sharePct).toBe(70);
+    expect(dsIngVsEgr.points[1].key).toBe('2026-12');
+    expect(dsIngVsEgr.points[1].value).toBe(60000);
+    expect(dsIngVsEgr.points[1].secondaryValue).toBe(165000);
+    expect(dsIngVsEgr.points[1].sharePct).toBe(30);
+
+    expect(BI_PRESETS.some(p => p.chartType === 'composed')).toBe(true);
+    expect(formatBiCompactValue(1250000, 'COP')).toBe('$1.3M');
+    expect(formatBiCompactValue(45000, 'COP')).toBe('$45k');
+    expect(formatBiCompactValue(1500, 'g')).toBe('1.5kg');
+    expect(formatBiCompactValue(125, 'min')).toBe('2h5m');
   });
 });

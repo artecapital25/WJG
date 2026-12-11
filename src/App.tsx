@@ -1168,6 +1168,7 @@ export const App: React.FC = () => {
       },
       async () => {
         // Sincronización en tiempo real de todos los catálogos maestros e insumos entre colaboradores
+        if (isEntityInGracePeriod('catalogo')) return;
         const [freshMaq, freshIns, freshRes, freshFil, freshProd, freshCfg, freshPer, freshProv, freshCatTar, freshTar] = await Promise.all([
           CloudSyncService.fetchMaquinas(),
           CloudSyncService.fetchInsumos(),
@@ -3301,6 +3302,144 @@ export const App: React.FC = () => {
       return { success: false, error: res.error || 'No se pudo eliminar el producto en Supabase.' };
     }
 
+    return { success: true };
+  };
+
+  const handleUpdateResinas = (nextResinas: Resina[]) => {
+    markLocalMutation('catalogo');
+    const prevById = new Map(resinas.map(r => [r.id, r]));
+    const nextIds = new Set(nextResinas.map(r => r.id));
+    const changed = nextResinas.filter(r => {
+      const prev = prevById.get(r.id);
+      return !prev || JSON.stringify(prev) !== JSON.stringify(r);
+    });
+    const removed = resinas.filter(r => !nextIds.has(r.id));
+
+    setResinas(nextResinas);
+    StorageService.saveResinas(nextResinas);
+    recalcularCotizacionesNoAceptadas(nextResinas, filamentos, insumos, maquinas, personal, config);
+
+    if (CloudSyncService.isAvailable()) {
+      const tasks: Promise<unknown>[] = [
+        ...changed.map(r => CloudSyncService.saveResina(r)),
+        ...removed.map(rem => CloudSyncService.deleteResina(rem.id)),
+      ];
+      if (tasks.length > 0) {
+        Promise.all(tasks).finally(() => markLocalMutation('catalogo'));
+      }
+    }
+  };
+
+  const handleDeleteResina = async (id: string): Promise<{ success: boolean; error?: string }> => {
+    markLocalMutation('catalogo');
+    const prev = resinas;
+    const updated = resinas.filter(r => r.id !== id);
+    setResinas(updated);
+    StorageService.saveResinas(updated);
+    recalcularCotizacionesNoAceptadas(updated, filamentos, insumos, maquinas, personal, config);
+
+    if (!CloudSyncService.isAvailable()) return { success: true };
+
+    const ok = await CloudSyncService.deleteResina(id);
+    markLocalMutation('catalogo');
+    if (!ok) {
+      setResinas(prev);
+      StorageService.saveResinas(prev);
+      recalcularCotizacionesNoAceptadas(prev, filamentos, insumos, maquinas, personal, config);
+      return { success: false, error: 'No se pudo eliminar la resina en Supabase.' };
+    }
+    return { success: true };
+  };
+
+  const handleUpdateFilamentos = (nextFilamentos: Filamento[]) => {
+    markLocalMutation('catalogo');
+    const prevById = new Map(filamentos.map(f => [f.id, f]));
+    const nextIds = new Set(nextFilamentos.map(f => f.id));
+    const changed = nextFilamentos.filter(f => {
+      const prev = prevById.get(f.id);
+      return !prev || JSON.stringify(prev) !== JSON.stringify(f);
+    });
+    const removed = filamentos.filter(f => !nextIds.has(f.id));
+
+    setFilamentos(nextFilamentos);
+    StorageService.saveFilamentos(nextFilamentos);
+    recalcularCotizacionesNoAceptadas(resinas, nextFilamentos, insumos, maquinas, personal, config);
+
+    if (CloudSyncService.isAvailable()) {
+      const tasks: Promise<unknown>[] = [
+        ...changed.map(f => CloudSyncService.saveFilamento(f)),
+        ...removed.map(rem => CloudSyncService.deleteFilamento(rem.id)),
+      ];
+      if (tasks.length > 0) {
+        Promise.all(tasks).finally(() => markLocalMutation('catalogo'));
+      }
+    }
+  };
+
+  const handleDeleteFilamento = async (id: string): Promise<{ success: boolean; error?: string }> => {
+    markLocalMutation('catalogo');
+    const prev = filamentos;
+    const updated = filamentos.filter(f => f.id !== id);
+    setFilamentos(updated);
+    StorageService.saveFilamentos(updated);
+    recalcularCotizacionesNoAceptadas(resinas, updated, insumos, maquinas, personal, config);
+
+    if (!CloudSyncService.isAvailable()) return { success: true };
+
+    const ok = await CloudSyncService.deleteFilamento(id);
+    markLocalMutation('catalogo');
+    if (!ok) {
+      setFilamentos(prev);
+      StorageService.saveFilamentos(prev);
+      recalcularCotizacionesNoAceptadas(resinas, prev, insumos, maquinas, personal, config);
+      return { success: false, error: 'No se pudo eliminar el filamento en Supabase.' };
+    }
+    return { success: true };
+  };
+
+  const handleUpdateInsumos = (nextInsumos: Insumo[]) => {
+    markLocalMutation('catalogo');
+    const prevById = new Map(insumos.map(i => [i.id, i]));
+    const nextIds = new Set(nextInsumos.map(i => i.id));
+    const changed = nextInsumos.filter(i => {
+      const prev = prevById.get(i.id);
+      return !prev || JSON.stringify(prev) !== JSON.stringify(i);
+    });
+    const removed = insumos.filter(i => !nextIds.has(i.id));
+
+    setInsumos(nextInsumos);
+    StorageService.saveInsumos(nextInsumos);
+    recalcularCotizacionesNoAceptadas(resinas, filamentos, nextInsumos, maquinas, personal, config);
+
+    if (CloudSyncService.isAvailable()) {
+      const tasks: Promise<unknown>[] = [
+        ...changed.map(i => CloudSyncService.saveInsumo(i)),
+        ...removed.map(rem => CloudSyncService.deleteInsumo(rem.id)),
+      ];
+      if (tasks.length > 0) {
+        Promise.all(tasks).finally(() => markLocalMutation('catalogo'));
+      }
+    }
+  };
+
+  const handleDeleteInsumo = async (id: string): Promise<{ success: boolean; error?: string }> => {
+    markLocalMutation('catalogo');
+    const prev = insumos;
+    const updated = insumos.filter(i => i.id !== id);
+    setInsumos(updated);
+    StorageService.saveInsumos(updated);
+    recalcularCotizacionesNoAceptadas(resinas, filamentos, updated, maquinas, personal, config);
+
+    if (!CloudSyncService.isAvailable()) return { success: true };
+
+    const ok = await CloudSyncService.deleteInsumo(id);
+    markLocalMutation('catalogo');
+    if (!ok) {
+      setInsumos(prev);
+      StorageService.saveInsumos(prev);
+      recalcularCotizacionesNoAceptadas(resinas, filamentos, prev, maquinas, personal, config);
+      return { success: false, error: 'No se pudo eliminar el insumo en Supabase.' };
+    }
     return { success: true };
   };
 
@@ -5488,24 +5627,12 @@ export const App: React.FC = () => {
                   ventasExpress={ventasExpress}
                   ordenes={ordenes}
                   onUpsertCliente={handleAddCliente}
-                  onUpdateResinas={r => {
-                    setResinas(r);
-                    StorageService.saveResinas(r);
-                    r.forEach(res => CloudSyncService.saveResina(res));
-                    recalcularCotizacionesNoAceptadas(r, filamentos, insumos, maquinas, personal, config);
-                  }}
-                  onUpdateFilamentos={f => {
-                    setFilamentos(f);
-                    StorageService.saveFilamentos(f);
-                    f.forEach(fil => CloudSyncService.saveFilamento(fil));
-                    recalcularCotizacionesNoAceptadas(resinas, f, insumos, maquinas, personal, config);
-                  }}
-                  onUpdateInsumos={i => {
-                    setInsumos(i);
-                    StorageService.saveInsumos(i);
-                    i.forEach(ins => CloudSyncService.saveInsumo(ins));
-                    recalcularCotizacionesNoAceptadas(resinas, filamentos, i, maquinas, personal, config);
-                  }}
+                  onUpdateResinas={handleUpdateResinas}
+                  onDeleteResina={handleDeleteResina}
+                  onUpdateFilamentos={handleUpdateFilamentos}
+                  onDeleteFilamento={handleDeleteFilamento}
+                  onUpdateInsumos={handleUpdateInsumos}
+                  onDeleteInsumo={handleDeleteInsumo}
                   onUpdateMaquinas={m => {
                     setMaquinas(m);
                     StorageService.saveMaquinas(m);

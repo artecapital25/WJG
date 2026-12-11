@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Archive, CheckCircle2, Eye, FileDown } from 'lucide-react';
+import { Archive, CheckCircle2, ChevronDown, ChevronUp, Eye, FileDown, LayoutGrid, Table2 } from 'lucide-react';
 import type { ConfiguracionTaller, Cotizacion, OrdenTrabajo } from '../../types';
 import type { VentaExpress } from '../../types/pos';
 import type { UsuarioTaller } from '../../types/usuarios.types';
@@ -49,6 +49,8 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
   const [filtroOrigen, setFiltroOrigen] = useState<'TODOS' | 'POS' | 'COTIZACION'>('TODOS');
   const [filtroMes, setFiltroMes] = useState<string>('TODOS');
   const [filtroResponsable, setFiltroResponsable] = useState<string>('todos');
+  const [mobileLayout, setMobileLayout] = useState<'tabla' | 'tarjetas'>('tabla');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [docPreview, setDocPreview] = useState<{
     item: ClosedOrderArchiveItem;
     formatoPOS: 'ticket80mm' | 'reciboCarta';
@@ -205,6 +207,30 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
           />
         </div>
 
+        <div className="wjg-mobile-only-block" style={{ marginBottom: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+              Toca una fila para ver detalle y PDF
+            </span>
+            <div className="wjg-mobile-view-toggle" role="group" aria-label="Formato móvil">
+              <button
+                type="button"
+                className={mobileLayout === 'tabla' ? 'active' : ''}
+                onClick={() => setMobileLayout('tabla')}
+              >
+                <Table2 size={14} /> Tabla
+              </button>
+              <button
+                type="button"
+                className={mobileLayout === 'tarjetas' ? 'active' : ''}
+                onClick={() => setMobileLayout('tarjetas')}
+              >
+                <LayoutGrid size={14} /> Tarjetas
+              </button>
+            </div>
+          </div>
+        </div>
+
         {filtered.length === 0 ? (
           <WjgEmptyState
             icon={<Archive size={32} />}
@@ -283,46 +309,151 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
               </table>
             </div>
 
-            <div className="wjg-mobile-cards-only">
-              {filtered.map(item => (
-                <div
-                  key={item.id}
-                  style={{
-                    padding: '12px',
-                    borderRadius: '12px',
-                    border: '1px solid rgba(52, 211, 153, 0.25)',
-                    background: 'rgba(15, 23, 42, 0.5)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '6px',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <WjgBadge variant={item.origen === 'POS' ? 'cyan' : 'purple'}>{item.origen}</WjgBadge>
-                      <strong>{item.numeroDoc}</strong>
-                    </div>
-                    <strong className="tabular-nums" style={{ color: '#34d399' }}>
-                      ${item.total.toLocaleString('es-CO')}
-                    </strong>
-                  </div>
-                  <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>{item.clienteNombre}</div>
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{item.descripcion}</div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
-                    <span>{item.fecha} · {item.responsable}</span>
-                    <WjgBadge variant="success">Entregado · 100%</WjgBadge>
-                  </div>
-                  <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
-                    <WjgButton size="sm" variant="secondary" leftIcon={<Eye size={13} />} onClick={() => handlePreview(item)} style={{ flex: 1 }}>
-                      Ver
-                    </WjgButton>
-                    <WjgButton size="sm" variant="cyan" leftIcon={<FileDown size={13} />} onClick={() => handleDownloadPdf(item)} style={{ flex: 1 }}>
-                      PDF
-                    </WjgButton>
-                  </div>
+            {mobileLayout === 'tabla' ? (
+              <div className="wjg-mobile-only-block">
+                <div className="wjg-mobile-table-wrap">
+                  <table className="wjg-mobile-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: '24%', textAlign: 'left' }}>Fecha/Or.</th>
+                        <th style={{ width: '46%', textAlign: 'left' }}>Cliente · Doc</th>
+                        <th style={{ width: '30%', textAlign: 'right' }}>Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filtered.map(item => {
+                        const isOpen = expandedId === item.id;
+                        const shortDate = item.fecha && /^\d{4}-\d{2}-\d{2}/.test(item.fecha)
+                          ? item.fecha.slice(5, 10)
+                          : (item.fecha || '—');
+                        return (
+                          <React.Fragment key={`arch-mob-${item.id}`}>
+                            <tr
+                              className={`wjg-mobile-row ${isOpen ? 'wjg-mobile-row-expanded' : ''}`}
+                              onClick={() => setExpandedId(isOpen ? null : item.id)}
+                            >
+                              <td>
+                                <div className="tabular-nums" style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700 }}>
+                                  {shortDate}
+                                </div>
+                                <div style={{ marginTop: '3px' }}>
+                                  <WjgBadge variant={item.origen === 'POS' ? 'cyan' : 'purple'}>
+                                    {item.origen === 'POS' ? 'POS' : 'COT'}
+                                  </WjgBadge>
+                                </div>
+                              </td>
+                              <td style={{ minWidth: 0 }}>
+                                <div
+                                  style={{
+                                    fontWeight: 800,
+                                    fontSize: '0.78rem',
+                                    color: 'var(--text-main)',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {item.clienteNombre}
+                                </div>
+                                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                                  {item.numeroDoc}
+                                </div>
+                              </td>
+                              <td className="tabular-nums" style={{ textAlign: 'right', fontWeight: 900, color: '#10b981' }}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', justifyContent: 'flex-end' }}>
+                                  ${item.total.toLocaleString('es-CO')}
+                                  {isOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                                </span>
+                              </td>
+                            </tr>
+                            {isOpen && (
+                              <tr className="wjg-mobile-detail-row">
+                                <td colSpan={3}>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                    <div style={{ fontSize: '0.76rem', color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
+                                      {item.descripcion}
+                                    </div>
+                                    {item.otRelacionadas.length > 0 && (
+                                      <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#10b981' }}>
+                                        OT asociadas: {item.otRelacionadas.join(', ')}
+                                      </div>
+                                    )}
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                        <WjgBadge variant="neutral">{item.metodoPago}</WjgBadge>
+                                        <span>👤 {item.responsable}</span>
+                                      </span>
+                                      <WjgBadge variant="success">Entregado · 100%</WjgBadge>
+                                    </div>
+                                    <div style={{ display: 'flex', gap: '8px' }}>
+                                      <WjgButton size="sm" variant="secondary" leftIcon={<Eye size={13} />} onClick={() => handlePreview(item)} style={{ flex: 1 }}>
+                                        Ver doc.
+                                      </WjgButton>
+                                      <WjgButton size="sm" variant="cyan" leftIcon={<FileDown size={13} />} onClick={() => handleDownloadPdf(item)} style={{ flex: 1 }}>
+                                        PDF
+                                      </WjgButton>
+                                    </div>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan={2}>{filtered.length} pedido(s) cerrado(s)</td>
+                        <td className="tabular-nums" style={{ textAlign: 'right', color: '#10b981' }}>
+                          ${stats.totalCOP.toLocaleString('es-CO')}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
                 </div>
-              ))}
-            </div>
+              </div>
+            ) : (
+              <div className="wjg-mobile-cards-only">
+                {filtered.map(item => (
+                  <div
+                    key={item.id}
+                    style={{
+                      padding: '12px',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(16, 185, 129, 0.28)',
+                      background: 'var(--bg-surface)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <WjgBadge variant={item.origen === 'POS' ? 'cyan' : 'purple'}>{item.origen}</WjgBadge>
+                        <strong>{item.numeroDoc}</strong>
+                      </div>
+                      <strong className="tabular-nums" style={{ color: '#10b981' }}>
+                        ${item.total.toLocaleString('es-CO')}
+                      </strong>
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-main)' }}>{item.clienteNombre}</div>
+                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{item.descripcion}</div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
+                      <span>{item.fecha} · {item.responsable}</span>
+                      <WjgBadge variant="success">Entregado · 100%</WjgBadge>
+                    </div>
+                    <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
+                      <WjgButton size="sm" variant="secondary" leftIcon={<Eye size={13} />} onClick={() => handlePreview(item)} style={{ flex: 1 }}>
+                        Ver
+                      </WjgButton>
+                      <WjgButton size="sm" variant="cyan" leftIcon={<FileDown size={13} />} onClick={() => handleDownloadPdf(item)} style={{ flex: 1 }}>
+                        PDF
+                      </WjgButton>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </>
         )}
       </WjgCard>

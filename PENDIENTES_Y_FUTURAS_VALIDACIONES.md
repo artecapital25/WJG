@@ -15,25 +15,25 @@ Este documento forma parte del repositorio para hacer seguimiento claro entre lo
 
 ---
 
-## 2. Mejoras Implementadas en Esta Iteración
+## 2. Mejoras Implementadas (Historial Reciente — Noviembre & Diciembre 2026)
 1. **Visibilidad y Reconexión Directa de WhatsApp Corporativo (+57 320 2796115):**
-   - Indicador en vivo en la cabecera (`HeaderMinimal.tsx`) que muestra **WA Activo** o **Reconectar WA** cuando la sesión QR pierde vinculación (`HTTP 503`).
+   - Indicador en vivo en la cabecera (`HeaderMinimal.tsx`) y estado conectado en `whatsapp_baileys_sessions` en Supabase (**sesión persistente operativa**).
    - Botón directo en `ModalConfirmacionWhatsApp.tsx` para abrir el vinculador QR sin perder la venta ni la cotización, y envío asistido por `wa.me` limpio sin JSON crudo.
 2. **Identidad Única de Clientes (Cédula/NIT, Teléfono 10 dígitos, Correo y Cotejo por Nombre):**
-   - Limpieza de cédulas en notación científica heredadas de Excel y consolidación de clientes duplicados en Supabase.
-   - `POSExpressView.tsx`, `CotizacionBuilderView.tsx`, `ModalNuevoClienteRapido.tsx` y `CatalogosManager.tsx` ahora buscan en todo el directorio, actualizan los datos del cliente en cada compra y muestran alerta de cotejo cuando solo coincide por nombre.
-   - Modal **Historial 360°** en el Directorio de Clientes con todas sus Ventas POS, Cotizaciones y Órdenes de Trabajo.
-   - Eliminación de clientes sincronizada en UI + `StorageService` + Supabase desvinculando llaves foráneas limpiamente (`ON DELETE SET NULL`).
-3. **Bitácora Viva en "Estado de la Empresa":**
-   - Pestaña editable para agregar, actualizar o marcar como implementados nuevos requerimientos del taller a medida que surjan.
+   - Consolidación de clientes, búsqueda unificada en POS/Cotizador/Directorio, modal **Historial 360°** y eliminación segura en Supabase (`ON DELETE SET NULL`).
+3. **Ecosistema Diciembre 2026 (Operación, BI Recharts Pro, UX Móvil y Seguridad):**
+   - **Centro de Plantillas (`plantillas_mensajes`):** 30 plantillas WhatsApp + Correo HTML con variables `{{...}}` y salvaguarda de saldo.
+   - **POS Express 2.0, Regla 50% / Fiado & Libro de Recaudos:** Sincronización unificada en `abonos_pagos`, archivo de **Pedidos Cerrados (100%)** y **tablas compactas expandibles en móvil** con conmutador Tabla/Tarjetas.
+   - **Hub KPIs & Analítica Dinámica BI (`Recharts Pro`):** Gráficas interactivas con gradientes, comparativa dual Barras+Línea (`Ingresos vs Egresos`), `% participación`, promedio y soporte completo de **Tema Claro/Oscuro**.
+   - **Primitivas UI 100% (`WjgNumberInput`) & Sincronización Diferencial:** Eliminación de `<input type="number">` crudos, sync diferencial con rollback seguro en Stock y Catálogos (`resinas`, `filamentos`, `insumos`), Cron Radar 7:00 AM Colombia y endurecimiento de seguridad en Supabase (`vista_balance_taller` `security_invoker`, `search_path` fijo en `fn_touch_ultima_actividad_at`).
 
 ---
 
 ## 3. Pendientes por Implementar / Escalar (Backlog)
-- [ ] **Persistencia Remota de Sesión WhatsApp Gateway:** Almacenar credenciales Baileys en disco persistente o tabla de Supabase para que Render no cierre la sesión al reiniciar contenedores.
-- [ ] **Validación Integral de Descuentos de Inventario:** Revisar con el equipo las reglas exactas de bodega antes de reactivar descuentos automáticos por defecto.
+- [x] **Persistencia Remota de Sesión WhatsApp Gateway:** Credenciales Baileys persistidas en `public.whatsapp_baileys_sessions` en Supabase.
+- [ ] **Validación Integral de Descuentos de Inventario:** Revisar con el equipo las reglas exactas de bodega (resinas, filamentos e insumos) antes de reactivar descuentos automáticos por defecto.
 - [ ] **Pasarela de Pagos Automática (Wompi / Bold / PSE):** Links de pago en WhatsApp y portal de cliente con conciliación automática.
 - [ ] **Módulo de Envíos Nacionales y Guías:** Interrapidísimo, Envía, Servientrega y rótulos de empaque frágil.
-- [ ] **Horómetro de Impresoras y Vida Útil de FEP / LCD / Boquillas:** Contador acumulado de horas UV y alertas preventivas de mantenimiento.
-- [ ] **Depuración Final en SQL Editor de Supabase (si los 6 duplicados vacíos siguen visibles en BD):** Ejecutar el paso 5 de `supabase_migracion_clientes_pos_backlog.sql` (`DELETE FROM public.clientes WHERE id IN (...)`).
+- [ ] **Horómetro de Impresoras y Vida Útil de FEP / LCD / Boquillas:** Contador acumulado de horas UV y alertas preventivas de mantenimiento + Facturación DIAN.
+- [ ] **Operativos Manuales Pendientes:** Completar `nit_cc` / `direccion_notificaciones` / `sitio_web` en Configuración, iniciar sesión OAuth en Canva para exportar la presentación gerencial, depurar los 2 abonos duplicados históricos / 5 clientes vacíos y activar *Leaked Password Protection* en Supabase Auth.
 

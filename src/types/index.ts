@@ -701,7 +701,7 @@ export interface EgresoTaller {
   updated_at?: string;
 }
 
-export type BiChartType = 'bar' | 'horizontal_bar' | 'line' | 'donut';
+export type BiChartType = 'bar' | 'horizontal_bar' | 'line' | 'donut' | 'composed';
 
 export type BiXAxisKey =
   | 'cliente_tipo'

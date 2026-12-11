@@ -41,7 +41,7 @@ interface FasePlan {
 
 export const ProjectPlanView: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'roadmap' | 'diagnostico' | 'optimizaciones' | 'proximos' | 'backlog'>('roadmap');
-  const [faseExpandida, setFaseExpandida] = useState<number | null>(10);
+  const [faseExpandida, setFaseExpandida] = useState<number | null>(12);
   const [confirmDeleteBacklog, setConfirmDeleteBacklog] = useState<ItemBacklogEmpresa | null>(null);
 
   // Estado de Bitácora & Futuras Validaciones (Sincronizado con Supabase + StorageService)
@@ -366,6 +366,25 @@ export const ProjectPlanView: React.FC = () => {
         "Automatización de lectura de archivos laminados FDM y Resina SLA sin subir archivos pesados.",
         "Control preventivo de maquinaria, pagos automáticos y logística nacional."
       ]
+    },
+    {
+      id: 12,
+      nombre: "Fase 12: Ecosistema Diciembre 2026 — BI Recharts Pro, UX Móvil y Seguridad",
+      tagline: "Plantillas multicanal, POS 2.0 + Regla 50%/Fiado, Radar 7AM, Recharts Pro, Tablas Móviles y Hardening BD",
+      estado: "completada",
+      progreso: 100,
+      descripcion: "Consolidación integral del ecosistema operativo y analítico: mensajería centralizada, control de cierres 100%, gráficas BI comparativas con Recharts Pro, lectura tabular compacta en celular, 100% primitivas WjgNumberInput, sincronización diferencial de bodega y endurecimiento de seguridad en Supabase.",
+      entregables: [
+        { titulo: "Centro de Plantillas & Radar 7:00 AM Cron", completado: true, detalle: "30 plantillas WhatsApp + Correo HTML en Supabase (plantillas_mensajes), salvaguarda de saldo pendiente y despacho automático diario 7:00 AM Colombia." },
+        { titulo: "POS Express 2.0, Regla 50%/Fiado & Pedidos Cerrados 100%", completado: true, detalle: "Conversión automática por abono < 50%, RBAC por copropietario, cupones de descuento, Libro de Recaudos unificado y archivo de Pedidos Cerrados." },
+        { titulo: "Hub KPIs, Manual Gerencial & Tema Claro/Oscuro", completado: true, detalle: "Resumen ejecutivo Recharts, Simulador de Rentabilidad, Manual Gerencial in-app/PDF/HTML y selector Tema Claro/Oscuro en toda la plataforma." },
+        { titulo: "Analítica Dinámica BI Recharts Pro & Tablas Compactas Móviles", completado: true, detalle: "Gráfica comparativa dual Barras+Línea (Ingresos vs Egresos), etiquetas compactas, % participación y tablas móviles expandibles en Libro de Recaudos y Pedidos Cerrados." },
+        { titulo: "WjgNumberInput 100%, Sync Diferencial Catálogos & Seguridad BD", completado: true, detalle: "Marca de agua no intrusiva global, sincronización diferencial con rollback en Stock/Resinas/Filamentos/Insumos y vista_balance_taller con security_invoker." }
+      ],
+      puntosClave: [
+        "Lectura financiera ultra rápida desde celular sin perder detalle ni botones de acción.",
+        "Base de datos endurecida con 0 errores de seguridad en Security Advisor."
+      ]
     }
   ];
 
@@ -485,8 +504,8 @@ export const ProjectPlanView: React.FC = () => {
                   }}>
                     📍 CHECKPOINT ACTUAL
                   </span>
-                  <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fff', margin: 0 }}>
-                    Estado de Desarrollo: 10 Fases Completadas + Fase 11 En Curso (Lector Universal Slicer Activo)
+                  <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+                    Estado de Desarrollo: 11 Fases Completadas + Fase 11 Estratégica En Curso
                   </h3>
                 </div>
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', maxWidth: '850px', lineHeight: 1.5, margin: 0 }}>
@@ -582,7 +601,7 @@ export const ProjectPlanView: React.FC = () => {
                       </div>
 
                       <div>
-                        <h3 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+                        <h3 style={{ fontSize: '1.08rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                           {fase.nombre}
                         </h3>
                         <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
@@ -643,7 +662,7 @@ export const ProjectPlanView: React.FC = () => {
                               <Clock size={16} color="#38bdf8" style={{ flexShrink: 0, marginTop: '2px' }} />
                             )}
                             <div>
-                              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: ent.completado ? '#fff' : '#38bdf8' }}>
+                              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: ent.completado ? 'var(--text-main)' : 'var(--brand-cyan)' }}>
                                 {ent.titulo}
                               </div>
                               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -1205,7 +1224,7 @@ export const ProjectPlanView: React.FC = () => {
                               📅 {item.fecha_creacion} • 👤 {item.autor}
                             </span>
                           </div>
-                          <div style={{ fontSize: '0.94rem', fontWeight: 800, color: '#fff' }}>
+                          <div style={{ fontSize: '0.94rem', fontWeight: 800, color: 'var(--text-main)' }}>
                             {item.titulo}
                           </div>
                           {item.descripcion && (

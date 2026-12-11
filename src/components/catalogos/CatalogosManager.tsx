@@ -82,8 +82,11 @@ interface CatalogosManagerProps {
   ordenes?: OrdenTrabajo[];
   onUpsertCliente?: (c: Cliente, opciones?: { allowShorterName?: boolean }) => Cliente | void;
   onUpdateResinas: (r: Resina[]) => void;
+  onDeleteResina?: (id: string, nombre?: string) => Promise<{ success: boolean; error?: string }>;
   onUpdateFilamentos?: (f: Filamento[]) => void;
+  onDeleteFilamento?: (id: string, nombre?: string) => Promise<{ success: boolean; error?: string }>;
   onUpdateInsumos: (i: Insumo[]) => void;
+  onDeleteInsumo?: (id: string, nombre?: string) => Promise<{ success: boolean; error?: string }>;
   onUpdateMaquinas: (m: Maquina[]) => void;
   onUpdatePersonal: (p: Personal[]) => void;
   onUpdateClientes: (c: Cliente[]) => void;
@@ -117,8 +120,11 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
   ordenes = [],
   onUpsertCliente,
   onUpdateResinas,
+  onDeleteResina,
   onUpdateFilamentos,
+  onDeleteFilamento,
   onUpdateInsumos,
+  onDeleteInsumo,
   onUpdateMaquinas,
   onUpdatePersonal,
   onUpdateClientes,
@@ -384,12 +390,25 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
       message: `¿Eliminar definitivamente la resina "${resinaABorrar.tipo} (${resinaABorrar.color})"?\n\nEsta acción borrará el registro de Supabase y del inventario local de forma permanente.`,
       confirmText: 'Eliminar Resina',
       variant: 'danger',
-      onConfirm: () => {
+      onConfirm: async () => {
+        if (onDeleteResina) {
+          const res = await onDeleteResina(id, resinaABorrar.tipo);
+          if (res.success) {
+            toast.success(`Resina "${resinaABorrar.tipo}" eliminada del catálogo`);
+          } else {
+            toast.error(res.error || 'No se pudo eliminar la resina en Supabase; se restauró el registro.');
+          }
+          return;
+        }
         const updated = resinas.filter(r => r.id !== id);
         onUpdateResinas(updated);
         StorageService.saveResinas(updated);
-        CloudSyncService.deleteResina(id, resinaABorrar.tipo);
-        toast.success(`Resina "${resinaABorrar.tipo}" eliminada del catálogo`);
+        const ok = await CloudSyncService.deleteResina(id);
+        if (ok) {
+          toast.success(`Resina "${resinaABorrar.tipo}" eliminada del catálogo`);
+        } else {
+          toast.error('No se pudo eliminar la resina en Supabase.');
+        }
       }
     });
   };
@@ -452,9 +471,12 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
       updated = [filamentoGuardado, ...filamentos];
     }
 
-    if (onUpdateFilamentos) onUpdateFilamentos(updated);
-    StorageService.saveFilamentos(updated);
-    CloudSyncService.saveFilamento(filamentoGuardado);
+    if (onUpdateFilamentos) {
+      onUpdateFilamentos(updated);
+    } else {
+      StorageService.saveFilamentos(updated);
+      CloudSyncService.saveFilamento(filamentoGuardado);
+    }
     toast.success(`Filamento "${filamentoGuardado.marca} ${filamentoGuardado.tipo} (${filamentoGuardado.color})" guardado`);
     setModalType(null);
     setItemEnEdicion(null);
@@ -468,12 +490,24 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
       message: `¿Eliminar definitivamente el filamento "${fil.marca} ${fil.tipo} (${fil.color})"?\n\nEsta acción borrará el registro de Supabase y del taller de forma permanente.`,
       confirmText: 'Eliminar Filamento',
       variant: 'danger',
-      onConfirm: () => {
+      onConfirm: async () => {
+        if (onDeleteFilamento) {
+          const res = await onDeleteFilamento(id, fil.tipo);
+          if (res.success) {
+            toast.success('Filamento eliminado del taller');
+          } else {
+            toast.error(res.error || 'No se pudo eliminar el filamento en Supabase; se restauró el registro.');
+          }
+          return;
+        }
         const updated = filamentos.filter(f => f.id !== id);
-        if (onUpdateFilamentos) onUpdateFilamentos(updated);
         StorageService.saveFilamentos(updated);
-        CloudSyncService.deleteFilamento(id, fil.tipo);
-        toast.success('Filamento eliminado del taller');
+        const ok = await CloudSyncService.deleteFilamento(id);
+        if (ok) {
+          toast.success('Filamento eliminado del taller');
+        } else {
+          toast.error('No se pudo eliminar el filamento en Supabase.');
+        }
       }
     });
   };
@@ -553,12 +587,25 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
       message: `¿Eliminar definitivamente el insumo "${insumoABorrar.nombre}"?\n\nEsta acción borrará el registro de Supabase y del taller de forma permanente.`,
       confirmText: 'Eliminar Insumo',
       variant: 'danger',
-      onConfirm: () => {
+      onConfirm: async () => {
+        if (onDeleteInsumo) {
+          const res = await onDeleteInsumo(id, insumoABorrar.nombre);
+          if (res.success) {
+            toast.success(`Insumo "${insumoABorrar.nombre}" eliminado`);
+          } else {
+            toast.error(res.error || 'No se pudo eliminar el insumo en Supabase; se restauró el registro.');
+          }
+          return;
+        }
         const updated = insumos.filter(i => i.id !== id);
         onUpdateInsumos(updated);
         StorageService.saveInsumos(updated);
-        CloudSyncService.deleteInsumo(id, insumoABorrar.nombre);
-        toast.success(`Insumo "${insumoABorrar.nombre}" eliminado`);
+        const ok = await CloudSyncService.deleteInsumo(id);
+        if (ok) {
+          toast.success(`Insumo "${insumoABorrar.nombre}" eliminado`);
+        } else {
+          toast.error('No se pudo eliminar el insumo en Supabase.');
+        }
       }
     });
   };

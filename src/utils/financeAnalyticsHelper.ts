@@ -271,6 +271,7 @@ export const BI_Y_METRIC_OPTIONS: BiOptionItem<BiYMetricKey>[] = [
 export const BI_CHART_TYPE_OPTIONS: BiOptionItem<BiChartType>[] = [
   { value: 'horizontal_bar', label: 'Barras Horizontales (Móvil Top)' },
   { value: 'bar', label: 'Barras Verticales' },
+  { value: 'composed', label: 'Comparativa Dual (Barras + Línea)' },
   { value: 'line', label: 'Línea / Tendencia Temporal' },
   { value: 'donut', label: 'Dona / Participación %' }
 ];
@@ -285,6 +286,14 @@ export interface BiPresetSpec {
 }
 
 export const BI_PRESETS: BiPresetSpec[] = [
+  {
+    id: 'preset-ingresos-vs-egresos',
+    nombre: 'Ingresos vs Egresos (Mes)',
+    xAxis: 'tiempo_mes',
+    yMetric: 'facturado_cop',
+    chartType: 'composed',
+    descripcion: 'Comparativa mensual entre facturación confirmada y egresos operativos.'
+  },
   {
     id: 'preset-clientes-frecuentes',
     nombre: 'Clientes Frecuentes vs Consumo',
@@ -340,6 +349,7 @@ export interface BiChartPoint {
   label: string;
   value: number;
   count: number;
+  sharePct: number;
   secondaryValue?: number;
   color: string;
 }
@@ -351,6 +361,8 @@ export interface BiChartDataset {
   maxPoint: BiChartPoint | null;
   unit: 'COP' | 'und' | 'g' | 'min';
   summaryLabel: string;
+  secondaryLabel?: string;
+  secondaryUnit?: 'COP' | 'und' | 'g' | 'min';
 }
 
 const CHART_PALETTE = [
@@ -389,6 +401,30 @@ export function formatBiMetricValue(value: number, unit: 'COP' | 'und' | 'g' | '
     return `${rounded} min`;
   }
   return `${rounded.toLocaleString('es-CO')} und.`;
+}
+
+export function formatBiCompactValue(value: number, unit: 'COP' | 'und' | 'g' | 'min'): string {
+  const rounded = Math.round(value || 0);
+  const abs = Math.abs(rounded);
+  if (unit === 'COP') {
+    if (abs >= 1_000_000) return `$${(rounded / 1_000_000).toFixed(1)}M`;
+    if (abs >= 1_000) return `$${Math.round(rounded / 1_000)}k`;
+    return `$${rounded}`;
+  }
+  if (unit === 'g') {
+    if (abs >= 1_000) return `${(rounded / 1_000).toFixed(1)}kg`;
+    return `${rounded}g`;
+  }
+  if (unit === 'min') {
+    if (abs >= 60) {
+      const h = Math.floor(rounded / 60);
+      const m = rounded % 60;
+      return m > 0 ? `${h}h${m}m` : `${h}h`;
+    }
+    return `${rounded}m`;
+  }
+  if (abs >= 1_000) return `${(rounded / 1_000).toFixed(1)}k`;
+  return `${rounded}u`;
 }
 
 function getMetricUnit(metric: BiYMetricKey): 'COP' | 'und' | 'g' | 'min' {
@@ -538,8 +574,11 @@ export function buildBiChartDataset(params: {
               const key = resolveAxisKey(it.nombre_item || 'Pieza 3D', it.tecnologia || 'SLA_RESINA');
 
               let val = 0;
-              if (yMetric === 'facturado_cop') val = precioIt;
-              else if (yMetric === 'recaudado_cop') val = Math.round(abonoCot * ratio);
+              let secVal = precioIt;
+              if (yMetric === 'facturado_cop') {
+                val = precioIt;
+                secVal = Math.max(0, precioIt - costoIt);
+              } else if (yMetric === 'recaudado_cop') val = Math.round(abonoCot * ratio);
               else if (yMetric === 'cartera_cop') val = Math.round(saldoCot * ratio);
               else if (yMetric === 'unidades_vendidas') val = cant;
               else if (yMetric === 'consumo_material_g') val = gramosIt;
@@ -548,7 +587,7 @@ export function buildBiChartDataset(params: {
               else if (yMetric === 'utilidad_estimada_cop') val = Math.max(0, precioIt - costoIt);
 
               if (val > 0 || yMetric === 'tiempo_promedio_min') {
-                addSample(key, key, val, 1, precioIt);
+                addSample(key, key, val, 1, secVal);
               }
             });
           }
@@ -556,11 +595,14 @@ export function buildBiChartDataset(params: {
           const key = resolveAxisKey();
           const costoCot = items.reduce((s, it) => s + (Number(it.costo_base_produccion) || 0), 0);
           let val = 0;
-          if (yMetric === 'facturado_cop') val = totalCot;
-          else if (yMetric === 'recaudado_cop') val = abonoCot;
+          let secVal = totalCot;
+          if (yMetric === 'facturado_cop') {
+            val = totalCot;
+            secVal = Math.max(0, totalCot - costoCot);
+          } else if (yMetric === 'recaudado_cop') val = abonoCot;
           else if (yMetric === 'cartera_cop') val = saldoCot;
           else if (yMetric === 'utilidad_estimada_cop') val = Math.max(0, totalCot - costoCot);
-          if (val > 0) addSample(key, key, val, 1, totalCot);
+          if (val > 0) addSample(key, key, val, 1, secVal);
         }
       });
     }
@@ -593,15 +635,18 @@ export function buildBiChartDataset(params: {
 
           const costoEstItem = Math.round(it.subtotal * 0.45);
           let val = 0;
-          if (yMetric === 'facturado_cop') val = it.subtotal;
-          else if (yMetric === 'recaudado_cop') val = Math.round(abonoV * ratio);
+          let secVal = it.subtotal;
+          if (yMetric === 'facturado_cop') {
+            val = it.subtotal;
+            secVal = Math.max(0, it.subtotal - costoEstItem);
+          } else if (yMetric === 'recaudado_cop') val = Math.round(abonoV * ratio);
           else if (yMetric === 'cartera_cop') val = Math.round(saldoV * ratio);
           else if (yMetric === 'unidades_vendidas') val = it.cantidad;
           else if (yMetric === 'consumo_material_g') val = it.requiere_ot ? 35 * it.cantidad : 0;
           else if (yMetric === 'utilidad_estimada_cop') val = Math.max(0, it.subtotal - costoEstItem);
           else if (yMetric === 'gasto_especifico_producto_cop') val = costoEstItem;
 
-          if (val > 0) addSample(key, key, val, 1, it.subtotal);
+          if (val > 0) addSample(key, key, val, 1, secVal);
         });
       });
     }
@@ -649,17 +694,40 @@ export function buildBiChartDataset(params: {
     });
   }
 
+  // 5. Enriquecer comparativa mensual (Ingresos vs Egresos) cuando xAxis === 'tiempo_mes'
+  const isTiempoIngresosVsEgresos =
+    xAxis === 'tiempo_mes' && (yMetric === 'facturado_cop' || yMetric === 'recaudado_cop');
+
+  const egresosPorMes = new Map<string, number>();
+  if (isTiempoIngresosVsEgresos) {
+    egresos.forEach(eg => {
+      if (!matchPeriod(eg.fecha)) return;
+      if (!matchResp(eg.registrado_por)) return;
+      const monto = Math.max(0, Number(eg.monto) || 0);
+      if (monto <= 0) return;
+      const mesKey = (eg.fecha || '').slice(0, 7) || 'Sin fecha';
+      egresosPorMes.set(mesKey, (egresosPorMes.get(mesKey) || 0) + monto);
+      if (!buckets.has(mesKey)) {
+        buckets.set(mesKey, { label: mesKey, sum: 0, count: 0, secondary: 0 });
+      }
+    });
+  }
+
   let points: BiChartPoint[] = Array.from(buckets.entries()).map(([key, b], idx) => {
     const finalValue =
       yMetric === 'tiempo_promedio_min' && b.count > 0
         ? Math.round(b.sum / b.count)
         : Math.round(b.sum);
+    const secondaryVal = isTiempoIngresosVsEgresos
+      ? Math.round(egresosPorMes.get(key) || 0)
+      : Math.round(b.secondary);
     return {
       key,
       label: b.label,
       value: finalValue,
       count: b.count,
-      secondaryValue: Math.round(b.secondary),
+      sharePct: 0,
+      secondaryValue: secondaryVal > 0 ? secondaryVal : undefined,
       color: CHART_PALETTE[idx % CHART_PALETTE.length]
     };
   });
@@ -671,10 +739,38 @@ export function buildBiChartDataset(params: {
   }
 
   const totalValue = points.reduce((acc, p) => acc + p.value, 0);
+  points = points.map(p => ({
+    ...p,
+    sharePct: totalValue > 0 ? Number(((p.value / totalValue) * 100).toFixed(1)) : 0
+  }));
   const avgValue = points.length > 0 ? Math.round(totalValue / points.length) : 0;
   const maxPoint = points.length > 0
     ? points.reduce((best, p) => (p.value > best.value ? p : best), points[0])
     : null;
+
+  const hasSecondary = points.some(p => (p.secondaryValue || 0) > 0);
+  let secondaryLabel: string | undefined;
+  let secondaryUnit: 'COP' | 'und' | 'g' | 'min' | undefined;
+  if (hasSecondary) {
+    if (isTiempoIngresosVsEgresos) {
+      secondaryLabel = 'Egresos del mes';
+      secondaryUnit = 'COP';
+    } else if (yMetric === 'facturado_cop') {
+      secondaryLabel = 'Utilidad estimada';
+      secondaryUnit = 'COP';
+    } else if (
+      yMetric === 'gastos_generales_cop' ||
+      yMetric === 'gasto_especifico_producto_cop' ||
+      yMetric === 'consumo_material_g' ||
+      yMetric === 'unidades_vendidas' ||
+      yMetric === 'recaudado_cop' ||
+      yMetric === 'cartera_cop' ||
+      yMetric === 'utilidad_estimada_cop'
+    ) {
+      secondaryLabel = 'Facturado asociado';
+      secondaryUnit = 'COP';
+    }
+  }
 
   const xLabel = BI_X_AXIS_OPTIONS.find(o => o.value === xAxis)?.label || xAxis;
   const yLabel = BI_Y_METRIC_OPTIONS.find(o => o.value === yMetric)?.label || yMetric;
@@ -685,6 +781,8 @@ export function buildBiChartDataset(params: {
     avgValue,
     maxPoint,
     unit,
-    summaryLabel: `${yLabel} por ${xLabel}`
+    summaryLabel: `${yLabel} por ${xLabel}`,
+    secondaryLabel,
+    secondaryUnit
   };
 }

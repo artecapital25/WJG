@@ -3,11 +3,15 @@ import {
   AlertTriangle,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Download,
   Edit3,
+  LayoutGrid,
   Plus,
   RefreshCw,
   ShieldAlert,
+  Table2,
   Trash2,
   Wallet
 } from 'lucide-react';
@@ -65,11 +69,26 @@ const TIPO_MOVIMIENTO_OPTIONS = [
   { value: 'AJUSTE', label: 'Ajuste contable manual' },
 ];
 
-const ORIGEN_BADGE_MAP: Record<string, { label: string; variant: 'info' | 'cyan' | 'purple' | 'success' }> = {
-  pos: { label: 'POS Express', variant: 'cyan' },
-  cotizacion: { label: 'Cotización', variant: 'info' },
-  taller: { label: 'Orden Trabajo', variant: 'purple' },
-  cuenta_cobro: { label: 'Cuenta Cobro', variant: 'success' },
+const ORIGEN_BADGE_MAP: Record<string, { label: string; shortLabel: string; variant: 'info' | 'cyan' | 'purple' | 'success' }> = {
+  pos: { label: 'POS Express', shortLabel: 'POS', variant: 'cyan' },
+  cotizacion: { label: 'Cotización', shortLabel: 'COT', variant: 'info' },
+  taller: { label: 'Orden Trabajo', shortLabel: 'OT', variant: 'purple' },
+  cuenta_cobro: { label: 'Cuenta Cobro', shortLabel: 'CC', variant: 'success' },
+};
+
+const getMetodoBadgeCfg = (metodoRaw?: string): { label: string; variant: 'cyan' | 'purple' | 'warning' | 'neutral' } => {
+  const m = (metodoRaw || '').toLowerCase();
+  if (m.includes('bre')) return { label: 'Bre-B', variant: 'cyan' };
+  if (m.includes('nequi')) return { label: 'Nequi', variant: 'purple' };
+  if (m.includes('efect')) return { label: 'Efec.', variant: 'warning' };
+  return { label: metodoRaw || 'Otro', variant: 'neutral' };
+};
+
+const formatShortDateMD = (isoOrDate?: string): string => {
+  if (!isoOrDate) return '—';
+  const clean = isoOrDate.slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) return clean.slice(5);
+  return clean;
 };
 
 export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
@@ -85,6 +104,8 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
   const [filtroRegistradoPor, setFiltroRegistradoPor] = useState('TODOS');
   const [ordenPor, setOrdenPor] = useState<'fecha_desc' | 'fecha_asc' | 'monto_desc' | 'monto_asc'>('fecha_desc');
   const [vistaModo, setVistaModo] = useState<'movimientos' | 'por_cliente' | 'por_dia'>('movimientos');
+  const [mobileLayout, setMobileLayout] = useState<'tabla' | 'tarjetas'>('tabla');
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
   const [soloDuplicados, setSoloDuplicados] = useState(false);
@@ -461,10 +482,10 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 320px' }}>
             <ShieldAlert size={20} color="#fbbf24" style={{ flexShrink: 0 }} />
             <div>
-              <div style={{ fontWeight: 800, color: '#fde68a', fontSize: '0.9rem' }}>
+              <div style={{ fontWeight: 800, color: 'var(--text-main)', fontSize: '0.9rem' }}>
                 Auditoría de Duplicados: {duplicateGroups.length} coincidencia(s) detectada(s)
               </div>
-              <div style={{ fontSize: '0.78rem', color: '#fcd34d' }}>
+              <div style={{ fontSize: '0.78rem', color: '#f59e0b' }}>
                 {duplicateGroups
                   .map(g => `${g.referencia} (${formatCOP(g.monto)} × ${g.count})`)
                   .join(' · ')}
@@ -528,7 +549,10 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
           <WjgTabs
             variant="pills"
             activeId={vistaModo}
-            onChange={v => setVistaModo(v as 'movimientos' | 'por_cliente' | 'por_dia')}
+            onChange={v => {
+              setVistaModo(v as 'movimientos' | 'por_cliente' | 'por_dia');
+              setExpandedKey(null);
+            }}
             tabs={[
               { id: 'movimientos', label: 'Movimientos', badge: filteredAbonos.length },
               { id: 'por_cliente', label: 'Por Cliente', badge: resumenPorCliente.length },
@@ -626,12 +650,30 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: '100%', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
               {hayFiltrosActivos && (
                 <WjgButton size="sm" variant="secondary" onClick={limpiarFiltros}>
                   Limpiar filtros
                 </WjgButton>
               )}
+              <div className="wjg-mobile-only-block" style={{ width: 'auto' }}>
+                <div className="wjg-mobile-view-toggle" role="group" aria-label="Formato móvil">
+                  <button
+                    type="button"
+                    className={mobileLayout === 'tabla' ? 'active' : ''}
+                    onClick={() => setMobileLayout('tabla')}
+                  >
+                    <Table2 size={14} /> Tabla
+                  </button>
+                  <button
+                    type="button"
+                    className={mobileLayout === 'tarjetas' ? 'active' : ''}
+                    onClick={() => setMobileLayout('tarjetas')}
+                  >
+                    <LayoutGrid size={14} /> Tarjetas
+                  </button>
+                </div>
+              </div>
             </div>
 
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -672,76 +714,301 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
             description="No hay abonos que coincidan con los filtros actuales en el libro contable."
           />
         ) : vistaModo === 'por_cliente' ? (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Cliente</th>
-                  <th>Medios Usados</th>
-                  <th>Último Recaudo</th>
-                  <th style={{ textAlign: 'right' }}>Movimientos</th>
-                  <th style={{ textAlign: 'right' }}>Total Recaudado</th>
-                  <th style={{ textAlign: 'right' }}>Detalle</th>
-                </tr>
-              </thead>
-              <tbody>
+          <>
+            <div className="wjg-desktop-table-only">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Cliente</th>
+                    <th>Medios Usados</th>
+                    <th>Último Recaudo</th>
+                    <th style={{ textAlign: 'right' }}>Movimientos</th>
+                    <th style={{ textAlign: 'right' }}>Total Recaudado</th>
+                    <th style={{ textAlign: 'right' }}>Detalle</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {resumenPorCliente.map(row => (
+                    <tr key={row.cliente}>
+                      <td style={{ fontWeight: 700 }}>{row.cliente}</td>
+                      <td style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        {Array.from(row.metodos).join(', ') || '—'}
+                      </td>
+                      <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{row.ultimoFecha || '—'}</td>
+                      <td className="tabular-nums" style={{ textAlign: 'right' }}>{row.count}</td>
+                      <td className="tabular-nums" style={{ textAlign: 'right', fontWeight: 900, color: '#10b981' }}>
+                        {formatCOP(row.total)}
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <WjgButton
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setSearch(row.cliente);
+                            setExpandedKey(null);
+                            setVistaModo('movimientos');
+                          }}
+                        >
+                          Ver movimientos
+                        </WjgButton>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {mobileLayout === 'tabla' ? (
+              <div className="wjg-mobile-only-block">
+                <div className="wjg-mobile-table-wrap">
+                  <table className="wjg-mobile-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: '50%', textAlign: 'left' }}>Cliente</th>
+                        <th style={{ width: '16%', textAlign: 'right' }}>Mov.</th>
+                        <th style={{ width: '34%', textAlign: 'right' }}>Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {resumenPorCliente.map(row => {
+                        const rowKey = `cli-${row.cliente}`;
+                        const isOpen = expandedKey === rowKey;
+                        return (
+                          <React.Fragment key={rowKey}>
+                            <tr
+                              className={`wjg-mobile-row ${isOpen ? 'wjg-mobile-row-expanded' : ''}`}
+                              onClick={() => setExpandedKey(isOpen ? null : rowKey)}
+                            >
+                              <td style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {row.cliente}
+                              </td>
+                              <td className="tabular-nums" style={{ textAlign: 'right', color: 'var(--text-muted)' }}>
+                                {row.count}
+                              </td>
+                              <td className="tabular-nums" style={{ textAlign: 'right', fontWeight: 900, color: '#10b981' }}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', justifyContent: 'flex-end' }}>
+                                  {formatCOP(row.total)}
+                                  {isOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                                </span>
+                              </td>
+                            </tr>
+                            {isOpen && (
+                              <tr className="wjg-mobile-detail-row">
+                                <td colSpan={3}>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                                      <span>💳 Medios: <strong style={{ color: 'var(--text-main)' }}>{Array.from(row.metodos).join(', ') || '—'}</strong></span>
+                                      <span>📅 Último: <strong style={{ color: 'var(--text-main)' }}>{row.ultimoFecha || '—'}</strong></span>
+                                    </div>
+                                    <WjgButton
+                                      size="sm"
+                                      variant="cyan"
+                                      onClick={() => {
+                                        setSearch(row.cliente);
+                                        setExpandedKey(null);
+                                        setVistaModo('movimientos');
+                                      }}
+                                      style={{ width: '100%' }}
+                                    >
+                                      Ver movimientos de este cliente
+                                    </WjgButton>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td>{resumenPorCliente.length} cliente(s)</td>
+                        <td className="tabular-nums" style={{ textAlign: 'right' }}>{filteredAbonos.length}</td>
+                        <td className="tabular-nums" style={{ textAlign: 'right', color: '#10b981' }}>{formatCOP(totalMostrado)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <div className="wjg-mobile-cards-only">
                 {resumenPorCliente.map(row => (
-                  <tr key={row.cliente}>
-                    <td style={{ fontWeight: 700 }}>{row.cliente}</td>
-                    <td style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {Array.from(row.metodos).join(', ') || '—'}
-                    </td>
-                    <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{row.ultimoFecha || '—'}</td>
-                    <td className="tabular-nums" style={{ textAlign: 'right' }}>{row.count}</td>
-                    <td className="tabular-nums" style={{ textAlign: 'right', fontWeight: 900, color: '#34d399' }}>
-                      {formatCOP(row.total)}
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      <WjgButton
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          setSearch(row.cliente);
-                          setVistaModo('movimientos');
-                        }}
-                      >
-                        Ver movimientos
-                      </WjgButton>
-                    </td>
-                  </tr>
+                  <div
+                    key={`cli-card-${row.cliente}`}
+                    style={{
+                      padding: '12px',
+                      borderRadius: '12px',
+                      background: 'var(--bg-surface)',
+                      border: '1px solid var(--border-subtle)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <strong style={{ color: 'var(--text-main)' }}>{row.cliente}</strong>
+                      <strong className="tabular-nums" style={{ color: '#10b981' }}>{formatCOP(row.total)}</strong>
+                    </div>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                      {row.count} mov. · Último: {row.ultimoFecha || '—'} · {Array.from(row.metodos).join(', ') || '—'}
+                    </div>
+                    <WjgButton
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setSearch(row.cliente);
+                        setExpandedKey(null);
+                        setVistaModo('movimientos');
+                      }}
+                    >
+                      Ver movimientos
+                    </WjgButton>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+            )}
+          </>
         ) : vistaModo === 'por_dia' ? (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th style={{ textAlign: 'right' }}>Mov.</th>
-                  <th style={{ textAlign: 'right' }}>Bre-B</th>
-                  <th style={{ textAlign: 'right' }}>Nequi</th>
-                  <th style={{ textAlign: 'right' }}>Efectivo / Otros</th>
-                  <th style={{ textAlign: 'right' }}>Total Día</th>
-                </tr>
-              </thead>
-              <tbody>
-                {resumenPorDia.map(day => (
-                  <tr key={day.fecha}>
-                    <td style={{ fontWeight: 700 }}>{day.fecha}</td>
-                    <td className="tabular-nums" style={{ textAlign: 'right' }}>{day.count}</td>
-                    <td className="tabular-nums" style={{ textAlign: 'right', color: '#38bdf8' }}>{formatCOP(day.breB)}</td>
-                    <td className="tabular-nums" style={{ textAlign: 'right', color: '#c084fc' }}>{formatCOP(day.nequi)}</td>
-                    <td className="tabular-nums" style={{ textAlign: 'right', color: '#fbbf24' }}>{formatCOP(day.efectivoOtros)}</td>
-                    <td className="tabular-nums" style={{ textAlign: 'right', fontWeight: 900, color: '#34d399' }}>
-                      {formatCOP(day.total)}
-                    </td>
+          <>
+            <div className="wjg-desktop-table-only">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th style={{ textAlign: 'right' }}>Mov.</th>
+                    <th style={{ textAlign: 'right' }}>Bre-B</th>
+                    <th style={{ textAlign: 'right' }}>Nequi</th>
+                    <th style={{ textAlign: 'right' }}>Efectivo / Otros</th>
+                    <th style={{ textAlign: 'right' }}>Total Día</th>
                   </tr>
+                </thead>
+                <tbody>
+                  {resumenPorDia.map(day => (
+                    <tr key={day.fecha}>
+                      <td style={{ fontWeight: 700 }}>{day.fecha}</td>
+                      <td className="tabular-nums" style={{ textAlign: 'right' }}>{day.count}</td>
+                      <td className="tabular-nums" style={{ textAlign: 'right', color: 'var(--brand-cyan)' }}>{formatCOP(day.breB)}</td>
+                      <td className="tabular-nums" style={{ textAlign: 'right', color: '#a855f7' }}>{formatCOP(day.nequi)}</td>
+                      <td className="tabular-nums" style={{ textAlign: 'right', color: '#f59e0b' }}>{formatCOP(day.efectivoOtros)}</td>
+                      <td className="tabular-nums" style={{ textAlign: 'right', fontWeight: 900, color: '#10b981' }}>
+                        {formatCOP(day.total)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {mobileLayout === 'tabla' ? (
+              <div className="wjg-mobile-only-block">
+                <div className="wjg-mobile-table-wrap">
+                  <table className="wjg-mobile-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: '28%', textAlign: 'left' }}>Fecha</th>
+                        <th style={{ width: '40%', textAlign: 'left' }}>Bre-B / Nequi</th>
+                        <th style={{ width: '32%', textAlign: 'right' }}>Total Día</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {resumenPorDia.map(day => {
+                        const dayKey = `day-${day.fecha}`;
+                        const isOpen = expandedKey === dayKey;
+                        return (
+                          <React.Fragment key={dayKey}>
+                            <tr
+                              className={`wjg-mobile-row ${isOpen ? 'wjg-mobile-row-expanded' : ''}`}
+                              onClick={() => setExpandedKey(isOpen ? null : dayKey)}
+                            >
+                              <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                                <div>{day.fecha}</div>
+                                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                                  {day.count} mov.
+                                </div>
+                              </td>
+                              <td className="tabular-nums" style={{ fontSize: '0.72rem' }}>
+                                {day.breB > 0 && <div style={{ color: 'var(--brand-cyan)', fontWeight: 700 }}>B: {formatCOP(day.breB)}</div>}
+                                {day.nequi > 0 && <div style={{ color: '#a855f7', fontWeight: 700 }}>N: {formatCOP(day.nequi)}</div>}
+                                {day.efectivoOtros > 0 && <div style={{ color: '#f59e0b', fontWeight: 700 }}>E/O: {formatCOP(day.efectivoOtros)}</div>}
+                              </td>
+                              <td className="tabular-nums" style={{ textAlign: 'right', fontWeight: 900, color: '#10b981' }}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', justifyContent: 'flex-end' }}>
+                                  {formatCOP(day.total)}
+                                  {isOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                                </span>
+                              </td>
+                            </tr>
+                            {isOpen && (
+                              <tr className="wjg-mobile-detail-row">
+                                <td colSpan={3}>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px', fontSize: '0.74rem' }}>
+                                      <div><span style={{ color: 'var(--text-muted)' }}>Bre-B:</span> <strong className="tabular-nums" style={{ display: 'block', color: 'var(--brand-cyan)' }}>{formatCOP(day.breB)}</strong></div>
+                                      <div><span style={{ color: 'var(--text-muted)' }}>Nequi:</span> <strong className="tabular-nums" style={{ display: 'block', color: '#a855f7' }}>{formatCOP(day.nequi)}</strong></div>
+                                      <div><span style={{ color: 'var(--text-muted)' }}>Efectivo/Otro:</span> <strong className="tabular-nums" style={{ display: 'block', color: '#f59e0b' }}>{formatCOP(day.efectivoOtros)}</strong></div>
+                                    </div>
+                                    <WjgButton
+                                      size="sm"
+                                      variant="cyan"
+                                      onClick={() => {
+                                        setFechaDesde(day.fecha);
+                                        setFechaHasta(day.fecha);
+                                        setExpandedKey(null);
+                                        setVistaModo('movimientos');
+                                      }}
+                                      style={{ width: '100%' }}
+                                    >
+                                      Filtrar movimientos del {day.fecha}
+                                    </WjgButton>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td>{resumenPorDia.length} día(s)</td>
+                        <td className="tabular-nums" style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                          B: {formatCOP(resumenMetodos.breB)} · N: {formatCOP(resumenMetodos.nequi)}
+                        </td>
+                        <td className="tabular-nums" style={{ textAlign: 'right', color: '#10b981' }}>{formatCOP(totalMostrado)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <div className="wjg-mobile-cards-only">
+                {resumenPorDia.map(day => (
+                  <div
+                    key={`day-card-${day.fecha}`}
+                    style={{
+                      padding: '12px',
+                      borderRadius: '12px',
+                      background: 'var(--bg-surface)',
+                      border: '1px solid var(--border-subtle)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '6px'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <strong style={{ color: 'var(--text-main)' }}>{day.fecha} ({day.count} mov.)</strong>
+                      <strong className="tabular-nums" style={{ color: '#10b981' }}>{formatCOP(day.total)}</strong>
+                    </div>
+                    <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', fontSize: '0.74rem' }}>
+                      <span style={{ color: 'var(--brand-cyan)' }}>Bre-B: {formatCOP(day.breB)}</span>
+                      <span style={{ color: '#a855f7' }}>Nequi: {formatCOP(day.nequi)}</span>
+                      <span style={{ color: '#f59e0b' }}>Efec/Otro: {formatCOP(day.efectivoOtros)}</span>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </div>
+            )}
+          </>
         ) : (
           <>
             {/* Vista Escritorio (Tabla) */}
@@ -764,6 +1031,7 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
                     const isDup = duplicateIds.has(ab.id);
                     const origenCfg = ORIGEN_BADGE_MAP[ab.origen_modulo] || {
                       label: ab.origen_modulo || 'General',
+                      shortLabel: 'GEN',
                       variant: 'neutral' as const,
                     };
                     const fechaTxt = ab.fecha_pago || ab.created_at;
@@ -805,7 +1073,7 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
                         </td>
                         <td
                           className="tabular-nums"
-                          style={{ textAlign: 'right', fontWeight: 800, color: '#34d399' }}
+                          style={{ textAlign: 'right', fontWeight: 800, color: '#10b981' }}
                         >
                           {formatCOP(Number(ab.monto) || 0)}
                         </td>
@@ -854,95 +1122,241 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
               </table>
             </div>
 
-            {/* Vista Celular (Tarjetas Apiladas Legibles) */}
-            <div className="wjg-mobile-cards-only">
-              {filteredAbonos.map(ab => {
-                const isDup = duplicateIds.has(ab.id);
-                const origenCfg = ORIGEN_BADGE_MAP[ab.origen_modulo] || {
-                  label: ab.origen_modulo || 'General',
-                  variant: 'neutral' as const,
-                };
-                const fechaTxt = ab.fecha_pago || ab.created_at;
-                const fechaFmt = fechaTxt
-                  ? new Date(fechaTxt).toLocaleString('es-CO', {
-                      dateStyle: 'short',
-                      timeStyle: 'short',
-                    })
-                  : '—';
+            {mobileLayout === 'tabla' ? (
+              /* Vista Celular Tabla Compacta Expandible (por defecto) */
+              <div className="wjg-mobile-only-block">
+                <div className="wjg-mobile-table-wrap">
+                  <table className="wjg-mobile-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: '24%', textAlign: 'left' }}>Fecha/Or.</th>
+                        <th style={{ width: '46%', textAlign: 'left' }}>Cliente · Medio</th>
+                        <th style={{ width: '30%', textAlign: 'right' }}>Monto</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredAbonos.map(ab => {
+                        const isDup = duplicateIds.has(ab.id);
+                        const rowKey = `mov-${ab.id}`;
+                        const isOpen = expandedKey === rowKey;
+                        const origenCfg = ORIGEN_BADGE_MAP[ab.origen_modulo] || {
+                          label: ab.origen_modulo || 'General',
+                          shortLabel: 'GEN',
+                          variant: 'neutral' as const,
+                        };
+                        const metodoCfg = getMetodoBadgeCfg(ab.metodo_pago);
+                        const fechaTxt = ab.fecha_pago || ab.created_at;
+                        const fechaCorta = formatShortDateMD(fechaTxt);
+                        const fechaFmt = fechaTxt
+                          ? new Date(fechaTxt).toLocaleString('es-CO', {
+                              dateStyle: 'short',
+                              timeStyle: 'short',
+                            })
+                          : '—';
 
-                return (
-                  <div
-                    key={`mob-${ab.id}`}
-                    style={{
-                      padding: '12px',
-                      borderRadius: '12px',
-                      background: isDup ? 'rgba(245, 158, 11, 0.1)' : 'rgba(15, 23, 42, 0.62)',
-                      border: `1px solid ${isDup ? 'rgba(245, 158, 11, 0.45)' : 'rgba(255,255,255,0.08)'}`,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '8px',
-                      minWidth: 0
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', minWidth: 0 }}>
-                        <WjgBadge variant={origenCfg.variant}>{origenCfg.label}</WjgBadge>
-                        <WjgBadge variant="neutral">{ab.metodo_pago || 'Efectivo'}</WjgBadge>
-                        {isDup && (
-                          <WjgBadge variant="warning" icon={<AlertTriangle size={11} />}>
-                            Posible duplicado
-                          </WjgBadge>
-                        )}
+                        return (
+                          <React.Fragment key={rowKey}>
+                            <tr
+                              className={`wjg-mobile-row ${isDup ? 'wjg-mobile-row-warning' : ''} ${isOpen ? 'wjg-mobile-row-expanded' : ''}`}
+                              onClick={() => setExpandedKey(isOpen ? null : rowKey)}
+                            >
+                              <td>
+                                <div className="tabular-nums" style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700 }}>
+                                  {fechaCorta}
+                                </div>
+                                <div style={{ marginTop: '3px' }}>
+                                  <WjgBadge variant={origenCfg.variant}>{origenCfg.shortLabel}</WjgBadge>
+                                </div>
+                              </td>
+                              <td style={{ minWidth: 0 }}>
+                                <div
+                                  style={{
+                                    fontWeight: 800,
+                                    fontSize: '0.78rem',
+                                    color: 'var(--text-main)',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap'
+                                  }}
+                                >
+                                  {ab.cliente_nombre || 'Cliente / Mostrador'}
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '3px', flexWrap: 'wrap' }}>
+                                  <WjgBadge variant={metodoCfg.variant}>{metodoCfg.label}</WjgBadge>
+                                  {isDup && <AlertTriangle size={13} color="#f59e0b" aria-label="Posible duplicado" />}
+                                </div>
+                              </td>
+                              <td className="tabular-nums" style={{ textAlign: 'right', fontWeight: 900, color: '#10b981' }}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', justifyContent: 'flex-end' }}>
+                                  +{formatCOP(Number(ab.monto) || 0)}
+                                  {isOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                                </span>
+                              </td>
+                            </tr>
+                            {isOpen && (
+                              <tr className="wjg-mobile-detail-row">
+                                <td colSpan={3}>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px', fontSize: '0.75rem' }}>
+                                      <span style={{ color: 'var(--brand-cyan)', fontWeight: 700 }}>
+                                        Ref: {ab.referencia_pago || '—'}
+                                      </span>
+                                      <span style={{ color: 'var(--text-muted)' }}>
+                                        {origenCfg.label} · {ab.metodo_pago || 'Efectivo'}
+                                      </span>
+                                    </div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                                      <span>📅 {fechaFmt}</span>
+                                      <span>👤 {ab.registrado_por || 'Taller'}</span>
+                                    </div>
+                                    {isDup && (
+                                      <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#f59e0b' }}>
+                                        ⚠️ Posible registro duplicado — valida fecha y referencia antes de eliminar.
+                                      </div>
+                                    )}
+                                    {(ab.nota || ab.tipo_movimiento === 'AJUSTE' || ab.tipo_movimiento === 'RETENIDO_CANCELACION') && (
+                                      <div style={{ fontSize: '0.74rem', color: 'var(--text-main)', background: 'var(--bg-surface)', padding: '6px 8px', borderRadius: '8px', border: '1px solid var(--border-subtle)', overflowWrap: 'anywhere' }}>
+                                        {ab.tipo_movimiento === 'AJUSTE' && <strong style={{ color: '#a855f7' }}>[Ajuste Manual] </strong>}
+                                        {ab.tipo_movimiento === 'RETENIDO_CANCELACION' && <strong style={{ color: '#f59e0b' }}>[Retenido Cancelación] </strong>}
+                                        {ab.nota}
+                                      </div>
+                                    )}
+                                    <div style={{ display: 'flex', gap: '8px' }}>
+                                      <WjgButton
+                                        size="sm"
+                                        variant="secondary"
+                                        leftIcon={<Edit3 size={13} />}
+                                        onClick={() => openEdit(ab)}
+                                        style={{ flex: 1 }}
+                                      >
+                                        Editar
+                                      </WjgButton>
+                                      <WjgButton
+                                        size="sm"
+                                        variant="danger"
+                                        leftIcon={<Trash2 size={13} />}
+                                        onClick={() => setDeleteTarget(ab)}
+                                        style={{ flex: 1 }}
+                                      >
+                                        Eliminar
+                                      </WjgButton>
+                                    </div>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan={2}>
+                          <div>Total ({filteredAbonos.length} mov.)</div>
+                          <div style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                            Bre-B {formatCOP(resumenMetodos.breB)} · Nequi {formatCOP(resumenMetodos.nequi)}
+                          </div>
+                        </td>
+                        <td className="tabular-nums" style={{ textAlign: 'right', color: '#10b981' }}>
+                          {formatCOP(totalMostrado)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              /* Vista Celular (Tarjetas Apiladas Legibles) */
+              <div className="wjg-mobile-cards-only">
+                {filteredAbonos.map(ab => {
+                  const isDup = duplicateIds.has(ab.id);
+                  const origenCfg = ORIGEN_BADGE_MAP[ab.origen_modulo] || {
+                    label: ab.origen_modulo || 'General',
+                    shortLabel: 'GEN',
+                    variant: 'neutral' as const,
+                  };
+                  const fechaTxt = ab.fecha_pago || ab.created_at;
+                  const fechaFmt = fechaTxt
+                    ? new Date(fechaTxt).toLocaleString('es-CO', {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      })
+                    : '—';
+
+                  return (
+                    <div
+                      key={`mob-${ab.id}`}
+                      style={{
+                        padding: '12px',
+                        borderRadius: '12px',
+                        background: isDup ? 'rgba(245, 158, 11, 0.12)' : 'var(--bg-surface)',
+                        border: `1px solid ${isDup ? 'rgba(245, 158, 11, 0.45)' : 'var(--border-subtle)'}`,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '8px',
+                        minWidth: 0
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', minWidth: 0 }}>
+                          <WjgBadge variant={origenCfg.variant}>{origenCfg.label}</WjgBadge>
+                          <WjgBadge variant="neutral">{ab.metodo_pago || 'Efectivo'}</WjgBadge>
+                          {isDup && (
+                            <WjgBadge variant="warning" icon={<AlertTriangle size={11} />}>
+                              Posible duplicado
+                            </WjgBadge>
+                          )}
+                        </div>
+                        <div className="tabular-nums" style={{ fontSize: '1.1rem', fontWeight: 900, color: '#10b981', flexShrink: 0 }}>
+                          +{formatCOP(Number(ab.monto) || 0)}
+                        </div>
                       </div>
-                      <div className="tabular-nums" style={{ fontSize: '1.1rem', fontWeight: 900, color: '#34d399', flexShrink: 0 }}>
-                        +{formatCOP(Number(ab.monto) || 0)}
+
+                      <div>
+                        <div style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
+                          {ab.cliente_nombre || 'Cliente / Mostrador'}
+                        </div>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--brand-cyan)', fontWeight: 700, overflowWrap: 'anywhere' }}>
+                          Ref: {ab.referencia_pago || '—'}
+                        </div>
+                      </div>
+
+                      {(ab.nota || ab.tipo_movimiento === 'AJUSTE' || ab.tipo_movimiento === 'RETENIDO_CANCELACION') && (
+                        <div style={{ fontSize: '0.75rem', color: 'var(--text-main)', background: 'var(--bg-main)', padding: '6px 8px', borderRadius: '8px', overflowWrap: 'anywhere' }}>
+                          {ab.tipo_movimiento === 'AJUSTE' && <strong style={{ color: '#a855f7' }}>[Ajuste Manual] </strong>}
+                          {ab.tipo_movimiento === 'RETENIDO_CANCELACION' && <strong style={{ color: '#f59e0b' }}>[Retenido Cancelación] </strong>}
+                          {ab.nota}
+                        </div>
+                      )}
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-muted)', flexWrap: 'wrap', gap: '6px' }}>
+                        <span>📅 {fechaFmt}</span>
+                        <span>👤 {ab.registrado_por || 'Taller'}</span>
+                      </div>
+
+                      <div className="btn-group-mobile">
+                        <WjgButton
+                          size="sm"
+                          variant="secondary"
+                          leftIcon={<Edit3 size={13} />}
+                          onClick={() => openEdit(ab)}
+                        >
+                          Editar
+                        </WjgButton>
+                        <WjgButton
+                          size="sm"
+                          variant="danger"
+                          leftIcon={<Trash2 size={13} />}
+                          onClick={() => setDeleteTarget(ab)}
+                        >
+                          Eliminar
+                        </WjgButton>
                       </div>
                     </div>
-
-                    <div>
-                      <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#fff', overflowWrap: 'anywhere' }}>
-                        {ab.cliente_nombre || 'Cliente / Mostrador'}
-                      </div>
-                      <div style={{ fontSize: '0.76rem', color: '#38bdf8', fontWeight: 700, overflowWrap: 'anywhere' }}>
-                        Ref: {ab.referencia_pago || '—'}
-                      </div>
-                    </div>
-
-                    {(ab.nota || ab.tipo_movimiento === 'AJUSTE' || ab.tipo_movimiento === 'RETENIDO_CANCELACION') && (
-                      <div style={{ fontSize: '0.75rem', color: '#cbd5e1', background: 'rgba(0,0,0,0.25)', padding: '6px 8px', borderRadius: '8px', overflowWrap: 'anywhere' }}>
-                        {ab.tipo_movimiento === 'AJUSTE' && <strong style={{ color: '#c084fc' }}>[Ajuste Manual] </strong>}
-                        {ab.tipo_movimiento === 'RETENIDO_CANCELACION' && <strong style={{ color: '#fbbf24' }}>[Retenido Cancelación] </strong>}
-                        {ab.nota}
-                      </div>
-                    )}
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-muted)', flexWrap: 'wrap', gap: '6px' }}>
-                      <span>📅 {fechaFmt}</span>
-                      <span>👤 {ab.registrado_por || 'Taller'}</span>
-                    </div>
-
-                    <div className="btn-group-mobile">
-                      <WjgButton
-                        size="sm"
-                        variant="secondary"
-                        leftIcon={<Edit3 size={13} />}
-                        onClick={() => openEdit(ab)}
-                      >
-                        Editar
-                      </WjgButton>
-                      <WjgButton
-                        size="sm"
-                        variant="danger"
-                        leftIcon={<Trash2 size={13} />}
-                        onClick={() => setDeleteTarget(ab)}
-                      >
-                        Eliminar
-                      </WjgButton>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </>
         )}
       </WjgCard>
