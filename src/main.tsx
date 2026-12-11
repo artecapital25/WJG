@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import { ToastProvider } from './components/ui/ToastProvider';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import './index.css';
 
 // Registro de Service Worker para capacidades PWA e instalación en dispositivos (Solo en Producción)
@@ -58,8 +59,10 @@ if ('serviceWorker' in navigator) {
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <ToastProvider>
-      <App />
-    </ToastProvider>
+    <ErrorBoundary fallbackTitle="Error crítico al iniciar WJGEEKS 3D PRO">
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </ErrorBoundary>
   </React.StrictMode>
 );

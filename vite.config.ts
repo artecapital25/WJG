@@ -15,16 +15,44 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('three')) return 'vendor-three';
-            if (id.includes('@supabase')) return 'vendor-supabase';
-            if (id.includes('html2canvas')) return 'vendor-html2canvas';
-            if (id.includes('jspdf') || id.includes('dompurify')) return 'vendor-jspdf';
-            if (id.includes('lucide-react')) return 'vendor-lucide';
-            if (id.includes('canvas-confetti')) return 'vendor-confetti';
-            if (id.includes('react') || id.includes('scheduler')) return 'vendor-react';
-            return 'vendor-libs';
+          if (!id.includes('node_modules')) return undefined;
+          const normalized = id.replace(/\\/g, '/');
+          if (normalized.includes('/node_modules/three/')) return 'vendor-three';
+          if (normalized.includes('/node_modules/@supabase/')) return 'vendor-supabase';
+          if (normalized.includes('/node_modules/html2canvas/')) return 'vendor-html2canvas';
+          if (
+            normalized.includes('/node_modules/jspdf/') ||
+            normalized.includes('/node_modules/jspdf-autotable/') ||
+            normalized.includes('/node_modules/dompurify/')
+          ) {
+            return 'vendor-jspdf';
           }
+          if (normalized.includes('/node_modules/lucide-react/')) return 'vendor-lucide';
+          if (normalized.includes('/node_modules/canvas-confetti/')) return 'vendor-confetti';
+          if (
+            normalized.includes('/node_modules/recharts/') ||
+            normalized.includes('/node_modules/d3-') ||
+            normalized.includes('/node_modules/victory-vendor/') ||
+            normalized.includes('/node_modules/decimal.js-light/') ||
+            normalized.includes('/node_modules/react-redux/') ||
+            normalized.includes('/node_modules/@reduxjs/') ||
+            normalized.includes('/node_modules/redux/') ||
+            normalized.includes('/node_modules/immer/') ||
+            normalized.includes('/node_modules/reselect/') ||
+            normalized.includes('/node_modules/use-sync-external-store/') ||
+            normalized.includes('/node_modules/es-toolkit/') ||
+            normalized.includes('/node_modules/react-is/')
+          ) {
+            return 'vendor-charts';
+          }
+          if (
+            normalized.includes('/node_modules/react/') ||
+            normalized.includes('/node_modules/react-dom/') ||
+            normalized.includes('/node_modules/scheduler/')
+          ) {
+            return 'vendor-react';
+          }
+          return undefined;
         }
       }
     }

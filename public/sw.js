@@ -1,6 +1,6 @@
 // Service Worker Oficial de WJGEEKS 3D PRO (PWA)
-// Versión 3.2 - Estrategia Network-First con Purga Inmediata de Caché para Producción (Vercel)
-const CACHE_NAME = 'wjgeeks-3d-v3.2-pro-max';
+// Versión 3.3 - Estrategia Network-First con Purga Inmediata de Caché para Producción (Vercel)
+const CACHE_NAME = 'wjgeeks-3d-v3.3-pro-max';
 
 const STATIC_ASSETS = [
   '/',

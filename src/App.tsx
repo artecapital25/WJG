@@ -5185,12 +5185,16 @@ export const App: React.FC = () => {
     return (
       <div className="app-container" style={{ minHeight: '100vh', background: 'var(--bg-main)' }}>
         <main className="main-content" style={{ padding: '24px 16px', maxWidth: '850px', margin: '0 auto' }}>
-          <CustomerTrackingView
-            ordenes={[]}
-            cotizaciones={[]}
-            config={config}
-            isIsolatedMode={true}
-          />
+          <ErrorBoundary fallbackTitle="Error al cargar el portal de seguimiento">
+            <React.Suspense fallback={<TabLoadingSkeleton />}>
+              <CustomerTrackingView
+                ordenes={[]}
+                cotizaciones={[]}
+                config={config}
+                isIsolatedMode={true}
+              />
+            </React.Suspense>
+          </ErrorBoundary>
         </main>
       </div>
     );
