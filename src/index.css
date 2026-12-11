@@ -2395,6 +2395,81 @@ input[type="number"],
   }
 }
 
+/* =========================================================
+   TEMA CLARO / OSCURO (LimpiezaRR Style Toggle)
+   ========================================================= */
+:root[data-theme="light"] {
+  --bg-main: #f1f5f9;
+  --bg-surface: #ffffff;
+  --bg-elevated: #e2e8f0;
+  --bg-card: rgba(255, 255, 255, 0.94);
+  --bg-card-hover: #ffffff;
+  --border-subtle: rgba(15, 23, 42, 0.12);
+  --border-specular: rgba(15, 23, 42, 0.18);
+  --border-active: rgba(2, 132, 199, 0.45);
+
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --text-subtle: #64748b;
+
+  --shadow-card: 0 10px 25px -10px rgba(15, 23, 42, 0.12);
+  --shadow-glow: 0 0 18px rgba(2, 132, 199, 0.16);
+}
+
+:root[data-theme="light"] body {
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  background-image:
+    radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 85% 85%, rgba(27, 98, 177, 0.08) 0%, transparent 40%);
+}
+
+:root[data-theme="light"] .header-minimal,
+:root[data-theme="light"] .top-header {
+  background-color: rgba(255, 255, 255, 0.94);
+  border-bottom-color: rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="light"] .bottom-nav {
+  background: rgba(255, 255, 255, 0.95);
+  border-top-color: rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="light"] .glass-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.98) 100%);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: var(--text-main);
+}
+
+:root[data-theme="light"] .form-input,
+:root[data-theme="light"] .form-select,
+:root[data-theme="light"] .form-textarea {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.2);
+}
+
+:root[data-theme="light"] .form-input::placeholder,
+:root[data-theme="light"] .form-textarea::placeholder {
+  color: #64748b;
+}
+
+:root[data-theme="light"] .header-operator-menu {
+  background: #ffffff;
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .header-operator-menu-item {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .header-user-badge {
+  background: rgba(241, 245, 249, 0.9);
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+}
+
 
 
 

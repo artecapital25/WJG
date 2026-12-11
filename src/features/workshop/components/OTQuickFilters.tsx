@@ -32,8 +32,8 @@ export const OTQuickFilters: React.FC<OTQuickFiltersProps> = React.memo(({
   activasCount = 0,
   estancadasCount = 0
 }) => {
-  const activas = activasCount || ordenes.filter(o => o.estado !== 'Entregado').length;
-  const entregadas = entregadasCount || ordenes.filter(o => o.estado === 'Entregado').length;
+  const activas = activasCount;
+  const entregadas = entregadasCount;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
@@ -94,7 +94,7 @@ export const OTQuickFilters: React.FC<OTQuickFiltersProps> = React.memo(({
           whiteSpace: 'nowrap'
         }}
       >
-        📦 Entregadas ({entregadas})
+        📦 Entregadas c/ Saldo ({entregadas})
       </button>
       </div>
 

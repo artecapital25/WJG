@@ -21,13 +21,21 @@ import {
   CheckCircle2,
   MessageSquare,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Archive,
+  Tag
 } from 'lucide-react';
 import {
   Cotizacion,
   OrdenTrabajo,
   CuentaCobro,
   Resina,
+  Filamento,
+  ProductoStock,
+  TarifaTamano,
+  Cliente,
+  CuponDescuento,
+  ConfiguracionTaller,
   PaymentRecord,
   EgresoTaller,
   SolicitudInsumo,
@@ -37,6 +45,8 @@ import {
 } from '../../types';
 import type { UsuarioTaller } from '../../types/usuarios.types';
 import { VentaExpress } from '../../types/pos';
+import { StorageService } from '../../services/storageService';
+import { buildClosedOrdersArchive } from '../../utils/orderClosureHelper';
 import { OwnerBadgeSelector } from '../common/OwnerBadgeSelector';
 import {
   getAssignableOwners,
@@ -70,7 +80,8 @@ import {
 } from '../ui';
 import { AbonosLedgerTab } from './AbonosLedgerTab';
 import { EgresosCashflowTab } from './EgresosCashflowTab';
-import { FinanceBiAnalyticsTab } from './FinanceBiAnalyticsTab';
+import { ClosedOrdersArchiveTab } from './ClosedOrdersArchiveTab';
+import { CouponsManagerTab } from '../../features/coupons/components/CouponsManagerTab';
 import {
   buildTrueCarteraAuditItems,
   classifyPipelinePendingQuotes,
@@ -84,6 +95,12 @@ interface FinancialReportViewProps {
   ordenes: OrdenTrabajo[];
   cuentas: CuentaCobro[];
   resinas: Resina[];
+  config?: ConfiguracionTaller;
+  filamentos?: Filamento[];
+  productosStock?: ProductoStock[];
+  tarifasTamanos?: TarifaTamano[];
+  clientes?: Cliente[];
+  cupones?: CuponDescuento[];
   ventasExpress?: VentaExpress[];
   solicitudesInsumos?: SolicitudInsumo[];
   consumosReales?: ConsumoRealProduccion[];
@@ -94,6 +111,10 @@ interface FinancialReportViewProps {
   onActualizarVenta?: (venta: VentaExpress, opciones?: { origen?: 'edicion' | 'abono' | 'revision' }) => Promise<void> | void;
   onActualizarPagoCotizacion?: (cotId: string, datosPago: DatosPagoRegistro) => Promise<void> | void;
   onNavigateTab?: (tab: TabType) => void;
+  onSaveCupon?: (cupon: CuponDescuento) => Promise<void> | void;
+  onDeleteCupon?: (id: string) => Promise<void> | void;
+  onActualizarPrecioTarifa?: (tarifa: TarifaTamano) => void;
+  onActualizarPrecioVitrina?: (producto: ProductoStock) => void;
   whatsappStatus?: 'operativo' | 'alerta_critica' | 'desconocido';
 }
 
@@ -119,15 +140,21 @@ export interface ItemPedidoUnificado {
   responsable: string;
 }
 
-type FinanceSubTab = 'resumen' | 'abonos' | 'egresos' | 'analitica';
+type FinanceSubTab =
+  | 'resumen'
+  | 'abonos'
+  | 'egresos'
+  | 'cerrados'
+  | 'cupones';
 
 export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
   cotizaciones,
   ordenes,
   cuentas,
+  config,
+  cupones = [],
   ventasExpress = [],
   solicitudesInsumos = [],
-  consumosReales = [],
   usuarios = [],
   activeOperator = 'Taller',
   onOpenDailyBriefing,
@@ -135,9 +162,12 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
   onActualizarVenta,
   onActualizarPagoCotizacion,
   onNavigateTab,
+  onSaveCupon,
+  onDeleteCupon,
   whatsappStatus = 'operativo'
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<FinanceSubTab>('resumen');
+  const resolvedConfig = useMemo(() => config || StorageService.getConfig(), [config]);
   const [balanceTaller, setBalanceTaller] = useState<BalanceTaller | null>(null);
   const [abonosDetallado, setAbonosDetallado] = useState<PaymentRecord[]>([]);
   const [egresos, setEgresos] = useState<EgresoTaller[]>([]);
@@ -688,6 +718,11 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
     [abonosDetallado]
   );
 
+  const cerradosCount = useMemo(
+    () => buildClosedOrdersArchive({ ventasExpress, cotizaciones, ordenes }).length,
+    [ventasExpress, cotizaciones, ordenes]
+  );
+
   const financeTabs: WjgTabOption<FinanceSubTab>[] = [
     { id: 'resumen', label: 'Balance Ejecutivo & Caja', icon: <Wallet size={15} /> },
     {
@@ -703,9 +738,16 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
       badge: egresos.length || undefined,
     },
     {
-      id: 'analitica',
-      label: 'Analítica & Gráficas BI',
-      icon: <BarChart3 size={15} />,
+      id: 'cerrados',
+      label: 'Pedidos Cerrados (100%)',
+      icon: <Archive size={15} />,
+      badge: cerradosCount || undefined,
+    },
+    {
+      id: 'cupones',
+      label: 'Cupones & Descuentos',
+      icon: <Tag size={15} />,
+      badge: cupones.filter(c => c.activo).length || undefined,
     },
   ];
 
@@ -832,6 +874,17 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          {onNavigateTab && (
+            <WjgButton
+              variant="cyan"
+              size="sm"
+              leftIcon={<BarChart3 size={14} />}
+              onClick={() => onNavigateTab('analitica')}
+              title="Abrir vista dedicada de KPIs, gráficas y rentabilidad"
+            >
+              Ver KPIs &amp; Analítica
+            </WjgButton>
+          )}
           <WjgButton
             variant="secondary"
             size="sm"
@@ -857,6 +910,25 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
       {/* Sub-pestañas contables */}
       <WjgTabs tabs={financeTabs} activeId={activeSubTab} onChange={setActiveSubTab} />
 
+      {activeSubTab === 'cerrados' && (
+        <ClosedOrdersArchiveTab
+          ventasExpress={ventasExpress}
+          cotizaciones={cotizaciones}
+          ordenes={ordenes}
+          config={resolvedConfig}
+          usuarios={usuarios}
+          activeOperator={activeOperator}
+        />
+      )}
+
+      {activeSubTab === 'cupones' && (
+        <CouponsManagerTab
+          cupones={cupones}
+          onSaveCupon={onSaveCupon || (() => {})}
+          onDeleteCupon={onDeleteCupon || (() => {})}
+        />
+      )}
+
       {activeSubTab === 'abonos' && (
         <AbonosLedgerTab
           abonos={abonosDetallado}
@@ -874,21 +946,6 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
           productosSugeridos={productosSugeridos}
           activeOperator={activeOperator}
           loading={cargandoBalance}
-          onRefresh={refreshAccountingData}
-        />
-      )}
-
-      {activeSubTab === 'analitica' && (
-        <FinanceBiAnalyticsTab
-          cotizaciones={cotizaciones}
-          ventasExpress={ventasExpress}
-          ordenes={ordenes}
-          egresos={egresos}
-          consumosReales={consumosReales}
-          usuarios={usuarios}
-          activeOperator={activeOperator}
-          mesesDisponibles={mesesDisponibles}
-          productosSugeridos={productosSugeridos}
           onRefresh={refreshAccountingData}
         />
       )}
@@ -1594,9 +1651,11 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                 <WjgButton size="sm" variant="secondary" onClick={() => setActiveSubTab('abonos')}>
                   Libro Recaudos ({abonosDetallado.length})
                 </WjgButton>
-                <WjgButton size="sm" variant="cyan" leftIcon={<BarChart3 size={13} />} onClick={() => setActiveSubTab('analitica')}>
-                  Ver Gráficas BI
-                </WjgButton>
+                {onNavigateTab && (
+                  <WjgButton size="sm" variant="cyan" leftIcon={<BarChart3 size={13} />} onClick={() => onNavigateTab('analitica')}>
+                    Ver KPIs &amp; Gráficas BI
+                  </WjgButton>
+                )}
               </div>
             </div>
 

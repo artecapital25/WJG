@@ -7,6 +7,20 @@ import {
   Sparkles,
   Trash2
 } from 'lucide-react';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis
+} from 'recharts';
 import type {
   BiChartType,
   BiSavedChart,
@@ -466,168 +480,249 @@ export const FinanceBiAnalyticsTab: React.FC<FinanceBiAnalyticsTabProps> = ({
               )}
             </div>
 
-            {/* Renderizador según ChartType */}
+            {/* Renderizador según ChartType (Recharts Interactivo) */}
             {chartType === 'horizontal_bar' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                {dataset.points.map(pt => {
-                  const pct = Math.max(4, Math.round((pt.value / maxVal) * 100));
-                  const isSel = selectedPoint?.key === pt.key;
-                  return (
-                    <button
-                      key={pt.key}
-                      type="button"
-                      onClick={() => setActiveKey(pt.key)}
-                      style={{
-                        textAlign: 'left',
-                        background: isSel ? 'rgba(56, 189, 248, 0.1)' : 'rgba(15, 23, 42, 0.45)',
-                        border: `1px solid ${isSel ? pt.color : 'rgba(255,255,255,0.06)'}`,
-                        borderRadius: '10px',
-                        padding: '8px 10px',
-                        cursor: 'pointer',
-                        width: '100%'
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '5px', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#fff', overflowWrap: 'anywhere' }}>
-                          {pt.label} <span style={{ color: '#94a3b8', fontWeight: 600 }}>({pt.count})</span>
-                        </span>
-                        <span className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: 800, color: pt.color }}>
-                          {formatBiMetricValue(pt.value, dataset.unit)}
-                        </span>
-                      </div>
-                      <div style={{ height: '8px', borderRadius: '999px', background: 'rgba(255,255,255,0.07)', overflow: 'hidden' }}>
-                        <div style={{ width: `${pct}%`, height: '100%', background: pt.color, borderRadius: '999px' }} />
-                      </div>
-                    </button>
-                  );
-                })}
+              <div
+                style={{
+                  background: 'var(--bg-main)',
+                  borderRadius: '12px',
+                  padding: '12px',
+                  border: '1px solid var(--border-subtle)',
+                  width: '100%',
+                  minWidth: 0
+                }}
+              >
+                <div style={{ width: '100%', height: `${Math.max(230, dataset.points.length * 36)}px`, minWidth: 0 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={dataset.points} layout="vertical" margin={{ top: 6, right: 20, left: 10, bottom: 6 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" horizontal={false} />
+                      <XAxis
+                        type="number"
+                        tick={{ fill: '#94a3b8', fontSize: 10 }}
+                        axisLine={false}
+                        tickLine={false}
+                        tickFormatter={v => formatBiMetricValue(Number(v) || 0, dataset.unit)}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="label"
+                        width={125}
+                        tick={{ fill: '#e2e8f0', fontSize: 11 }}
+                        axisLine={false}
+                        tickLine={false}
+                        tickFormatter={v => String(v).slice(0, 18)}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          background: 'var(--bg-surface)',
+                          border: '1px solid var(--border-active)',
+                          borderRadius: '10px',
+                          color: 'var(--text-main)',
+                          fontSize: '0.8rem'
+                        }}
+                        formatter={(val: unknown, _n: unknown, item: { payload?: BiChartPoint }) => [
+                          `${formatBiMetricValue(Number(val) || 0, dataset.unit)} (${item?.payload?.count ?? 0} reg.)`,
+                          dataset.summaryLabel
+                        ]}
+                      />
+                      <Bar
+                        dataKey="value"
+                        radius={[0, 6, 6, 0]}
+                        onClick={data => {
+                          if (data && (data as unknown as BiChartPoint).key) {
+                            setActiveKey((data as unknown as BiChartPoint).key);
+                          }
+                        }}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        {dataset.points.map(pt => (
+                          <Cell
+                            key={pt.key}
+                            fill={pt.color}
+                            fillOpacity={selectedPoint?.key === pt.key ? 1 : 0.8}
+                            stroke={selectedPoint?.key === pt.key ? '#ffffff' : 'none'}
+                            strokeWidth={selectedPoint?.key === pt.key ? 2 : 0}
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
             )}
 
-            {chartType === 'bar' && (() => {
-              const w = Math.max(340, dataset.points.length * 64);
-              const h = 210;
-              const barW = Math.min(44, Math.max(22, Math.floor((w - 40) / dataset.points.length) - 14));
-              return (
-                <div style={{ overflowX: 'auto', background: '#070a10', borderRadius: '12px', padding: '12px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', minWidth: `${Math.min(w, 320)}px`, height: '210px', display: 'block' }}>
-                    {dataset.points.map((pt, idx) => {
-                      const slot = (w - 20) / dataset.points.length;
-                      const x = 10 + idx * slot + (slot - barW) / 2;
-                      const barH = Math.max(6, Math.round((pt.value / maxVal) * 135));
-                      const y = 160 - barH;
-                      const isSel = selectedPoint?.key === pt.key;
-                      return (
-                        <g key={pt.key} onClick={() => setActiveKey(pt.key)} style={{ cursor: 'pointer' }}>
-                          <rect
-                            x={x}
-                            y={y}
-                            width={barW}
-                            height={barH}
-                            rx={6}
+            {chartType === 'bar' && (
+              <div
+                style={{
+                  background: 'var(--bg-main)',
+                  borderRadius: '12px',
+                  padding: '12px',
+                  border: '1px solid var(--border-subtle)',
+                  width: '100%',
+                  minWidth: 0
+                }}
+              >
+                <div style={{ width: '100%', height: '250px', minWidth: 0 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={dataset.points} margin={{ top: 10, right: 12, left: -4, bottom: 16 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" vertical={false} />
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fill: '#94a3b8', fontSize: 10.5 }}
+                        axisLine={false}
+                        tickLine={false}
+                        tickFormatter={v => String(v).slice(0, 12)}
+                      />
+                      <YAxis
+                        tick={{ fill: '#94a3b8', fontSize: 10.5 }}
+                        axisLine={false}
+                        tickLine={false}
+                        tickFormatter={v => formatBiMetricValue(Number(v) || 0, dataset.unit)}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          background: 'var(--bg-surface)',
+                          border: '1px solid var(--border-active)',
+                          borderRadius: '10px',
+                          color: 'var(--text-main)',
+                          fontSize: '0.8rem'
+                        }}
+                        formatter={(val: unknown, _n: unknown, item: { payload?: BiChartPoint }) => [
+                          `${formatBiMetricValue(Number(val) || 0, dataset.unit)} (${item?.payload?.count ?? 0} reg.)`,
+                          dataset.summaryLabel
+                        ]}
+                      />
+                      <Bar
+                        dataKey="value"
+                        radius={[6, 6, 0, 0]}
+                        onClick={data => {
+                          if (data && (data as unknown as BiChartPoint).key) {
+                            setActiveKey((data as unknown as BiChartPoint).key);
+                          }
+                        }}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        {dataset.points.map(pt => (
+                          <Cell
+                            key={pt.key}
                             fill={pt.color}
-                            fillOpacity={isSel ? 1 : 0.78}
-                            stroke={isSel ? '#ffffff' : 'none'}
-                            strokeWidth={isSel ? 2 : 0}
+                            fillOpacity={selectedPoint?.key === pt.key ? 1 : 0.8}
+                            stroke={selectedPoint?.key === pt.key ? '#ffffff' : 'none'}
+                            strokeWidth={selectedPoint?.key === pt.key ? 2 : 0}
                           />
-                          <text x={x + barW / 2} y={y - 6} textAnchor="middle" fill="#e2e8f0" fontSize="9.5" fontWeight="700">
-                            {formatBiMetricValue(pt.value, dataset.unit).slice(0, 11)}
-                          </text>
-                          <text x={x + barW / 2} y={182} textAnchor="middle" fill="#94a3b8" fontSize="9.5">
-                            {pt.label.slice(0, 10)}
-                          </text>
-                        </g>
-                      );
-                    })}
-                  </svg>
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
                 </div>
-              );
-            })()}
+              </div>
+            )}
 
-            {chartType === 'line' && (() => {
-              const pts = dataset.points;
-              const w = Math.max(360, pts.length * 70);
-              const h = 210;
-              const coords = pts.map((pt, idx) => {
-                const x = pts.length === 1 ? w / 2 : 30 + (idx * (w - 60)) / (pts.length - 1);
-                const y = 158 - Math.round((pt.value / maxVal) * 124);
-                return { x, y, pt };
-              });
-              const polyPoints = coords.map(c => `${c.x},${c.y}`).join(' ');
-              const areaPath =
-                coords.length > 0
-                  ? `M ${coords[0].x},162 L ${coords.map(c => `${c.x},${c.y}`).join(' L ')} L ${coords[coords.length - 1].x},162 Z`
-                  : '';
-
-              return (
-                <div style={{ overflowX: 'auto', background: '#070a10', borderRadius: '12px', padding: '12px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <svg viewBox={`0 0 ${w} ${h}`} style={{ width: '100%', minWidth: `${Math.min(w, 320)}px`, height: '210px', display: 'block' }}>
-                    <defs>
-                      <linearGradient id="biLineGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.35" />
-                        <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.02" />
-                      </linearGradient>
-                    </defs>
-                    {areaPath && <path d={areaPath} fill="url(#biLineGrad)" />}
-                    {coords.length > 1 && (
-                      <polyline fill="none" stroke="#38bdf8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" points={polyPoints} />
-                    )}
-                    {coords.map(({ x, y, pt }) => {
-                      const isSel = selectedPoint?.key === pt.key;
-                      return (
-                        <g key={pt.key} onClick={() => setActiveKey(pt.key)} style={{ cursor: 'pointer' }}>
-                          <circle cx={x} cy={y} r={isSel ? 7 : 5} fill={pt.color} stroke="#070a10" strokeWidth="2" />
-                          <text x={x} y={y - 10} textAnchor="middle" fill="#e2e8f0" fontSize="9.5" fontWeight="700">
-                            {formatBiMetricValue(pt.value, dataset.unit).slice(0, 11)}
-                          </text>
-                          <text x={x} y={184} textAnchor="middle" fill="#94a3b8" fontSize="9.5">
-                            {pt.label.slice(0, 10)}
-                          </text>
-                        </g>
-                      );
-                    })}
-                  </svg>
+            {chartType === 'line' && (
+              <div
+                style={{
+                  background: 'var(--bg-main)',
+                  borderRadius: '12px',
+                  padding: '12px',
+                  border: '1px solid var(--border-subtle)',
+                  width: '100%',
+                  minWidth: 0
+                }}
+              >
+                <div style={{ width: '100%', height: '250px', minWidth: 0 }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={dataset.points} margin={{ top: 10, right: 12, left: -4, bottom: 10 }}>
+                      <defs>
+                        <linearGradient id="biLineGradRecharts" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.38} />
+                          <stop offset="95%" stopColor="#38bdf8" stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.14)" vertical={false} />
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fill: '#94a3b8', fontSize: 10.5 }}
+                        axisLine={false}
+                        tickLine={false}
+                        tickFormatter={v => String(v).slice(0, 12)}
+                      />
+                      <YAxis
+                        tick={{ fill: '#94a3b8', fontSize: 10.5 }}
+                        axisLine={false}
+                        tickLine={false}
+                        tickFormatter={v => formatBiMetricValue(Number(v) || 0, dataset.unit)}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          background: 'var(--bg-surface)',
+                          border: '1px solid var(--border-active)',
+                          borderRadius: '10px',
+                          color: 'var(--text-main)',
+                          fontSize: '0.8rem'
+                        }}
+                        formatter={(val: unknown, _n: unknown, item: { payload?: BiChartPoint }) => [
+                          `${formatBiMetricValue(Number(val) || 0, dataset.unit)} (${item?.payload?.count ?? 0} reg.)`,
+                          dataset.summaryLabel
+                        ]}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="value"
+                        stroke="#38bdf8"
+                        strokeWidth={2.5}
+                        fill="url(#biLineGradRecharts)"
+                        activeDot={{ r: 6, fill: '#38bdf8', strokeWidth: 0 }}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
                 </div>
-              );
-            })()}
+              </div>
+            )}
 
             {chartType === 'donut' && (() => {
               const totalSum = Math.max(1, dataset.points.reduce((a, b) => a + b.value, 0));
-              const r = 60;
-              const circ = 2 * Math.PI * r;
-              let accOffset = 0;
 
               return (
-                <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', background: '#070a10', borderRadius: '12px', padding: '14px', border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <svg viewBox="0 0 180 180" style={{ width: '165px', height: '165px', flexShrink: 0 }}>
-                    {dataset.points.map(pt => {
-                      const dash = (pt.value / totalSum) * circ;
-                      const offset = -accOffset;
-                      accOffset += dash;
-                      return (
-                        <circle
-                          key={pt.key}
-                          cx="90"
-                          cy="90"
-                          r={r}
-                          fill="transparent"
-                          stroke={pt.color}
-                          strokeWidth="26"
-                          strokeDasharray={`${dash} ${circ}`}
-                          strokeDashoffset={offset}
-                          transform="rotate(-90 90 90)"
-                          onClick={() => setActiveKey(pt.key)}
+                <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', background: 'var(--bg-main)', borderRadius: '12px', padding: '14px', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ width: '190px', height: '190px', flexShrink: 0 }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={dataset.points}
+                          dataKey="value"
+                          nameKey="label"
+                          innerRadius={50}
+                          outerRadius={80}
+                          paddingAngle={3}
+                          onClick={data => {
+                            if (data && (data as unknown as BiChartPoint).key) {
+                              setActiveKey((data as unknown as BiChartPoint).key);
+                            }
+                          }}
                           style={{ cursor: 'pointer' }}
+                        >
+                          {dataset.points.map(pt => (
+                            <Cell
+                              key={pt.key}
+                              fill={pt.color}
+                              stroke={selectedPoint?.key === pt.key ? '#ffffff' : 'none'}
+                              strokeWidth={selectedPoint?.key === pt.key ? 2 : 0}
+                            />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          contentStyle={{
+                            background: 'var(--bg-surface)',
+                            border: '1px solid var(--border-active)',
+                            borderRadius: '10px',
+                            color: 'var(--text-main)',
+                            fontSize: '0.8rem'
+                          }}
+                          formatter={(val: unknown) => [formatBiMetricValue(Number(val) || 0, dataset.unit), dataset.summaryLabel]}
                         />
-                      );
-                    })}
-                    <text x="90" y="88" textAnchor="middle" fill="#fff" fontSize="12" fontWeight="800">
-                      {dataset.points.length} seg.
-                    </text>
-                    <text x="90" y="104" textAnchor="middle" fill="#94a3b8" fontSize="9.5">
-                      100%
-                    </text>
-                  </svg>
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: '1 1 220px', minWidth: 0 }}>
                     {dataset.points.map(pt => {
@@ -651,7 +746,7 @@ export const FinanceBiAnalyticsTab: React.FC<FinanceBiAnalyticsTabProps> = ({
                             width: '100%'
                           }}
                         >
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', color: '#e2e8f0', minWidth: 0 }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', color: 'var(--text-main)', minWidth: 0 }}>
                             <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: pt.color, flexShrink: 0 }} />
                             <span style={{ overflowWrap: 'anywhere' }}>{pt.label}</span>
                           </span>

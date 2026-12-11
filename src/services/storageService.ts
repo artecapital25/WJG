@@ -24,7 +24,8 @@ import {
   CalendarEvent,
   GoogleCalendarAlertSettings,
   PlantillaMensaje,
-  BiSavedChart
+  BiSavedChart,
+  CuponDescuento
 } from '../types';
 import { mergeTemplatesWithDefaults } from '../features/messagingTemplates/utils/templateEngine';
 import {
@@ -83,7 +84,8 @@ const STORAGE_KEYS = {
   CALENDAR_EVENTS: 'wjg_calendar_events',
   GOOGLE_CALENDAR_SETTINGS: 'wjg_google_calendar_settings',
   PLANTILLAS_MENSAJES: 'wjg_plantillas_mensajes',
-  BI_SAVED_CHARTS: 'wjg_bi_saved_charts'
+  BI_SAVED_CHARTS: 'wjg_bi_saved_charts',
+  CUPONES_DESCUENTO: 'wjg_cupones_descuento'
 };
 
 export const BACKLOG_EMPRESA_INICIAL: ItemBacklogEmpresa[] = [
@@ -1120,6 +1122,26 @@ export const StorageService = {
       localStorage.setItem(STORAGE_KEYS.BI_SAVED_CHARTS, JSON.stringify(charts));
     } catch (e) {
       console.warn('Error saving BI charts:', e);
+    }
+  },
+
+  getCupones: (): CuponDescuento[] => {
+    try {
+      if (typeof localStorage === 'undefined') return [];
+      const raw = localStorage.getItem(STORAGE_KEYS.CUPONES_DESCUENTO);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+
+  saveCupones: (cupones: CuponDescuento[]) => {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(STORAGE_KEYS.CUPONES_DESCUENTO, JSON.stringify(cupones));
+    } catch (e) {
+      console.warn('Error saving cupones:', e);
     }
   }
 };

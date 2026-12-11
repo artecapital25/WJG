@@ -43,6 +43,7 @@ import {
   HerramientaLink,
   CalendarEvent,
   PlantillaMensaje,
+  CuponDescuento,
   NotificacionAuditRecord,
   TratamientoAbonoOT,
   BiSavedChart
@@ -540,7 +541,7 @@ export const CloudSyncService = {
         const saldoFinal = metaFinanciera.saldo_pendiente !== undefined
           ? Number(metaFinanciera.saldo_pendiente)
           : (row.saldo_pendiente !== undefined ? Number(row.saldo_pendiente) : Math.max(0, totalFinal - abonoFinal));
-        const estadoPagoFinal = metaFinanciera.estado_pago || row.estado_pago || (abonoFinal > 0 ? (abonoFinal >= totalFinal && totalFinal > 0 ? 'Pagado Total' : 'Abono Parcial') : 'Pendiente');
+        const estadoPagoFinal = row.estado_pago || metaFinanciera.estado_pago || (abonoFinal > 0 ? (abonoFinal >= totalFinal && totalFinal > 0 ? 'Pagado Total' : 'Abono Parcial') : 'Pendiente');
 
         return {
           id: row.id,
@@ -557,6 +558,8 @@ export const CloudSyncService = {
           iva_monto: metaFinanciera.iva_monto,
           descuento_porcentaje: metaFinanciera.descuento_porcentaje !== undefined ? Number(metaFinanciera.descuento_porcentaje) : (Number(row.descuento_porcentaje) || 0),
           descuento_monto: metaFinanciera.descuento_monto,
+          cupon_codigo: (metaFinanciera as any).cupon_codigo || row.cupon_codigo || undefined,
+          cupon_descuento_monto: (metaFinanciera as any).cupon_descuento_monto ?? (row.cupon_descuento_monto !== undefined ? Number(row.cupon_descuento_monto) : undefined),
           ahorro_volumen_total: metaFinanciera.ahorro_volumen_total,
           total: totalFinal,
           tiempo_entrega_estimado: metaFinanciera.tiempo_entrega_estimado || row.tiempo_entrega_estimado || '(3) Días hábiles',
@@ -890,6 +893,8 @@ export const CloudSyncService = {
         iva_monto: cot.iva_monto || 0,
         descuento_porcentaje: cot.descuento_porcentaje || 0,
         descuento_monto: cot.descuento_monto || 0,
+        cupon_codigo: cot.cupon_codigo || undefined,
+        cupon_descuento_monto: cot.cupon_descuento_monto || 0,
         ahorro_volumen_total: cot.ahorro_volumen_total || 0,
         subtotal: Number(cot.subtotal) || 0,
         total: totalCot,
@@ -947,6 +952,8 @@ export const CloudSyncService = {
         costo_total_taller: Number(cot.costo_total_taller) || 0,
         utilidad_neta_estimada: Number(cot.utilidad_neta_estimada) || 0,
         modo_margen: cot.modo_margen || 'margen_bruto',
+        cupon_codigo: cot.cupon_codigo || null,
+        cupon_descuento_monto: Number(cot.cupon_descuento_monto) || 0,
         estado_revision: cot.estado_revision || 'pendiente',
         revisado_por: cot.revisado_por || null,
         revisado_at: cot.revisado_at || null
@@ -1517,7 +1524,7 @@ export const CloudSyncService = {
         const saldoFinal = snapshotMeta.saldo_pendiente !== undefined
           ? Number(snapshotMeta.saldo_pendiente)
           : (row.saldo_pendiente !== undefined ? Number(row.saldo_pendiente) : Math.max(0, totalFinal - abonoFinal));
-        const estadoPagoFinal = snapshotMeta.estado_pago || row.estado_pago || (saldoFinal <= 0 && totalFinal > 0 ? 'Pagado Total' : abonoFinal > 0 ? 'Abono Parcial' : 'Pendiente');
+        const estadoPagoFinal = row.estado_pago || snapshotMeta.estado_pago || (saldoFinal <= 0 && totalFinal > 0 ? 'Pagado Total' : abonoFinal > 0 ? 'Abono Parcial' : 'Pendiente');
 
         return {
           id: row.id,
@@ -1538,7 +1545,9 @@ export const CloudSyncService = {
           saldo_pendiente: saldoFinal,
           estado_pago: estadoPagoFinal as any,
           fecha_venta: snapshotMeta.fecha_venta || row.fecha_venta || new Date().toISOString().slice(0, 10),
-          fecha_prometida_pago: snapshotMeta.fecha_prometida_pago !== undefined ? (snapshotMeta.fecha_prometida_pago || undefined) : (row.fecha_prometida_pago || undefined),
+          fecha_prometida_pago: row.fecha_prometida_pago || snapshotMeta.fecha_prometida_pago || undefined,
+          cupon_codigo: row.cupon_codigo || snapshotMeta.cupon_codigo || undefined,
+          cupon_descuento_monto: row.cupon_descuento_monto !== undefined ? Number(row.cupon_descuento_monto) : (snapshotMeta.cupon_descuento_monto !== undefined ? Number(snapshotMeta.cupon_descuento_monto) : undefined),
           notas: notasLimpia,
           metodo_pago: snapshotMeta.metodo_pago || row.metodo_pago || 'Bre-B',
           creado_por: normalizeOwnerName(snapshotMeta.creado_por ?? row.creado_por) || '',
@@ -1572,7 +1581,7 @@ export const CloudSyncService = {
           cantidad_pendiente_total: snapshotMeta.cantidad_pendiente_total !== undefined
             ? Number(snapshotMeta.cantidad_pendiente_total)
             : (row.cantidad_pendiente_total !== undefined && row.cantidad_pendiente_total !== null ? Number(row.cantidad_pendiente_total) : undefined),
-          es_fiado: snapshotMeta.es_fiado !== undefined ? Boolean(snapshotMeta.es_fiado) : Boolean(row.es_fiado),
+          es_fiado: row.es_fiado !== undefined && row.es_fiado !== null ? Boolean(row.es_fiado) : Boolean(snapshotMeta.es_fiado),
           ot_ids: Array.isArray(row.ot_ids) && row.ot_ids.length > 0
             ? row.ot_ids
             : (Array.isArray(snapshotMeta.ot_ids) && snapshotMeta.ot_ids.length > 0 ? snapshotMeta.ot_ids : undefined),
@@ -1646,6 +1655,8 @@ export const CloudSyncService = {
         cantidad_entregada_total: venta.cantidad_entregada_total,
         cantidad_pendiente_total: venta.cantidad_pendiente_total,
         es_fiado: Boolean(venta.es_fiado),
+        cupon_codigo: venta.cupon_codigo || null,
+        cupon_descuento_monto: Number(venta.cupon_descuento_monto) || 0,
         ot_ids: venta.ot_ids,
         ot_numeros: venta.ot_numeros
       };
@@ -1704,6 +1715,8 @@ export const CloudSyncService = {
         cantidad_entregada_total: venta.cantidad_entregada_total ?? (venta.requiere_ot ? 0 : (venta.cantidad_vendida || 1)),
         cantidad_pendiente_total: venta.cantidad_pendiente_total ?? (venta.requiere_ot ? (venta.cantidad_vendida || 1) : 0),
         es_fiado: Boolean(venta.es_fiado),
+        cupon_codigo: venta.cupon_codigo || null,
+        cupon_descuento_monto: Number(venta.cupon_descuento_monto) || 0,
         ot_ids: Array.isArray(venta.ot_ids) ? venta.ot_ids : (venta.ot_id ? [venta.ot_id] : []),
         ot_numeros: Array.isArray(venta.ot_numeros) ? venta.ot_numeros : (venta.ot_numero ? [venta.ot_numero] : []),
         updated_at: nowIsoPos
@@ -5119,6 +5132,121 @@ export const CloudSyncService = {
     } catch (e) {
       console.warn('Exception in fetchNotificacionesAudit:', e);
       return [];
+    }
+  },
+
+  async fetchCupones(): Promise<CuponDescuento[] | null> {
+    if (!this.isAvailable()) return null;
+    try {
+      const { data, error } = await supabase!
+        .from('cupones_descuento')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) {
+        console.warn('Error fetching cupones_descuento:', error.message);
+        return null;
+      }
+      return (data || []).map((row: any): CuponDescuento => ({
+        id: row.id,
+        codigo: String(row.codigo || '').toUpperCase(),
+        tipo: row.tipo === 'monto_fijo' ? 'monto_fijo' : 'porcentaje',
+        valor: Number(row.valor) || 0,
+        minimo_compra: Number(row.minimo_compra) || 0,
+        usos_maximos: row.usos_maximos !== null && row.usos_maximos !== undefined ? Number(row.usos_maximos) : null,
+        usos_actuales: Number(row.usos_actuales) || 0,
+        fecha_expiracion: row.fecha_expiracion ? String(row.fecha_expiracion).slice(0, 10) : null,
+        activo: row.activo !== false,
+        notas: row.notas || undefined,
+        created_at: row.created_at,
+        updated_at: row.updated_at
+      }));
+    } catch (e) {
+      console.warn('Exception in fetchCupones:', e);
+      return null;
+    }
+  },
+
+  async saveCupon(cupon: CuponDescuento): Promise<CuponDescuento | null> {
+    if (!this.isAvailable()) return null;
+    try {
+      const payload: any = {
+        id: ensureValidUuid(cupon.id),
+        codigo: String(cupon.codigo || '').trim().toUpperCase().replace(/\s+/g, ''),
+        tipo: cupon.tipo === 'monto_fijo' ? 'monto_fijo' : 'porcentaje',
+        valor: Math.max(1, Number(cupon.valor) || 0),
+        minimo_compra: Math.max(0, Number(cupon.minimo_compra) || 0),
+        usos_maximos: cupon.usos_maximos !== null && cupon.usos_maximos !== undefined && Number(cupon.usos_maximos) > 0
+          ? Math.round(Number(cupon.usos_maximos))
+          : null,
+        usos_actuales: Math.max(0, Math.round(Number(cupon.usos_actuales) || 0)),
+        fecha_expiracion: cupon.fecha_expiracion ? cupon.fecha_expiracion.slice(0, 10) : null,
+        activo: cupon.activo !== false,
+        notas: cupon.notas?.trim() || null,
+        updated_at: new Date().toISOString()
+      };
+      const { data, error } = await supabase!
+        .from('cupones_descuento')
+        .upsert(payload, { onConflict: 'codigo' })
+        .select('*')
+        .single();
+      if (error) {
+        console.warn('Error saving cupon:', error.message);
+        return null;
+      }
+      this.broadcastChange('cupon', 'upsert');
+      return {
+        id: data.id,
+        codigo: data.codigo,
+        tipo: data.tipo,
+        valor: Number(data.valor) || 0,
+        minimo_compra: Number(data.minimo_compra) || 0,
+        usos_maximos: data.usos_maximos ?? null,
+        usos_actuales: Number(data.usos_actuales) || 0,
+        fecha_expiracion: data.fecha_expiracion ? String(data.fecha_expiracion).slice(0, 10) : null,
+        activo: data.activo !== false,
+        notas: data.notas || undefined,
+        created_at: data.created_at,
+        updated_at: data.updated_at
+      };
+    } catch (e) {
+      console.warn('Exception in saveCupon:', e);
+      return null;
+    }
+  },
+
+  async deleteCupon(id: string): Promise<boolean> {
+    if (!this.isAvailable() || !id) return false;
+    try {
+      const { error } = await supabase!.from('cupones_descuento').delete().eq('id', id);
+      if (error) {
+        console.warn('Error deleting cupon:', error.message);
+        return false;
+      }
+      this.broadcastChange('cupon', 'delete');
+      return true;
+    } catch (e) {
+      console.warn('Exception in deleteCupon:', e);
+      return false;
+    }
+  },
+
+  async incrementarUsoCupon(codigo: string): Promise<void> {
+    if (!this.isAvailable() || !codigo) return;
+    try {
+      const code = String(codigo).trim().toUpperCase().replace(/\s+/g, '');
+      const { data } = await supabase!
+        .from('cupones_descuento')
+        .select('id, usos_actuales')
+        .eq('codigo', code)
+        .maybeSingle();
+      if (data?.id) {
+        await supabase!
+          .from('cupones_descuento')
+          .update({ usos_actuales: (Number(data.usos_actuales) || 0) + 1, updated_at: new Date().toISOString() })
+          .eq('id', data.id);
+      }
+    } catch (e) {
+      console.warn('Exception in incrementarUsoCupon:', e);
     }
   }
 };

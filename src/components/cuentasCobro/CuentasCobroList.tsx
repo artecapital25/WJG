@@ -31,7 +31,7 @@ import type { CancelacionPOSOptions } from '../../types/pos';
 import { UsuarioTaller } from '../../types/usuarios.types';
 import { ModuleAlertBar } from '../alerts/ModuleAlertBar';
 import { evaluateFinanzasCuentasAlerts } from '../../services/operationalAlertsService';
-import { generarPDFCuentaCobro, obtenerBlobURLCuentaCobro } from '../../services/pdfService';
+import { generarPDFCuentaCobro, obtenerBlobURLCuentaCobro, generarPDFReciboPOS } from '../../services/pdfService';
 import { generateCuentaCobroWhatsAppText, openWhatsApp, formatWhatsAppPhone } from '../../services/whatsappService';
 import { calcularAlertaCobro, generarTextoRecordatorioCobro } from '../../services/posService';
 import { WjgMessageDispatcherModal } from '../messaging/WjgMessageDispatcherModal';
@@ -42,7 +42,7 @@ import { ModalCancelarVentaPOS } from '../pos/ModalCancelarVentaPOS';
 import { ModalConfirmarEliminarCobro, InfoCobroAEliminar } from '../common/ModalConfirmarEliminarCobro';
 import { ModalVisualizadorDocumento } from '../common/ModalVisualizadorDocumento';
 import { CloudSyncService } from '../../services/cloudSyncService';
-import { WjgAlertBanner, WjgButton, WjgProgressBar, WjgSearchInput, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
+import { WjgAlertBanner, WjgBadge, WjgButton, WjgProgressBar, WjgSearchInput, WjgSelect, WjgStatCard, WjgTabs, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
 import { OwnerBadgeSelector } from '../common/OwnerBadgeSelector';
 import {
   getOwnerFilterOptions,
@@ -144,9 +144,11 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
   onAlertEventSaved
 }) => {
   const cuentasPendientesAlerts = useMemo(() => evaluateFinanzasCuentasAlerts(cuentas), [cuentas]);
-  const [subTab, setSubTab] = useState<'deudores' | 'ordenes' | 'pos' | 'cuentas'>('deudores');
+  const [subTab, setSubTab] = useState<'deudores' | 'ordenes' | 'pos' | 'cuentas' | 'saldadas'>('deudores');
   const [searchDeudor, setSearchDeudor] = useState<string>('');
   const [filtroResponsable, setFiltroResponsable] = useState<string>('todos');
+  const [filtroSaldadasTipo, setFiltroSaldadasTipo] = useState<'todos' | 'cuenta' | 'pos'>('todos');
+  const [searchSaldadas, setSearchSaldadas] = useState<string>('');
   const [showModalNuevaDeuda, setShowModalNuevaDeuda] = useState(false);
   const [notifCartera, setNotifCartera] = useState<string | null>(null);
 
@@ -644,11 +646,33 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
     });
   }, [ordenes]);
 
-  // Métricas Totales
+  // Métricas Totales (Separando estrictamente Pendientes vs Ya Saldadas al 100%)
   const totalCarteraGlobal = deudoresConsolidados.reduce((sum, d) => sum + d.saldo_pendiente, 0);
   const totalDeudoresCount = deudoresConsolidados.length;
-  const ventasExpressPendientes = ventasExpress.filter(v => v.saldo_pendiente > 0);
-  const cuentasFormalesPendientes = cuentas.filter(c => c.saldo_pendiente > 0);
+  const ventasExpressPendientes = ventasExpress.filter(v => (Number(v.saldo_pendiente) || 0) > 0);
+  const cuentasFormalesPendientes = cuentas.filter(
+    c => (Number(c.saldo_pendiente) || 0) > 0 && c.estado_pago !== 'Pagado Total'
+  );
+  const cuentasFormalesSaldadas = useMemo(
+    () =>
+      cuentas
+        .filter(c => (Number(c.saldo_pendiente) || 0) <= 0 || c.estado_pago === 'Pagado Total')
+        .sort((a, b) => (b.fecha_emision || '').localeCompare(a.fecha_emision || '')),
+    [cuentas]
+  );
+  const ventasExpressSaldadas = useMemo(
+    () =>
+      ventasExpress
+        .filter(
+          v =>
+            (Number(v.total) || 0) > 0 &&
+            ((Number(v.saldo_pendiente) || 0) <= 0 || v.estado_pago === 'Pagado Total') &&
+            !String(v.estado_pago || '').toLowerCase().includes('cancel')
+        )
+        .sort((a, b) => (b.fecha_venta || '').localeCompare(a.fecha_venta || '')),
+    [ventasExpress]
+  );
+  const totalSaldadasCount = cuentasFormalesSaldadas.length + ventasExpressSaldadas.length;
 
   // Enviar estado de cuenta consolidado por WhatsApp y Correo a un deudor
   const handleEnviarEstadoCuenta = (deudor: DeudorConsolidado) => {
@@ -839,7 +863,24 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
           style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}
         >
           <Receipt size={16} />
-          <span>📄 Cuentas Formales ({cuentasFormalesPendientes.length})</span>
+          <span>📄 Cuentas Pendientes ({cuentasFormalesPendientes.length})</span>
+        </button>
+
+        <button
+          type="button"
+          className={`btn ${subTab === 'saldadas' ? 'btn-primary' : 'btn-secondary'}`}
+          onClick={() => setSubTab('saldadas')}
+          style={{
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            borderColor: subTab === 'saldadas' ? undefined : 'rgba(16, 185, 129, 0.35)',
+            color: subTab === 'saldadas' ? undefined : '#34d399',
+          }}
+        >
+          <CheckCircle size={16} />
+          <span>✅ Ya Saldadas ({totalSaldadasCount})</span>
         </button>
       </div>
 
@@ -1462,19 +1503,19 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
         </div>
       )}
 
-      {/* PESTAÑA 3: CUENTAS DE COBRO FORMALES */}
+      {/* PESTAÑA 3: CUENTAS DE COBRO FORMALES PENDIENTES */}
       {subTab === 'cuentas' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {cuentas.length === 0 ? (
+          {cuentasFormalesPendientes.length === 0 ? (
             <div className="glass-card" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
-              <Receipt size={36} style={{ marginBottom: '12px', opacity: 0.5 }} />
-              <p>No hay cuentas de cobro generadas todavía.</p>
+              <CheckCircle size={36} color="#34d399" style={{ marginBottom: '12px', opacity: 0.7 }} />
+              <p style={{ fontWeight: 700, color: 'var(--text-main)' }}>¡Todas las cuentas formales están saldadas!</p>
               <p style={{ fontSize: '0.8rem', marginTop: '4px' }}>
-                Se generan automáticamente desde las órdenes de trabajo terminadas o las cotizaciones formales.
+                Las cuentas pagadas al 100% ahora aparecen separadas en la pestaña ✅ Ya Saldadas ({totalSaldadasCount}).
               </p>
             </div>
           ) : (
-            cuentas.map(cuenta => {
+            cuentasFormalesPendientes.map(cuenta => {
               const payAlert = resolvePaymentAlert({
                 total: cuenta.total,
                 abono: cuenta.abono,
@@ -1634,6 +1675,155 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
           )}
         </div>
       )}
+
+      {/* PESTAÑA 4: CUENTAS Y POS YA SALDADAS (100% COBRADO) */}
+      {subTab === 'saldadas' && (() => {
+        const q = searchSaldadas.trim().toLowerCase();
+        const itemsSaldados = [
+          ...(filtroSaldadasTipo === 'pos'
+            ? []
+            : cuentasFormalesSaldadas.map(c => ({
+                kind: 'cuenta' as const,
+                id: `cc-sal-${c.id}`,
+                numero: c.numero_cc,
+                cliente: c.cliente?.nombre || 'Cliente',
+                telefono: c.cliente?.telefono || '',
+                fecha: c.fecha_emision || '',
+                detalle: c.items_resumen || `Ref. ${c.cotizacion_numero}`,
+                total: Number(c.total) || 0,
+                metodo: c.metodo_pago || 'Bre-B',
+                rawCuenta: c,
+              }))),
+          ...(filtroSaldadasTipo === 'cuenta'
+            ? []
+            : ventasExpressSaldadas.map(v => ({
+                kind: 'pos' as const,
+                id: `pos-sal-${v.id}`,
+                numero: v.numero_venta,
+                cliente: v.cliente_nombre || 'Cliente Mostrador',
+                telefono: v.cliente_telefono || '',
+                fecha: v.fecha_venta || '',
+                detalle: v.nombre_producto || 'Venta POS Express',
+                total: Number(v.total) || 0,
+                metodo: v.metodo_pago || 'Bre-B',
+                rawVenta: v,
+              }))),
+        ]
+          .filter(it => {
+            if (!q) return true;
+            return (
+              it.numero.toLowerCase().includes(q) ||
+              it.cliente.toLowerCase().includes(q) ||
+              it.detalle.toLowerCase().includes(q)
+            );
+          })
+          .sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+
+        const sumaCobrada100 = itemsSaldados.reduce((s, it) => s + it.total, 0);
+
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+              <WjgStatCard
+                label="Total Cobrado 100%"
+                value={`$${sumaCobrada100.toLocaleString('es-CO')}`}
+                subtitle={`${itemsSaldados.length} registro(s) saldados`}
+                accentColor="#34d399"
+                icon={<CheckCircle size={15} />}
+              />
+              <WjgStatCard
+                label="Cuentas Formales Saldadas"
+                value={cuentasFormalesSaldadas.length}
+                accentColor="#38bdf8"
+              />
+              <WjgStatCard
+                label="POS Express Saldadas"
+                value={ventasExpressSaldadas.length}
+                accentColor="#22d3ee"
+              />
+            </div>
+
+            <div className="glass-card" style={{ margin: 0, padding: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+              <WjgTabs
+                variant="pills"
+                activeId={filtroSaldadasTipo}
+                onChange={v => setFiltroSaldadasTipo(v as 'todos' | 'cuenta' | 'pos')}
+                tabs={[
+                  { id: 'todos', label: 'Todas', badge: totalSaldadasCount },
+                  { id: 'cuenta', label: 'Cuentas Formales', badge: cuentasFormalesSaldadas.length },
+                  { id: 'pos', label: 'POS Express', badge: ventasExpressSaldadas.length },
+                ]}
+              />
+              <WjgSearchInput
+                compact
+                placeholder="Buscar cuenta, cliente o POS saldado..."
+                value={searchSaldadas}
+                onChange={setSearchSaldadas}
+                style={{ width: '260px' }}
+              />
+            </div>
+
+            {itemsSaldados.length === 0 ? (
+              <div className="glass-card" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                <CheckCircle size={34} style={{ marginBottom: '10px', opacity: 0.5 }} />
+                <p>No hay cobros saldados al 100% que coincidan con el filtro actual.</p>
+              </div>
+            ) : (
+              itemsSaldados.map(it => (
+                <div
+                  key={it.id}
+                  className="glass-card"
+                  style={{
+                    margin: 0,
+                    padding: '16px',
+                    borderColor: 'rgba(16, 185, 129, 0.3)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '12px',
+                  }}
+                >
+                  <div style={{ minWidth: '220px', flex: '1 1 280px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
+                      <WjgBadge variant={it.kind === 'cuenta' ? 'info' : 'cyan'}>
+                        {it.kind === 'cuenta' ? 'Cuenta Formal' : 'POS Express'}
+                      </WjgBadge>
+                      <strong style={{ fontSize: '0.96rem', color: 'var(--text-main)' }}>{it.numero}</strong>
+                      <WjgBadge variant="success">PAGADO 100%</WjgBadge>
+                    </div>
+                    <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-main)' }}>{it.cliente}</div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      {it.fecha || '—'} · {it.metodo} · {it.detalle}
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                    <div className="tabular-nums" style={{ fontWeight: 900, fontSize: '1.1rem', color: '#34d399' }}>
+                      ${it.total.toLocaleString('es-CO')}
+                    </div>
+                    {it.kind === 'cuenta' && it.rawCuenta && (
+                      <>
+                        <WjgButton size="sm" variant="secondary" onClick={() => handleAbrirVisorCuenta(it.rawCuenta)}>
+                          Ver Doc
+                        </WjgButton>
+                        <WjgButton size="sm" variant="cyan" onClick={() => generarPDFCuentaCobro(it.rawCuenta, config)}>
+                          PDF
+                        </WjgButton>
+                      </>
+                    )}
+                    {it.kind === 'pos' && it.rawVenta && (
+                      <WjgButton size="sm" variant="cyan" onClick={() => generarPDFReciboPOS(it.rawVenta, config, 'reciboCarta')}>
+                        Recibo PDF
+                      </WjgButton>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        );
+      })()}
 
       {/* MODAL REGISTRAR DEUDA MANUAL */}
       {showModalNuevaDeuda && (

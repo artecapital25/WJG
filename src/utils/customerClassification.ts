@@ -1,7 +1,15 @@
 import { Cliente, Cotizacion, OrdenTrabajo } from '../types';
 import { VentaExpress } from '../types/pos';
 
-export type FiltroTipoCliente = 'todos' | 'nuevos' | 'recurrentes';
+export type FiltroTipoCliente = 'todos' | 'nuevos' | 'recurrentes' | 'vip';
+export type SegmentoCliente = 'VIP' | 'Recurrente' | 'Nuevo';
+export const VIP_MIN_ORDERS_EXCLUSIVE = 3;
+
+export function classifyClientSegment(totalPedidos: number): SegmentoCliente {
+  if (totalPedidos > VIP_MIN_ORDERS_EXCLUSIVE) return 'VIP';
+  if (totalPedidos >= 2) return 'Recurrente';
+  return 'Nuevo';
+}
 
 const NOMBRES_GENERICOS = new Set([
   'cliente general',
@@ -215,6 +223,17 @@ export class CatalogoClientesStats {
   public esClienteRecurrente(c: ClienteIdentificador): boolean {
     return this.getTransaccionesCount(c) >= 2;
   }
+
+  /**
+   * Un cliente es VIP si supera los 3 pedidos (> 3, es decir, 4 o más).
+   */
+  public esClienteVIP(c: ClienteIdentificador): boolean {
+    return this.getTransaccionesCount(c) > VIP_MIN_ORDERS_EXCLUSIVE;
+  }
+
+  public getSegmento(c: ClienteIdentificador): SegmentoCliente {
+    return classifyClientSegment(this.getTransaccionesCount(c));
+  }
 }
 
 /**
@@ -224,12 +243,21 @@ export function clasificarCliente(
   cliente: ClienteIdentificador,
   cotizaciones: Cotizacion[] = [],
   ventas: VentaExpress[] = []
-): { esNuevo: boolean; esRecurrente: boolean; totalTransacciones: number } {
+): {
+  esNuevo: boolean;
+  esRecurrente: boolean;
+  esVip: boolean;
+  segmento: SegmentoCliente;
+  totalTransacciones: number;
+} {
   const stats = new CatalogoClientesStats(cotizaciones, ventas);
   const total = stats.getTransaccionesCount(cliente);
+  const segmento = classifyClientSegment(total);
   return {
     esNuevo: total <= 1,
     esRecurrente: total >= 2,
+    esVip: total > VIP_MIN_ORDERS_EXCLUSIVE,
+    segmento,
     totalTransacciones: total
   };
 }

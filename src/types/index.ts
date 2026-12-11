@@ -12,6 +12,7 @@ export type TabType =
   | 'stock' 
   | 'seguimiento' 
   | 'finanzas' 
+  | 'analitica'
   | 'tareas' 
   | 'marketing' 
   | 'herramientas' 
@@ -25,6 +26,7 @@ export * from './tasks';
 export * from './calendar';
 export * from '../features/tarifario/types/tarifario.types';
 export * from '../features/messagingTemplates/types/templates.types';
+export * from '../features/coupons/types/coupons.types';
 
 export type CategoriaHerramienta = 'ia_3d' | 'generadores' | 'stl_repos' | 'slicers' | 'pintura' | 'utilidades';
 
@@ -509,6 +511,8 @@ export interface Cotizacion {
   iva_monto?: number;
   descuento_porcentaje: number;
   descuento_monto?: number;
+  cupon_codigo?: string;
+  cupon_descuento_monto?: number;
   ahorro_volumen_total?: number;
   total: number;
   tiempo_entrega_estimado: string;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Sun, ShieldCheck, KeyRound, LogOut, Database, MessageSquare, ChevronDown, RefreshCw, Calendar, Trash2 } from 'lucide-react';
+import { Sun, Moon, ShieldCheck, KeyRound, LogOut, Database, MessageSquare, ChevronDown, RefreshCw, Calendar, Trash2 } from 'lucide-react';
 import { WhatsAppGatewayService } from '../../services/whatsappGatewayService';
 
 interface HeaderMinimalProps {
@@ -40,7 +40,28 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [waConnected, setWaConnected] = useState<boolean | null>(null);
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      const saved = localStorage.getItem('wjg_theme');
+      return saved === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('wjg_theme', theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -186,7 +207,28 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
       </div>
 
       {/* Menú Unificado de Operador Limpio (Sin elementos flotantes invasivos) */}
-      <div className="header-right-actions" ref={menuRef} style={{ position: 'relative' }}>
+      <div className="header-right-actions" ref={menuRef} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <button
+          type="button"
+          className="header-action-btn"
+          onClick={toggleTheme}
+          title={theme === 'dark' ? 'Cambiar a Tema Claro' : 'Cambiar a Tema Oscuro'}
+          aria-label={theme === 'dark' ? 'Cambiar a Tema Claro' : 'Cambiar a Tema Oscuro'}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: '34px',
+            height: '34px',
+            borderRadius: '9999px',
+            border: '1px solid var(--border-subtle)',
+            background: 'var(--bg-card)',
+            color: theme === 'dark' ? '#fbbf24' : '#0284c7',
+            cursor: 'pointer'
+          }}
+        >
+          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+        </button>
         <button
           type="button"
           className="header-user-badge"

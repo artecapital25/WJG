@@ -21,7 +21,7 @@ import {
   BellRing
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { CalendarEvent, Cotizacion, EstadoCotizacion, EstadoRevisionDocumento, ConfiguracionTaller, OrdenTrabajo, DatosPagoRegistro, ModoMargen } from '../../types';
+import { CalendarEvent, Cotizacion, EstadoCotizacion, EstadoRevisionDocumento, ConfiguracionTaller, OrdenTrabajo, DatosPagoRegistro, ModoMargen, TabType } from '../../types';
 import { UsuarioTaller } from '../../types/usuarios.types';
 import { WjgAlertBanner, WjgButton, WjgProgressBar, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
 import { SalesFilterToolbar } from '../common/SalesFilterToolbar';
@@ -47,6 +47,7 @@ import { StorageService } from '../../services/storageService';
 import { CatalogoClientesStats, FiltroTipoCliente, coincideBusquedaCliente } from '../../utils/customerClassification';
 import { OwnerBadgeSelector } from '../common/OwnerBadgeSelector';
 import { matchesOwnerFilter } from '../../utils/salesOwnership';
+import { isCotizacionClosed } from '../../utils/orderClosureHelper';
 
 interface CotizacionesListProps {
   cotizaciones: Cotizacion[];
@@ -67,6 +68,7 @@ interface CotizacionesListProps {
   ) => void;
   onReasignarResponsable?: (cotId: string, nuevoResponsable: string | null) => void;
   onNuevaCotizacion: () => void;
+  onNavigateTab?: (tab: TabType) => void;
   usuarios?: UsuarioTaller[];
   calendarEvents?: CalendarEvent[];
   googleCalendarConnected?: boolean;
@@ -92,6 +94,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
   onActualizarRevisionCotizacion,
   onReasignarResponsable,
   onNuevaCotizacion,
+  onNavigateTab,
   usuarios = [],
   calendarEvents = [],
   googleCalendarConnected = false,
@@ -126,19 +129,26 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
     return new CatalogoClientesStats(cotizaciones, listadoVentas);
   }, [cotizaciones, ventas]);
 
+  // Cotizaciones operativas activas (oculta automáticamente las ya entregadas y pagadas al 100%, que quedan en Finanzas)
+  const cotizacionesOperativas = useMemo(
+    () => cotizaciones.filter(c => !isCotizacionClosed(c, ordenes)),
+    [cotizaciones, ordenes]
+  );
+  const cotizacionesCerradasCount = Math.max(0, cotizaciones.length - cotizacionesOperativas.length);
+
   // Conteos para los chips segmentadores por tipo de cliente
   const conteosTipoCliente = useMemo(() => {
     let nuevos = 0;
     let recurrentes = 0;
-    cotizaciones.forEach(c => {
+    cotizacionesOperativas.forEach(c => {
       if (clientesStats.esClienteNuevo(c.cliente)) {
         nuevos++;
       } else {
         recurrentes++;
       }
     });
-    return { todos: cotizaciones.length, nuevos, recurrentes };
-  }, [cotizaciones, clientesStats]);
+    return { todos: cotizacionesOperativas.length, nuevos, recurrentes };
+  }, [cotizacionesOperativas, clientesStats]);
 
   // Función auxiliar para parsear y comparar números de cotización como "25-073"
   const parseCotNumber = (num: string): number => {
@@ -167,9 +177,9 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
       .sort((a, b) => a.nombre.localeCompare(b.nombre));
   }, [cotizaciones]);
 
-  // Filtrado y ordenamiento de cotizaciones
+  // Filtrado y ordenamiento de cotizaciones operativas
   const cotizacionesProcesadas = useMemo(() => {
-    let resultado = [...cotizaciones];
+    let resultado = [...cotizacionesOperativas];
 
     // 1. Filtro por Estado
     if (filtroEstado !== 'todos') {
@@ -238,7 +248,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
     });
 
     return resultado;
-  }, [cotizaciones, filtroEstado, filtroPago, filtroResponsable, filtroTipoCliente, clienteSeleccionado, busqueda, criterioOrden, clientesStats, activeOperator]);
+  }, [cotizacionesOperativas, filtroEstado, filtroPago, filtroResponsable, filtroTipoCliente, clienteSeleccionado, busqueda, criterioOrden, clientesStats, activeOperator]);
 
   const hayFiltrosActivos = busqueda.trim() !== '' || clienteSeleccionado !== 'todos' || filtroEstado !== 'todos' || filtroPago !== 'todos' || filtroResponsable !== 'todos' || filtroTipoCliente !== 'todos';
 
@@ -291,13 +301,26 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
             Historial de Cotizaciones
           </h2>
           <p className="section-subtitle">
-            {cotizaciones.length} cotizaciones registradas • Búsqueda rápida, filtros y orden personalizado
+            {cotizacionesOperativas.length} cotizaciones activas • Búsqueda rápida, filtros y orden personalizado
           </p>
         </div>
 
-        <WjgButton variant="quote" size="sm" leftIcon={<Plus size={16} />} onClick={onNuevaCotizacion}>
-          Nueva Cotización
-        </WjgButton>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          {cotizacionesCerradasCount > 0 && (
+            <WjgButton
+              variant="secondary"
+              size="sm"
+              onClick={() => onNavigateTab?.('finanzas')}
+              title="Los pedidos entregados y pagados al 100% se archivan automáticamente en Finanzas"
+              style={{ borderColor: 'rgba(16, 185, 129, 0.35)', color: '#34d399', borderRadius: '9999px' }}
+            >
+              📦 {cotizacionesCerradasCount} cerradas (100%) en Finanzas
+            </WjgButton>
+          )}
+          <WjgButton variant="quote" size="sm" leftIcon={<Plus size={16} />} onClick={onNuevaCotizacion}>
+            Nueva Cotización
+          </WjgButton>
+        </div>
       </div>
 
       {pendingSyncCount > 0 && (
@@ -352,12 +375,12 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
         filtroEstado={filtroEstado}
         onFiltroEstadoChange={setFiltroEstado}
         estadoTabs={[
-          { id: 'todos', label: 'Todas', badge: cotizaciones.length },
-          { id: 'Parcial', label: '🟡 Parciales', badge: cotizaciones.filter(c => c.estado === 'Parcial').length },
-          { id: 'Facturada', label: 'Facturadas', badge: cotizaciones.filter(c => c.estado === 'Facturada').length },
-          { id: 'Aceptada', label: 'Aceptadas', badge: cotizaciones.filter(c => c.estado === 'Aceptada').length },
-          { id: 'Enviada', label: 'Enviadas', badge: cotizaciones.filter(c => c.estado === 'Enviada').length },
-          { id: 'Borrador', label: 'Borradores', badge: cotizaciones.filter(c => c.estado === 'Borrador').length }
+          { id: 'todos', label: 'Todas', badge: cotizacionesOperativas.length },
+          { id: 'Parcial', label: '🟡 Parciales', badge: cotizacionesOperativas.filter(c => c.estado === 'Parcial').length },
+          { id: 'Facturada', label: 'Facturadas', badge: cotizacionesOperativas.filter(c => c.estado === 'Facturada').length },
+          { id: 'Aceptada', label: 'Aceptadas', badge: cotizacionesOperativas.filter(c => c.estado === 'Aceptada').length },
+          { id: 'Enviada', label: 'Enviadas', badge: cotizacionesOperativas.filter(c => c.estado === 'Enviada').length },
+          { id: 'Borrador', label: 'Borradores', badge: cotizacionesOperativas.filter(c => c.estado === 'Borrador').length }
         ]}
         filtroTipoCliente={filtroTipoCliente}
         onFiltroTipoClienteChange={setFiltroTipoCliente}

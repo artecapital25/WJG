@@ -19,6 +19,7 @@ const STLAnalyzer = React.lazy(() => import('./components/stl/STLAnalyzer').then
 const ProductosStockView = React.lazy(() => import('./components/stock/ProductosStockView').then(m => ({ default: m.ProductosStockView })));
 const CustomerTrackingView = React.lazy(() => import('./components/tracking/CustomerTrackingView').then(m => ({ default: m.CustomerTrackingView })));
 const FinancialReportView = React.lazy(() => import('./components/reports/FinancialReportView').then(m => ({ default: m.FinancialReportView })));
+const AnalyticsHubView = React.lazy(() => import('./features/dashboard/components/AnalyticsHubView').then(m => ({ default: m.AnalyticsHubView })));
 const POSExpressView = React.lazy(() => import('./components/pos/POSExpressView').then(m => ({ default: m.POSExpressView })));
 const TeamTasksView = React.lazy(() => import('./components/team/TeamTasksView').then(m => ({ default: m.TeamTasksView })));
 const MarketingHubView = React.lazy(() => import('./components/marketing/MarketingHubView').then(m => ({ default: m.MarketingHubView })));
@@ -72,7 +73,8 @@ import {
   HerramientaLink,
   CalendarEvent,
   GoogleCalendarStatus,
-  PlantillaMensaje
+  PlantillaMensaje,
+  CuponDescuento
 } from './types';
 import {
   DEFAULT_MESSAGE_TEMPLATES,
@@ -116,6 +118,7 @@ import {
   normalizarNitCc,
   normalizarCorreo
 } from './utils/customerClassification';
+import { isOrdenTrabajoClosed } from './utils/orderClosureHelper';
 import {
   DEFAULT_WORKSHOP_OPERATOR,
   normalizeOwnerName,
@@ -143,7 +146,7 @@ export const App: React.FC = () => {
       const tabParam = params.get('tab') as TabType;
       const validTabs: TabType[] = [
         'cotizador', 'pos', 'workflow', 'cotizaciones', 'cuentas', 'catalogos', 'materiales', 'directorio',
-        'plan', 'stl', 'stock', 'seguimiento', 'finanzas', 'tareas', 'marketing', 'herramientas', 'calendario', 'usuarios', 'plantillas', 'manual'
+        'plan', 'stl', 'stock', 'seguimiento', 'finanzas', 'analitica', 'tareas', 'marketing', 'herramientas', 'calendario', 'usuarios', 'plantillas', 'manual'
       ];
       if (tabParam && validTabs.includes(tabParam)) {
         return tabParam;
@@ -162,7 +165,7 @@ export const App: React.FC = () => {
   const [activeHub, setActiveHub] = useState<HubType>(() => {
     if (['cotizador', 'cotizaciones', 'pos'].includes(activeTab)) return 'ventas';
     if (['workflow', 'stock', 'materiales', 'calendario', 'seguimiento'].includes(activeTab)) return 'taller';
-    if (['cuentas', 'finanzas', 'plan'].includes(activeTab)) return 'finanzas';
+    if (['cuentas', 'finanzas', 'analitica', 'plan'].includes(activeTab)) return 'finanzas';
     if (['herramientas', 'stl'].includes(activeTab)) return 'herramientas';
     return 'gestion';
   });
@@ -272,7 +275,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (['cotizador', 'cotizaciones', 'pos'].includes(activeTab)) setActiveHub('ventas');
     else if (['workflow', 'stock', 'materiales', 'calendario', 'seguimiento'].includes(activeTab)) setActiveHub('taller');
-    else if (['cuentas', 'finanzas', 'plan'].includes(activeTab)) setActiveHub('finanzas');
+    else if (['cuentas', 'finanzas', 'analitica', 'plan'].includes(activeTab)) setActiveHub('finanzas');
     else if (activeTab === 'herramientas') setActiveHub('herramientas');
     else if (activeTab === 'stl') {
       setActiveHub(prev => (prev === 'herramientas' ? 'herramientas' : 'taller'));
@@ -443,6 +446,7 @@ export const App: React.FC = () => {
   const [config, setConfig] = useState<ConfiguracionTaller>(() => StorageService.getConfig());
   const [tarifarioCategorias, setTarifarioCategorias] = useState<TarifarioCategoria[]>(() => StorageService.getTarifarioCategorias());
   const [tarifasTamanos, setTarifasTamanos] = useState<TarifaTamano[]>(() => StorageService.getTarifasTamanos());
+  const [cupones, setCupones] = useState<CuponDescuento[]>(() => StorageService.getCupones());
   const [productosStock, setProductosStock] = useState<ProductoStock[]>(() => StorageService.getProductosStock());
 
   // Estado Transaccional: Restaura automáticamente la cotización o borrador activo ante recargas en celular
@@ -613,6 +617,7 @@ export const App: React.FC = () => {
           cloudHerramientas,
           cloudCalendarEvents,
           cloudPlantillas,
+          cloudCupones,
           gcalStatus
         ] = await Promise.all([
           CloudSyncService.fetchCotizaciones(),
@@ -638,6 +643,7 @@ export const App: React.FC = () => {
           CloudSyncService.fetchHerramientas(),
           CloudSyncService.fetchCalendarEvents(),
           CloudSyncService.fetchPlantillasMensajes(),
+          CloudSyncService.fetchCupones(),
           GoogleCalendarService.getStatus()
         ]);
 
@@ -941,6 +947,11 @@ export const App: React.FC = () => {
             setPlantillasMensajes(merged);
             StorageService.savePlantillasMensajes(merged);
           }
+        }
+
+        if (cloudCupones !== null) {
+          setCupones(cloudCupones);
+          StorageService.saveCupones(cloudCupones);
         }
 
         if (gcalStatus) {
@@ -5119,7 +5130,55 @@ export const App: React.FC = () => {
     CloudSyncService.deleteTarifaTamano(tarifaId);
   };
 
-  const pendingOTs = ordenes.filter(o => o.estado !== 'Listo para Entrega').length;
+  const handleSaveCupon = async (cupon: CuponDescuento) => {
+    markLocalMutation();
+    setCupones(prev => {
+      const exists = prev.some(c => c.id === cupon.id);
+      const next = exists ? prev.map(c => (c.id === cupon.id ? cupon : c)) : [cupon, ...prev];
+      StorageService.saveCupones(next);
+      return next;
+    });
+    await CloudSyncService.saveCupon(cupon);
+  };
+
+  const handleDeleteCupon = async (id: string) => {
+    markLocalMutation();
+    setCupones(prev => {
+      const next = prev.filter(c => c.id !== id);
+      StorageService.saveCupones(next);
+      return next;
+    });
+    await CloudSyncService.deleteCupon(id);
+  };
+
+  const handleRegistrarUsoCupon = (codigo: string) => {
+    const clean = codigo.trim().toUpperCase();
+    if (!clean) return;
+    setCupones(prev => {
+      const next = prev.map(c =>
+        c.codigo.trim().toUpperCase() === clean
+          ? { ...c, usos_actuales: (c.usos_actuales || 0) + 1 }
+          : c
+      );
+      StorageService.saveCupones(next);
+      return next;
+    });
+    CloudSyncService.incrementarUsoCupon(clean);
+  };
+
+  const handleActualizarPrecioVitrina = (producto: ProductoStock) => {
+    markLocalMutation();
+    setProductosStock(prev => {
+      const next = prev.map(p => (p.id === producto.id ? producto : p));
+      StorageService.saveProductosStock(next);
+      return next;
+    });
+    CloudSyncService.saveProductoStock(producto);
+  };
+
+  const pendingOTs = ordenes.filter(
+    o => o.estado !== 'Listo para Entrega' && !isOrdenTrabajoClosed(o, cotizaciones, ventasExpress)
+  ).length;
 
   // Si estamos en Modo Portal de Cliente Aislado, NO mostrar barra de navegación ni exponer datos internos
   if (isClientPortalMode) {
@@ -5255,6 +5314,8 @@ export const App: React.FC = () => {
                     activeOperator={activeOperator}
                     activeOperatorId={currentUser?.id}
                     usuarios={usuariosTaller}
+                    cupones={cupones}
+                    onAplicarCupon={handleRegistrarUsoCupon}
                   />
                 </div>
               )}
@@ -5324,6 +5385,7 @@ export const App: React.FC = () => {
                   onActualizarRevisionCotizacion={handleActualizarRevisionCotizacion}
                   onReasignarResponsable={handleReasignarResponsableCotizacion}
                   onNuevaCotizacion={handleNuevaCotizacion}
+                  onNavigateTab={setActiveTab}
                   usuarios={usuariosTaller}
                   calendarEvents={calendarEvents}
                   googleCalendarConnected={Boolean(googleCalendarStatus?.connected)}
@@ -5361,6 +5423,8 @@ export const App: React.FC = () => {
                   googleCalendarConnected={Boolean(googleCalendarStatus?.connected)}
                   activeOperator={activeOperator}
                   activeOperatorId={currentUser?.id}
+                  cupones={cupones}
+                  onAplicarCupon={handleRegistrarUsoCupon}
                   onAlertEventSaved={(ev) => {
                     setCalendarEvents(prev => {
                       const next = prev.some(e => e.id === ev.id) ? prev.map(e => (e.id === ev.id ? ev : e)) : [ev, ...prev];
@@ -5562,6 +5626,12 @@ export const App: React.FC = () => {
                   ordenes={ordenes}
                   cuentas={cuentas}
                   resinas={resinas}
+                  config={config}
+                  filamentos={filamentos}
+                  productosStock={productosStock}
+                  tarifasTamanos={tarifasTamanos}
+                  clientes={clientes}
+                  cupones={cupones}
                   ventasExpress={ventasExpress}
                   solicitudesInsumos={solicitudesInsumos}
                   consumosReales={consumosReales}
@@ -5572,6 +5642,31 @@ export const App: React.FC = () => {
                   onOpenBackup={() => setShowBackupModal(true)}
                   onActualizarVenta={handleActualizarVentaExpress}
                   onActualizarPagoCotizacion={handleActualizarPagoCotizacion}
+                  onNavigateTab={setActiveTab}
+                  onSaveCupon={handleSaveCupon}
+                  onDeleteCupon={handleDeleteCupon}
+                  onActualizarPrecioTarifa={(tarifa) => handleSaveTarifaTamano(tarifa, true)}
+                  onActualizarPrecioVitrina={handleActualizarPrecioVitrina}
+                />
+              )}
+
+              {activeTab === 'analitica' && (
+                <AnalyticsHubView
+                  cotizaciones={cotizaciones}
+                  ventasExpress={ventasExpress}
+                  ordenes={ordenes}
+                  cuentas={cuentas}
+                  resinas={resinas}
+                  filamentos={filamentos}
+                  productosStock={productosStock}
+                  tarifasTamanos={tarifasTamanos}
+                  clientes={clientes}
+                  cupones={cupones}
+                  consumosReales={consumosReales}
+                  usuarios={usuariosTaller}
+                  activeOperator={activeOperator}
+                  onActualizarPrecioTarifa={(tarifa) => handleSaveTarifaTamano(tarifa, true)}
+                  onActualizarPrecioVitrina={handleActualizarPrecioVitrina}
                   onNavigateTab={setActiveTab}
                 />
               )}
@@ -5721,7 +5816,7 @@ export const App: React.FC = () => {
           const defaultTabs: Record<HubType, TabType> = {
             ventas: 'cotizador',
             taller: 'workflow',
-            finanzas: 'cuentas',
+            finanzas: 'analitica',
             gestion: 'tareas',
             herramientas: 'herramientas',
           };

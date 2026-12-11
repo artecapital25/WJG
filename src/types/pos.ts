@@ -83,10 +83,12 @@ export interface VentaExpress {
   revisado_por?: string;
   revisado_at?: string;
 
-  // Desglose Fiscal Obligatorio (IVA)
+  // Desglose Fiscal Obligatorio (IVA) y Cupón
   subtotal?: number;
   descuento_porcentaje?: number;
   descuento_monto?: number;
+  cupon_codigo?: string;
+  cupon_descuento_monto?: number;
   iva_porcentaje?: number;
   iva_monto?: number;
   iva_regimen_nota?: string;

@@ -1,17 +1,20 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Calendar,
   CheckCircle2,
   Download,
   Edit3,
   Plus,
   RefreshCw,
   ShieldAlert,
-  Trash2
+  Trash2,
+  Wallet
 } from 'lucide-react';
 import type { PaymentRecord } from '../../types';
 import { CloudSyncService } from '../../services/cloudSyncService';
 import { detectarDuplicadosAbonos } from '../../services/inventoryDeductionHelper';
+import { getBogotaDateString } from '../../utils/processRadarHelper';
 import {
   WjgBadge,
   WjgButton,
@@ -22,6 +25,8 @@ import {
   WjgNumberInput,
   WjgSearchInput,
   WjgSelect,
+  WjgStatCard,
+  WjgTabs,
   WjgTextArea,
   WjgTextInput,
   toast,
@@ -76,6 +81,10 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
   const [search, setSearch] = useState('');
   const [filtroMetodo, setFiltroMetodo] = useState('TODOS');
   const [filtroOrigen, setFiltroOrigen] = useState('TODOS');
+  const [filtroTipoMov, setFiltroTipoMov] = useState<'TODOS' | 'INGRESO' | 'RETENIDO_CANCELACION' | 'AJUSTE'>('TODOS');
+  const [filtroRegistradoPor, setFiltroRegistradoPor] = useState('TODOS');
+  const [ordenPor, setOrdenPor] = useState<'fecha_desc' | 'fecha_asc' | 'monto_desc' | 'monto_asc'>('fecha_desc');
+  const [vistaModo, setVistaModo] = useState<'movimientos' | 'por_cliente' | 'por_dia'>('movimientos');
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
   const [soloDuplicados, setSoloDuplicados] = useState(false);
@@ -114,14 +123,94 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
     [abonos]
   );
 
+  const registradoPorOptions = useMemo(() => {
+    const names = new Set<string>();
+    abonos.forEach(ab => {
+      const clean = (ab.registrado_por || '').trim();
+      if (clean) names.add(clean);
+    });
+    return [
+      { value: 'TODOS', label: 'Todos los responsables' },
+      ...Array.from(names)
+        .sort((a, b) => a.localeCompare(b))
+        .map(n => ({ value: n, label: n })),
+    ];
+  }, [abonos]);
+
+  const applyDatePreset = (preset: 'hoy' | '7d' | 'mes' | 'mes_anterior' | 'todo') => {
+    const today = getBogotaDateString(new Date());
+    if (preset === 'todo') {
+      setFechaDesde('');
+      setFechaHasta('');
+      return;
+    }
+    if (preset === 'hoy') {
+      setFechaDesde(today);
+      setFechaHasta(today);
+      return;
+    }
+    if (preset === '7d') {
+      const [y, m, d] = today.split('-').map(Number);
+      const fromDt = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1) - 6 * 86_400_000);
+      setFechaDesde(fromDt.toISOString().slice(0, 10));
+      setFechaHasta(today);
+      return;
+    }
+    if (preset === 'mes') {
+      setFechaDesde(`${today.slice(0, 7)}-01`);
+      setFechaHasta(today);
+      return;
+    }
+    const [y, m] = today.slice(0, 7).split('-').map(Number);
+    const prevYear = m === 1 ? y - 1 : y;
+    const prevMonth = m === 1 ? 12 : m - 1;
+    const lastDay = new Date(Date.UTC(prevYear, prevMonth, 0)).getUTCDate();
+    const ymPrev = `${prevYear}-${String(prevMonth).padStart(2, '0')}`;
+    setFechaDesde(`${ymPrev}-01`);
+    setFechaHasta(`${ymPrev}-${String(lastDay).padStart(2, '0')}`);
+  };
+
+  const hayFiltrosActivos =
+    search.trim() !== '' ||
+    filtroOrigen !== 'TODOS' ||
+    filtroMetodo !== 'TODOS' ||
+    filtroTipoMov !== 'TODOS' ||
+    filtroRegistradoPor !== 'TODOS' ||
+    fechaDesde !== '' ||
+    fechaHasta !== '' ||
+    soloDuplicados;
+
+  const limpiarFiltros = () => {
+    setSearch('');
+    setFiltroOrigen('TODOS');
+    setFiltroMetodo('TODOS');
+    setFiltroTipoMov('TODOS');
+    setFiltroRegistradoPor('TODOS');
+    setFechaDesde('');
+    setFechaHasta('');
+    setSoloDuplicados(false);
+    setOrdenPor('fecha_desc');
+  };
+
   const filteredAbonos = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return abonos.filter(ab => {
+    const list = abonos.filter(ab => {
       if (soloDuplicados && !duplicateIds.has(ab.id)) return false;
       if (filtroOrigen !== 'TODOS' && ab.origen_modulo !== filtroOrigen) return false;
+      if (filtroTipoMov !== 'TODOS' && (ab.tipo_movimiento || 'INGRESO') !== filtroTipoMov) return false;
+      if (
+        filtroRegistradoPor !== 'TODOS' &&
+        (ab.registrado_por || '').trim().toLowerCase() !== filtroRegistradoPor.toLowerCase()
+      ) {
+        return false;
+      }
       if (filtroMetodo !== 'TODOS') {
         const m = (ab.metodo_pago || '').toLowerCase();
-        if (!m.includes(filtroMetodo.toLowerCase())) return false;
+        if (filtroMetodo === 'Transferencia') {
+          if (m.includes('bre') || m.includes('nequi') || m.includes('efect')) return false;
+        } else if (!m.includes(filtroMetodo.toLowerCase())) {
+          return false;
+        }
       }
       const fechaKey = (ab.fecha_pago || ab.created_at || '').slice(0, 10);
       if (fechaDesde && (!fechaKey || fechaKey < fechaDesde)) return false;
@@ -136,7 +225,30 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
         (ab.metodo_pago || '').toLowerCase().includes(q)
       );
     });
-  }, [abonos, search, filtroMetodo, filtroOrigen, fechaDesde, fechaHasta, soloDuplicados, duplicateIds]);
+
+    return [...list].sort((a, b) => {
+      const fa = a.fecha_pago || a.created_at || '';
+      const fb = b.fecha_pago || b.created_at || '';
+      const ma = Number(a.monto) || 0;
+      const mb = Number(b.monto) || 0;
+      if (ordenPor === 'fecha_asc') return fa.localeCompare(fb);
+      if (ordenPor === 'monto_desc') return mb - ma;
+      if (ordenPor === 'monto_asc') return ma - mb;
+      return fb.localeCompare(fa);
+    });
+  }, [
+    abonos,
+    search,
+    filtroMetodo,
+    filtroOrigen,
+    filtroTipoMov,
+    filtroRegistradoPor,
+    fechaDesde,
+    fechaHasta,
+    soloDuplicados,
+    duplicateIds,
+    ordenPor,
+  ]);
 
   const totalMostrado = useMemo(
     () => filteredAbonos.reduce((acc, a) => acc + (Number(a.monto) || 0), 0),
@@ -157,6 +269,51 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
       else otros += val;
     });
     return { breB, nequi, efectivo, otros };
+  }, [filteredAbonos]);
+
+  const resumenPorCliente = useMemo(() => {
+    const map = new Map<
+      string,
+      { cliente: string; count: number; total: number; ultimoFecha: string; metodos: Set<string> }
+    >();
+    filteredAbonos.forEach(ab => {
+      const nombre = (ab.cliente_nombre || 'Cliente / Mostrador').trim();
+      const key = nombre.toLowerCase();
+      const prev = map.get(key) || {
+        cliente: nombre,
+        count: 0,
+        total: 0,
+        ultimoFecha: '',
+        metodos: new Set<string>(),
+      };
+      prev.count += 1;
+      prev.total += Number(ab.monto) || 0;
+      const f = (ab.fecha_pago || ab.created_at || '').slice(0, 10);
+      if (f > prev.ultimoFecha) prev.ultimoFecha = f;
+      if (ab.metodo_pago) prev.metodos.add(ab.metodo_pago);
+      map.set(key, prev);
+    });
+    return Array.from(map.values()).sort((a, b) => b.total - a.total);
+  }, [filteredAbonos]);
+
+  const resumenPorDia = useMemo(() => {
+    const map = new Map<
+      string,
+      { fecha: string; count: number; breB: number; nequi: number; efectivoOtros: number; total: number }
+    >();
+    filteredAbonos.forEach(ab => {
+      const fecha = (ab.fecha_pago || ab.created_at || '').slice(0, 10) || 'Sin fecha';
+      const prev = map.get(fecha) || { fecha, count: 0, breB: 0, nequi: 0, efectivoOtros: 0, total: 0 };
+      const val = Number(ab.monto) || 0;
+      const m = (ab.metodo_pago || '').toLowerCase();
+      prev.count += 1;
+      prev.total += val;
+      if (m.includes('bre')) prev.breB += val;
+      else if (m.includes('nequi')) prev.nequi += val;
+      else prev.efectivoOtros += val;
+      map.set(fecha, prev);
+    });
+    return Array.from(map.values()).sort((a, b) => b.fecha.localeCompare(a.fecha));
   }, [filteredAbonos]);
 
   const handleCreateAbono = async () => {
@@ -325,7 +482,62 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
         </div>
       )}
 
+      {/* KPIs Claros por Caja en Tiempo Real */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}>
+        <WjgStatCard
+          label="Total Recaudado (Filtro)"
+          value={formatCOP(totalMostrado)}
+          subtitle={`${filteredAbonos.length} movimiento(s)`}
+          accentColor="#34d399"
+          icon={<Wallet size={16} />}
+        />
+        <WjgStatCard
+          label="Bre-B (Llave Única)"
+          value={formatCOP(resumenMetodos.breB)}
+          subtitle={totalMostrado > 0 ? `${Math.round((resumenMetodos.breB / totalMostrado) * 100)}% del filtro` : '0%'}
+          accentColor="#38bdf8"
+        />
+        <WjgStatCard
+          label="Nequi"
+          value={formatCOP(resumenMetodos.nequi)}
+          subtitle={totalMostrado > 0 ? `${Math.round((resumenMetodos.nequi / totalMostrado) * 100)}% del filtro` : '0%'}
+          accentColor="#a855f7"
+        />
+        <WjgStatCard
+          label="Efectivo & Otros"
+          value={formatCOP(resumenMetodos.efectivo + resumenMetodos.otros)}
+          subtitle={`Efectivo ${formatCOP(resumenMetodos.efectivo)} · Otros ${formatCOP(resumenMetodos.otros)}`}
+          accentColor="#fbbf24"
+        />
+      </div>
+
       <WjgCard padding="14px" style={{ width: '100%', boxSizing: 'border-box' }}>
+        {/* Presets Rápidos de Fecha + Selector de Vista */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', marginRight: '2px' }}>
+              <Calendar size={13} /> Rango rápido:
+            </span>
+            <WjgButton size="sm" variant="secondary" onClick={() => applyDatePreset('hoy')}>Hoy</WjgButton>
+            <WjgButton size="sm" variant="secondary" onClick={() => applyDatePreset('7d')}>7 días</WjgButton>
+            <WjgButton size="sm" variant="secondary" onClick={() => applyDatePreset('mes')}>Este mes</WjgButton>
+            <WjgButton size="sm" variant="secondary" onClick={() => applyDatePreset('mes_anterior')}>Mes anterior</WjgButton>
+            <WjgButton size="sm" variant="secondary" onClick={() => applyDatePreset('todo')}>Todo</WjgButton>
+          </div>
+
+          <WjgTabs
+            variant="pills"
+            activeId={vistaModo}
+            onChange={v => setVistaModo(v as 'movimientos' | 'por_cliente' | 'por_dia')}
+            tabs={[
+              { id: 'movimientos', label: 'Movimientos', badge: filteredAbonos.length },
+              { id: 'por_cliente', label: 'Por Cliente', badge: resumenPorCliente.length },
+              { id: 'por_dia', label: 'Cierre por Día', badge: resumenPorDia.length },
+            ]}
+          />
+        </div>
+
+        {/* Barra de Filtros Etiquetados */}
         <div
           style={{
             display: 'flex',
@@ -336,7 +548,7 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
             marginBottom: '12px',
           }}
         >
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 175px), 1fr))', gap: '8px', flex: '1 1 100%', minWidth: 0 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 165px), 1fr))', gap: '8px', flex: '1 1 100%', minWidth: 0 }}>
             <div style={{ minWidth: 0 }}>
               <WjgSearchInput
                 value={search}
@@ -358,6 +570,38 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
                 value={filtroMetodo}
                 onChange={setFiltroMetodo}
                 options={METODO_OPTIONS}
+                compact
+              />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <WjgSelect
+                value={filtroTipoMov}
+                onChange={v => setFiltroTipoMov(v as 'TODOS' | 'INGRESO' | 'RETENIDO_CANCELACION' | 'AJUSTE')}
+                options={[
+                  { value: 'TODOS', label: 'Todos los tipos' },
+                  ...TIPO_MOVIMIENTO_OPTIONS,
+                ]}
+                compact
+              />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <WjgSelect
+                value={filtroRegistradoPor}
+                onChange={setFiltroRegistradoPor}
+                options={registradoPorOptions}
+                compact
+              />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <WjgSelect
+                value={ordenPor}
+                onChange={v => setOrdenPor(v as 'fecha_desc' | 'fecha_asc' | 'monto_desc' | 'monto_asc')}
+                options={[
+                  { value: 'fecha_desc', label: 'Más recientes primero' },
+                  { value: 'fecha_asc', label: 'Más antiguos primero' },
+                  { value: 'monto_desc', label: 'Mayor monto primero' },
+                  { value: 'monto_asc', label: 'Menor monto primero' },
+                ]}
                 compact
               />
             </div>
@@ -383,13 +627,10 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: '100%', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <WjgBadge variant="success">
-                {filteredAbonos.length} mov. · {formatCOP(totalMostrado)}
-              </WjgBadge>
-              <WjgBadge variant="cyan">Bre-B: {formatCOP(resumenMetodos.breB)}</WjgBadge>
-              <WjgBadge variant="purple">Nequi: {formatCOP(resumenMetodos.nequi)}</WjgBadge>
-              {resumenMetodos.efectivo > 0 && (
-                <WjgBadge variant="warning">Efectivo: {formatCOP(resumenMetodos.efectivo)}</WjgBadge>
+              {hayFiltrosActivos && (
+                <WjgButton size="sm" variant="secondary" onClick={limpiarFiltros}>
+                  Limpiar filtros
+                </WjgButton>
               )}
             </div>
 
@@ -430,6 +671,77 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
             title="Sin movimientos de recaudo"
             description="No hay abonos que coincidan con los filtros actuales en el libro contable."
           />
+        ) : vistaModo === 'por_cliente' ? (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Medios Usados</th>
+                  <th>Último Recaudo</th>
+                  <th style={{ textAlign: 'right' }}>Movimientos</th>
+                  <th style={{ textAlign: 'right' }}>Total Recaudado</th>
+                  <th style={{ textAlign: 'right' }}>Detalle</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resumenPorCliente.map(row => (
+                  <tr key={row.cliente}>
+                    <td style={{ fontWeight: 700 }}>{row.cliente}</td>
+                    <td style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      {Array.from(row.metodos).join(', ') || '—'}
+                    </td>
+                    <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{row.ultimoFecha || '—'}</td>
+                    <td className="tabular-nums" style={{ textAlign: 'right' }}>{row.count}</td>
+                    <td className="tabular-nums" style={{ textAlign: 'right', fontWeight: 900, color: '#34d399' }}>
+                      {formatCOP(row.total)}
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <WjgButton
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setSearch(row.cliente);
+                          setVistaModo('movimientos');
+                        }}
+                      >
+                        Ver movimientos
+                      </WjgButton>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : vistaModo === 'por_dia' ? (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th style={{ textAlign: 'right' }}>Mov.</th>
+                  <th style={{ textAlign: 'right' }}>Bre-B</th>
+                  <th style={{ textAlign: 'right' }}>Nequi</th>
+                  <th style={{ textAlign: 'right' }}>Efectivo / Otros</th>
+                  <th style={{ textAlign: 'right' }}>Total Día</th>
+                </tr>
+              </thead>
+              <tbody>
+                {resumenPorDia.map(day => (
+                  <tr key={day.fecha}>
+                    <td style={{ fontWeight: 700 }}>{day.fecha}</td>
+                    <td className="tabular-nums" style={{ textAlign: 'right' }}>{day.count}</td>
+                    <td className="tabular-nums" style={{ textAlign: 'right', color: '#38bdf8' }}>{formatCOP(day.breB)}</td>
+                    <td className="tabular-nums" style={{ textAlign: 'right', color: '#c084fc' }}>{formatCOP(day.nequi)}</td>
+                    <td className="tabular-nums" style={{ textAlign: 'right', color: '#fbbf24' }}>{formatCOP(day.efectivoOtros)}</td>
+                    <td className="tabular-nums" style={{ textAlign: 'right', fontWeight: 900, color: '#34d399' }}>
+                      {formatCOP(day.total)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <>
             {/* Vista Escritorio (Tabla) */}

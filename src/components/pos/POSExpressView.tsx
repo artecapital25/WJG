@@ -25,6 +25,9 @@ import {
 import confetti from 'canvas-confetti';
 import { WjgBadge, WjgButton, WjgNumberInput, WjgProgressBar, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
 import { SalesFilterToolbar } from '../common/SalesFilterToolbar';
+import { CouponInputBar } from '../../features/coupons/components/CouponInputBar';
+import { isVentaExpressClosed } from '../../utils/orderClosureHelper';
+import type { CuponDescuento } from '../../types';
 import {
   VentaExpress,
   EstadoPagoExpress,
@@ -122,6 +125,8 @@ interface POSExpressViewProps {
   activeOperator?: string;
   activeOperatorId?: string;
   onAlertEventSaved?: (event: CalendarEvent) => void;
+  cupones?: CuponDescuento[];
+  onAplicarCupon?: (codigo: string) => void;
 }
 
 const PRECIOS_RAPIDOS = [50000, 60000, 70000, 80000, 100000, 120000];
@@ -147,7 +152,9 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
   googleCalendarConnected = false,
   activeOperator,
   activeOperatorId,
-  onAlertEventSaved
+  onAlertEventSaved,
+  cupones = [],
+  onAplicarCupon
 }) => {
   const posSinPagarAlerts = useMemo(() => evaluateVentasPosAlerts(ventas), [ventas]);
   // Form State (POS 2.0 multi-producto)
@@ -192,19 +199,26 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     return new CatalogoClientesStats(listadoCotizaciones, ventas);
   }, [cotizaciones, ventas]);
 
+  // Ventas operativas activas (excluye pedidos entregados y pagados al 100%, que permanecen en Finanzas)
+  const ventasOperativas = useMemo(
+    () => ventas.filter(v => !isVentaExpressClosed(v, ordenes)),
+    [ventas, ordenes]
+  );
+  const ventasCerradasCount = Math.max(0, ventas.length - ventasOperativas.length);
+
   // Conteos para los chips segmentadores por tipo de cliente
   const conteosTipoCliente = useMemo(() => {
     let nuevos = 0;
     let recurrentes = 0;
-    ventas.forEach(v => {
+    ventasOperativas.forEach(v => {
       if (clientesStats.esClienteNuevo({ nombre: v.cliente_nombre, telefono: v.cliente_telefono })) {
         nuevos++;
       } else {
         recurrentes++;
       }
     });
-    return { todos: ventas.length, nuevos, recurrentes };
-  }, [ventas, clientesStats]);
+    return { todos: ventasOperativas.length, nuevos, recurrentes };
+  }, [ventasOperativas, clientesStats]);
 
   // Modales de Edición, Eliminación y Gestión / Corrección de Pago Rápido
   const [ventaParaEditar, setVentaParaEditar] = useState<VentaExpress | null>(null);
@@ -227,13 +241,15 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
   const [modalFechaPrometida, setModalFechaPrometida] = useState<string>('');
   const [ventaParaConfirmarWhatsApp, setVentaParaConfirmarWhatsApp] = useState<VentaExpress | null>(null);
   const [ivaPorcentajePOS, setIvaPorcentajePOS] = useState<number>(0);
+  const [cuponCodigoPOS, setCuponCodigoPOS] = useState<string>('');
+  const [cuponDescuentoPOS, setCuponDescuentoPOS] = useState<number>(0);
 
   const itemsSummary = useMemo(() => summarizeVentaItems(itemsForm), [itemsForm]);
 
   const handleItemsChange = (nextItems: VentaExpressItem[]) => {
     setItemsForm(nextItems);
     const sum = summarizeVentaItems(nextItems);
-    setTotal(sum.totalBruto);
+    setTotal(Math.max(0, sum.totalBruto - cuponDescuentoPOS));
   };
 
   // Modal Visualizador de Documentos PDF y Texto Estructurado
@@ -442,6 +458,9 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       cliente_nit_cc: normalizarNitCc(clienteNitCc) || coincidenciaCliente.exactMatch?.nit_cc || undefined,
       cliente_correo: normalizarCorreo(clienteCorreo) || coincidenciaCliente.exactMatch?.correo || undefined,
       subtotal: subtotalCalc,
+      descuento_monto: cuponDescuentoPOS > 0 ? cuponDescuentoPOS : undefined,
+      cupon_codigo: cuponCodigoPOS || undefined,
+      cupon_descuento_monto: cuponDescuentoPOS > 0 ? cuponDescuentoPOS : undefined,
       iva_porcentaje: ivaPorcentajePOS,
       iva_monto: ivaMontoCalc,
       iva_regimen_nota: ivaPorcentajePOS === 0 ? LEYENDA_IVA_CERO : undefined,
@@ -501,6 +520,9 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     }
 
     onGuardarVenta(ventaFinal);
+    if (ventaFinal.cupon_codigo && onAplicarCupon) {
+      onAplicarCupon(ventaFinal.cupon_codigo);
+    }
 
     // Efecto visual de éxito
     confetti({
@@ -537,6 +559,8 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     setTotal(80000);
     setAbono(40000);
     setNotas('');
+    setCuponCodigoPOS('');
+    setCuponDescuentoPOS(0);
     setVentaParaConfirmarWhatsApp(null);
   };
 
@@ -596,8 +620,8 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     }
   };
 
-  // Filtrado de ventas recientes con búsqueda y segmentación por tipo de cliente
-  const ventasFiltradas = ventas.filter(v => {
+  // Filtrado de ventas operativas con búsqueda y segmentación por tipo de cliente
+  const ventasFiltradas = ventasOperativas.filter(v => {
     const q = busqueda.toLowerCase();
     const matchItems = (v.items || []).some(it => it.nombre_producto.toLowerCase().includes(q));
     const matchBusqueda = coincideBusquedaCliente({ nombre: v.cliente_nombre, telefono: v.cliente_telefono }, busqueda) ||
@@ -686,6 +710,18 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
               <AlertTriangle size={14} />
               <span>{totalAlertasUrgentes} cobro(s) hoy/vencidos</span>
             </div>
+          )}
+
+          {ventasCerradasCount > 0 && (
+            <WjgButton
+              size="sm"
+              variant="secondary"
+              onClick={() => onNavigateTab?.('finanzas')}
+              title="Los pedidos entregados y pagados al 100% se archivan automáticamente en Finanzas"
+              style={{ borderColor: 'rgba(16, 185, 129, 0.35)', color: '#34d399', borderRadius: '9999px' }}
+            >
+              📦 {ventasCerradasCount} cerrados (100%) en Finanzas
+            </WjgButton>
           )}
         </div>
       </div>
@@ -1206,6 +1242,29 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
               </div>
             </div>
 
+            {/* Cupón de Descuento (POS Express) */}
+            <div style={{ marginBottom: '14px' }}>
+              <CouponInputBar
+                cupones={cupones}
+                subtotalBrutoCOP={totalNum + cuponDescuentoPOS}
+                appliedCode={cuponCodigoPOS}
+                appliedDiscountCOP={cuponDescuentoPOS}
+                onApplyCoupon={(code, descuentoCOP) => {
+                  const baseBruto = totalNum + cuponDescuentoPOS;
+                  const nextTotal = Math.max(0, baseBruto - descuentoCOP);
+                  setCuponCodigoPOS(code);
+                  setCuponDescuentoPOS(descuentoCOP);
+                  setTotal(nextTotal);
+                }}
+                onClearCoupon={() => {
+                  const restored = totalNum + cuponDescuentoPOS;
+                  setCuponCodigoPOS('');
+                  setCuponDescuentoPOS(0);
+                  setTotal(restored);
+                }}
+              />
+            </div>
+
             {/* Precios Rápidos del Tarifario en Cuadrícula Simétrica */}
             <div className="mobile-grid-4" style={{ marginBottom: '14px' }}>
               {PRECIOS_RAPIDOS.map(p => (
@@ -1444,11 +1503,11 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
             filtroEstado={filtroEstado}
             onFiltroEstadoChange={setFiltroEstado}
             estadoTabs={[
-              { id: 'todos', label: 'Todas', badge: ventas.length },
+              { id: 'todos', label: 'Todas', badge: ventasOperativas.length },
               { id: 'urgentes', label: '⚠️ Alertas', accentColor: '#f87171' },
               { id: 'pendientes', label: 'Por Cobrar' },
               { id: 'fiados', label: '🤝 Fiado', accentColor: '#d8b4fc' },
-              { id: 'pagados', label: 'Pagadas' },
+              { id: 'pagados', label: 'Pagadas (En entrega/OT)' },
             ]}
             filtroTipoCliente={filtroTipoCliente}
             onFiltroTipoClienteChange={setFiltroTipoCliente}
@@ -1459,7 +1518,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
             activeOperator={activeOperator}
             summaryText={
               <>
-                Mostrando <strong style={{ color: 'var(--brand-cyan)' }}>{ventasFiltradas.length}</strong> de <strong>{ventas.length}</strong> ventas
+                Mostrando <strong style={{ color: 'var(--brand-cyan)' }}>{ventasFiltradas.length}</strong> de <strong>{ventasOperativas.length}</strong> ventas activas
               </>
             }
             hasActiveFilters={

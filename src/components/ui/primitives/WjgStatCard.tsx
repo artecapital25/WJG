@@ -6,6 +6,8 @@ export interface WjgStatCardProps {
   subtitle?: React.ReactNode;
   icon?: React.ReactNode;
   accentColor?: string;
+  trend?: number;
+  trendLabel?: string;
   style?: React.CSSProperties;
 }
 
@@ -15,8 +17,15 @@ export const WjgStatCard: React.FC<WjgStatCardProps> = ({
   subtitle,
   icon,
   accentColor = 'var(--brand-cyan)',
+  trend,
+  trendLabel,
   style,
 }) => {
+  const hasTrend = typeof trend === 'number' && Number.isFinite(trend);
+  const trendPositive = hasTrend && trend >= 0;
+  const trendColor = trendPositive ? '#34d399' : '#f87171';
+  const trendBg = trendPositive ? 'rgba(52, 211, 153, 0.14)' : 'rgba(248, 113, 113, 0.14)';
+
   return (
     <div
       className="glass-card"
@@ -36,20 +45,43 @@ export const WjgStatCard: React.FC<WjgStatCardProps> = ({
         </span>
         {icon && <span style={{ color: accentColor }}>{icon}</span>}
       </div>
-      <div
-        className="tabular-nums"
-        style={{
-          fontSize: '1.35rem',
-          fontWeight: 900,
-          fontFamily: 'var(--font-display)',
-          color: accentColor,
-          lineHeight: 1.1,
-        }}
-      >
-        {value}
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+        <div
+          className="tabular-nums"
+          style={{
+            fontSize: '1.35rem',
+            fontWeight: 900,
+            fontFamily: 'var(--font-display)',
+            color: accentColor,
+            lineHeight: 1.1,
+          }}
+        >
+          {value}
+        </div>
+        {hasTrend && (
+          <span
+            className="tabular-nums"
+            style={{
+              fontSize: '0.7rem',
+              fontWeight: 800,
+              padding: '2px 7px',
+              borderRadius: '999px',
+              color: trendColor,
+              background: trendBg,
+              border: `1px solid ${trendColor}40`,
+              whiteSpace: 'nowrap',
+            }}
+            title={trendLabel}
+          >
+            {trendPositive ? '+' : ''}{trend.toFixed(1)}%
+          </span>
+        )}
       </div>
-      {subtitle && (
-        <div style={{ fontSize: '0.74rem', color: 'var(--text-subtle)' }}>{subtitle}</div>
+      {(subtitle || trendLabel) && (
+        <div style={{ fontSize: '0.74rem', color: 'var(--text-subtle)', display: 'flex', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+          <span>{subtitle}</span>
+          {trendLabel && hasTrend && <span style={{ color: trendColor, fontWeight: 600 }}>{trendLabel}</span>}
+        </div>
       )}
     </div>
   );

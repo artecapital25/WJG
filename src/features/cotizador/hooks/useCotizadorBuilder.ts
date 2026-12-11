@@ -47,7 +47,8 @@ export function useCotizadorBuilder({
   onAddCliente,
   activeOperator,
   activeOperatorId,
-  usuarios = []
+  usuarios = [],
+  onAplicarCupon
 }: CotizacionBuilderProps) {
   const [clienteId, setClienteId] = useState<string>(() => {
     return cotizacionEnEdicion?.cliente?.id || clientes[0]?.id || '';
@@ -58,6 +59,12 @@ export function useCotizadorBuilder({
   const [vendedorModificadoManual, setVendedorModificadoManual] = useState<boolean>(false);
   const [descuentoPorcentaje, setDescuentoPorcentaje] = useState<number>(() => {
     return cotizacionEnEdicion?.descuento_porcentaje || 0;
+  });
+  const [cuponCodigo, setCuponCodigo] = useState<string>(() => {
+    return cotizacionEnEdicion?.cupon_codigo || '';
+  });
+  const [cuponDescuentoMonto, setCuponDescuentoMonto] = useState<number>(() => {
+    return cotizacionEnEdicion?.cupon_descuento_monto || 0;
   });
   const [ivaPorcentaje, setIvaPorcentaje] = useState<number>(() => {
     return cotizacionEnEdicion?.iva_porcentaje !== undefined 
@@ -167,6 +174,8 @@ export function useCotizadorBuilder({
     setVendedorNombre(normalizeOwnerName(activeOperator) || '');
     setVendedorModificadoManual(false);
     setDescuentoPorcentaje(0);
+    setCuponCodigo('');
+    setCuponDescuentoMonto(0);
     setIvaPorcentaje(0);
     setNotas('No incluye transporte fuera del perímetro urbano.');
     setDiasEntrega(3);
@@ -197,6 +206,8 @@ export function useCotizadorBuilder({
       setVendedorNombre(normalizeOwnerName(cotizacionEnEdicion.vendedor) || '');
       setVendedorModificadoManual(false);
       setDescuentoPorcentaje(cotizacionEnEdicion.descuento_porcentaje || 0);
+      setCuponCodigo(cotizacionEnEdicion.cupon_codigo || '');
+      setCuponDescuentoMonto(cotizacionEnEdicion.cupon_descuento_monto || 0);
       setIvaPorcentaje(cotizacionEnEdicion.iva_porcentaje || 0);
       setNotas(limpiarNotasObservaciones(cotizacionEnEdicion.notas || ''));
       if (cotizacionEnEdicion.tiempo_entrega_estimado) {
@@ -253,13 +264,14 @@ export function useCotizadorBuilder({
   const { 
     subtotal, 
     descuentoMonto, 
+    cuponDescuentoMonto: cuponDescuentoEfectivo,
     subtotalConDescuento, 
     ivaMonto, 
     total, 
     ahorroVolumenTotal 
   } = useMemo(() => {
-    return calcularTotalesCotizacion(items, descuentoPorcentaje, ivaPorcentaje);
-  }, [items, descuentoPorcentaje, ivaPorcentaje]);
+    return calcularTotalesCotizacion(items, descuentoPorcentaje, ivaPorcentaje, cuponDescuentoMonto);
+  }, [items, descuentoPorcentaje, ivaPorcentaje, cuponDescuentoMonto]);
 
   const {
     costoTotalTaller,
@@ -548,6 +560,8 @@ export function useCotizadorBuilder({
       iva_monto: ivaMonto,
       descuento_porcentaje: descuentoPorcentaje,
       descuento_monto: descuentoMonto,
+      cupon_codigo: cuponCodigo || undefined,
+      cupon_descuento_monto: cuponDescuentoEfectivo > 0 ? cuponDescuentoEfectivo : undefined,
       ahorro_volumen_total: ahorroVolumenTotal,
       total,
       tiempo_entrega_estimado: tiempoEntregaTexto || items[0]?.tiempo_entrega || '(3) Días hábiles',
@@ -580,6 +594,9 @@ export function useCotizadorBuilder({
 
   const ejecutarGuardadoFinalCotizacion = (cotizacionFinal: Cotizacion) => {
     onSaveCotizacion(cotizacionFinal);
+    if (cotizacionFinal.cupon_codigo && !cotizacionEnEdicion && onAplicarCupon) {
+      onAplicarCupon(cotizacionFinal.cupon_codigo);
+    }
     StorageService.clearDraftPieces();
     StorageService.clearDraftBuilderMeta();
 
@@ -853,6 +870,10 @@ export function useCotizadorBuilder({
     // Totales y Regla del 50%
     subtotal,
     descuentoMonto,
+    cuponCodigo,
+    setCuponCodigo,
+    cuponDescuentoMonto: cuponDescuentoEfectivo,
+    setCuponDescuentoMonto,
     subtotalConDescuento,
     ivaPorcentaje,
     setIvaPorcentaje,

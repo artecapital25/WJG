@@ -5,15 +5,45 @@ import { HubAreaPermission, UsuarioTaller } from '../types/usuarios.types';
 
 const ALL_AREAS: HubAreaPermission[] = ['ventas', 'taller', 'finanzas', 'gestion', 'herramientas'];
 
+const TAB_TO_AREA: Record<TabType, HubAreaPermission> = {
+  cotizador: 'ventas',
+  cotizaciones: 'ventas',
+  pos: 'ventas',
+  workflow: 'taller',
+  stock: 'taller',
+  materiales: 'taller',
+  calendario: 'taller',
+  seguimiento: 'taller',
+  cuentas: 'finanzas',
+  finanzas: 'finanzas',
+  analitica: 'finanzas',
+  plan: 'finanzas',
+  herramientas: 'herramientas',
+  stl: 'herramientas',
+  catalogos: 'gestion',
+  directorio: 'gestion',
+  tareas: 'gestion',
+  marketing: 'gestion',
+  usuarios: 'gestion',
+  plantillas: 'gestion',
+  manual: 'gestion'
+};
+
 export function useAuthorization(activeOperatorName: string = 'Juan', usuarios: UsuarioTaller[] = []) {
-  // Encontrar el usuario activo en la lista o aplicar fallback seguro por nombre oficial
+  // Encontrar el usuario activo en la lista o aplicar fallback seguro
   const currentUser = useMemo(() => {
     const cleanName = (activeOperatorName || '').trim().toLowerCase();
     const found = usuarios.find(u => u.nombre.toLowerCase().includes(cleanName));
     if (found) {
+      const esAdmin = found.rol === 'ADMIN_COBRANZAS';
+      const areas: HubAreaPermission[] = esAdmin
+        ? ALL_AREAS
+        : (Array.isArray(found.permisos_areas) && found.permisos_areas.length > 0
+            ? found.permisos_areas
+            : ['taller']);
       return {
         ...found,
-        permisos_areas: ALL_AREAS
+        permisos_areas: areas
       };
     }
 
@@ -29,21 +59,30 @@ export function useAuthorization(activeOperatorName: string = 'Juan', usuarios: 
     };
   }, [activeOperatorName, usuarios]);
 
+  const isAdmin = Boolean(currentUser.activo && currentUser.rol === 'ADMIN_COBRANZAS');
+
   const permisos: HubAreaPermission[] = useMemo(() => {
     if (!currentUser.activo) return [];
-    return ALL_AREAS;
-  }, [currentUser]);
+    if (isAdmin) return ALL_AREAS;
+    return currentUser.permisos_areas || [];
+  }, [currentUser, isAdmin]);
 
-  const hasPermission = (_area: HubAreaPermission): boolean => {
-    return Boolean(currentUser.activo);
+  const hasPermission = (area: HubAreaPermission): boolean => {
+    if (!currentUser.activo) return false;
+    if (isAdmin) return true;
+    return permisos.includes(area);
   };
 
-  const canAccessHub = (_hub: HubType): boolean => {
-    return Boolean(currentUser.activo);
+  const canAccessHub = (hub: HubType): boolean => {
+    return hasPermission(hub as HubAreaPermission);
   };
 
-  const canAccessTab = (_tab: TabType): boolean => {
-    return Boolean(currentUser.activo);
+  const canAccessTab = (tab: TabType): boolean => {
+    if (!currentUser.activo) return false;
+    if (isAdmin) return true;
+    if (tab === 'seguimiento') return true;
+    const area = TAB_TO_AREA[tab];
+    return area ? permisos.includes(area) : false;
   };
 
   return {
@@ -52,6 +91,7 @@ export function useAuthorization(activeOperatorName: string = 'Juan', usuarios: 
     hasPermission,
     canAccessHub,
     canAccessTab,
-    isGermanAdmin: Boolean(currentUser.activo)
+    isAdmin,
+    isGermanAdmin: isAdmin
   };
 }

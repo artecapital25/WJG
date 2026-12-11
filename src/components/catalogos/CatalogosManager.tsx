@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { WjgBadge, WjgButton, WjgConfirmModal, WjgNumberInput, WjgProgressBar, WjgSearchInput, WjgSelect, WjgSwitch, WjgTextArea, WjgTextInput, getAlertSurfaceClassName, resolveStockAlert, toast } from '../ui';
+import { WjgBadge, WjgButton, WjgConfirmModal, WjgNumberInput, WjgProgressBar, WjgSearchInput, WjgSelect, WjgStatCard, WjgSwitch, WjgTextArea, WjgTextInput, getAlertSurfaceClassName, resolveStockAlert, toast } from '../ui';
 import { LegalDocumentsModal, LegalDocTab } from '../../features/legal';
 import { 
   Settings, 
@@ -25,7 +25,9 @@ import {
   ClipboardList,
   AlertTriangle,
   Scale,
-  FileText
+  FileText,
+  Crown,
+  MessageCircle
 } from 'lucide-react';
 import { 
   Resina, 
@@ -49,6 +51,8 @@ import { StorageService } from '../../services/storageService';
 import { CloudSyncService, ensureValidUuid } from '../../services/cloudSyncService';
 import { ImageUploadField } from '../common/ImageUploadField';
 import {
+  CatalogoClientesStats,
+  FiltroTipoCliente,
   obtenerHistorialCliente,
   coincideBusquedaCliente,
   buscarCoincidenciasCliente,
@@ -190,6 +194,32 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
   }, [personal]);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [filtroSegmentoCliente, setFiltroSegmentoCliente] = useState<FiltroTipoCliente>('todos');
+
+  const crmClientesMeta = useMemo(() => {
+    const cotsList = cotizaciones.length > 0 ? cotizaciones : StorageService.getCotizaciones();
+    const ventasList = ventasExpress.length > 0 ? ventasExpress : StorageService.getVentasExpress();
+    const ordenesList = ordenes.length > 0 ? ordenes : StorageService.getOrdenes();
+    const stats = new CatalogoClientesStats(cotsList, ventasList);
+
+    let vipCount = 0;
+    let recurrentesCount = 0;
+    let sumaGastado = 0;
+
+    const rows = sortedClientes.map(c => {
+      const hist = obtenerHistorialCliente(c, cotsList, ventasList, ordenesList);
+      const totalPedidos = Math.max(stats.getTransaccionesCount(c), hist.cotizaciones.length + hist.ventas.length);
+      const esVip = stats.esClienteVIP(c) || totalPedidos > 3;
+      const esRecurrente = !esVip && (stats.esClienteRecurrente(c) || totalPedidos >= 2);
+      if (esVip) vipCount++;
+      else if (esRecurrente) recurrentesCount++;
+      sumaGastado += hist.resumen.totalOperado;
+      return { cliente: c, hist, esVip, esRecurrente, totalPedidos };
+    });
+
+    const ltvPromedio = clientes.length > 0 ? Math.round(sumaGastado / clientes.length) : 0;
+    return { rows, vipCount, recurrentesCount, ltvPromedio };
+  }, [sortedClientes, clientes.length, cotizaciones, ventasExpress, ordenes]);
 
   // Modales de Edición / Creación
   const [modalType, setModalType] = useState<string | null>(null);
@@ -2086,36 +2116,108 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
         <div className="glass-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <h3 style={{ fontSize: '1.05rem', margin: 0 }}>Directorio de Clientes ({clientes.length})</h3>
+              <h3 style={{ fontSize: '1.05rem', margin: 0 }}>CRM & Directorio de Clientes ({clientes.length})</h3>
               <WjgButton variant="save" size="sm" leftIcon={<Plus size={14} />} onClick={() => handleOpenModalCliente()}>
                 Agregar Cliente
               </WjgButton>
             </div>
-            <WjgSearchInput
-              compact
-              placeholder="Buscar por nombre, tel, NIT o correo..."
-              value={searchQuery}
-              onChange={setSearchQuery}
-              style={{ width: '280px' }}
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <WjgSelect
+                compact
+                value={filtroSegmentoCliente}
+                onChange={v => setFiltroSegmentoCliente(v as FiltroTipoCliente)}
+                options={[
+                  { value: 'todos', label: 'Todos los segmentos' },
+                  { value: 'vip', label: '👑 Solo VIP (> 3 pedidos)' },
+                  { value: 'recurrentes', label: 'Recurrentes (2+ pedidos)' },
+                  { value: 'nuevos', label: 'Nuevos (<= 1 pedido)' }
+                ]}
+                style={{ minWidth: '185px' }}
+              />
+              <WjgSearchInput
+                compact
+                placeholder="Buscar por nombre, tel, NIT o correo..."
+                value={searchQuery}
+                onChange={setSearchQuery}
+                style={{ width: '250px' }}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginBottom: '14px' }}>
+            <WjgStatCard
+              label="Total Clientes"
+              value={clientes.length}
+              accentColor="#38bdf8"
+              icon={<Users size={15} />}
+            />
+            <WjgStatCard
+              label="Clientes VIP"
+              value={crmClientesMeta.vipCount}
+              subtitle="> 3 pedidos confirmados"
+              accentColor="#fbbf24"
+              icon={<Crown size={15} />}
+            />
+            <WjgStatCard
+              label="Recurrentes"
+              value={crmClientesMeta.recurrentesCount}
+              subtitle="2 a 3 pedidos"
+              accentColor="#34d399"
+            />
+            <WjgStatCard
+              label="LTV Promedio"
+              value={`$${crmClientesMeta.ltvPromedio.toLocaleString('es-CO')}`}
+              subtitle="Facturado por cliente"
+              accentColor="#a855f7"
             />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '12px' }}>
-            {sortedClientes
-              .filter(c => coincideBusquedaCliente(c, searchQuery))
-              .map(c => {
-                const cotsList = cotizaciones.length > 0 ? cotizaciones : StorageService.getCotizaciones();
-                const ventasList = ventasExpress.length > 0 ? ventasExpress : StorageService.getVentasExpress();
-                const ordenesList = ordenes.length > 0 ? ordenes : StorageService.getOrdenes();
-                const hist = obtenerHistorialCliente(c, cotsList, ventasList, ordenesList);
+            {crmClientesMeta.rows
+              .filter(({ cliente, esVip, esRecurrente }) => {
+                if (!coincideBusquedaCliente(cliente, searchQuery)) return false;
+                if (filtroSegmentoCliente === 'vip') return esVip;
+                if (filtroSegmentoCliente === 'recurrentes') return esVip || esRecurrente;
+                if (filtroSegmentoCliente === 'nuevos') return !esVip && !esRecurrente;
+                return true;
+              })
+              .map(({ cliente: c, hist, esVip, esRecurrente }) => {
+                const digitsTel = (c.telefono || '').replace(/\D/g, '');
+                const waPhone = digitsTel.length === 10 && digitsTel.startsWith('3') ? `57${digitsTel}` : digitsTel;
+                const waUrl = waPhone.length >= 10
+                  ? `https://wa.me/${waPhone}?text=${encodeURIComponent(`Hola ${c.nombre}, te saludamos de WJGEEKS 3D PRO. ¿En qué proyecto podemos ayudarte hoy?`)}`
+                  : null;
 
                 return (
-                  <div key={c.id} style={{ background: 'rgba(0,0,0,0.25)', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div key={c.id} style={{ background: 'rgba(0,0,0,0.25)', padding: '12px', borderRadius: '10px', border: esVip ? '1px solid rgba(251, 191, 36, 0.35)' : '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6px' }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.92rem', color: '#fff' }}>
-                        {c.nombre}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-main)' }}>
+                          {c.nombre}
+                        </div>
+                        <div>
+                          {esVip ? (
+                            <WjgBadge variant="warning">👑 VIP (&gt;3 pedidos)</WjgBadge>
+                          ) : esRecurrente ? (
+                            <WjgBadge variant="success">Recurrente</WjgBadge>
+                          ) : (
+                            <WjgBadge variant="info">Nuevo</WjgBadge>
+                          )}
+                        </div>
                       </div>
                       <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                        {waUrl && (
+                          <a
+                            href={waUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-secondary btn-sm"
+                            style={{ padding: '3px 6px', minHeight: 'auto', color: '#34d399', borderColor: 'rgba(52,211,153,0.35)' }}
+                            title="Escribir por WhatsApp"
+                          >
+                            <MessageCircle size={13} />
+                          </a>
+                        )}
                         <button 
                           className="btn btn-secondary btn-sm" 
                           style={{ padding: '3px 6px', minHeight: 'auto' }} 
@@ -2152,28 +2254,30 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
                       <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: '5px', background: 'rgba(168, 85, 247, 0.12)', color: '#c084fc', fontWeight: 700 }}>
                         🛠️ {hist.ordenes.length} OT
                       </span>
+                      {hist.resumen.totalOperado > 0 && (
+                        <span className="tabular-nums" style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: '5px', background: 'rgba(52, 211, 153, 0.14)', color: '#34d399', fontWeight: 800 }}>
+                          LTV ${hist.resumen.totalOperado.toLocaleString('es-CO')}
+                        </span>
+                      )}
                       {hist.resumen.saldoPendiente > 0 && (
                         <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: '5px', background: 'rgba(245, 158, 11, 0.15)', color: '#fbbf24', fontWeight: 800 }}>
                           Debe ${hist.resumen.saldoPendiente.toLocaleString('es-CO')}
                         </span>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
+                    <WjgButton
+                      variant="secondary"
+                      size="sm"
                       onClick={() => setClienteHistorialModal(c)}
+                      leftIcon={<ClipboardList size={13} />}
                       style={{
                         marginTop: 'auto',
                         width: '100%',
-                        fontSize: '0.74rem',
                         justifyContent: 'center',
-                        borderColor: 'rgba(56, 189, 248, 0.3)',
-                        color: '#7dd3fc'
                       }}
                     >
-                      <ClipboardList size={13} />
-                      <span>Ver Historial / Pedidos ({hist.resumen.totalRegistros})</span>
-                    </button>
+                      Ver Historial / Pedidos ({hist.resumen.totalRegistros})
+                    </WjgButton>
                   </div>
                 );
               })}

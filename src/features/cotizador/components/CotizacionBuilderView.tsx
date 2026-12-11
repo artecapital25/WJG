@@ -243,6 +243,17 @@ export const CotizacionBuilderView: React.FC<CotizacionBuilderProps> = (props) =
             descuentoPorcentaje={b.descuentoPorcentaje}
             setDescuentoPorcentaje={b.setDescuentoPorcentaje}
             descuentoMonto={b.descuentoMonto}
+            cupones={props.cupones}
+            cuponCodigo={b.cuponCodigo}
+            cuponDescuentoMonto={b.cuponDescuentoMonto}
+            onApplyCoupon={(code, desc) => {
+              b.setCuponCodigo(code);
+              b.setCuponDescuentoMonto(desc);
+            }}
+            onClearCoupon={() => {
+              b.setCuponCodigo('');
+              b.setCuponDescuentoMonto(0);
+            }}
             subtotalConDescuento={b.subtotalConDescuento}
             ivaPorcentaje={b.ivaPorcentaje}
             setIvaPorcentaje={b.setIvaPorcentaje}

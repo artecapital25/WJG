@@ -23,9 +23,10 @@ const HUB_SUBTABS: Record<HubType, SubTabConfig[]> = {
     { id: 'seguimiento', label: 'Rastreo' },
   ],
   finanzas: [
-    { id: 'cuentas', label: 'Cobranzas' },
-    { id: 'finanzas', label: 'Balance' },
-    { id: 'plan', label: 'Plan WJG' },
+    { id: 'analitica', label: '📊 KPIs & Analítica' },
+    { id: 'cuentas', label: '💳 Cobranzas' },
+    { id: 'finanzas', label: '📒 Finanzas & Cerrados' },
+    { id: 'plan', label: '📋 Plan WJG' },
   ],
   gestion: [
     { id: 'tareas', label: 'Equipo & S.O.S' },

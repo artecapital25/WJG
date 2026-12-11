@@ -3,6 +3,7 @@ import { Save, Send, FileDown, X, Clock, Calendar, Check, Plus, Lock, AlertTrian
 import { CotizadorTotalsSummaryProps } from '../types/cotizador.types';
 import { NOTAS_RAPIDAS_SUGERIDAS, toggleNotaRapida } from '../../../utils/businessDays';
 import { WjgNumberInput, WjgSelect } from '../../../components/ui';
+import { CouponInputBar } from '../../coupons/components/CouponInputBar';
 import { getAssignableOwners, normalizeOwnerName } from '../../../utils/salesOwnership';
 
 export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = React.memo(({
@@ -10,6 +11,11 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
   descuentoPorcentaje,
   setDescuentoPorcentaje,
   descuentoMonto,
+  cupones = [],
+  cuponCodigo,
+  cuponDescuentoMonto = 0,
+  onApplyCoupon,
+  onClearCoupon,
   subtotalConDescuento,
   ivaPorcentaje,
   setIvaPorcentaje,
@@ -198,6 +204,19 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
             </div>
           </div>
         </div>
+
+        {onApplyCoupon && onClearCoupon && (
+          <div style={{ marginTop: '12px' }}>
+            <CouponInputBar
+              cupones={cupones}
+              subtotalBrutoCOP={Math.max(0, subtotal - descuentoMonto)}
+              appliedCode={cuponCodigo}
+              appliedDiscountCOP={cuponDescuentoMonto}
+              onApplyCoupon={onApplyCoupon}
+              onClearCoupon={onClearCoupon}
+            />
+          </div>
+        )}
       </div>
 
       {/* Vendedor / Asesor */}

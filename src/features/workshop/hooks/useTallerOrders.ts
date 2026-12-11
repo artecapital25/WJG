@@ -41,6 +41,7 @@ import {
   resolveSaleOwnerForOT
 } from '../../../utils/salesOwnership';
 import { STALE_DAYS_THRESHOLD, calcularDiasSinActividad } from '../../../utils/processRadarHelper';
+import { isOrdenTrabajoClosed } from '../../../utils/orderClosureHelper';
 import {
   evaluateOtAdvance50Rule,
   isEstadoPagoFiado,
@@ -676,47 +677,53 @@ export function useTallerOrders({
     setOtParaEditarLinks(null);
   };
 
+  // OTs operativas activas (excluye OTs en 'Entregado' que ya están pagadas al 100%, las cuales quedan en Finanzas)
+  const ordenesOperativas = useMemo(
+    () => ordenes.filter(o => !isOrdenTrabajoClosed(o, cotizaciones, ventasExpress)),
+    [ordenes, cotizaciones, ventasExpress]
+  );
+
   // Computaciones reactivas memorizadas
   const conSaldoCount = useMemo(() => {
-    return ordenes.filter(o => 
+    return ordenesOperativas.filter(o => 
       o.estado !== 'Entregado' &&
       o.estado_pago !== 'Pagado Total' && 
       ((o.saldo_pendiente ?? Math.max(0, (o.precio_cobrado || 0) - (o.abono || 0))) > 0)
     ).length;
-  }, [ordenes]);
+  }, [ordenesOperativas]);
 
   const entregadasCount = useMemo(() => {
-    return ordenes.filter(o => o.estado === 'Entregado').length;
-  }, [ordenes]);
+    return ordenesOperativas.filter(o => o.estado === 'Entregado').length;
+  }, [ordenesOperativas]);
 
   const activasCount = useMemo(() => {
-    return ordenes.filter(o => o.estado !== 'Entregado').length;
-  }, [ordenes]);
+    return ordenesOperativas.filter(o => o.estado !== 'Entregado').length;
+  }, [ordenesOperativas]);
 
   const estancadasCount = useMemo(() => {
-    return ordenes.filter(
+    return ordenesOperativas.filter(
       o => o.estado !== 'Entregado' && String(o.estado) !== 'Cancelado' && calcularDiasSinActividad(o.ultima_actividad_at, o.fecha_creacion) > STALE_DAYS_THRESHOLD
     ).length;
-  }, [ordenes]);
+  }, [ordenesOperativas]);
 
   const ordenesFiltradas = useMemo(() => {
-    let base = ordenes;
+    let base = ordenesOperativas;
     if (filtroEstado === 'todos') {
-      base = ordenes.filter(o => o.estado !== 'Entregado');
+      base = ordenesOperativas.filter(o => o.estado !== 'Entregado');
     } else if (filtroEstado === 'entregadas') {
-      base = ordenes.filter(o => o.estado === 'Entregado');
+      base = ordenesOperativas.filter(o => o.estado === 'Entregado');
     } else if (filtroEstado === 'estancadas') {
-      base = ordenes.filter(
+      base = ordenesOperativas.filter(
         o => o.estado !== 'Entregado' && String(o.estado) !== 'Cancelado' && calcularDiasSinActividad(o.ultima_actividad_at, o.fecha_creacion) > STALE_DAYS_THRESHOLD
       );
     } else if (filtroEstado === 'con_saldo') {
-      base = ordenes.filter(o => 
+      base = ordenesOperativas.filter(o => 
         o.estado !== 'Entregado' &&
         o.estado_pago !== 'Pagado Total' && 
         ((o.saldo_pendiente ?? Math.max(0, (o.precio_cobrado || 0) - (o.abono || 0))) > 0)
       );
     } else {
-      base = ordenes.filter(o => o.estado === filtroEstado);
+      base = ordenesOperativas.filter(o => o.estado === filtroEstado);
     }
 
     if (filtroResponsable && filtroResponsable !== 'todos') {
@@ -729,11 +736,11 @@ export function useTallerOrders({
       );
     }
     return base;
-  }, [ordenes, filtroEstado, filtroResponsable, cotizaciones, ventasExpress, activeOperator]);
+  }, [ordenesOperativas, filtroEstado, filtroResponsable, cotizaciones, ventasExpress, activeOperator]);
 
   const proyectosRapidosCount = useMemo(() => {
-    return ordenes.filter(o => o.es_proyecto_rapido).length;
-  }, [ordenes]);
+    return ordenesOperativas.filter(o => o.es_proyecto_rapido).length;
+  }, [ordenesOperativas]);
 
   const handleSolicitarAvanceOT = (
     otId: string,

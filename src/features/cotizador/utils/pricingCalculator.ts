@@ -124,6 +124,7 @@ export interface TotalesCotizacionResult {
   subtotal: number;
   descuentoPorcentaje: number;
   descuentoMonto: number;
+  cuponDescuentoMonto: number;
   subtotalConDescuento: number;
   ivaPorcentaje: number;
   ivaMonto: number;
@@ -132,17 +133,20 @@ export interface TotalesCotizacionResult {
 }
 
 /**
- * Calcula los totales reactivos de una cotización: Subtotal, Descuento Comercial, Subtotal Neto, IVA y Total final
+ * Calcula los totales reactivos de una cotización: Subtotal, Descuento Comercial, Cupón, Subtotal Neto, IVA y Total final
  */
 export function calcularTotalesCotizacion(
   items: PiezaCotizada[],
   descuentoPorcentaje: number = 0,
-  ivaPorcentaje: number = 0
+  ivaPorcentaje: number = 0,
+  cuponDescuentoMonto: number = 0
 ): TotalesCotizacionResult {
   const subtotal = items.reduce((sum, item) => sum + (Number(item.precio_total) || 0), 0);
   const clampedDescuento = Math.max(0, Math.min(100, Number(descuentoPorcentaje) || 0));
   const descuentoMonto = Math.round((subtotal * clampedDescuento) / 100);
-  const subtotalConDescuento = Math.max(0, subtotal - descuentoMonto);
+  const afterCommercial = Math.max(0, subtotal - descuentoMonto);
+  const cuponAplicado = Math.min(afterCommercial, Math.max(0, Math.round(Number(cuponDescuentoMonto) || 0)));
+  const subtotalConDescuento = Math.max(0, afterCommercial - cuponAplicado);
 
   const clampedIva = Math.max(0, Math.min(100, Number(ivaPorcentaje) || 0));
   const ivaMonto = Math.round((subtotalConDescuento * clampedIva) / 100);
@@ -159,6 +163,7 @@ export function calcularTotalesCotizacion(
     subtotal, 
     descuentoPorcentaje: clampedDescuento, 
     descuentoMonto, 
+    cuponDescuentoMonto: cuponAplicado,
     subtotalConDescuento,
     ivaPorcentaje: clampedIva,
     ivaMonto,

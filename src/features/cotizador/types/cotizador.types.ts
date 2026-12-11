@@ -10,7 +10,8 @@ import {
   TarifarioCategoria,
   EstadoCotizacion,
   ConsumoRealProduccion,
-  ModoMargen
+  ModoMargen,
+  CuponDescuento
 } from '../../../types';
 import type { UsuarioTaller } from '../../../types/usuarios.types';
 
@@ -108,6 +109,8 @@ export interface CotizacionBuilderProps {
   activeOperator?: string;
   activeOperatorId?: string;
   usuarios?: UsuarioTaller[];
+  cupones?: CuponDescuento[];
+  onAplicarCupon?: (codigo: string) => void;
 }
 
 export interface CotizadorItemListProps {
@@ -137,6 +140,11 @@ export interface CotizadorTotalsSummaryProps {
   descuentoPorcentaje: number;
   setDescuentoPorcentaje: (desc: number) => void;
   descuentoMonto: number;
+  cupones?: CuponDescuento[];
+  cuponCodigo?: string;
+  cuponDescuentoMonto?: number;
+  onApplyCoupon?: (codigo: string, descuentoCOP: number) => void;
+  onClearCoupon?: () => void;
   subtotalConDescuento: number;
   ivaPorcentaje: number;
   setIvaPorcentaje: (iva: number) => void;

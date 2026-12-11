@@ -168,7 +168,13 @@ export const PersonalView: React.FC = () => {
     setTelefonoNotif(user.telefono_notificaciones);
     setEmail(user.email || '');
     setCedula(user.cedula || '');
-    setPermisos(user.permisos_areas && user.permisos_areas.length >= 5 ? user.permisos_areas : ['ventas', 'taller', 'finanzas', 'gestion', 'herramientas']);
+    setPermisos(
+      user.rol === 'ADMIN_COBRANZAS'
+        ? ['ventas', 'taller', 'finanzas', 'gestion', 'herramientas']
+        : (Array.isArray(user.permisos_areas) && user.permisos_areas.length > 0
+            ? user.permisos_areas
+            : ['taller'])
+    );
     setPinInicial('');
     setDuplicadoWarn(null);
     setShowModalForm(true);
