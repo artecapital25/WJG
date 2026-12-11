@@ -7,7 +7,8 @@ import {
   Copy, 
   Check, 
   Send, 
-  Printer
+  Printer,
+  ExternalLink
 } from 'lucide-react';
 import { toast } from '../ui/ToastProvider';
 
@@ -74,6 +75,11 @@ export const ModalVisualizadorDocumento: React.FC<ModalVisualizadorDocumentoProp
     a.click();
     document.body.removeChild(a);
     toast.success('Descargando archivo PDF...');
+  };
+
+  const handleAbrirNuevaPestana = () => {
+    if (!pdfBlobUrl) return;
+    window.open(pdfBlobUrl, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -169,11 +175,25 @@ export const ModalVisualizadorDocumento: React.FC<ModalVisualizadorDocumentoProp
         <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative', borderRadius: '10px', background: '#070a10', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
           {tabActiva === 'pdf' ? (
             pdfBlobUrl ? (
-              <iframe
-                src={pdfBlobUrl}
-                title={titulo}
-                style={{ width: '100%', height: '100%', border: 'none', background: '#525659' }}
-              />
+              <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '6px 12px', background: 'rgba(15, 23, 42, 0.9)', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  <span>Si tu navegador bloquea la vista integrada, ábrelo en una pestaña nueva o descárgalo.</span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={handleAbrirNuevaPestana}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.72rem', padding: '3px 8px', flexShrink: 0 }}
+                  >
+                    <ExternalLink size={12} />
+                    <span>Abrir en pestaña</span>
+                  </button>
+                </div>
+                <iframe
+                  src={pdfBlobUrl}
+                  title={titulo}
+                  style={{ width: '100%', flex: 1, minHeight: 0, border: 'none', background: '#525659' }}
+                />
+              </div>
             ) : (
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
                 Generando documento PDF...
@@ -239,6 +259,17 @@ export const ModalVisualizadorDocumento: React.FC<ModalVisualizadorDocumentoProp
             >
               <Download size={15} />
               <span>Descargar PDF</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleAbrirNuevaPestana}
+              disabled={!pdfBlobUrl}
+              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+            >
+              <ExternalLink size={15} />
+              <span>Abrir en pestaña</span>
             </button>
 
             <button

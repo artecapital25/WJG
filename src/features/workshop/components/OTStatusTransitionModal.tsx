@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Send, Check, ArrowRight, Activity, Mail, MessageCircle, Users, Camera, Trash2 } from 'lucide-react';
 import { OrdenTrabajo, EstadoOT, ConfiguracionTaller, FotoAvanceOT } from '../../../types';
+import { VentaExpress } from '../../../types/pos';
 import { processAndOptimizeImage } from '../../../services/imageService';
-import { evaluateOtAdvance50Rule } from '../../../services/operationalRulesService';
+import { evaluateOtAdvance50Rule, resolveFiadoFechaPrometida } from '../../../services/operationalRulesService';
 import { toast } from '../../../components/ui/ToastProvider';
 import { HandoffConfig } from '../types/workshop.types';
 import {
@@ -35,11 +36,13 @@ export interface OTHandoffOverrides {
   fotoAvance?: FotoAvanceOT;
   autorizarFiado?: boolean;
   notaAutorizacionFiado?: string;
+  fechaPrometidaFiado?: string;
 }
 
 interface OTStatusTransitionModalProps {
   isOpen: boolean;
   ot: OrdenTrabajo | null;
+  ventaVinculada?: VentaExpress | null;
   config?: ConfiguracionTaller;
   handoffConfig: HandoffConfig | null;
   siguienteEstado: EstadoOT | null;
@@ -57,6 +60,7 @@ interface OTStatusTransitionModalProps {
 export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = React.memo(({
   isOpen,
   ot,
+  ventaVinculada,
   config,
   handoffConfig,
   siguienteEstado,
@@ -81,6 +85,7 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
   const [fotoNota, setFotoNota] = useState('');
   const [isProcessingFoto, setIsProcessingFoto] = useState(false);
   const [notaAuthFiado, setNotaAuthFiado] = useState('');
+  const [fechaPrometidaFiado, setFechaPrometidaFiado] = useState('');
   const fotoInputRef = useRef<HTMLInputElement>(null);
 
   const availableTemplates = useMemo(() => {
@@ -107,7 +112,8 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
     setFotoUrl('');
     setFotoNota('');
     setNotaAuthFiado(`Autorizado por ${activeOperator || 'Taller'}`);
-  }, [isOpen, handoffConfig, activeOperator]);
+    setFechaPrometidaFiado(resolveFiadoFechaPrometida(ventaVinculada?.fecha_prometida_pago));
+  }, [isOpen, handoffConfig, activeOperator, ventaVinculada]);
 
   const handleUploadFotoAvance = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -138,7 +144,7 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
   if (!isOpen || !ot || !handoffConfig) return null;
 
   const saldoPendiente = Number(ot.saldo_pendiente || 0);
-  const advanceRule = evaluateOtAdvance50Rule(ot, siguienteEstado, config);
+  const advanceRule = evaluateOtAdvance50Rule(ot, siguienteEstado, config, { ventaVinculada });
 
   const handleTemplateSwitch = (clave: string) => {
     setSelectedTemplateKey(clave);
@@ -214,7 +220,8 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
                       templateKey: selectedTemplateKey || undefined,
                       fotoAvance: buildFotoAvancePayload(),
                       autorizarFiado: true,
-                      notaAutorizacionFiado: notaAuthFiado.trim() || `Autorizado por ${activeOperator || 'Taller'}`
+                      notaAutorizacionFiado: notaAuthFiado.trim() || `Autorizado por ${activeOperator || 'Taller'}`,
+                      fechaPrometidaFiado: resolveFiadoFechaPrometida(fechaPrometidaFiado || ventaVinculada?.fecha_prometida_pago)
                     })
                   }
                 >
@@ -279,8 +286,20 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
                   `La orden tiene abonado ${formatCop(advanceRule.abono)} (${advanceRule.porcentajePagado}%) de ${formatCop(advanceRule.total)}.`}
               </div>
               <div style={{ fontSize: '0.78rem', opacity: 0.92 }}>
-                Para continuar puedes <strong>registrar el pago</strong> o solicitar/confirmar autorización para pasar la orden a{' '}
-                <strong>Fiado / Crédito</strong>.
+                Para continuar puedes <strong>registrar el pago</strong> o confirmar <strong>1 sola vez</strong> el paso a{' '}
+                <strong>Fiado / Crédito</strong> (no volverá a pedir autorización al avanzar de fase).
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <label style={{ fontSize: '0.74rem', fontWeight: 700, color: '#fde68a' }}>
+                  Fecha pactada de pago ({ventaVinculada?.fecha_prometida_pago ? 'preestablecida en POS' : '+7 días calendario por defecto'})
+                </label>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={fechaPrometidaFiado}
+                  onChange={e => setFechaPrometidaFiado(e.target.value)}
+                  style={{ fontSize: '0.84rem' }}
+                />
               </div>
               <WjgTextInput
                 label="Nota de autorización / quién autoriza"
@@ -289,15 +308,6 @@ export const OTStatusTransitionModal: React.FC<OTStatusTransitionModalProps> = R
                 placeholder={`Autorizado por ${activeOperator || 'Taller'}`}
               />
             </div>
-          </WjgAlertBanner>
-        )}
-
-        {advanceRule.alertaFlexible && (
-          <WjgAlertBanner
-            tone="warning"
-            title={`Pedido exento por POS / Fiado (${advanceRule.porcentajePagado}% pagado)`}
-          >
-            Abono actual: {formatCop(advanceRule.abono)} de {formatCop(advanceRule.total)}. Puede avanzar a {siguienteEstado || 'siguiente fase'} sin bloqueo de anticipo.
           </WjgAlertBanner>
         )}
 

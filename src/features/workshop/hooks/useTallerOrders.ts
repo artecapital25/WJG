@@ -41,7 +41,11 @@ import {
   resolveSaleOwnerForOT
 } from '../../../utils/salesOwnership';
 import { STALE_DAYS_THRESHOLD, calcularDiasSinActividad } from '../../../utils/processRadarHelper';
-import { evaluateOtAdvance50Rule } from '../../../services/operationalRulesService';
+import {
+  evaluateOtAdvance50Rule,
+  isEstadoPagoFiado,
+  resolveFiadoFechaPrometida
+} from '../../../services/operationalRulesService';
 
 export function useTallerOrders({
   ordenes,
@@ -76,8 +80,20 @@ export function useTallerOrders({
     nuevoEstado: EstadoOT;
     extraUpdates?: Partial<OrdenTrabajo>;
     motivo: string;
+    fechaPrometida: string;
+    tieneFechaPreestablecida: boolean;
   } | null>(null);
   const [notaAuthFiado, setNotaAuthFiado] = useState<string>('');
+  const [fechaPrometidaFiado, setFechaPrometidaFiado] = useState<string>('');
+
+  const findVentaVinculadaOT = (ot: OrdenTrabajo) =>
+    ventasExpress.find(
+      v =>
+        (ot.pos_venta_id && v.id === ot.pos_venta_id) ||
+        (Array.isArray(v.ot_ids) && v.ot_ids.includes(ot.id)) ||
+        (v.ot_id && v.ot_id === ot.id) ||
+        (ot.cotizacion_numero && v.numero_venta === ot.cotizacion_numero)
+    ) || null;
 
   // Modal Proyecto Rápido (Tarifario Express)
   const [showModalRapido, setShowModalRapido] = useState(false);
@@ -379,7 +395,8 @@ export function useTallerOrders({
     onUpdateEstado(
       otRef.id,
       nextStage,
-      Object.keys(extraTransicion).length > 0 ? extraTransicion : undefined
+      Object.keys(extraTransicion).length > 0 ? extraTransicion : undefined,
+      overrides?.autorizarFiado ? { fechaPrometidaFiado: overrides.fechaPrometidaFiado } : undefined
     );
     if (overrides?.autorizarFiado) {
       toast.warning(`🤝 OT #${otRef.numero_ot} autorizada como Fiado / Crédito y avanzada a "${nextStage}".`);
@@ -729,13 +746,30 @@ export function useTallerOrders({
       onUpdateEstado(otId, nuevoEstado, extraUpdates);
       return;
     }
-    const rule = evaluateOtAdvance50Rule(ot, nuevoEstado, config);
+    const ventaVinculada = findVentaVinculadaOT(ot);
+    const rule = evaluateOtAdvance50Rule(ot, nuevoEstado, config, { ventaVinculada });
+    if (
+      ventaVinculada &&
+      isEstadoPagoFiado(ventaVinculada.estado_pago, ventaVinculada.es_fiado) &&
+      !isEstadoPagoFiado(ot.estado_pago)
+    ) {
+      onUpdateEstado(otId, nuevoEstado, {
+        ...(extraUpdates || {}),
+        estado_pago: 'Fiado / Crédito'
+      });
+      return;
+    }
     if (rule.bloquea) {
+      const fechaPre = ventaVinculada?.fecha_prometida_pago;
+      const fechaResuelta = resolveFiadoFechaPrometida(fechaPre);
       setNotaAuthFiado(`Autorizado por ${activeOperator || 'Taller'}`);
+      setFechaPrometidaFiado(fechaResuelta);
       setOtPendienteAutorizacionFiado({
         ot,
         nuevoEstado,
         extraUpdates,
+        fechaPrometida: fechaResuelta,
+        tieneFechaPreestablecida: Boolean(fechaPre && /^\d{4}-\d{2}-\d{2}/.test(fechaPre.trim())),
         motivo:
           rule.motivoBloqueo ||
           `No se puede pasar a "${nuevoEstado}" porque la orden no tiene pago suficiente.`
@@ -747,17 +781,26 @@ export function useTallerOrders({
 
   const handleConfirmarAutorizacionFiado = () => {
     if (!otPendienteAutorizacionFiado) return;
-    const { ot, nuevoEstado, extraUpdates } = otPendienteAutorizacionFiado;
+    const { ot, nuevoEstado, extraUpdates, fechaPrometida } = otPendienteAutorizacionFiado;
+    const ventaVinculada = findVentaVinculadaOT(ot);
+    const fechaFinal = resolveFiadoFechaPrometida(
+      fechaPrometidaFiado || fechaPrometida || ventaVinculada?.fecha_prometida_pago
+    );
     const fechaAuth = new Date().toLocaleDateString('es-CO');
-    const authMark = `[🤝 Autorizado a Fiado (${fechaAuth}) por ${activeOperator || 'Taller'}: ${notaAuthFiado.trim() || 'Sin nota'}]`;
+    const authMark = `[🤝 Autorizado a Fiado (${fechaAuth}) por ${activeOperator || 'Taller'} | Compromiso: ${fechaFinal}: ${notaAuthFiado.trim() || 'Sin nota'}]`;
     const detallesConAuth = [ot.detalles_tecnicos, authMark].filter(Boolean).join('\n');
 
-    onUpdateEstado(ot.id, nuevoEstado, {
-      ...(extraUpdates || {}),
-      estado_pago: 'Fiado / Crédito',
-      detalles_tecnicos: detallesConAuth
-    });
-    toast.warning(`🤝 ${ot.numero_ot} autorizada como Fiado / Crédito y avanzada a "${nuevoEstado}".`);
+    onUpdateEstado(
+      ot.id,
+      nuevoEstado,
+      {
+        ...(extraUpdates || {}),
+        estado_pago: 'Fiado / Crédito',
+        detalles_tecnicos: detallesConAuth
+      },
+      { fechaPrometidaFiado: fechaFinal }
+    );
+    toast.warning(`🤝 ${ot.numero_ot} marcada como Fiado / Crédito (fecha pago: ${fechaFinal}) y avanzada a "${nuevoEstado}". No volverá a pedir confirmación.`);
     setOtPendienteAutorizacionFiado(null);
   };
 
@@ -787,6 +830,8 @@ export function useTallerOrders({
     otPendienteAutorizacionFiado,
     notaAuthFiado,
     setNotaAuthFiado,
+    fechaPrometidaFiado,
+    setFechaPrometidaFiado,
     handleSolicitarAvanceOT,
     handleConfirmarAutorizacionFiado,
     handleCerrarAutorizacionFiado,

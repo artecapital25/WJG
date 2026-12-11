@@ -103,7 +103,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
   const [sendingAlertCotId, setSendingAlertCotId] = useState<string | null>(null);
   const [cotParaNotificar, setCotParaNotificar] = useState<{ cot: Cotizacion; destino: 'revision' | 'cliente' } | null>(null);
   const [filtroEstado, setFiltroEstado] = useState<string>('todos');
-  const [filtroPago, setFiltroPago] = useState<'todos' | 'pendiente' | 'abono' | 'pagado'>('todos');
+  const [filtroPago, setFiltroPago] = useState<'todos' | 'pendiente' | 'abono' | 'fiado' | 'pagado'>('todos');
   const [filtroResponsable, setFiltroResponsable] = useState<string>('todos');
   const [filtroTipoCliente, setFiltroTipoCliente] = useState<FiltroTipoCliente>('todos');
   const [busqueda, setBusqueda] = useState<string>('');
@@ -180,6 +180,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
     if (filtroPago !== 'todos') {
       resultado = resultado.filter(c => {
         if (filtroPago === 'pagado') return c.estado_pago === 'Pagado Total';
+        if (filtroPago === 'fiado') return c.estado_pago === 'Fiado / Crédito';
         if (filtroPago === 'abono') return c.estado_pago === 'Abono Parcial';
         if (filtroPago === 'pendiente') return !c.estado_pago || c.estado_pago === 'Pendiente';
         return true;
@@ -420,6 +421,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
                 options={[
                   { value: 'todos', label: 'Todos los pagos' },
                   { value: 'pagado', label: '🟢 Pagado Total' },
+                  { value: 'fiado', label: '🤝 Fiado / Crédito' },
                   { value: 'abono', label: '🟡 Con Abono Parcial' },
                   { value: 'pendiente', label: '🔴 Sin Pago / Pendiente' },
                 ]}
@@ -637,6 +639,25 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
                       >
                         <span>🟢 Pagado Total</span>
                         {cot.metodo_pago && <span style={{ opacity: 0.8, fontSize: '0.66rem' }}>({cot.metodo_pago})</span>}
+                      </span>
+                    ) : cot.estado_pago === 'Fiado / Crédito' ? (
+                      <span
+                        style={{
+                          fontSize: '0.72rem',
+                          background: 'rgba(168, 85, 247, 0.16)',
+                          color: '#d8b4fe',
+                          border: '1px solid rgba(168, 85, 247, 0.45)',
+                          padding: '2px 8px',
+                          borderRadius: '6px',
+                          fontWeight: 700,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px'
+                        }}
+                        title={`Fiado / Crédito • Abono: $${(cot.abono || 0).toLocaleString('es-CO')} | Debe: $${(cot.saldo_pendiente ?? Math.max(0, cot.total - (cot.abono || 0))).toLocaleString('es-CO')}`}
+                      >
+                        <span>🤝 Fiado / Crédito</span>
+                        <span style={{ color: '#e9d5ff', fontWeight: 800 }}>• Debe: ${(cot.saldo_pendiente ?? Math.max(0, cot.total - (cot.abono || 0))).toLocaleString('es-CO')}</span>
                       </span>
                     ) : cot.estado_pago === 'Abono Parcial' ? (
                       <span 
@@ -881,8 +902,8 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
                   className="btn btn-secondary btn-sm"
                   onClick={() => setCotParaGestionarPago({ cot, esAprobacion: false })}
                   style={{ 
-                    borderColor: cot.estado_pago === 'Pagado Total' ? 'rgba(16, 185, 129, 0.4)' : cot.estado_pago === 'Abono Parcial' ? 'rgba(245, 158, 11, 0.45)' : 'rgba(239, 68, 68, 0.35)', 
-                    color: cot.estado_pago === 'Pagado Total' ? '#34d399' : cot.estado_pago === 'Abono Parcial' ? '#fbbf24' : '#f87171', 
+                    borderColor: cot.estado_pago === 'Pagado Total' ? 'rgba(16, 185, 129, 0.4)' : cot.estado_pago === 'Fiado / Crédito' ? 'rgba(168, 85, 247, 0.45)' : cot.estado_pago === 'Abono Parcial' ? 'rgba(245, 158, 11, 0.45)' : 'rgba(239, 68, 68, 0.35)', 
+                    color: cot.estado_pago === 'Pagado Total' ? '#34d399' : cot.estado_pago === 'Fiado / Crédito' ? '#d8b4fe' : cot.estado_pago === 'Abono Parcial' ? '#fbbf24' : '#f87171', 
                     background: 'rgba(255, 255, 255, 0.04)',
                     display: 'flex',
                     alignItems: 'center',

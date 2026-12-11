@@ -70,7 +70,7 @@ describe('operationalRulesService (Ola 3)', () => {
       expect(paidOk.bloquea).toBe(false);
     });
 
-    it('exime del bloqueo a OTs originadas en POS o autorizadas como Fiado / Crédito incluso con $0', () => {
+    it('solicita autorización 1 sola vez para OTs de POS o estándar sin 50%, y no bloquea ni alerta una vez marcada como Fiado / Crédito', () => {
       const posOt = {
         ...lowAdvanceStandardOt,
         pos_venta_id: 'pos-123',
@@ -78,10 +78,9 @@ describe('operationalRulesService (Ola 3)', () => {
       };
       for (const stage of ['Imprimiendo', 'Curado', 'Pintura y Armado', 'Entregado'] as const) {
         const resPos = evaluateOtAdvance50Rule(posOt, stage);
-        expect(resPos.exentaPorPosOFia).toBe(true);
-        expect(resPos.bloquea).toBe(false);
-        expect(resPos.requiereAutorizacionFiado).toBe(false);
-        expect(resPos.esEntregaSinPagoCompleto).toBe(false);
+        expect(resPos.exentaPorPosOFia).toBe(false);
+        expect(resPos.bloquea).toBe(true);
+        expect(resPos.requiereAutorizacionFiado).toBe(true);
       }
 
       const fiadoOt = {
@@ -92,7 +91,7 @@ describe('operationalRulesService (Ola 3)', () => {
         const resFiado = evaluateOtAdvance50Rule(fiadoOt, stage);
         expect(resFiado.exentaPorPosOFia).toBe(true);
         expect(resFiado.bloquea).toBe(false);
-        expect(resFiado.alertaFlexible).toBe(true);
+        expect(resFiado.alertaFlexible).toBe(false);
       }
     });
 

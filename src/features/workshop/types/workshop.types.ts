@@ -17,6 +17,10 @@ import {
 import { UsuarioTaller } from '../../../types/usuarios.types';
 import { VentaExpress } from '../../../types/pos';
 
+export interface OtUpdateOptions {
+  fechaPrometidaFiado?: string;
+}
+
 export interface WorkOrdersPipelineProps {
   ordenes: OrdenTrabajo[];
   config: ConfiguracionTaller;
@@ -34,7 +38,12 @@ export interface WorkOrdersPipelineProps {
   activeOperatorId?: string;
   onSaveConsumoReal?: (registro: ConsumoRealProduccion, descontarInventario: boolean) => void;
   onDeleteConsumoReal?: (consumoId: string) => void;
-  onUpdateEstado: (otId: string, nuevoEstado: EstadoOT, extraUpdates?: Partial<OrdenTrabajo>) => void;
+  onUpdateEstado: (
+    otId: string,
+    nuevoEstado: EstadoOT,
+    extraUpdates?: Partial<OrdenTrabajo>,
+    options?: OtUpdateOptions
+  ) => void;
   onGenerarCuentaCobro?: (ot: OrdenTrabajo) => void;
   onCrearOrdenRapida?: (nuevaOT: OrdenTrabajo, crearCobroPOS?: boolean) => void;
   onActualizarOT?: (otActualizada: OrdenTrabajo) => void;

@@ -709,7 +709,7 @@ export const CloudSyncService = {
           ? Math.max(0, Number(meta.saldo_pendiente))
           : (row.saldo_pendiente !== null && row.saldo_pendiente !== undefined ? Math.max(0, Number(row.saldo_pendiente)) : Math.max(0, total - abono));
 
-        const estadoPagoFinal: any = meta.estado_pago || row.estado_pago || (saldo <= 0 && total > 0 ? 'Pagado Total' : (abono > 0 ? 'Abono Parcial' : 'Pendiente'));
+        const estadoPagoFinal: any = row.estado_pago || meta.estado_pago || (saldo <= 0 && total > 0 ? 'Pagado Total' : (abono > 0 ? 'Abono Parcial' : 'Pendiente'));
 
         const rawOperador = String(row.operador_asignado || '').trim();
         const operadorNormalizado = !rawOperador || ['Operador 3D', 'Juan (Taller)'].includes(rawOperador)
@@ -829,7 +829,7 @@ export const CloudSyncService = {
             total,
             abono,
             saldo_pendiente: saldo,
-            estado_pago: (meta.estado_pago as any) || (row.estado_pago as any) || (saldo <= 0 && total > 0 ? 'Pagado Total' : (abono > 0 ? 'Abono Parcial' : 'Pendiente')),
+            estado_pago: (row.estado_pago as any) || (meta.estado_pago as any) || (saldo <= 0 && total > 0 ? 'Pagado Total' : (abono > 0 ? 'Abono Parcial' : 'Pendiente')),
             metodo_pago: meta.metodo_pago || row.metodo_pago || 'Bre-B',
             comprobante_url: row.comprobante_pago || undefined,
             vendedor_responsable: normalizeOwnerName(meta.vendedor_responsable || row.vendedor_responsable) || undefined,
@@ -1024,10 +1024,7 @@ export const CloudSyncService = {
       const totalOtCalc = Number(ot.precio_cobrado || (ot.abono || 0) + (ot.saldo_pendiente || 0) || 0);
       const totalAbonadoCalc = Math.max(0, Number(ot.abono ?? 0));
       const saldoCalc = ot.saldo_pendiente !== undefined ? Math.max(0, Number(ot.saldo_pendiente)) : Math.max(0, totalOtCalc - totalAbonadoCalc);
-      const esExentaCredito =
-        Boolean(ot.pos_venta_id) ||
-        Boolean(ot.cotizacion_numero?.toUpperCase().startsWith('POS-')) ||
-        /fiado|cr[eé]dito/i.test(ot.estado_pago || '');
+      const esExentaCredito = /fiado|cr[eé]dito/i.test(ot.estado_pago || '');
 
       const estadoMap: Record<string, string> = {
         'En Cola': 'EN_COLA_OT',

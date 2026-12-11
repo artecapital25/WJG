@@ -250,7 +250,7 @@ export const WORKFLOW_DIAGRAMS: WorkflowDiagramSpec[] = [
         bg: AREA_COLORS.cartera.bg,
         border: AREA_COLORS.cartera.border,
         tabDestino: 'cuentas',
-        descripcionGerencial: 'Todo saldo fiado queda con fecha límite acordada. El sistema lo agrupa por deudor para saber exactamente cuánto debe cada cliente antes de darle otro pedido.',
+        descripcionGerencial: 'Todo saldo fiado (manual o convertido automáticamente al iniciar trabajo en POS/Cotización/Taller sin 50% de anticipo) queda con fecha límite acordada (+7 días calendario si no tiene fecha previa) y con una sola confirmación sin alertas repetitivas.',
         tablasSupabase: ['ventas_express', 'cuentas_cobro'],
         kpiImpactado: 'Cartera en Fiado vs Tope de crédito saludable'
       },

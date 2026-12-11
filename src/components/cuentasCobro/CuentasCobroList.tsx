@@ -331,7 +331,9 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
           ...otActual,
           abono: nuevoAbono,
           saldo_pendiente: nuevoSaldo,
-          estado_pago: nuevoSaldo <= 0 ? 'Pagado Total' : (nuevoAbono > 0 ? 'Abono Parcial' : 'Pendiente')
+          estado_pago: nuevoSaldo <= 0
+            ? 'Pagado Total'
+            : (/fiado|cr[eé]dito/i.test(otActual.estado_pago || '') ? 'Fiado / Crédito' : (nuevoAbono > 0 ? 'Abono Parcial' : 'Pendiente'))
         });
       }
     }

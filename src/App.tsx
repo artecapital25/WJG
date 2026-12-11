@@ -130,6 +130,11 @@ import {
   calcularAjustesStockMultiItemPOS,
   distribuirPagoEntreItemsOT
 } from './utils/posItemsHelper';
+import {
+  isEstadoPagoFiado,
+  requiresFiadoConversionBy50Rule,
+  resolveFiadoFechaPrometida
+} from './services/operationalRulesService';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>(() => {
@@ -1864,7 +1869,7 @@ export const App: React.FC = () => {
         const itemSaldo = Math.max(0, itemPrecio - itemAbono);
         const itemEstadoPago: EstadoPago = itemSaldo <= 0 && itemPrecio > 0
           ? 'Pagado Total'
-          : (itemAbono > 0 ? 'Abono Parcial' : 'Pendiente');
+          : (isEstadoPagoFiado(cotizacion.estado_pago) ? 'Fiado / Crédito' : (itemAbono > 0 ? 'Abono Parcial' : 'Pendiente'));
 
         if (indexExistente !== -1) {
           // Actualizar OT existente con nuevos parámetros y montos recalculados
@@ -2001,9 +2006,16 @@ export const App: React.FC = () => {
   ) => {
     markLocalMutation();
     // 1. Obtener datos de pago (si no se pasan, tomar los de la cotización o 'Pendiente')
-    const estadoPagoFinal: EstadoPago = datosPago?.estado_pago || cot.estado_pago || 'Pendiente';
     const abonoFinal: number = datosPago?.abono !== undefined ? datosPago.abono : (cot.abono ?? 0);
     const saldoFinal: number = datosPago?.saldo_pendiente !== undefined ? datosPago.saldo_pendiente : (cot.saldo_pendiente ?? Math.max(0, cot.total - abonoFinal));
+    let estadoPagoFinal: EstadoPago = datosPago?.estado_pago || cot.estado_pago || 'Pendiente';
+    if (
+      redirigirTaller &&
+      saldoFinal > 0 &&
+      requiresFiadoConversionBy50Rule({ total: cot.total, abono: abonoFinal, estadoPago: estadoPagoFinal })
+    ) {
+      estadoPagoFinal = 'Fiado / Crédito';
+    }
     const metodoPagoFinal: string | undefined = datosPago?.metodo_pago || cot.metodo_pago;
     const comprobanteFinal: string | undefined = datosPago?.comprobante_pago || cot.comprobante_pago;
 
@@ -2060,9 +2072,9 @@ export const App: React.FC = () => {
         }
       }
       const itemSaldo = Math.max(0, itemPrecio - itemAbono);
-      const itemEstadoPago: EstadoPago = itemSaldo === 0
+      const itemEstadoPago: EstadoPago = itemSaldo <= 0 && itemPrecio > 0
         ? 'Pagado Total'
-        : (itemAbono > 0 ? 'Abono Parcial' : 'Pendiente');
+        : (isEstadoPagoFiado(estadoPagoFinal) ? 'Fiado / Crédito' : (itemAbono > 0 ? 'Abono Parcial' : 'Pendiente'));
 
       if (!yaExiste) {
         maxConsecutive++;
@@ -2127,7 +2139,9 @@ export const App: React.FC = () => {
           itemAbono = Math.min(itemPrecio, Math.round(abonoFinal * (itemPrecio / cot.total)));
         }
         const itemSaldo = Math.max(0, itemPrecio - itemAbono);
-        const itemEstadoPago: EstadoPago = itemSaldo === 0 ? 'Pagado Total' : (itemAbono > 0 ? 'Abono Parcial' : 'Pendiente');
+        const itemEstadoPago: EstadoPago = itemSaldo <= 0 && itemPrecio > 0
+          ? 'Pagado Total'
+          : (isEstadoPagoFiado(estadoPagoFinal) ? 'Fiado / Crédito' : (itemAbono > 0 ? 'Abono Parcial' : 'Pendiente'));
 
         return {
           ...o,
@@ -2283,7 +2297,9 @@ export const App: React.FC = () => {
         const prop = targetCot.total > 0 ? (itemPrecio / targetCot.total) : 1;
         const itemAbono = Math.round(datosPago.abono * prop);
         const itemSaldo = Math.max(0, itemPrecio - itemAbono);
-        const itemEstado: EstadoPago = itemSaldo === 0 ? 'Pagado Total' : (itemAbono > 0 ? 'Abono Parcial' : 'Pendiente');
+        const itemEstado: EstadoPago = itemSaldo <= 0 && itemPrecio > 0
+          ? 'Pagado Total'
+          : (isEstadoPagoFiado(datosPago.estado_pago) ? 'Fiado / Crédito' : (itemAbono > 0 ? 'Abono Parcial' : 'Pendiente'));
 
         const otUpd = {
           ...o,
@@ -2392,7 +2408,12 @@ export const App: React.FC = () => {
   };
 
   // Actualizar Estado de OT con Descuento Automático de Inventario y Rollback ante rechazo DB
-  const handleUpdateEstadoOT = (otId: string, nuevoEstado: EstadoOT, extraUpdates?: Partial<OrdenTrabajo>) => {
+  const handleUpdateEstadoOT = (
+    otId: string,
+    nuevoEstado: EstadoOT,
+    extraUpdates?: Partial<OrdenTrabajo>,
+    options?: { fechaPrometidaFiado?: string }
+  ) => {
     markLocalMutation('orden');
     const prevOrdenes = ordenes;
     const targetOT = ordenes.find(o => o.id === otId);
@@ -2527,6 +2548,7 @@ export const App: React.FC = () => {
       });
     }
 
+    const pasaAFiado = isEstadoPagoFiado(extraUpdates?.estado_pago);
     const updated = ordenes.map(o => {
       if (o.id === otId) {
         return {
@@ -2538,6 +2560,21 @@ export const App: React.FC = () => {
           inventario_descontado: o.inventario_descontado || discountApplied
         };
       }
+      if (pasaAFiado) {
+        const esHermana =
+          (targetOT.pos_venta_id && o.pos_venta_id === targetOT.pos_venta_id) ||
+          (targetOT.grupo_vinculado_id && o.grupo_vinculado_id === targetOT.grupo_vinculado_id) ||
+          (targetOT.cotizacion_id && o.cotizacion_id === targetOT.cotizacion_id) ||
+          (targetOT.cotizacion_numero && !targetOT.cotizacion_numero.startsWith('RAPIDA-') && o.cotizacion_numero === targetOT.cotizacion_numero);
+        const saldoHermana = o.saldo_pendiente ?? Math.max(0, (o.precio_cobrado || 0) - (o.abono || 0));
+        if (esHermana && o.estado_pago !== 'Pagado Total' && saldoHermana > 0 && !isEstadoPagoFiado(o.estado_pago)) {
+          return {
+            ...o,
+            estado_pago: 'Fiado / Crédito' as EstadoPago,
+            ultima_actividad_at: new Date().toISOString()
+          };
+        }
+      }
       return o;
     });
 
@@ -2548,15 +2585,29 @@ export const App: React.FC = () => {
     if (updatedTargetOT) {
       StorageService.markEntityMutated('orden', updatedTargetOT.numero_ot, updatedTargetOT);
 
-      // Si se autorizó paso a Fiado / Crédito desde Taller, propagarlo a la cotización, cuenta y venta POS vinculadas
-      if (extraUpdates?.estado_pago === 'Fiado / Crédito') {
+      // Si se autorizó paso a Fiado / Crédito desde Taller, propagarlo a todas las OTs hermanas, cotización, cuenta y venta POS vinculadas
+      if (pasaAFiado) {
+        const otsHermanasPropagadas = updated.filter(o => {
+          if (o.id === otId) return false;
+          const esHermana =
+            (updatedTargetOT.pos_venta_id && o.pos_venta_id === updatedTargetOT.pos_venta_id) ||
+            (updatedTargetOT.grupo_vinculado_id && o.grupo_vinculado_id === updatedTargetOT.grupo_vinculado_id) ||
+            (updatedTargetOT.cotizacion_id && o.cotizacion_id === updatedTargetOT.cotizacion_id) ||
+            (updatedTargetOT.cotizacion_numero && !updatedTargetOT.cotizacion_numero.startsWith('RAPIDA-') && o.cotizacion_numero === updatedTargetOT.cotizacion_numero);
+          return esHermana && isEstadoPagoFiado(o.estado_pago);
+        });
+        otsHermanasPropagadas.forEach(h => {
+          StorageService.markEntityMutated('orden', h.numero_ot, h);
+          CloudSyncService.saveOrdenTrabajo(h);
+        });
+
         if (updatedTargetOT.cotizacion_id || updatedTargetOT.cotizacion_numero) {
           const cotMatch = cotizaciones.find(
             c =>
               (updatedTargetOT.cotizacion_id && c.id === updatedTargetOT.cotizacion_id) ||
               (updatedTargetOT.cotizacion_numero && c.numero_cot === updatedTargetOT.cotizacion_numero)
           );
-          if (cotMatch && cotMatch.estado_pago !== 'Pagado Total' && cotMatch.estado_pago !== 'Fiado / Crédito') {
+          if (cotMatch && cotMatch.estado_pago !== 'Pagado Total' && !isEstadoPagoFiado(cotMatch.estado_pago)) {
             const cotUpd: Cotizacion = {
               ...cotMatch,
               estado_pago: 'Fiado / Crédito',
@@ -2573,30 +2624,41 @@ export const App: React.FC = () => {
         const ccMatch = cuentas.find(
           cc =>
             cc.id === updatedTargetOT.id ||
+            (updatedTargetOT.cotizacion_id && cc.cotizacion_id === updatedTargetOT.cotizacion_id) ||
             (updatedTargetOT.cotizacion_numero && cc.cotizacion_numero === updatedTargetOT.cotizacion_numero)
         );
-        if (ccMatch && ccMatch.estado_pago !== 'Pagado Total' && ccMatch.estado_pago !== 'Fiado / Crédito') {
+        if (ccMatch && ccMatch.estado_pago !== 'Pagado Total' && !isEstadoPagoFiado(ccMatch.estado_pago)) {
           const ccUpd: CuentaCobro = { ...ccMatch, estado_pago: 'Fiado / Crédito' };
           const nextCCs = cuentas.map(c => (c.id === ccMatch.id ? ccUpd : c));
           setCuentas(nextCCs);
           StorageService.saveCuentas(nextCCs);
+          StorageService.markEntityMutated('cuenta', ccUpd.id, ccUpd);
           CloudSyncService.saveCuentaCobro(ccUpd);
         }
 
-        if (updatedTargetOT.pos_venta_id) {
-          const posMatch = ventasExpress.find(v => v.id === updatedTargetOT.pos_venta_id);
-          if (posMatch && posMatch.estado_pago !== 'Pagado Total' && posMatch.estado_pago !== 'Fiado / Crédito') {
-            const posUpd: VentaExpress = {
-              ...posMatch,
-              es_fiado: true,
-              estado_pago: 'Fiado / Crédito',
-              ultima_actividad_at: new Date().toISOString()
-            };
-            const nextVentas = ventasExpress.map(v => (v.id === posMatch.id ? posUpd : v));
-            setVentasExpress(nextVentas);
-            StorageService.saveVentasExpress(nextVentas);
-            CloudSyncService.saveVentaExpress(posUpd);
-          }
+        const posMatch = ventasExpress.find(
+          v =>
+            (updatedTargetOT.pos_venta_id && v.id === updatedTargetOT.pos_venta_id) ||
+            (Array.isArray(v.ot_ids) && v.ot_ids.includes(updatedTargetOT.id)) ||
+            (v.ot_id && v.ot_id === updatedTargetOT.id) ||
+            (updatedTargetOT.cotizacion_numero && v.numero_venta === updatedTargetOT.cotizacion_numero)
+        );
+        if (posMatch && posMatch.estado_pago !== 'Pagado Total' && (!isEstadoPagoFiado(posMatch.estado_pago, posMatch.es_fiado) || !posMatch.fecha_prometida_pago)) {
+          const fechaFiado = resolveFiadoFechaPrometida(
+            options?.fechaPrometidaFiado || posMatch.fecha_prometida_pago
+          );
+          const posUpd: VentaExpress = {
+            ...posMatch,
+            es_fiado: true,
+            estado_pago: 'Fiado / Crédito',
+            fecha_prometida_pago: posMatch.saldo_pendiente > 0 ? fechaFiado : posMatch.fecha_prometida_pago,
+            ultima_actividad_at: new Date().toISOString()
+          };
+          const nextVentas = ventasExpress.map(v => (v.id === posMatch.id ? posUpd : v));
+          setVentasExpress(nextVentas);
+          StorageService.saveVentasExpress(nextVentas);
+          StorageService.markEntityMutated('venta', posUpd.id, posUpd);
+          CloudSyncService.saveVentaExpress(posUpd);
         }
       }
 
@@ -2866,7 +2928,9 @@ export const App: React.FC = () => {
             total: totalMonto,
             abono: abonoMonto,
             saldo_pendiente: saldo,
-            estado_pago: saldo === 0 ? ('Pagado Total' as const) : (abonoMonto > 0 ? ('Abono Parcial' as const) : ('Pendiente' as const)),
+            estado_pago: saldo <= 0 && totalMonto > 0
+              ? ('Pagado Total' as const)
+              : (isEstadoPagoFiado(ot.estado_pago) ? ('Fiado / Crédito' as const) : (abonoMonto > 0 ? ('Abono Parcial' as const) : ('Pendiente' as const))),
             items_resumen: c.items_resumen || `${ot.numero_ot}: ${ot.item_nombre} (x${ot.cantidad})`
           };
         }
@@ -2899,7 +2963,9 @@ export const App: React.FC = () => {
       total: totalMonto,
       abono: abonoMonto,
       saldo_pendiente: saldo,
-      estado_pago: saldo === 0 ? 'Pagado Total' : (abonoMonto > 0 ? 'Abono Parcial' : 'Pendiente')
+      estado_pago: saldo <= 0 && totalMonto > 0
+        ? 'Pagado Total'
+        : (isEstadoPagoFiado(ot.estado_pago) ? 'Fiado / Crédito' : (abonoMonto > 0 ? 'Abono Parcial' : 'Pendiente'))
     };
 
     const updated = [nuevaCC, ...cuentas];
@@ -2919,7 +2985,10 @@ export const App: React.FC = () => {
     if (!cuentaPrevia) return;
 
     const saldo = Math.max(0, cuentaPrevia.total - nuevoAbono);
-    const estadoPago = saldo === 0 ? ('Pagado Total' as const) : (nuevoAbono > 0 ? ('Abono Parcial' as const) : ('Pendiente' as const));
+    const eraFiadoCC = isEstadoPagoFiado(cuentaPrevia.estado_pago);
+    const estadoPago = saldo <= 0 && cuentaPrevia.total > 0
+      ? ('Pagado Total' as const)
+      : (eraFiadoCC ? ('Fiado / Crédito' as const) : (nuevoAbono > 0 ? ('Abono Parcial' as const) : ('Pendiente' as const)));
 
     const updated = cuentas.map(c => {
       if (c.id === cuentaId) {
@@ -2985,7 +3054,7 @@ export const App: React.FC = () => {
               ...o,
               abono: nuevoAbono,
               saldo_pendiente: otSaldo,
-              estado_pago: otSaldo === 0 ? ('Pagado Total' as const) : (nuevoAbono > 0 ? ('Abono Parcial' as const) : ('Pendiente' as const)),
+              estado_pago: otSaldo <= 0 ? ('Pagado Total' as const) : (eraFiadoCC || isEstadoPagoFiado(o.estado_pago) ? ('Fiado / Crédito' as const) : (nuevoAbono > 0 ? ('Abono Parcial' as const) : ('Pendiente' as const))),
               metodo_pago: targetCC.metodo_pago || o.metodo_pago
             };
           } else {
@@ -2996,7 +3065,7 @@ export const App: React.FC = () => {
               ...o,
               abono: otAbono,
               saldo_pendiente: otSaldo,
-              estado_pago: otSaldo === 0 ? ('Pagado Total' as const) : (otAbono > 0 ? ('Abono Parcial' as const) : ('Pendiente' as const)),
+              estado_pago: otSaldo <= 0 ? ('Pagado Total' as const) : (eraFiadoCC || isEstadoPagoFiado(o.estado_pago) ? ('Fiado / Crédito' as const) : (otAbono > 0 ? ('Abono Parcial' as const) : ('Pendiente' as const))),
               metodo_pago: targetCC.metodo_pago || o.metodo_pago
             };
           }
@@ -4231,6 +4300,9 @@ export const App: React.FC = () => {
         ...targetVenta,
         estado_pago: estadoPagoFinal as any,
         es_fiado: esFiadoConsolidado,
+        fecha_prometida_pago: esFiadoConsolidado
+          ? resolveFiadoFechaPrometida(targetVenta.fecha_prometida_pago)
+          : (saldoPendienteFinal > 0 ? targetVenta.fecha_prometida_pago : undefined),
         abono: abonoFinal,
         saldo_pendiente: saldoPendienteFinal,
         metodo_pago: datos.metodo_pago || targetVenta.metodo_pago
@@ -4523,13 +4595,16 @@ export const App: React.FC = () => {
         const saldoConsolidado = esLoteMultiple
           ? Math.max(0, ventaMatch.total - abonoConsolidado)
           : (otActualizada.saldo_pendiente !== undefined ? otActualizada.saldo_pendiente : ventaMatch.saldo_pendiente);
-        const esFiadoMatch = saldoConsolidado > 0 && Boolean(ventaMatch.es_fiado || otActualizada.estado_pago === 'Fiado / Crédito');
+        const esFiadoMatch = saldoConsolidado > 0 && Boolean(ventaMatch.es_fiado || isEstadoPagoFiado(ventaMatch.estado_pago) || isEstadoPagoFiado(otActualizada.estado_pago));
         const vUpd: VentaExpress = {
           ...ventaMatch,
           abono: abonoConsolidado,
           saldo_pendiente: saldoConsolidado,
           es_fiado: esFiadoMatch,
           estado_pago: resolveEstadoPagoPOS({ total: ventaMatch.total, abono: abonoConsolidado, esFiado: esFiadoMatch }),
+          fecha_prometida_pago: esFiadoMatch
+            ? resolveFiadoFechaPrometida(ventaMatch.fecha_prometida_pago)
+            : (saldoConsolidado > 0 ? ventaMatch.fecha_prometida_pago : undefined),
           metodo_pago: otActualizada.metodo_pago || ventaMatch.metodo_pago
         };
         ventaMatchActualizada = vUpd;

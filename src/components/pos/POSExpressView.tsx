@@ -50,6 +50,7 @@ import {
   TarifarioPickerModal
 } from '../../features/tarifario';
 import { resolveModoDescuentoStockPOS, ventaTieneStockDescontado } from '../../services/inventoryDeductionHelper';
+import { requiresFiadoConversionBy50Rule, resolveFiadoFechaPrometida } from '../../services/operationalRulesService';
 import {
   createEmptyPosItem,
   normalizeVentaItems,
@@ -166,11 +167,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
   const [homonimoIgnorado, setHomonimoIgnorado] = useState<boolean>(false);
   const [total, setTotal] = useState<number | ''>(80000);
   const [abono, setAbono] = useState<number | ''>(40000);
-  const [fechaPrometida, setFechaPrometida] = useState<string>(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 5);
-    return d.toISOString().slice(0, 10);
-  });
+  const [fechaPrometida, setFechaPrometida] = useState<string>(() => resolveFiadoFechaPrometida());
   const [metodoPago, setMetodoPago] = useState<string>('Bre-B');
   const [copiadoLlavePOS, setCopiadoLlavePOS] = useState<boolean>(false);
 
@@ -379,10 +376,6 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       toast.warning('Ingresa un valor total válido mayor a $0.');
       return;
     }
-    if (esFiado && saldoPendiente > 0 && !fechaPrometida) {
-      toast.warning('En modalidad Fiado / Crédito debes indicar la fecha pactada de pago.');
-      return;
-    }
 
     const itemsNormalizados = normalizeVentaItems({ items: itemsForm });
     const summary = summarizeVentaItems(itemsNormalizados);
@@ -390,6 +383,32 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     if (primerItemOT && !primerItemOT.estado_diseno) {
       toast.warning('Valida el estado del diseño 3D para los productos que pasan a producción.');
       return;
+    }
+
+    const iniciaTrabajoEnPOS = summary.cantidadEntregadaTotal > 0;
+    const autoConvierteFiadoPorRegla50 =
+      iniciaTrabajoEnPOS &&
+      saldoPendiente > 0 &&
+      requiresFiadoConversionBy50Rule({
+        total: totalNum,
+        abono: abonoNum,
+        estadoPago: estadoPagoCalculado,
+        esFiado
+      });
+    const esFiadoFinal = (esFiado || autoConvierteFiadoPorRegla50) && saldoPendiente > 0;
+    const fechaPrometidaFinal = esFiadoFinal
+      ? resolveFiadoFechaPrometida(fechaPrometida)
+      : (saldoPendiente > 0 ? fechaPrometida : undefined);
+    const estadoPagoFinal: EstadoPagoExpress = esFiadoFinal
+      ? 'Fiado / Crédito'
+      : estadoPagoCalculado;
+
+    if (autoConvierteFiadoPorRegla50) {
+      setEsFiado(true);
+      setFechaPrometida(fechaPrometidaFinal || resolveFiadoFechaPrometida());
+      toast.info(
+        `🤝 Sin anticipo del 50%: al iniciar entrega pasa automáticamente a Fiado / Crédito (fecha pago: ${fechaPrometidaFinal}). No volverá a alertar en Taller.`
+      );
     }
 
     const subtotalCalc = ivaPorcentajePOS > 0 
@@ -416,7 +435,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       estado_entrega: summary.estadoEntregaGlobal,
       cantidad_entregada_total: summary.cantidadEntregadaTotal,
       cantidad_pendiente_total: summary.cantidadPendienteTotal,
-      es_fiado: esFiado && saldoPendiente > 0,
+      es_fiado: esFiadoFinal,
       cliente_id: clienteVinculadoId,
       cliente_nombre: clienteNombre.trim(),
       cliente_telefono: clienteTelefono.trim() || coincidenciaCliente.exactMatch?.telefono || '3000000000',
@@ -429,9 +448,9 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       total: totalNum,
       abono: abonoNum,
       saldo_pendiente: saldoPendiente,
-      estado_pago: estadoPagoCalculado,
+      estado_pago: estadoPagoFinal,
       fecha_venta: new Date().toISOString().slice(0, 10),
-      fecha_prometida_pago: saldoPendiente > 0 ? fechaPrometida : undefined,
+      fecha_prometida_pago: fechaPrometidaFinal,
       notas: notas.trim(),
       metodo_pago: metodoPago,
       creado_por: normalizeOwnerName(activeOperator) || '',
@@ -2243,6 +2262,9 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
               { etiqueta: 'Valor Total', valor: `$${ventaParaConfirmarWhatsApp.total.toLocaleString('es-CO')} COP`, destacado: true },
               { etiqueta: 'Abono Recibido', valor: `$${ventaParaConfirmarWhatsApp.abono.toLocaleString('es-CO')} COP` },
               { etiqueta: 'Saldo Pendiente', valor: `$${ventaParaConfirmarWhatsApp.saldo_pendiente.toLocaleString('es-CO')} COP` },
+              ...(ventaParaConfirmarWhatsApp.es_fiado
+                ? [{ etiqueta: 'Modalidad', valor: `🤝 Fiado / Crédito • Pago pactado: ${ventaParaConfirmarWhatsApp.fecha_prometida_pago || resolveFiadoFechaPrometida()}` }]
+                : []),
               { etiqueta: 'Medio de Pago', valor: ventaParaConfirmarWhatsApp.metodo_pago || 'Bre-B' }
             ]}
             onConfirmadoExitoso={() => ejecutarGuardadoFinalVenta(ventaParaConfirmarWhatsApp)}

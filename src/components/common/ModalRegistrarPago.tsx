@@ -8,9 +8,11 @@ import {
   Smartphone, 
   Sparkles,
   ArrowRight,
-  Copy
+  Copy,
+  Handshake
 } from 'lucide-react';
 import { EstadoPago, DatosPagoRegistro } from '../../types';
+import { isEstadoPagoFiado } from '../../services/operationalRulesService';
 import { WjgNumberInput } from '../ui';
 
 interface ModalRegistrarPagoProps {
@@ -149,15 +151,26 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
   }
 
   const saldoPendiente = Math.max(0, montoTotal - abonoEfectivo);
-  const estadoPagoFinal: EstadoPago = (saldoPendiente <= 0 && montoTotal > 0) 
-    ? 'Pagado Total' 
-    : (abonoEfectivo > 0 ? 'Abono Parcial' : 'Pendiente');
+  const eraFiadoPrevio = isEstadoPagoFiado(pagoActual?.estado_pago);
+  const mantenerFiadoEnAbono =
+    saldoPendiente > 0 && (tipoPago === 'Fiado / Crédito' || (tipoPago === 'Abono Parcial' && eraFiadoPrevio));
+  const estadoPagoFinal: EstadoPago = (saldoPendiente <= 0 && montoTotal > 0)
+    ? 'Pagado Total'
+    : mantenerFiadoEnAbono
+      ? 'Fiado / Crédito'
+      : (abonoEfectivo > 0 ? 'Abono Parcial' : 'Pendiente');
+
+  const falta50AlAprobar =
+    esAprobacionCotizacion &&
+    montoTotal > 0 &&
+    saldoPendiente > 0 &&
+    abonoEfectivo < Math.round(montoTotal * 0.5);
 
   // Manejador de botones rápidos de porcentaje
   const handleSetPorcentaje = (pct: number) => {
     const calc = Math.round((montoTotal * pct) / 100);
     setMontoAbono(calc);
-    setTipoPago('Abono Parcial');
+    setTipoPago(eraFiadoPrevio || tipoPago === 'Fiado / Crédito' ? 'Fiado / Crédito' : 'Abono Parcial');
   };
 
   const handleSelectTipo = (tipo: EstadoPago) => {
@@ -168,6 +181,14 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
     } else if (tipo === 'Pendiente') {
       setMontoAbono(0);
       setMontoIncremental(0);
+    } else if (tipo === 'Fiado / Crédito') {
+      if (abonoPrevioExistente > 0) {
+        setMontoAbono(abonoPrevioExistente);
+        setMontoIncremental(0);
+      } else {
+        setMontoAbono(0);
+        setMontoIncremental(0);
+      }
     } else if (montoAbono === 0 || montoAbono >= montoTotal) {
       setMontoAbono(Math.round(montoTotal * 0.5));
       setMontoIncremental(Math.round(saldoRestantePrevio * 0.5));
@@ -175,11 +196,15 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
   };
 
   const handleConfirmar = (accion: 'aprobar_y_taller' | 'solo_guardar') => {
+    const estadoAlConfirmar: EstadoPago =
+      accion === 'aprobar_y_taller' && falta50AlAprobar
+        ? 'Fiado / Crédito'
+        : estadoPagoFinal;
     const payload: DatosPagoRegistro = {
-      estado_pago: estadoPagoFinal,
+      estado_pago: estadoAlConfirmar,
       abono: abonoEfectivo,
       saldo_pendiente: saldoPendiente,
-      metodo_pago: estadoPagoFinal === 'Pendiente' ? undefined : metodoPago,
+      metodo_pago: abonoEfectivo <= 0 && estadoAlConfirmar !== 'Pagado Total' ? undefined : metodoPago,
       comprobante_pago: comprobante.trim() || undefined
     };
     onConfirmarPago(payload, accion);
@@ -352,7 +377,7 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
             ¿En qué estado de pago se encuentra este pedido?
           </label>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))', gap: '10px' }}>
             {/* 1. Pendiente / Sin Pago */}
             <button
               type="button"
@@ -429,7 +454,45 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
               </span>
             </button>
 
-            {/* 3. Pagado Total */}
+            {/* 3. Fiado / Crédito */}
+            <button
+              type="button"
+              onClick={() => handleSelectTipo('Fiado / Crédito')}
+              style={{
+                background: tipoPago === 'Fiado / Crédito' ? 'rgba(168, 85, 247, 0.22)' : 'rgba(255, 255, 255, 0.03)',
+                border: `1.5px solid ${tipoPago === 'Fiado / Crédito' ? '#a855f7' : 'var(--border-subtle)'}`,
+                borderRadius: '10px',
+                padding: '12px 8px',
+                textAlign: 'center',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '6px'
+              }}
+            >
+              <div style={{
+                background: tipoPago === 'Fiado / Crédito' ? '#a855f7' : 'rgba(168, 85, 247, 0.22)',
+                color: '#fff',
+                borderRadius: '50%',
+                width: '26px',
+                height: '26px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}>
+                <Handshake size={14} />
+              </div>
+              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: tipoPago === 'Fiado / Crédito' ? '#e9d5ff' : 'var(--text-muted)' }}>
+                Fiado / Crédito
+              </span>
+              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                Inicia sin 50% (+7d)
+              </span>
+            </button>
+
+            {/* 4. Pagado Total */}
             <button
               type="button"
               onClick={() => handleSelectTipo('Pagado Total')}
@@ -469,8 +532,8 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
           </div>
         </div>
 
-        {/* Detalle si es Abono Parcial */}
-        {tipoPago === 'Abono Parcial' && (
+        {/* Detalle si es Abono Parcial o Fiado / Crédito */}
+        {(tipoPago === 'Abono Parcial' || tipoPago === 'Fiado / Crédito') && (
           <div style={{
             background: 'rgba(245, 158, 11, 0.08)',
             border: '1px solid rgba(245, 158, 11, 0.3)',
@@ -716,7 +779,7 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
         )}
 
         {/* Medio de Pago (visible si abonó o pagó total) */}
-        {tipoPago !== 'Pendiente' && (
+        {(tipoPago === 'Pagado Total' || abonoEfectivo > 0) && (
           <div>
             <label style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-main)', display: 'block', marginBottom: '8px' }}>
               Medio de Pago Utilizado
@@ -828,6 +891,22 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
           </div>
         )}
 
+        {falta50AlAprobar && (
+          <div style={{
+            background: 'rgba(168, 85, 247, 0.14)',
+            border: '1px solid rgba(168, 85, 247, 0.45)',
+            borderRadius: '10px',
+            padding: '10px 12px',
+            fontSize: '0.8rem',
+            color: '#e9d5ff',
+            lineHeight: 1.4
+          }}>
+            🤝 <strong>Sin anticipo del 50%:</strong> al aprobar y enviar a Taller pasará automáticamente a{' '}
+            <strong>Fiado / Crédito</strong> (plazo 7 días calendario si no hay fecha pactada) y{' '}
+            <strong>no volverá a pedir autorización</strong> al avanzar por las demás fases.
+          </div>
+        )}
+
         {/* Resumen Final de la Transacción */}
         <div style={{
           background: 'rgba(0, 0, 0, 0.45)',
@@ -840,10 +919,11 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
         }}>
           <div>
             <div style={{ color: 'var(--text-muted)', fontSize: '0.74rem' }}>ESTADO QUE SE GUARDARÁ:</div>
-            <div style={{ fontWeight: 800, color: tipoPago === 'Pagado Total' ? '#34d399' : tipoPago === 'Abono Parcial' ? '#fbbf24' : '#f87171' }}>
-              {tipoPago === 'Pagado Total' && '🟢 PAGADO TOTAL (100%)'}
-              {tipoPago === 'Abono Parcial' && `🟡 ABONO PARCIAL: $${abonoEfectivo.toLocaleString('es-CO')}`}
-              {tipoPago === 'Pendiente' && '🔴 SIN PAGO / PENDIENTE'}
+            <div style={{ fontWeight: 800, color: estadoPagoFinal === 'Pagado Total' ? '#34d399' : estadoPagoFinal === 'Fiado / Crédito' ? '#d8b4fe' : estadoPagoFinal === 'Abono Parcial' ? '#fbbf24' : '#f87171' }}>
+              {estadoPagoFinal === 'Pagado Total' && '🟢 PAGADO TOTAL (100%)'}
+              {estadoPagoFinal === 'Fiado / Crédito' && `🤝 FIADO / CRÉDITO (Abono: $${abonoEfectivo.toLocaleString('es-CO')})`}
+              {estadoPagoFinal === 'Abono Parcial' && `🟡 ABONO PARCIAL: $${abonoEfectivo.toLocaleString('es-CO')}`}
+              {estadoPagoFinal === 'Pendiente' && '🔴 SIN PAGO / PENDIENTE'}
             </div>
           </div>
 

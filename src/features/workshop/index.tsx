@@ -234,6 +234,17 @@ export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => 
       <OTStatusTransitionModal
         isOpen={Boolean(taller.otParaTransicion)}
         ot={taller.otParaTransicion}
+        ventaVinculada={
+          taller.otParaTransicion
+            ? (props.ventasExpress || []).find(
+                v =>
+                  (taller.otParaTransicion?.pos_venta_id && v.id === taller.otParaTransicion.pos_venta_id) ||
+                  (Array.isArray(v.ot_ids) && v.ot_ids.includes(taller.otParaTransicion!.id)) ||
+                  (v.ot_id && v.ot_id === taller.otParaTransicion!.id) ||
+                  (taller.otParaTransicion?.cotizacion_numero && v.numero_venta === taller.otParaTransicion.cotizacion_numero)
+              ) || null
+            : null
+        }
         config={props.config}
         handoffConfig={taller.configHandoffTransicion}
         siguienteEstado={taller.siguienteEstadoTransicion}
@@ -340,10 +351,23 @@ export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => 
             </div>
 
             <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-subtle)' }}>
-              Si cuentas con autorización del equipo para imprimir o entregar contra entrega/crédito, confirma abajo para marcar la orden automáticamente como{' '}
-              <strong style={{ color: '#d8b4fe' }}>Fiado / Crédito</strong> y avanzar a{' '}
-              <strong>{taller.otPendienteAutorizacionFiado.nuevoEstado}</strong>.
+              Esta confirmación se solicita <strong>una sola vez</strong> para pedidos sin el 50% de anticipo. Al confirmar, la orden (y su lote/POS/cotización) pasará a{' '}
+              <strong style={{ color: '#d8b4fe' }}>Fiado / Crédito</strong> y avanzará a{' '}
+              <strong>{taller.otPendienteAutorizacionFiado.nuevoEstado}</strong> sin volver a mostrar alertas en las demás fases.
             </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#d8b4fe' }}>
+                Fecha pactada de pago ({taller.otPendienteAutorizacionFiado.tieneFechaPreestablecida ? 'fecha preestablecida' : '+7 días calendario por defecto'})
+              </label>
+              <input
+                type="date"
+                className="form-input"
+                value={taller.fechaPrometidaFiado}
+                onChange={e => taller.setFechaPrometidaFiado(e.target.value)}
+                style={{ fontSize: '0.86rem' }}
+              />
+            </div>
 
             <WjgTextInput
               label="Nota de autorización / quién autoriza"
