@@ -1213,6 +1213,11 @@ body {
   align-items: start;
 }
 
+.pos-layout-grid.pos-layout-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
 .pos-layout-grid > * {
   min-width: 0;
   max-width: 100%;
@@ -2634,6 +2639,70 @@ input[type="number"],
   background: rgba(241, 245, 249, 0.9);
   border-color: rgba(15, 23, 42, 0.14);
   color: #0f172a;
+}
+
+/* =========================================================
+   BOTÓN FLOTANTE GLOBAL DE SUBIDA INSTANTÁNEA (FAB ↑ Subir)
+   ========================================================= */
+.wjg-scroll-top-fab {
+  position: fixed;
+  right: 18px;
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  z-index: 75;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 9999px;
+  background: rgba(13, 21, 37, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #38bdf8;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 10px 26px rgba(2, 6, 23, 0.65), 0 0 0 1px rgba(56, 189, 248, 0.18);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  cursor: pointer;
+  transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.wjg-scroll-top-fab:hover {
+  transform: translateY(-2px);
+  background: rgba(14, 165, 233, 0.22);
+  border-color: rgba(56, 189, 248, 0.85);
+  color: #e0f2fe;
+}
+
+.wjg-scroll-top-fab:active {
+  transform: translateY(0);
+}
+
+:root[data-theme="light"] .wjg-scroll-top-fab {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(2, 132, 199, 0.45);
+  color: #0284c7;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+}
+
+:root[data-theme="light"] .wjg-scroll-top-fab:hover {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+@media (max-width: 640px) {
+  .wjg-scroll-top-fab {
+    right: 12px;
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .wjg-scroll-top-label {
+    display: none;
+  }
 }
 
 

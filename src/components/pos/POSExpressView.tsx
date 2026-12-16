@@ -20,10 +20,13 @@ import {
   Copy,
   FileText,
   Link2,
-  X
+  X,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { WjgBadge, WjgButton, WjgNumberInput, WjgProgressBar, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
+import { hasPosDraftContent, requestScrollToPageTop } from '../../utils/scrollHelper';
 import { SalesFilterToolbar } from '../common/SalesFilterToolbar';
 import { CouponInputBar } from '../../features/coupons/components/CouponInputBar';
 import { isVentaExpressClosed } from '../../utils/orderClosureHelper';
@@ -166,6 +169,8 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
   onAplicarCupon
 }) => {
   const posSinPagarAlerts = useMemo(() => evaluateVentasPosAlerts(ventas), [ventas]);
+  // Panel de creación contraído por defecto en escritorio y móvil (con protección de borrador)
+  const [formNuevaVentaOpen, setFormNuevaVentaOpen] = useState<boolean>(false);
   // Form State (POS 2.0 multi-producto)
   const [itemsForm, setItemsForm] = useState<VentaExpressItem[]>(() => [
     createEmptyPosItem({ precio_unitario: 80000, estado_entrega: 'no_entregado', estado_diseno: 'ya_realizado' })
@@ -253,6 +258,56 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
   const [cuponDescuentoPOS, setCuponDescuentoPOS] = useState<number>(0);
 
   const itemsSummary = useMemo(() => summarizeVentaItems(itemsForm), [itemsForm]);
+
+  const hasUnsavedDraft = useMemo(
+    () =>
+      hasPosDraftContent({
+        items: itemsForm,
+        clienteNombre,
+        clienteTelefono,
+        clienteNitCc,
+        clienteCorreo,
+        tematicaOcasion,
+        notas,
+        referenciaPago: referenciaPagoPOS,
+        comprobanteUrl: comprobanteUrlPOS,
+        cuponCodigo: cuponCodigoPOS,
+      }),
+    [
+      itemsForm,
+      clienteNombre,
+      clienteTelefono,
+      clienteNitCc,
+      clienteCorreo,
+      tematicaOcasion,
+      notas,
+      referenciaPagoPOS,
+      comprobanteUrlPOS,
+      cuponCodigoPOS,
+    ]
+  );
+
+  const resetNuevaVentaForm = () => {
+    setItemsForm([
+      createEmptyPosItem({ precio_unitario: 80000, estado_entrega: 'no_entregado', estado_diseno: 'ya_realizado' })
+    ]);
+    setTematicaOcasion('');
+    setEsFiado(false);
+    setClienteIdSeleccionado('');
+    setClienteNombre('');
+    setClienteTelefono('');
+    setClienteNitCc('');
+    setClienteCorreo('');
+    setHomonimoIgnorado(false);
+    setMostrarSugerenciasCliente(false);
+    setTotal(80000);
+    setAbono(40000);
+    setNotas('');
+    setReferenciaPagoPOS('');
+    setComprobanteUrlPOS(null);
+    setCuponCodigoPOS('');
+    setCuponDescuentoPOS(0);
+  };
 
   const handleItemsChange = (nextItems: VentaExpressItem[]) => {
     setItemsForm(nextItems);
@@ -554,26 +609,10 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     // Solo se envía cuando el usuario confirma explícitamente en ModalConfirmacionWhatsApp ("Enviar y Guardar").
 
     // Reset Form SOLO tras confirmación explícita
-    setItemsForm([
-      createEmptyPosItem({ precio_unitario: 80000, estado_entrega: 'no_entregado', estado_diseno: 'ya_realizado' })
-    ]);
-    setTematicaOcasion('');
-    setEsFiado(false);
-    setClienteIdSeleccionado('');
-    setClienteNombre('');
-    setClienteTelefono('');
-    setClienteNitCc('');
-    setClienteCorreo('');
-    setHomonimoIgnorado(false);
-    setMostrarSugerenciasCliente(false);
-    setTotal(80000);
-    setAbono(40000);
-    setNotas('');
-    setReferenciaPagoPOS('');
-    setComprobanteUrlPOS(null);
-    setCuponCodigoPOS('');
-    setCuponDescuentoPOS(0);
+    resetNuevaVentaForm();
     setVentaParaConfirmarWhatsApp(null);
+    setFormNuevaVentaOpen(false);
+    requestScrollToPageTop('smooth');
   };
 
   // Abrir modal unificado de gestión / corrección de pago POS
@@ -601,6 +640,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
 
     onActualizarVenta(updated, { origen: 'abono' });
     setVentaParaAbono(null);
+    requestScrollToPageTop('smooth');
 
     if (nuevoSaldo <= 0 && ventaParaAbono.total > 0) {
       confetti({ particleCount: 50, spread: 50 });
@@ -725,21 +765,133 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
         onAlertEventSaved={onAlertEventSaved}
       />
 
-      <div className="pos-layout-grid">
-        {/* COLUMNA IZQUIERDA: FORMULARIO DE REGISTRO RÁPIDO */}
+      <div className={formNuevaVentaOpen ? 'pos-layout-grid' : 'pos-layout-grid pos-layout-collapsed'}>
+        {/* FORMULARIO DESPLEGABLE DE REGISTRO RÁPIDO (CONTRAÍDO POR DEFECTO CON PROTECCIÓN DE BORRADOR) */}
+        {!formNuevaVentaOpen ? (
+          <div
+            className="glass-card"
+            onClick={() => setFormNuevaVentaOpen(true)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={e => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setFormNuevaVentaOpen(true);
+              }
+            }}
+            style={{
+              margin: 0,
+              padding: '14px 18px',
+              minWidth: 0,
+              width: '100%',
+              maxWidth: '100%',
+              boxSizing: 'border-box',
+              cursor: 'pointer',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '12px',
+              flexWrap: 'wrap',
+              borderColor: hasUnsavedDraft ? 'rgba(245, 158, 11, 0.55)' : 'rgba(56, 189, 248, 0.35)',
+              background: hasUnsavedDraft
+                ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.1), rgba(15, 23, 42, 0.78))'
+                : 'linear-gradient(135deg, rgba(6, 182, 212, 0.1), rgba(15, 23, 42, 0.78))',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', minWidth: 0, flex: '1 1 280px' }}>
+              <div
+                style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '11px',
+                  background: hasUnsavedDraft ? 'rgba(245, 158, 11, 0.2)' : 'rgba(56, 189, 248, 0.16)',
+                  border: `1px solid ${hasUnsavedDraft ? 'rgba(245, 158, 11, 0.45)' : 'rgba(56, 189, 248, 0.35)'}`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: hasUnsavedDraft ? '#fbbf24' : 'var(--brand-cyan)',
+                  flexShrink: 0,
+                }}
+              >
+                <Plus size={19} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <h3 style={{ fontSize: '1.04rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+                    Nueva Venta Express
+                  </h3>
+                  {hasUnsavedDraft && (
+                    <WjgBadge variant="warning">Borrador sin guardar</WjgBadge>
+                  )}
+                  <OwnerBadgeSelector
+                    owner={activeOperator}
+                    usuarios={usuarios}
+                    prefix="Responsable"
+                    readOnly
+                    compact
+                  />
+                </div>
+                <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  {hasUnsavedDraft
+                    ? `${clienteNombre.trim() ? `Cliente: ${clienteNombre.trim()} · ` : ''}${itemsForm.length} ítem(s) en progreso — haz clic para continuar.`
+                    : 'Despliega el formulario rápido para registrar cliente, fotos, productos y abono.'}
+                </p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }} onClick={e => e.stopPropagation()}>
+              <WjgButton
+                type="button"
+                variant={hasUnsavedDraft ? 'warning' : 'cyan'}
+                size="sm"
+                rightIcon={<ChevronDown size={15} />}
+                onClick={() => setFormNuevaVentaOpen(true)}
+              >
+                {hasUnsavedDraft ? 'Continuar borrador' : 'Nueva Venta'}
+              </WjgButton>
+            </div>
+          </div>
+        ) : (
         <div className="glass-card" style={{ margin: 0, padding: '20px', minWidth: 0, width: '100%', maxWidth: '100%', boxSizing: 'border-box' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Plus size={18} color="var(--brand-cyan)" />
-              Nueva Venta Express
-            </h3>
-            <OwnerBadgeSelector
-              owner={activeOperator}
-              usuarios={usuarios}
-              prefix="Responsable"
-              readOnly
-              compact
-            />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Plus size={18} color="var(--brand-cyan)" />
+                Nueva Venta Express
+              </h3>
+              <OwnerBadgeSelector
+                owner={activeOperator}
+                usuarios={usuarios}
+                prefix="Responsable"
+                readOnly
+                compact
+              />
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              {hasUnsavedDraft && (
+                <WjgButton
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  leftIcon={<RotateCcw size={13} />}
+                  onClick={resetNuevaVentaForm}
+                  title="Limpiar datos actuales del borrador"
+                >
+                  Limpiar
+                </WjgButton>
+              )}
+              <WjgButton
+                type="button"
+                size="sm"
+                variant="secondary"
+                leftIcon={<ChevronUp size={15} />}
+                onClick={() => setFormNuevaVentaOpen(false)}
+                title="Contraer formulario (mantiene el borrador actual)"
+              >
+                Contraer
+              </WjgButton>
+            </div>
           </div>
 
           <form onSubmit={handleSubmitVenta}>
@@ -1494,6 +1646,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
             </WjgButton>
           </form>
         </div>
+        )}
 
         {/* COLUMNA DERECHA: HISTORIAL DE VENTAS EXPRESS & ALERTAS DE COBRO */}
         <div style={{ minWidth: 0, width: '100%', maxWidth: '100%' }}>
@@ -1542,9 +1695,21 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
             <div className="glass-card" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
               <Receipt size={40} style={{ opacity: 0.4, marginBottom: '10px' }} />
               <div style={{ fontWeight: 700, fontSize: '1rem' }}>No hay ventas express registradas con este filtro</div>
-              <p style={{ fontSize: '0.82rem', marginTop: '4px' }}>
-                Registra una venta rápida en el panel izquierdo para comenzar.
+              <p style={{ fontSize: '0.82rem', marginTop: '4px', marginBottom: '14px' }}>
+                Despliega el formulario de Nueva Venta Express para registrar una venta rápida.
               </p>
+              <WjgButton
+                type="button"
+                size="sm"
+                variant="cyan"
+                leftIcon={<Plus size={15} />}
+                onClick={() => {
+                  setFormNuevaVentaOpen(true);
+                  requestScrollToPageTop('smooth');
+                }}
+              >
+                Nueva Venta Express
+              </WjgButton>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%', minWidth: 0 }}>

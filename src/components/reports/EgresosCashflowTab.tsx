@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { DownloadCloud, Edit3, Plus, Receipt, Trash2 } from 'lucide-react';
 import type { CategoriaEgresoTaller, EgresoTaller, OrdenTrabajo, SolicitudInsumo } from '../../types';
 import { CloudSyncService } from '../../services/cloudSyncService';
+import { requestScrollToPageTop } from '../../utils/scrollHelper';
 import {
   WjgBadge,
   WjgButton,
@@ -214,6 +215,7 @@ export const EgresosCashflowTab: React.FC<EgresosCashflowTabProps> = ({
         toast.success(editingId ? 'Egreso actualizado.' : 'Egreso registrado en el flujo de caja.');
         setModalOpen(false);
         await onRefresh();
+        requestScrollToPageTop('smooth');
       } else {
         toast.error('No se pudo guardar el egreso en Supabase.');
       }

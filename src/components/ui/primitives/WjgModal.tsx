@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Maximize2, Minimize2, X } from 'lucide-react';
 
 export interface WjgModalProps {
   isOpen: boolean;
@@ -10,6 +10,8 @@ export interface WjgModalProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
   maxWidth?: string;
+  expandable?: boolean;
+  expandedMaxWidth?: string;
   borderColor?: string;
   zIndex?: number;
 }
@@ -23,11 +25,18 @@ export const WjgModal: React.FC<WjgModalProps> = ({
   children,
   footer,
   maxWidth = '560px',
+  expandable = false,
+  expandedMaxWidth = 'min(1080px, 96vw)',
   borderColor = 'rgba(56, 189, 248, 0.35)',
   zIndex = 10000,
 }) => {
+  const [isExpanded, setIsExpanded] = useState(false);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setIsExpanded(false);
+      return;
+    }
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -59,7 +68,8 @@ export const WjgModal: React.FC<WjgModalProps> = ({
         onClick={e => e.stopPropagation()}
         style={{
           width: '100%',
-          maxWidth,
+          maxWidth: expandable && isExpanded ? expandedMaxWidth : maxWidth,
+          transition: 'max-width 0.2s ease',
           maxHeight: '92vh',
           overflowY: 'auto',
           background: 'linear-gradient(180deg, rgba(19, 28, 46, 0.98) 0%, rgba(13, 19, 31, 0.99) 100%)',
@@ -119,26 +129,52 @@ export const WjgModal: React.FC<WjgModalProps> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Cerrar modal"
-              style={{
-                background: 'rgba(255, 255, 255, 0.06)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                borderRadius: '10px',
-                color: 'var(--text-muted)',
-                width: '34px',
-                height: '34px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                flexShrink: 0,
-              }}
-            >
-              <X size={16} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+              {expandable && (
+                <button
+                  type="button"
+                  onClick={() => setIsExpanded(prev => !prev)}
+                  aria-label={isExpanded ? 'Restaurar tamaño' : 'Expandir formulario'}
+                  title={isExpanded ? 'Restaurar tamaño' : 'Expandir formulario'}
+                  style={{
+                    background: isExpanded ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255, 255, 255, 0.06)',
+                    border: isExpanded ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(255, 255, 255, 0.1)',
+                    borderRadius: '10px',
+                    color: isExpanded ? '#38bdf8' : 'var(--text-muted)',
+                    width: '34px',
+                    height: '34px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                  }}
+                >
+                  {isExpanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar modal"
+                style={{
+                  background: 'rgba(255, 255, 255, 0.06)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  borderRadius: '10px',
+                  color: 'var(--text-muted)',
+                  width: '34px',
+                  height: '34px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
           </div>
         )}
 

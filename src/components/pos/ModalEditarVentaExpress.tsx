@@ -300,6 +300,8 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
         subtitle="Al guardar cambios se recalculan automáticamente subtotal, IVA, saldo pendiente y estado de stock."
         icon={<Edit3 size={18} />}
         maxWidth="660px"
+        expandable
+        expandedMaxWidth="1040px"
         borderColor="rgba(56, 189, 248, 0.35)"
         footer={
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: '100%' }}>

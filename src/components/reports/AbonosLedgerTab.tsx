@@ -23,6 +23,7 @@ import { isImageProofRef } from '../../services/paymentProofStorageService';
 import { ModalHistorialAbonos } from '../common/ModalHistorialAbonos';
 import { ComprobantePagoUploader } from '../payments/ComprobantePagoUploader';
 import { ComprobanteLightboxModal } from '../payments/ComprobanteLightboxModal';
+import { requestScrollToPageTop } from '../../utils/scrollHelper';
 import { detectarDuplicadosAbonos } from '../../services/inventoryDeductionHelper';
 import { getBogotaDateString } from '../../utils/processRadarHelper';
 import {
@@ -395,6 +396,7 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
         setNewNota('');
         setNewComprobanteUrl(null);
         await onRefresh();
+        requestScrollToPageTop('smooth');
       } else {
         toast.error('No se pudo registrar el movimiento en Supabase.');
       }
@@ -464,6 +466,7 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
         toast.success('Recaudo actualizado en el libro contable.');
         setEditingAbono(null);
         await onRefresh();
+        requestScrollToPageTop('smooth');
       } else {
         toast.error('No se pudo actualizar el recaudo en Supabase.');
       }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { WjgBadge, WjgButton, WjgConfirmModal, WjgNumberInput, WjgProgressBar, WjgSearchInput, WjgSelect, WjgStatCard, WjgSwitch, WjgTextArea, WjgTextInput, getAlertSurfaceClassName, resolveStockAlert, toast } from '../ui';
 import { LegalDocumentsModal, LegalDocTab } from '../../features/legal';
+import { requestScrollToPageTop } from '../../utils/scrollHelper';
 import { 
   Settings, 
   Layers, 
@@ -379,6 +380,7 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
     onUpdateResinas(updated);
     setModalType(null);
     setItemEnEdicion(null);
+    requestScrollToPageTop('smooth');
   };
 
   const handleDeleteResina = (id: string) => {
@@ -480,6 +482,7 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
     toast.success(`Filamento "${filamentoGuardado.marca} ${filamentoGuardado.tipo} (${filamentoGuardado.color})" guardado`);
     setModalType(null);
     setItemEnEdicion(null);
+    requestScrollToPageTop('smooth');
   };
 
   const handleDeleteFilamento = (id: string) => {
@@ -576,6 +579,7 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
     onUpdateInsumos(updated);
     setModalType(null);
     setItemEnEdicion(null);
+    requestScrollToPageTop('smooth');
   };
 
   const handleDeleteInsumo = (id: string) => {
@@ -735,6 +739,7 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
     onUpdateMaquinas(updated);
     setModalType(null);
     setItemEnEdicion(null);
+    requestScrollToPageTop('smooth');
   };
 
   const handleCalibrarPotencias = () => {
@@ -892,6 +897,7 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
     onUpdatePersonal(updated);
     setModalType(null);
     setItemEnEdicion(null);
+    requestScrollToPageTop('smooth');
   };
 
   const handleDeletePersonal = (id: string) => {
@@ -944,6 +950,7 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
       toast.success(`Cliente "${clienteGuardado.nombre}" guardado y sincronizado.`);
       setModalType(null);
       setItemEnEdicion(null);
+      requestScrollToPageTop('smooth');
       return;
     }
 
@@ -965,6 +972,7 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
     toast.success(`Cliente "${clienteGuardado.nombre}" guardado.`);
     setModalType(null);
     setItemEnEdicion(null);
+    requestScrollToPageTop('smooth');
   };
 
   const handleDeleteCliente = (id: string) => {
@@ -1046,6 +1054,7 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
     onUpdateProveedores(updated);
     setModalType(null);
     setItemEnEdicion(null);
+    requestScrollToPageTop('smooth');
   };
 
   const handleDeleteProveedor = (id: string) => {
@@ -1133,6 +1142,7 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
     }
 
     toast.success('Configuración guardada y tarifas de maquinaria actualizadas en cascada');
+    requestScrollToPageTop('smooth');
   };
 
   return (

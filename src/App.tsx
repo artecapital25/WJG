@@ -40,6 +40,8 @@ import { useAuthorization } from './hooks/useAuthorization';
 import { AccessDeniedView } from './components/ui/AccessDeniedView';
 import { CambiarPinModal } from './components/auth/CambiarPinModal';
 import { ModalProduccionInterna } from './components/produccionInterna/ModalProduccionInterna';
+import { WjgScrollToTopButton } from './components/ui';
+import { requestScrollToPageTop, scrollToPageTop } from './utils/scrollHelper';
 
 import {
   TabType,
@@ -295,6 +297,11 @@ export const App: React.FC = () => {
       localStorage.setItem('wjg_last_active_tab', activeTab);
     }
   }, [activeTab]);
+
+  // Subida automática al inicio al cambiar entre pestañas o Hubs
+  useEffect(() => {
+    scrollToPageTop({ behavior: 'smooth', defer: true });
+  }, [activeTab, activeHub]);
 
   const [showBackupModal, setShowBackupModal] = useState(false);
   const [showDailyBriefingModal, setShowDailyBriefingModal] = useState(false);
@@ -1766,6 +1773,7 @@ export const App: React.FC = () => {
     setPieceToEditInCalculator(null);
     setStlAppliedData(null);
     setActiveTab('cotizador');
+    requestScrollToPageTop('smooth');
   };
 
   const handleCancelarEdicion = () => {
@@ -1786,6 +1794,7 @@ export const App: React.FC = () => {
     setPieceToEditInCalculator(null);
     setStlAppliedData(null);
     setActiveTab('cotizador');
+    requestScrollToPageTop('smooth');
   };
 
   // Guardar Cotización (nueva o modificada con Reconciliación Transaccional de OTs, Cuentas y Ledger)
@@ -2027,6 +2036,7 @@ export const App: React.FC = () => {
       StorageService.saveCuentas(updatedCCs);
       CloudSyncService.saveCuentaCobro(nuevaCC);
     }
+    requestScrollToPageTop('smooth');
   };
 
   // Aprobar Cotización -> Dispara automáticamente Órdenes de Trabajo (OT) y registra pagos / cuentas de cobro
@@ -2311,6 +2321,7 @@ export const App: React.FC = () => {
     if (redirigirTaller) {
       setActiveTab('workflow');
     }
+    requestScrollToPageTop('smooth');
   };
 
   const handleActualizarRevisionCotizacion = async (
@@ -2498,6 +2509,7 @@ export const App: React.FC = () => {
       setSavingCloudLabel(null);
       setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
     }
+    requestScrollToPageTop('smooth');
   };
 
   // Detección automática de Stock Bajo ➔ Creación de Solicitud de Insumo S.O.S (sin duplicados)
@@ -3245,6 +3257,7 @@ export const App: React.FC = () => {
           });
       }
       runAlertAutoCloseReconciliation({ cuentas: updated });
+      requestScrollToPageTop('smooth');
     }
   };
 
@@ -3265,6 +3278,7 @@ export const App: React.FC = () => {
         handleAddCliente(nuevaCC.cliente);
       }
     }
+    requestScrollToPageTop('smooth');
   };
 
   // Crear o Actualizar Cliente Inteligente (Anti-Duplicados por ID, NIT/CC, Teléfono 10d o Correo)
@@ -3378,6 +3392,7 @@ export const App: React.FC = () => {
       }
     }
     toast.success(`Pieza "${nuevoRegistro.nombre_pieza}" registrada en producción interna.`);
+    requestScrollToPageTop('smooth');
   };
 
   const handleEliminarProduccionInterna = (id: string) => {
@@ -3411,6 +3426,7 @@ export const App: React.FC = () => {
         Promise.all(tasks).finally(() => markLocalMutation('stock'));
       }
     }
+    requestScrollToPageTop('smooth');
   };
 
   const handleDeleteProductoStock = async (id: string, _nombre?: string): Promise<{ success: boolean; error?: string }> => {
@@ -3804,6 +3820,7 @@ export const App: React.FC = () => {
       setSavingCloudLabel(null);
       setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
     }
+    requestScrollToPageTop('smooth');
   };
 
   const handleActualizarVentaExpress = async (
@@ -4178,6 +4195,7 @@ export const App: React.FC = () => {
       setSavingCloudLabel(null);
       setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
     }
+    requestScrollToPageTop('smooth');
   };
 
   const handleEliminarVentaExpress = (ventaId: string, opciones?: CancelacionPOSOptions) => {
@@ -4742,6 +4760,7 @@ export const App: React.FC = () => {
       setSavingCloudLabel(null);
       setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
     }
+    requestScrollToPageTop('smooth');
   };
 
   // Reasignar responsable comercial en Cotización y propagar a OTs/Cuentas vinculadas
@@ -5068,6 +5087,7 @@ export const App: React.FC = () => {
       setSavingCloudLabel(null);
       setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
     }
+    requestScrollToPageTop('smooth');
   };
 
   // Handler para Eliminar o Cancelar una Orden de Trabajo (OT)
@@ -5563,6 +5583,7 @@ export const App: React.FC = () => {
       return next;
     });
     await CloudSyncService.saveCupon(cupon);
+    requestScrollToPageTop('smooth');
   };
 
   const handleDeleteCupon = async (id: string) => {
@@ -6229,6 +6250,9 @@ export const App: React.FC = () => {
           </ErrorBoundary>
         )}
       </main>
+
+      {/* Botón flotante global de subida instantánea */}
+      <WjgScrollToTopButton />
 
       {/* Barra de Navegación Inferior Fija de 5 Hubs con Filtrado RBAC */}
       <BottomNavBar

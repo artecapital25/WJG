@@ -35,4 +35,5 @@ export { WjgEmptyState, type WjgEmptyStateProps } from './primitives/WjgEmptySta
 export { WjgSwitch, type WjgSwitchProps } from './primitives/WjgSwitch';
 export { WjgStatCard, type WjgStatCardProps } from './primitives/WjgStatCard';
 export { WjgSelect, type WjgSelectProps, type WjgSelectOption } from './WjgSelect';
+export { WjgScrollToTopButton, type WjgScrollToTopButtonProps } from './primitives/WjgScrollToTopButton';
 export { toast } from './ToastProvider';
