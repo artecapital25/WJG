@@ -14,7 +14,8 @@ import {
   Edit3,
   Trash2,
   Wrench,
-  TrendingUp
+  TrendingUp,
+  History
 } from 'lucide-react';
 import { 
   CalendarEvent,
@@ -41,6 +42,7 @@ import { ModalEditarVentaExpress } from '../pos/ModalEditarVentaExpress';
 import { ModalCancelarVentaPOS } from '../pos/ModalCancelarVentaPOS';
 import { ModalConfirmarEliminarCobro, InfoCobroAEliminar } from '../common/ModalConfirmarEliminarCobro';
 import { ModalVisualizadorDocumento } from '../common/ModalVisualizadorDocumento';
+import { ModalHistorialAbonos } from '../common/ModalHistorialAbonos';
 import { CloudSyncService } from '../../services/cloudSyncService';
 import { WjgAlertBanner, WjgBadge, WjgButton, WjgProgressBar, WjgSearchInput, WjgSelect, WjgStatCard, WjgTabs, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
 import { OwnerBadgeSelector } from '../common/OwnerBadgeSelector';
@@ -150,6 +152,7 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
   const [filtroSaldadasTipo, setFiltroSaldadasTipo] = useState<'todos' | 'cuenta' | 'pos'>('todos');
   const [searchSaldadas, setSearchSaldadas] = useState<string>('');
   const [showModalNuevaDeuda, setShowModalNuevaDeuda] = useState(false);
+  const [showHistorialAbonos, setShowHistorialAbonos] = useState(false);
   const [notifCartera, setNotifCartera] = useState<string | null>(null);
 
   // Modal Centralizado Unificado de Pagos (Bre-B & Nequi)
@@ -757,6 +760,16 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {/* Botón para Ver Histórico de Modificaciones de Pagos */}
+          <WjgButton
+            variant="secondary"
+            leftIcon={<History size={16} />}
+            onClick={() => setShowHistorialAbonos(true)}
+            style={{ fontSize: '0.86rem', padding: '8px 14px' }}
+          >
+            Histórico de Cambios
+          </WjgButton>
+
           {/* Botón para Registrar Deuda Manual */}
           <WjgButton
             id="btn-abrir-deuda-manual"
@@ -1986,6 +1999,12 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
         cobro={cobroParaEliminar}
         onClose={() => setCobroParaEliminar(null)}
         onConfirmar={handleConfirmarEliminarCobro}
+      />
+
+      {/* MODAL HISTÓRICO DE MODIFICACIONES / REVERSOS DE PAGOS */}
+      <ModalHistorialAbonos
+        isOpen={showHistorialAbonos}
+        onClose={() => setShowHistorialAbonos(false)}
       />
 
       {/* MODAL VISUALIZADOR UNIVERSAL DE DOCUMENTOS PDF Y TEXTO */}

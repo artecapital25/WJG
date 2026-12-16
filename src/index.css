@@ -873,6 +873,10 @@ body {
   .btn-sm {
     min-height: 42px;
   }
+
+  .dimensions-grid .form-input {
+    padding-left: 8px;
+  }
 }
 
 /* Formularios e Inputs Móviles */
@@ -936,6 +940,13 @@ body {
   position: relative;
   display: flex;
   align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.input-with-unit > .form-input {
+  width: 100%;
+  min-width: 0;
 }
 
 .input-prefix-badge {
@@ -950,18 +961,23 @@ body {
 
 .input-unit-badge {
   position: absolute;
-  right: 12px;
+  right: 9px;
   color: var(--text-subtle);
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 600;
+  white-space: nowrap;
   pointer-events: none;
 }
 
 /* Grid del Cotizador */
 .dimensions-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dimensions-grid > * {
+  min-width: 0;
 }
 
 /* Medidor en Vivo de Costos (Live Calculation Bar) */
@@ -1060,6 +1076,10 @@ body {
   border-top-color: rgba(255, 255, 255, 0.14);
   border-radius: var(--radius-md);
   padding: 15px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
   box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -1073,7 +1093,11 @@ body {
 .ot-card-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
   margin-bottom: 8px;
 }
 
@@ -1097,14 +1121,22 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.status-en-cola { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; }
-.status-imprimiendo { background: rgba(56, 189, 248, 0.2); color: #38bdf8; animation: pulseGlow 2s infinite; }
-.status-curado { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
-.status-pintura { background: rgba(139, 92, 246, 0.2); color: #c084fc; }
-.status-calidad { background: rgba(236, 72, 153, 0.2); color: #f472b6; }
-.status-terminado { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+.status-en-cola { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.28); }
+.status-imprimiendo { background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); animation: pulseGlow 2s infinite; }
+.status-curado { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+.status-pintura,
+.status-pintura-y-armado { background: rgba(139, 92, 246, 0.2); color: #c084fc; border: 1px solid rgba(139, 92, 246, 0.35); }
+.status-calidad,
+.status-control-de-calidad { background: rgba(236, 72, 153, 0.2); color: #f472b6; border: 1px solid rgba(236, 72, 153, 0.35); }
+.status-terminado,
+.status-listo-para-entrega { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
+.status-entregado { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.35); }
 
 @keyframes pulseGlow {
   0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.4); }
@@ -1707,7 +1739,10 @@ input[type="number"],
 
 .wjg-select-trigger {
   width: 100%;
-  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -1751,7 +1786,8 @@ input[type="number"],
 }
 
 .wjg-select-trigger-text {
-  flex: 1;
+  flex: 1 1 0%;
+  width: 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2053,6 +2089,10 @@ input[type="number"],
   border-radius: 14px;
   padding: 16px;
   margin-bottom: 14px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+  box-sizing: border-box;
   transition: border-color 0.2s ease;
 }
 

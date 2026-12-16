@@ -7,6 +7,7 @@ import {
   ChevronUp,
   Download,
   Edit3,
+  History,
   LayoutGrid,
   Plus,
   RefreshCw,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { PaymentRecord } from '../../types';
 import { CloudSyncService } from '../../services/cloudSyncService';
+import { ModalHistorialAbonos } from '../common/ModalHistorialAbonos';
 import { detectarDuplicadosAbonos } from '../../services/inventoryDeductionHelper';
 import { getBogotaDateString } from '../../utils/processRadarHelper';
 import {
@@ -131,6 +133,7 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
 
   const [deleteTarget, setDeleteTarget] = useState<PaymentRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [historialOpen, setHistorialOpen] = useState(false);
 
   const formatCOP = (val: number) =>
     new Intl.NumberFormat('es-CO', {
@@ -693,6 +696,14 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
                 disabled={filteredAbonos.length === 0}
               >
                 CSV
+              </WjgButton>
+              <WjgButton
+                size="sm"
+                variant="secondary"
+                leftIcon={<History size={14} />}
+                onClick={() => setHistorialOpen(true)}
+              >
+                Histórico de cambios
               </WjgButton>
               <WjgButton
                 size="sm"
@@ -1521,6 +1532,11 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
             ? `¿Seguro deseas eliminar este abono por ${formatCOP(Number(deleteTarget.monto) || 0)} (${deleteTarget.referencia_pago || deleteTarget.cliente_nombre || 'Sin referencia'})?\nEsta acción actualiza inmediatamente el recaudo en Supabase.`
             : ''
         }
+      />
+
+      <ModalHistorialAbonos
+        isOpen={historialOpen}
+        onClose={() => setHistorialOpen(false)}
       />
     </div>
   );

@@ -152,17 +152,18 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
 
       <div className="dimensions-grid">
         {/* Eje Z - Altura / Vertical */}
-        <div>
+        <div style={{ minWidth: 0 }}>
           <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <span style={{ color: 'var(--brand-cyan)', fontWeight: 800 }}>Z</span> — Altura (Vertical)
           </label>
           <WjgNumberInput
+            compact
             value={unidadMedida === 'cm' ? Number((altoMm / 10).toFixed(2)) : altoMm}
             onChange={val => setAltoMm(Math.max(0, unidadMedida === 'cm' ? Number((val * 10).toFixed(1)) : val))}
             baseValue={0}
             min={0}
             step="any"
-            unit={`${unidadMedida} (Z)`}
+            unit={unidadMedida}
             title="Alto vertical en Z"
             placeholder="0"
           />
@@ -172,17 +173,18 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
         </div>
 
         {/* Eje X - Ancho / Horizontal */}
-        <div>
+        <div style={{ minWidth: 0 }}>
           <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <span style={{ color: 'var(--brand-blue)', fontWeight: 800 }}>X</span> — Ancho (Horizontal)
           </label>
           <WjgNumberInput
+            compact
             value={unidadMedida === 'cm' ? Number((anchoMm / 10).toFixed(2)) : anchoMm}
             onChange={val => setAnchoMm(Math.max(0, unidadMedida === 'cm' ? Number((val * 10).toFixed(1)) : val))}
             baseValue={0}
             min={0}
             step="any"
-            unit={`${unidadMedida} (X)`}
+            unit={unidadMedida}
             title="Ancho horizontal en X"
             placeholder="0"
           />
@@ -192,17 +194,18 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
         </div>
 
         {/* Eje Y - Profundidad / Fondo */}
-        <div>
+        <div style={{ minWidth: 0 }}>
           <label style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <span style={{ color: 'var(--brand-purple)', fontWeight: 800 }}>Y</span> — Fondo (Profundidad)
           </label>
           <WjgNumberInput
+            compact
             value={unidadMedida === 'cm' ? Number((profundidadMm / 10).toFixed(2)) : profundidadMm}
             onChange={val => setProfundidadMm(Math.max(0, unidadMedida === 'cm' ? Number((val * 10).toFixed(1)) : val))}
             baseValue={0}
             min={0}
             step="any"
-            unit={`${unidadMedida} (Y)`}
+            unit={unidadMedida}
             title="Profundidad en Y"
             placeholder="0"
           />

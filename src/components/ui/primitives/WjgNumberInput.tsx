@@ -223,7 +223,7 @@ export const WjgNumberInput: React.FC<WjgNumberInputProps> = ({
   };
 
   const dynamicPaddingRight = unit
-    ? `${Math.max(compact ? 30 : 48, unit.length * (compact ? 6.5 : 7.5) + (compact ? 18 : 28))}px`
+    ? `${Math.max(compact ? 26 : 34, Math.ceil(unit.length * (compact ? 6.2 : 6.8) + (compact ? 14 : 18)))}px`
     : undefined;
 
   const dynamicPaddingLeft = prefix
@@ -265,6 +265,8 @@ export const WjgNumberInput: React.FC<WjgNumberInputProps> = ({
       onBlur={handleBlur}
       className={inputClasses}
       style={{
+        width: '100%',
+        minWidth: 0,
         ...(dynamicPaddingRight ? { paddingRight: dynamicPaddingRight } : {}),
         ...(dynamicPaddingLeft ? { paddingLeft: dynamicPaddingLeft } : {}),
         ...inputStyle,
@@ -273,7 +275,7 @@ export const WjgNumberInput: React.FC<WjgNumberInputProps> = ({
   );
 
   return (
-    <div style={style}>
+    <div style={{ minWidth: 0, ...style }}>
       {label && (
         <label htmlFor={id} className="form-label">
           {label}

@@ -117,6 +117,9 @@ Sistema de diseño oficial del taller y plataforma de gestión **WJGEEKS 3D PRO*
   - **Tablas Compactas en Celular (`<= 768px`):** En **Libro de Recaudos**, **Pedidos Cerrados (100%)** y tabla subyacente de **Analítica BI**, el formato móvil por defecto muestra una tabla fija de 3 columnas (`wjg-mobile-table`, filas táctiles `>= 48px`) con fila de totales fija en `<tfoot>` y expansión en acordeón (`wjg-mobile-detail-row`) para detalle completo y acciones rápidas (`Editar`, `Eliminar`, `Ver doc.`, `PDF`), más conmutador `.wjg-mobile-view-toggle` (`Tabla` / `Tarjetas`) y soporte dual Tema Oscuro y Tema Claro (`data-theme="light"`).
   - **Recharts Pro en BI (`FinanceBiAnalyticsTab`):** Gráficas adaptativas con gradientes SVG, etiquetas compactas (`<LabelList>`), línea de promedio (`<ReferenceLine>`), tooltip unificado con `% participación` + serie comparativa y modo dual Barras + Línea (`<ComposedChart>`, ej. *Ingresos vs Egresos*), empleando variables CSS (`var(--text-main)`, `var(--text-muted)`, `var(--bg-surface)`) para paridad total en Tema Claro y Oscuro.
 
+- **Modal de Histórico de Modificaciones Contables (`ModalHistorialAbonos` + `abonos_pagos_historial`):** Botón `"Histórico de cambios"` en **Libro de Recaudos** (`AbonosLedgerTab`) y **Cobranzas** (`CuentasCobroList`) que abre un `WjgModal` consultando `CloudSyncService.fetchAbonosHistorial()`, con filtro por acción (`REVERSO`, `REEMPLAZO`, `AJUSTE`), comparativa `$anterior → $nuevo COP`, responsable, nota y snapshot expandible.
+- **Regla Anti-Desborde Móvil en Grids (`WjgSelect` y `WjgNumberInput`):** Todo contenedor Grid con columnas `fr` que aloje `WjgSelect` o `WjgNumberInput` debe declarar `minmax(0, ...)` y `minWidth: 0` en los hijos; `.wjg-select-trigger-text` trunca con `width: 0; flex: 1 1 0%; text-overflow: ellipsis;` y `.dimensions-grid` usa `repeat(3, minmax(0, 1fr))` con badge unitario compacto (`mm`/`cm`).
+
 ---
 
 ## 5. Do's & Don'ts

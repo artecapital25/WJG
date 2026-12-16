@@ -154,7 +154,7 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
             title="Agregar otra máquina o proceso adicional"
           >
             <Plus size={13} color="var(--brand-cyan)" />
-            <span>+ Máquina Extra</span>
+            <span>Máquina Extra</span>
           </button>
         </div>
       </div>
@@ -167,7 +167,9 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
             border: `1px solid ${requiereCurado ? 'rgba(56, 189, 248, 0.25)' : 'rgba(255, 255, 255, 0.05)'}`,
             borderRadius: '10px',
             padding: '12px 14px',
-            opacity: requiereCurado ? 1 : 0.65
+            opacity: requiereCurado ? 1 : 0.65,
+            minWidth: 0,
+            overflow: 'hidden'
           }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
             <label style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
@@ -196,8 +198,8 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
 
           {requiereCurado && (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: tiempoCuradoPersonalizado ? '2fr 1fr' : '1fr', gap: '10px', alignItems: 'center' }}>
-                <div>
+              <div style={{ display: 'grid', gridTemplateColumns: tiempoCuradoPersonalizado ? 'minmax(0, 2fr) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: '10px', alignItems: 'center' }}>
+                <div style={{ minWidth: 0 }}>
                   <WjgSelect
                     value={curadoId}
                     onChange={setCuradoId}
@@ -244,7 +246,9 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
           border: `1px solid ${requiereCompresorPintura ? 'rgba(56, 189, 248, 0.25)' : 'rgba(255, 255, 255, 0.05)'}`,
           borderRadius: '10px',
           padding: '12px 14px',
-          opacity: requiereCompresorPintura ? 1 : 0.7
+          opacity: requiereCompresorPintura ? 1 : 0.7,
+          minWidth: 0,
+          overflow: 'hidden'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
             <label style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
@@ -273,8 +277,8 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
 
           {requiereCompresorPintura && (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: !tiempoCompresorSincronizado ? '2fr 1fr' : '1fr', gap: '10px', alignItems: 'center' }}>
-                <div>
+              <div style={{ display: 'grid', gridTemplateColumns: !tiempoCompresorSincronizado ? 'minmax(0, 2fr) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: '10px', alignItems: 'center' }}>
+                <div style={{ minWidth: 0 }}>
                   <WjgSelect
                     value={compresorId}
                     onChange={setCompresorId}
@@ -320,7 +324,9 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
             background: 'rgba(0, 0, 0, 0.3)',
             border: '1px solid rgba(168, 85, 247, 0.3)',
             borderRadius: '10px',
-            padding: '12px 14px'
+            padding: '12px 14px',
+            minWidth: 0,
+            overflow: 'hidden'
           }}>
             <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#c084fc', marginBottom: '8px' }}>
               ⚙️ Procesos & Maquinaria Extra ({maquinasAdicionales.length})
@@ -342,10 +348,11 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
                       display: 'grid',
                       gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr)) auto',
                       gap: '8px',
-                      alignItems: 'center'
+                      alignItems: 'center',
+                      minWidth: 0
                     }}
                   >
-                    <div>
+                    <div style={{ minWidth: 0 }}>
                       <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Máquina #{idx + 1}</label>
                       <WjgSelect
                         compact
@@ -430,7 +437,7 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: '10px' }}>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label className="form-label" style={{ fontSize: '0.72rem' }}>🎨 Acabado Pintado</label>
               <button
                 type="button"
@@ -442,7 +449,7 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
               </button>
             </div>
 
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label className="form-label" style={{ fontSize: '0.72rem', display: 'flex', justifyContent: 'space-between' }}>
                 <span>Pintura</span>
                 <span style={{ color: '#34d399' }}>${costoPinturaMO.toLocaleString('es-CO')}</span>
@@ -458,7 +465,7 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
                 unit="min"
               />
               {setOperadorPinturaId && opcionesPersonal.length > 0 && vaPintado && (
-                <div style={{ marginTop: '6px' }}>
+                <div style={{ marginTop: '6px', minWidth: 0 }}>
                   <WjgSelect
                     compact
                     value={personaPintor?.id || operadorPinturaId}
@@ -470,7 +477,7 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
               )}
             </div>
 
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label className="form-label" style={{ fontSize: '0.72rem', display: 'flex', justifyContent: 'space-between' }}>
                 <span>Armado/Soportes</span>
                 <span style={{ color: '#34d399' }}>${costoArmadoMO.toLocaleString('es-CO')}</span>
@@ -485,7 +492,7 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
                 unit="min"
               />
               {setOperadorArmadoId && opcionesPersonal.length > 0 && (
-                <div style={{ marginTop: '6px' }}>
+                <div style={{ marginTop: '6px', minWidth: 0 }}>
                   <WjgSelect
                     compact
                     value={personaArmado?.id || operadorArmadoId}
@@ -497,7 +504,7 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
               )}
             </div>
 
-            <div>
+            <div style={{ minWidth: 0 }}>
               <label className="form-label" style={{ fontSize: '0.72rem', display: 'flex', justifyContent: 'space-between' }}>
                 <span>Diseño 3D</span>
                 <span style={{ color: '#34d399' }}>${costoDisenoMO.toLocaleString('es-CO')}</span>
@@ -512,7 +519,7 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
                 unit="min"
               />
               {setOperadorDisenoId && opcionesPersonal.length > 0 && (
-                <div style={{ marginTop: '6px' }}>
+                <div style={{ marginTop: '6px', minWidth: 0 }}>
                   <WjgSelect
                     compact
                     value={personaDev?.id || operadorDisenoId}

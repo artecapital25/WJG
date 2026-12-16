@@ -285,9 +285,10 @@ export const WjgSelect: React.FC<WjgSelectProps> = ({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={ariaLabel}
+        title={selectedOption ? selectedOption.label : placeholder}
         onClick={handleToggle}
         className={`wjg-select-trigger${compact ? ' is-compact' : ''}${isOpen ? ' is-open' : ''}${className ? ` ${className}` : ''}`}
-        style={style}
+        style={{ maxWidth: '100%', minWidth: 0, ...style }}
       >
         <span className={`wjg-select-trigger-text${!selectedOption ? ' is-placeholder' : ''}`}>
           {selectedOption ? selectedOption.label : placeholder}

@@ -122,69 +122,103 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
 
   return (
     <div className={getAlertSurfaceClassName(otAlert.tone, 'ot-card')}>
-      {/* Header de la tarjeta */}
-      <div className="ot-card-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <span className="ot-badge">{ot.numero_ot}</span>
-          {ot.pos_venta_id || ot.cotizacion_numero?.startsWith('POS-') ? (
-            <span style={{ 
-              fontSize: '0.7rem', 
-              background: 'rgba(56, 189, 248, 0.18)', 
-              color: 'var(--brand-cyan)', 
-              border: '1px solid rgba(56, 189, 248, 0.45)', 
-              padding: '1px 7px', 
-              borderRadius: '4px', 
-              fontWeight: 800,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '3px'
-            }}>
-              <span>🛍️ POS: {ot.cotizacion_numero}</span>
+      {/* Header de la tarjeta (2 filas responsivas sin desborde en móvil) */}
+      <div className="ot-card-header" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '8px' }}>
+        {/* Fila 1: Código OT + Origen a la izquierda | Estado Kanban + Eliminar a la derecha */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: '100%', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', minWidth: 0 }}>
+            <span className="ot-badge">{ot.numero_ot}</span>
+            {ot.pos_venta_id || ot.cotizacion_numero?.startsWith('POS-') ? (
+              <span style={{
+                fontSize: '0.7rem',
+                background: 'rgba(56, 189, 248, 0.18)',
+                color: 'var(--brand-cyan)',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
+                padding: '1px 7px',
+                borderRadius: '4px',
+                fontWeight: 800,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px',
+                whiteSpace: 'nowrap'
+              }}>
+                <span>🛍️ POS: {ot.cotizacion_numero}</span>
+              </span>
+            ) : ot.es_proyecto_rapido ? (
+              <span style={{ fontSize: '0.7rem', background: 'rgba(236, 72, 153, 0.2)', color: '#f472b6', padding: '1px 6px', borderRadius: '4px', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                ⚡ RAPIDO {ot.altura_cm_tarifario ? `${ot.altura_cm_tarifario}cm` : ''}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onOpenCotizacionModal(ot)}
+                style={{
+                  background: 'rgba(56, 189, 248, 0.12)',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  borderRadius: '6px',
+                  padding: '2px 8px',
+                  color: 'var(--brand-cyan)',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  transition: 'all 0.15s ease',
+                  whiteSpace: 'nowrap'
+                }}
+                title="Ver detalle completo de la cotización original (piezas, valores, notas, links)"
+              >
+                <FileText size={11} />
+                <span>Cot: {ot.cotizacion_numero || 'Ver'}</span>
+                <ExternalLink size={10} />
+              </button>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, marginLeft: 'auto' }}>
+            <span className={`status-pill status-${estadoValido.toLowerCase().replace(/\s+/g, '-')}`}>
+              {estadoValido}
             </span>
-          ) : ot.es_proyecto_rapido ? (
-            <span style={{ fontSize: '0.7rem', background: 'rgba(236, 72, 153, 0.2)', color: '#f472b6', padding: '1px 6px', borderRadius: '4px', fontWeight: 800 }}>
-              ⚡ RAPIDO {ot.altura_cm_tarifario ? `${ot.altura_cm_tarifario}cm` : ''}
-            </span>
-          ) : (
             <button
               type="button"
-              onClick={() => onOpenCotizacionModal(ot)}
+              onClick={() => onSetOtParaEliminar(ot)}
               style={{
-                background: 'rgba(56, 189, 248, 0.12)',
-                border: '1px solid rgba(56, 189, 248, 0.35)',
+                background: 'rgba(239, 68, 68, 0.1)',
+                border: '1px solid rgba(239, 68, 68, 0.3)',
+                color: '#f87171',
                 borderRadius: '6px',
-                padding: '2px 8px',
-                color: 'var(--brand-cyan)',
-                fontSize: '0.75rem',
-                fontWeight: 700,
+                padding: '4px 7px',
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '5px',
+                justifyContent: 'center',
+                flexShrink: 0,
                 transition: 'all 0.15s ease'
               }}
-              title="Ver detalle completo de la cotización original (piezas, valores, notas, links)"
+              title="Eliminar o cancelar esta Orden de Trabajo"
             >
-              <FileText size={11} />
-              <span>Cot: {ot.cotizacion_numero || 'Ver'}</span>
-              <ExternalLink size={10} />
+              <Trash2 size={13} />
             </button>
-          )}
+          </div>
+        </div>
 
-          {/* Badge de Estado de Pago en la OT */}
+        {/* Fila 2: Badge de Pago + Semáforo de Días sin Movimiento */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', width: '100%', minWidth: 0 }}>
           {ot.estado_pago === 'Pagado Total' ? (
-            <span 
-              style={{ 
-                fontSize: '0.68rem', 
-                background: 'rgba(16, 185, 129, 0.15)', 
-                color: '#34d399', 
-                border: '1px solid rgba(16, 185, 129, 0.4)', 
-                padding: '1px 7px', 
-                borderRadius: '4px', 
-                fontWeight: 700, 
+            <span
+              style={{
+                fontSize: '0.68rem',
+                background: 'rgba(16, 185, 129, 0.15)',
+                color: '#34d399',
+                border: '1px solid rgba(16, 185, 129, 0.4)',
+                padding: '2px 7px',
+                borderRadius: '4px',
+                fontWeight: 700,
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '3px'
+                gap: '3px',
+                whiteSpace: 'nowrap'
               }}
               title="100% Pagado"
             >
@@ -197,12 +231,13 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
                 background: 'rgba(168, 85, 247, 0.16)',
                 color: '#d8b4fe',
                 border: '1px solid rgba(168, 85, 247, 0.45)',
-                padding: '1px 7px',
+                padding: '2px 7px',
                 borderRadius: '4px',
                 fontWeight: 700,
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '3px'
+                gap: '4px',
+                whiteSpace: 'nowrap'
               }}
               title={`Fiado / Crédito • Resta: $${(ot.saldo_pendiente || 0).toLocaleString('es-CO')}`}
             >
@@ -210,18 +245,19 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
               {ot.saldo_pendiente ? <span style={{ color: '#e9d5ff' }}>• Resta: ${ot.saldo_pendiente.toLocaleString('es-CO')}</span> : null}
             </span>
           ) : ot.estado_pago === 'Abono Parcial' ? (
-            <span 
-              style={{ 
-                fontSize: '0.68rem', 
-                background: 'rgba(245, 158, 11, 0.15)', 
-                color: '#fbbf24', 
-                border: '1px solid rgba(245, 158, 11, 0.4)', 
-                padding: '1px 7px', 
-                borderRadius: '4px', 
-                fontWeight: 700, 
+            <span
+              style={{
+                fontSize: '0.68rem',
+                background: 'rgba(245, 158, 11, 0.15)',
+                color: '#fbbf24',
+                border: '1px solid rgba(245, 158, 11, 0.4)',
+                padding: '2px 7px',
+                borderRadius: '4px',
+                fontWeight: 700,
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '3px'
+                gap: '4px',
+                whiteSpace: 'nowrap'
               }}
               title={`Abonó: $${(ot.abono || 0).toLocaleString('es-CO')} | Resta: $${(ot.saldo_pendiente || 0).toLocaleString('es-CO')}`}
             >
@@ -229,27 +265,26 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
               {ot.saldo_pendiente ? <span style={{ color: '#f87171' }}>• Resta: ${ot.saldo_pendiente.toLocaleString('es-CO')}</span> : null}
             </span>
           ) : (
-            <span 
-              style={{ 
-                fontSize: '0.68rem', 
-                background: 'rgba(239, 68, 68, 0.12)', 
-                color: '#f87171', 
-                border: '1px solid rgba(239, 68, 68, 0.3)', 
-                padding: '1px 7px', 
-                borderRadius: '4px', 
-                fontWeight: 700, 
+            <span
+              style={{
+                fontSize: '0.68rem',
+                background: 'rgba(239, 68, 68, 0.12)',
+                color: '#f87171',
+                border: '1px solid rgba(239, 68, 68, 0.3)',
+                padding: '2px 7px',
+                borderRadius: '4px',
+                fontWeight: 700,
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '3px'
+                gap: '3px',
+                whiteSpace: 'nowrap'
               }}
               title="Pendiente de pago"
             >
               <span>🔴 Sin Pago</span>
             </span>
           )}
-        </div>
-        
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+
           {estadoValido !== 'Entregado' && (
             <span
               style={{
@@ -267,28 +302,6 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
               {semaforo.emoji} {semaforo.label}
             </span>
           )}
-          <span className={`status-pill status-${estadoValido.toLowerCase().replace(/\s+/g, '-')}`}>
-            {estadoValido}
-          </span>
-          <button
-            type="button"
-            onClick={() => onSetOtParaEliminar(ot)}
-            style={{
-              background: 'rgba(239, 68, 68, 0.1)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              color: '#f87171',
-              borderRadius: '6px',
-              padding: '3px 6px',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'all 0.15s ease'
-            }}
-            title="Eliminar o cancelar esta Orden de Trabajo"
-          >
-            <Trash2 size={13} />
-          </button>
         </div>
       </div>
 
