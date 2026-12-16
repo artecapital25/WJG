@@ -5,6 +5,7 @@ import { WhatsAppGatewayService } from '../../services/whatsappGatewayService';
 interface HeaderMinimalProps {
   cloudStatus?: 'connected' | 'syncing' | 'offline';
   realtimeStatus?: 'live' | 'reconnecting' | 'offline';
+  savingLabel?: string | null;
   pendingOutboxCount?: number;
   onClearFailedOutbox?: () => void;
   activeOperator?: string;
@@ -24,6 +25,7 @@ interface HeaderMinimalProps {
 export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
   cloudStatus = 'connected',
   realtimeStatus,
+  savingLabel = null,
   pendingOutboxCount = 0,
   onClearFailedOutbox,
   activeOperator = 'Juan',
@@ -203,6 +205,48 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
             <span className="header-status-dot" style={{ color: liveBadge.color }} />
             <span>{liveBadge.shortText}</span>
           </button>
+          {savingLabel && (
+            <span
+              className="header-status-pill"
+              title={savingLabel}
+              style={{
+                backgroundColor: 'rgba(56, 189, 248, 0.14)',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
+                color: '#38bdf8',
+                fontSize: '0.64rem',
+                padding: '2px 7px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+            >
+              <RefreshCw size={10} style={{ animation: 'spin 0.9s linear infinite' }} />
+              <span>{savingLabel}</span>
+            </span>
+          )}
+          {pendingOutboxCount > 0 && onManualSync && (
+            <button
+              type="button"
+              onClick={onManualSync}
+              title={`Reintentar subir ${pendingOutboxCount} cambio(s) pendiente(s)`}
+              style={{
+                backgroundColor: 'rgba(239, 68, 68, 0.2)',
+                border: '1px solid rgba(239, 68, 68, 0.5)',
+                color: '#fca5a5',
+                cursor: 'pointer',
+                fontSize: '0.64rem',
+                fontWeight: 700,
+                padding: '2px 8px',
+                borderRadius: '9999px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}
+            >
+              <RefreshCw size={10} />
+              <span>Reintentar ({pendingOutboxCount})</span>
+            </button>
+          )}
         </div>
       </div>
 

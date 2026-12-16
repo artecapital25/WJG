@@ -191,7 +191,14 @@ function cleanLocalSessionFolder() {
   }
 }
 
+const activeAuthFlushers = new Set();
+
 async function cleanSupabaseSession() {
+  for (const flusher of activeAuthFlushers) {
+    try {
+      await flusher({ discardPending: true });
+    } catch (_) {}
+  }
   if (!supabaseAdmin) return;
   try {
     await supabaseAdmin
@@ -206,7 +213,7 @@ async function cleanSupabaseSession() {
 
 /**
  * AuthState persistente sobre tabla `public.whatsapp_baileys_sessions` en Supabase.
- * Si la tabla aún no existe o hay fallo puntual, hace fallback automático a disco local.
+ * Usa caché en memoria y batching/debounce de llaves para reducir tráfico a PostgreSQL.
  */
 async function useSupabaseAuthState() {
   if (!supabaseAdmin) {
@@ -226,7 +233,19 @@ async function useSupabaseAuthState() {
     return useMultiFileAuthState(AUTH_DIR);
   }
 
+  const keyCache = new Map();
+  const pendingUpserts = new Map();
+  const pendingDeletes = new Set();
+  let flushTimer = null;
+  let credsTimer = null;
+  let isFlushingKeys = false;
+  let isFlushingCreds = false;
+  let pendingCredsWrite = false;
+
   const readData = async (keyId) => {
+    if (keyCache.has(keyId)) {
+      return keyCache.get(keyId);
+    }
     try {
       const { data, error } = await supabaseAdmin
         .from('whatsapp_baileys_sessions')
@@ -235,7 +254,9 @@ async function useSupabaseAuthState() {
         .eq('key_id', keyId)
         .maybeSingle();
       if (error || !data?.data_json) return null;
-      return JSON.parse(JSON.stringify(data.data_json), BufferJSON.reviver);
+      const revived = JSON.parse(JSON.stringify(data.data_json), BufferJSON.reviver);
+      keyCache.set(keyId, revived);
+      return revived;
     } catch (_) {
       return null;
     }
@@ -244,6 +265,7 @@ async function useSupabaseAuthState() {
   const writeData = async (keyId, value) => {
     try {
       const serialized = JSON.parse(JSON.stringify(value, BufferJSON.replacer));
+      keyCache.set(keyId, value);
       await supabaseAdmin.from('whatsapp_baileys_sessions').upsert(
         {
           session_id: WA_SESSION_ID,
@@ -258,17 +280,106 @@ async function useSupabaseAuthState() {
     }
   };
 
-  const removeData = async (keyId) => {
+  const flushPendingKeys = async ({ discardPending = false } = {}) => {
+    if (flushTimer) {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+    if (discardPending) {
+      pendingUpserts.clear();
+      pendingDeletes.clear();
+      keyCache.clear();
+      if (credsTimer) {
+        clearTimeout(credsTimer);
+        credsTimer = null;
+      }
+      pendingCredsWrite = false;
+      return;
+    }
+    if (isFlushingKeys) return;
+    if (pendingUpserts.size === 0 && pendingDeletes.size === 0) return;
+
+    isFlushingKeys = true;
+    const upsertsBatch = Array.from(pendingUpserts.entries());
+    const deletesBatch = Array.from(pendingDeletes);
+    pendingUpserts.clear();
+    pendingDeletes.clear();
+
     try {
-      await supabaseAdmin
-        .from('whatsapp_baileys_sessions')
-        .delete()
-        .eq('session_id', WA_SESSION_ID)
-        .eq('key_id', keyId);
-    } catch (_) {}
+      if (upsertsBatch.length > 0) {
+        const nowIso = new Date().toISOString();
+        const rows = upsertsBatch.map(([keyId, dataJson]) => ({
+          session_id: WA_SESSION_ID,
+          key_id: keyId,
+          data_json: dataJson,
+          updated_at: nowIso
+        }));
+        const { error } = await supabaseAdmin
+          .from('whatsapp_baileys_sessions')
+          .upsert(rows, { onConflict: 'session_id,key_id' });
+        if (error) throw error;
+      }
+      if (deletesBatch.length > 0) {
+        const { error } = await supabaseAdmin
+          .from('whatsapp_baileys_sessions')
+          .delete()
+          .eq('session_id', WA_SESSION_ID)
+          .in('key_id', deletesBatch);
+        if (error) throw error;
+      }
+    } catch (err) {
+      console.error('[WA-BAILEYS] Error en batch flush de keys, re-encolando:', err.message);
+      for (const [k, v] of upsertsBatch) {
+        if (!pendingUpserts.has(k) && !pendingDeletes.has(k)) pendingUpserts.set(k, v);
+      }
+      for (const k of deletesBatch) {
+        if (!pendingUpserts.has(k)) pendingDeletes.add(k);
+      }
+    } finally {
+      isFlushingKeys = false;
+      if (pendingUpserts.size > 0 || pendingDeletes.size > 0) {
+        scheduleFlush();
+      }
+    }
+  };
+
+  const scheduleFlush = () => {
+    if (pendingUpserts.size + pendingDeletes.size >= 40) {
+      void flushPendingKeys();
+      return;
+    }
+    if (!flushTimer) {
+      flushTimer = setTimeout(() => {
+        void flushPendingKeys();
+      }, 2500);
+    }
   };
 
   const creds = (await readData('creds')) || initAuthCreds();
+
+  const flushCredsNow = async () => {
+    if (credsTimer) {
+      clearTimeout(credsTimer);
+      credsTimer = null;
+    }
+    if (!pendingCredsWrite || isFlushingCreds) return;
+    isFlushingCreds = true;
+    pendingCredsWrite = false;
+    try {
+      await writeData('creds', creds);
+    } finally {
+      isFlushingCreds = false;
+    }
+  };
+
+  activeAuthFlushers.add(async (opts = {}) => {
+    if (opts.discardPending) {
+      await flushPendingKeys({ discardPending: true });
+      return;
+    }
+    await flushPendingKeys();
+    if (pendingCredsWrite) await flushCredsNow();
+  });
 
   return {
     state: {
@@ -276,59 +387,69 @@ async function useSupabaseAuthState() {
       keys: {
         get: async (type, ids) => {
           const result = {};
-          const keys = ids.map(id => `${type}-${id}`);
+          const missingIds = [];
+          for (const id of ids) {
+            const keyId = `${type}-${id}`;
+            if (keyCache.has(keyId)) {
+              const cached = keyCache.get(keyId);
+              if (cached !== null && cached !== undefined) {
+                result[id] = cached;
+              }
+            } else {
+              missingIds.push(id);
+            }
+          }
+          if (missingIds.length === 0) return result;
+
+          const missingKeys = missingIds.map(id => `${type}-${id}`);
           try {
             const { data } = await supabaseAdmin
               .from('whatsapp_baileys_sessions')
               .select('key_id, data_json')
               .eq('session_id', WA_SESSION_ID)
-              .in('key_id', keys);
+              .in('key_id', missingKeys);
             const rowMap = new Map((data || []).map(r => [r.key_id, r.data_json]));
-            ids.forEach(id => {
-              const raw = rowMap.get(`${type}-${id}`);
+            missingIds.forEach(id => {
+              const keyId = `${type}-${id}`;
+              const raw = rowMap.get(keyId);
               if (raw) {
-                result[id] = JSON.parse(JSON.stringify(raw), BufferJSON.reviver);
+                const revived = JSON.parse(JSON.stringify(raw), BufferJSON.reviver);
+                keyCache.set(keyId, revived);
+                result[id] = revived;
+              } else {
+                keyCache.set(keyId, null);
               }
             });
           } catch (_) {}
           return result;
         },
         set: async (data) => {
-          const rows = [];
-          const deletes = [];
           for (const category of Object.keys(data)) {
             for (const id of Object.keys(data[category])) {
               const val = data[category][id];
               const keyId = `${category}-${id}`;
               if (val) {
-                rows.push({
-                  session_id: WA_SESSION_ID,
-                  key_id: keyId,
-                  data_json: JSON.parse(JSON.stringify(val, BufferJSON.replacer)),
-                  updated_at: new Date().toISOString()
-                });
+                keyCache.set(keyId, val);
+                pendingDeletes.delete(keyId);
+                pendingUpserts.set(keyId, JSON.parse(JSON.stringify(val, BufferJSON.replacer)));
               } else {
-                deletes.push(keyId);
+                keyCache.set(keyId, null);
+                pendingUpserts.delete(keyId);
+                pendingDeletes.add(keyId);
               }
             }
           }
-          if (rows.length > 0) {
-            await supabaseAdmin
-              .from('whatsapp_baileys_sessions')
-              .upsert(rows, { onConflict: 'session_id,key_id' });
-          }
-          if (deletes.length > 0) {
-            await supabaseAdmin
-              .from('whatsapp_baileys_sessions')
-              .delete()
-              .eq('session_id', WA_SESSION_ID)
-              .in('key_id', deletes);
-          }
+          scheduleFlush();
         }
       }
     },
     saveCreds: async () => {
-      await writeData('creds', creds);
+      pendingCredsWrite = true;
+      if (!credsTimer) {
+        credsTimer = setTimeout(() => {
+          void flushCredsNow();
+        }, 1500);
+      }
     }
   };
 }
@@ -808,3 +929,18 @@ server.listen(PORT, '0.0.0.0', () => {
     } catch (_) {}
   }, 8 * 60 * 1000);
 });
+
+async function flushAndExit(signal) {
+  console.log(`[WA-BAILEYS] Recibida señal ${signal}, volcando sesión pendiente a Supabase...`);
+  for (const flusher of activeAuthFlushers) {
+    try {
+      await flusher({ discardPending: false });
+    } catch (err) {
+      console.error('[WA-BAILEYS] Error en flush de cierre:', err?.message || err);
+    }
+  }
+  process.exit(0);
+}
+
+process.on('SIGINT', () => void flushAndExit('SIGINT'));
+process.on('SIGTERM', () => void flushAndExit('SIGTERM'));

@@ -370,6 +370,40 @@ export const HERRAMIENTAS_INICIALES: HerramientaLink[] = [
   }
 ];
 
+const stripHeavyImageForCache = (val?: string | null): string | undefined => {
+  if (!val || typeof val !== 'string') return val ?? undefined;
+  if (val.startsWith('data:image/') && val.length > 60000) return undefined;
+  return val;
+};
+
+const sanitizeCotizacionesForCache = (items: Cotizacion[]): Cotizacion[] =>
+  items.map(c => ({
+    ...c,
+    comprobante_pago: stripHeavyImageForCache(c.comprobante_pago),
+    items: Array.isArray(c.items)
+      ? c.items.map(it => ({ ...it, imagen_url: stripHeavyImageForCache(it.imagen_url) }))
+      : c.items
+  }));
+
+const sanitizeOrdenesForCache = (items: OrdenTrabajo[]): OrdenTrabajo[] =>
+  items.map(o => ({
+    ...o,
+    imagen_url: stripHeavyImageForCache(o.imagen_url),
+    comprobante_pago: stripHeavyImageForCache(o.comprobante_pago),
+    fotos_avance: Array.isArray(o.fotos_avance)
+      ? o.fotos_avance.filter((f: any) => !(typeof f === 'string' && f.startsWith('data:image/') && f.length > 60000))
+      : o.fotos_avance
+  }));
+
+const sanitizeVentasForCache = (items: VentaExpress[]): VentaExpress[] =>
+  items.map(v => ({
+    ...v,
+    foto_url: stripHeavyImageForCache(v.foto_url),
+    items: Array.isArray(v.items)
+      ? v.items.map(it => ({ ...it, foto_url: stripHeavyImageForCache(it.foto_url) }))
+      : v.items
+  }));
+
 function loadItem<T>(key: string, fallback: T): T {
   try {
     const data = localStorage.getItem(key);
@@ -521,10 +555,10 @@ export const StorageService = {
   saveConfig: (config: ConfiguracionTaller) => saveItem(STORAGE_KEYS.CONFIG, config),
 
   getCotizaciones: (): Cotizacion[] => loadItem(STORAGE_KEYS.COTIZACIONES, isSupabaseConfigured ? [] : COTIZACIONES_INICIALES),
-  saveCotizaciones: (items: Cotizacion[]) => saveItem(STORAGE_KEYS.COTIZACIONES, items),
+  saveCotizaciones: (items: Cotizacion[]) => saveItem(STORAGE_KEYS.COTIZACIONES, sanitizeCotizacionesForCache(items)),
 
   getOrdenes: (): OrdenTrabajo[] => loadItem(STORAGE_KEYS.ORDENES, []),
-  saveOrdenes: (items: OrdenTrabajo[]) => saveItem(STORAGE_KEYS.ORDENES, items),
+  saveOrdenes: (items: OrdenTrabajo[]) => saveItem(STORAGE_KEYS.ORDENES, sanitizeOrdenesForCache(items)),
 
   // Calcula el consecutivo máximo de OT para evitar cualquier colisión o reemplazo
   getNextOTConsecutive: (items?: OrdenTrabajo[]): number => {
@@ -585,7 +619,7 @@ export const StorageService = {
   saveProductosStock: (items: ProductoStock[]) => saveItem(STORAGE_KEYS.PRODUCTOS_STOCK, items),
 
   getVentasExpress: (): VentaExpress[] => loadItem(STORAGE_KEYS.VENTAS_EXPRESS, []),
-  saveVentasExpress: (items: VentaExpress[]) => saveItem(STORAGE_KEYS.VENTAS_EXPRESS, items),
+  saveVentasExpress: (items: VentaExpress[]) => saveItem(STORAGE_KEYS.VENTAS_EXPRESS, sanitizeVentasForCache(items)),
 
   getTareas: (): TareaEquipo[] => loadItem(STORAGE_KEYS.TAREAS, isSupabaseConfigured ? [] : TAREAS_INICIALES),
   saveTareas: (items: TareaEquipo[]) => saveItem(STORAGE_KEYS.TAREAS, items),
@@ -844,7 +878,7 @@ export const StorageService = {
     }
   },
 
-  // Registro persistente de mutaciones locales recientes (<6s) para proteger ediciones inmediatas ante Realtime o recarga breve
+  // Registro persistente de mutaciones locales recientes (<30s) para proteger ediciones inmediatas ante Realtime o recarga breve
   markEntityMutated: (
     type: 'cotizacion' | 'venta' | 'orden' | 'cuenta',
     idOrCode: string,
@@ -855,9 +889,9 @@ export const StorageService = {
       const now = Date.now();
       const raw = localStorage.getItem(STORAGE_KEYS.RECENT_MUTATIONS);
       const map: Record<string, { timestamp: number; data: any }> = raw ? JSON.parse(raw) : {};
-      // Purgar entradas expiradas (> 30 segundos) para mantener almacenamiento ligero y permitir reflejo en vivo
+      // Purgar entradas expiradas (> 60 segundos) para mantener almacenamiento ligero y permitir reflejo en vivo
       Object.keys(map).forEach(k => {
-        if (!map[k] || now - map[k].timestamp > 30000) {
+        if (!map[k] || now - map[k].timestamp > 60000) {
           delete map[k];
         }
       });
@@ -886,7 +920,7 @@ export const StorageService = {
   getRecentMutation: <T = any>(
     type: 'cotizacion' | 'venta' | 'orden' | 'cuenta',
     idOrCode: string,
-    maxAgeMs: number = 6000
+    maxAgeMs: number = 30000
   ): T | null => {
     try {
       if (typeof localStorage === 'undefined' || !idOrCode) return null;

@@ -505,6 +505,7 @@ export const App: React.FC = () => {
   const [plantillasMensajes, setPlantillasMensajes] = useState<PlantillaMensaje[]>(() => StorageService.getPlantillasMensajes());
   const [googleCalendarStatus, setGoogleCalendarStatus] = useState<GoogleCalendarStatus | null>(null);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'connected' | 'syncing' | 'offline'>('syncing');
+  const [savingCloudLabel, setSavingCloudLabel] = useState<string | null>(null);
   const [realtimeStatus, setRealtimeStatus] = useState<'live' | 'reconnecting' | 'offline'>(() =>
     CloudSyncService.isAvailable() ? 'reconnecting' : 'offline'
   );
@@ -513,6 +514,8 @@ export const App: React.FC = () => {
   );
   const realtimeStatusRef = React.useRef<'live' | 'reconnecting' | 'offline'>(realtimeStatus);
   realtimeStatusRef.current = realtimeStatus;
+  const isSyncingCloudRef = React.useRef<boolean>(false);
+  const lastFullSyncAtRef = React.useRef<number>(0);
   const lastLocalMutationRef = React.useRef<number>(0);
   const lastEntityMutationRef = React.useRef<Record<string, number>>({});
   const lastActivityToastRef = React.useRef<Record<string, number>>({});
@@ -586,9 +589,12 @@ export const App: React.FC = () => {
 
     // 2. Traer datos frescos de Supabase en segundo plano como Fuente Única de la Verdad (Single Source of Truth)
     const syncCloudData = async () => {
+      if (isSyncingCloudRef.current) return;
+      isSyncingCloudRef.current = true;
       try {
         // Primero vaciar cualquier mutación pendiente en outbox local antes de descargar
         const preFlush = await CloudSyncService.flushOutboxQueue();
+        setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
         if (preFlush.synced > 0) {
           toast.success(`☁️ ${preFlush.synced} registro(s) pendiente(s) de este dispositivo sincronizados con la nube.`);
         }
@@ -598,7 +604,6 @@ export const App: React.FC = () => {
           cloudClis,
           cloudOTs,
           cloudVentas,
-          cloudCCs,
           cloudTareas,
           cloudSolicitudes,
           cloudStock,
@@ -624,7 +629,6 @@ export const App: React.FC = () => {
           CloudSyncService.fetchClientes(),
           CloudSyncService.fetchOrdenes(),
           CloudSyncService.fetchVentasExpress(),
-          CloudSyncService.fetchCuentas(),
           CloudSyncService.fetchTareasEquipo(),
           CloudSyncService.fetchSolicitudesInsumos(),
           CloudSyncService.fetchProductosStock(),
@@ -646,6 +650,8 @@ export const App: React.FC = () => {
           CloudSyncService.fetchCupones(),
           GoogleCalendarService.getStatus()
         ]);
+        // Derivar cuentas de cobro desde ordenes_trabajo sin duplicar consulta de red
+        const cloudCCs = cloudOTs !== null ? CloudSyncService.mapOrdenesToCuentas(cloudOTs) : null;
 
         const pagosLedger = cloudPayments || [];
         const outbox = CloudSyncService.getOutboxQueue();
@@ -889,8 +895,6 @@ export const App: React.FC = () => {
           setConfig(cloudConfig);
           StorageService.saveConfig(cloudConfig);
           WhatsAppGatewayService.syncFromTallerConfig(cloudConfig);
-        } else {
-          CloudSyncService.saveConfiguracion(config);
         }
 
         // Sincronización de Tarifas de Personal
@@ -968,7 +972,11 @@ export const App: React.FC = () => {
         );
       } catch (err) {
         console.warn('Error sincronizando con Supabase:', err);
-        setCloudSyncStatus('connected');
+        setCloudSyncStatus('offline');
+      } finally {
+        isSyncingCloudRef.current = false;
+        lastFullSyncAtRef.current = Date.now();
+        setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
       }
     };
 
@@ -1103,9 +1111,9 @@ export const App: React.FC = () => {
       },
       async () => {
         if (isEntityInGracePeriod('cuenta') && isEntityInGracePeriod('orden')) return;
-        const freshCCs = await CloudSyncService.fetchCuentas();
-        if (freshCCs !== null) {
-          mergeCuentasConLocales(freshCCs);
+        const freshOTs = await CloudSyncService.fetchOrdenes();
+        if (freshOTs !== null) {
+          mergeCuentasConLocales(CloudSyncService.mapOrdenesToCuentas(freshOTs));
           touchSyncTime();
         }
       },
@@ -1135,15 +1143,16 @@ export const App: React.FC = () => {
       },
       async () => {
         if (isEntityInGracePeriod('payment') && isEntityInGracePeriod('orden') && isEntityInGracePeriod('venta_express')) return;
-        const [cots, ots, ccs, vts] = await Promise.all([
+        const [cots, ots, vts] = await Promise.all([
           CloudSyncService.fetchCotizaciones(),
           CloudSyncService.fetchOrdenes(),
-          CloudSyncService.fetchCuentas(),
           CloudSyncService.fetchVentasExpress()
         ]);
         if (cots) mergeCotizacionesConLocales(cots);
-        if (ots) mergeOrdenesConLocales(ots);
-        if (ccs) mergeCuentasConLocales(ccs);
+        if (ots) {
+          mergeOrdenesConLocales(ots);
+          mergeCuentasConLocales(CloudSyncService.mapOrdenesToCuentas(ots));
+        }
         if (vts) mergeVentasConLocales(vts);
         touchSyncTime();
       },
@@ -1342,9 +1351,10 @@ export const App: React.FC = () => {
     };
     window.addEventListener('wjg:ledger-updated', handleLedgerResyncEntities);
 
-    // Detección de visibilidad y foco: sincronizar datos al regresar a la app en celular o PC (ventana corta de 2s)
+    // Detección de visibilidad y foco: sincronizar datos al regresar a la app si han pasado al menos 15s desde el último sync completo
     const handleVisibilityOrFocus = () => {
-      if (Date.now() - lastLocalMutationRef.current < 2000) return;
+      if (Date.now() - lastLocalMutationRef.current < 5000) return;
+      if (Date.now() - lastFullSyncAtRef.current < 15000) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'visible' && CloudSyncService.isAvailable()) {
         syncCloudData();
       }
@@ -1352,7 +1362,7 @@ export const App: React.FC = () => {
     window.addEventListener('visibilitychange', handleVisibilityOrFocus);
     window.addEventListener('focus', handleVisibilityOrFocus);
 
-    // Respaldo periódico silencioso cada 15s (o 8s si el socket Realtime está reconectando)
+    // Respaldo periódico conservador: cada 60s cuando Realtime está LIVE, o cada 30s cuando está reconectando
     let pollingTick = 0;
     const pollingIntervalId = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
@@ -1362,7 +1372,7 @@ export const App: React.FC = () => {
       if (shouldPoll && CloudSyncService.isAvailable()) {
         syncCloudData();
       }
-    }, 8000);
+    }, 30000);
 
     return () => {
       clearInterval(pollingIntervalId);
@@ -1814,29 +1824,37 @@ export const App: React.FC = () => {
     setStlAppliedData(null);
     setActiveTab('cotizaciones');
 
-    // Sincronizar abono en abonos_pagos si cambió o es nuevo abono
-    const nuevoAbonoCot = Number(cotizacion.abono) || 0;
-    const prevAbonoCot = Number(prevCot?.abono) || 0;
-    if (nuevoAbonoCot !== prevAbonoCot || (nuevoAbonoCot > 0 && !prevCot)) {
-      await CloudSyncService.reconciliarPagoEnLedger({
-        cotizacion_id: cotizacion.id,
-        numero_cot: cotizacion.numero_cot,
-        nuevoAbonoTotal: nuevoAbonoCot,
-        metodo_pago: cotizacion.metodo_pago || 'Bre-B',
-        comprobante_url: cotizacion.comprobante_pago,
-        nota: `Pago en Cotización ${cotizacion.numero_cot}: $${nuevoAbonoCot.toLocaleString('es-CO')} COP`
-      });
-    }
+    setSavingCloudLabel(`Guardando ${cotizacion.numero_cot}...`);
+    try {
+      // Sincronizar abono en abonos_pagos si cambió o es nuevo abono
+      const nuevoAbonoCot = Number(cotizacion.abono) || 0;
+      const prevAbonoCot = Number(prevCot?.abono) || 0;
+      let ledgerOk = true;
+      if (nuevoAbonoCot !== prevAbonoCot || (nuevoAbonoCot > 0 && !prevCot)) {
+        const ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
+          cotizacion_id: cotizacion.id,
+          numero_cot: cotizacion.numero_cot,
+          nuevoAbonoTotal: nuevoAbonoCot,
+          metodo_pago: cotizacion.metodo_pago || 'Bre-B',
+          comprobante_url: cotizacion.comprobante_pago,
+          nota: `Pago en Cotización ${cotizacion.numero_cot}: $${nuevoAbonoCot.toLocaleString('es-CO')} COP`
+        });
+        ledgerOk = ledgerRes.success;
+      }
 
-    // Sincronizar en la nube Supabase con notificación operativa
-    const ok = await CloudSyncService.saveCotizacion(cotizacion);
-    markLocalMutation('cotizacion');
-    if (!ok) {
-      toast.warning(`Cotización ${cotizacion.numero_cot} guardada localmente. Sincronización en la nube pendiente.`);
-    } else {
-      StorageService.clearEntityMutation('cotizacion', cotizacion.numero_cot);
-      StorageService.clearEntityMutation('cotizacion', cotizacion.id);
-      toast.success(`Cotización ${cotizacion.numero_cot} guardada y sincronizada.`);
+      // Sincronizar en la nube Supabase con notificación operativa
+      const ok = await CloudSyncService.saveCotizacion(cotizacion);
+      markLocalMutation('cotizacion');
+      if (!ok || !ledgerOk) {
+        toast.warning(`Cotización ${cotizacion.numero_cot} guardada localmente. Sincronización pendiente en la nube (usa "Reintentar").`);
+      } else {
+        StorageService.clearEntityMutation('cotizacion', cotizacion.numero_cot);
+        StorageService.clearEntityMutation('cotizacion', cotizacion.id);
+        toast.success(`Cotización ${cotizacion.numero_cot} guardada y sincronizada.`);
+      }
+    } finally {
+      setSavingCloudLabel(null);
+      setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
     }
 
     // Reconciliación Transaccional con Órdenes de Trabajo (OT) del Taller si la cotización ya tiene OTs
@@ -2232,18 +2250,29 @@ export const App: React.FC = () => {
     StorageService.saveCuentas(updatedCuentas);
 
     // 6. Reconciliar pago en Ledger y sincronizar cotización aceptada en Supabase
-    if (abonoFinal !== (cot.abono || 0) || abonoFinal > 0) {
-      await CloudSyncService.reconciliarPagoEnLedger({
-        cotizacion_id: cot.id,
-        numero_cot: cot.numero_cot,
-        nuevoAbonoTotal: abonoFinal,
-        metodo_pago: metodoPagoFinal || 'Bre-B',
-        comprobante_url: comprobanteFinal,
-        nota: `Pago en aprobación Cotización ${cot.numero_cot}: $${abonoFinal.toLocaleString('es-CO')} COP`
-      });
+    setSavingCloudLabel(`Aprobando ${cot.numero_cot}...`);
+    try {
+      let ledgerOk = true;
+      if (abonoFinal !== (cot.abono || 0) || abonoFinal > 0) {
+        const ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
+          cotizacion_id: cot.id,
+          numero_cot: cot.numero_cot,
+          nuevoAbonoTotal: abonoFinal,
+          metodo_pago: metodoPagoFinal || 'Bre-B',
+          comprobante_url: comprobanteFinal,
+          nota: `Pago en aprobación Cotización ${cot.numero_cot}: $${abonoFinal.toLocaleString('es-CO')} COP`
+        });
+        ledgerOk = ledgerRes.success;
+      }
+      const cotOk = await CloudSyncService.saveCotizacion(cotActualizada);
+      markLocalMutation();
+      if (!ledgerOk || !cotOk) {
+        toast.warning(`Aprobación de ${cot.numero_cot} guardada localmente; pendiente de sincronizar (usa "Reintentar").`);
+      }
+    } finally {
+      setSavingCloudLabel(null);
+      setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
     }
-    await CloudSyncService.saveCotizacion(cotActualizada);
-    markLocalMutation();
 
     runAlertAutoCloseReconciliation({
       cotizaciones: updatedCots,
@@ -2377,19 +2406,31 @@ export const App: React.FC = () => {
       CloudSyncService.saveCuentaCobro(nuevaCC);
     }
 
-    await CloudSyncService.reconciliarPagoEnLedger({
-      cotizacion_id: targetCot.id,
-      numero_cot: targetCot.numero_cot,
-      orden_trabajo_id: otsModificadas[0]?.id,
-      numero_ot: otsModificadas[0]?.numero_ot,
-      nuevoAbonoTotal: Number(datosPago.abono) || 0,
-      metodo_pago: datosPago.metodo_pago || 'Bre-B',
-      comprobante_url: datosPago.comprobante_pago,
-      nota: `Actualización de pago en Cotización ${targetCot.numero_cot}: $${(Number(datosPago.abono) || 0).toLocaleString('es-CO')} COP`
-    });
-    await CloudSyncService.saveCotizacion(cotActualizada);
-    otsModificadas.forEach(ot => CloudSyncService.saveOrdenTrabajo(ot));
-    markLocalMutation();
+    setSavingCloudLabel(`Guardando pago ${targetCot.numero_cot}...`);
+    try {
+      const ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
+        cotizacion_id: targetCot.id,
+        numero_cot: targetCot.numero_cot,
+        orden_trabajo_id: otsModificadas[0]?.id,
+        numero_ot: otsModificadas[0]?.numero_ot,
+        nuevoAbonoTotal: Number(datosPago.abono) || 0,
+        metodo_pago: datosPago.metodo_pago || 'Bre-B',
+        comprobante_url: datosPago.comprobante_pago,
+        nota: `Actualización de pago en Cotización ${targetCot.numero_cot}: $${(Number(datosPago.abono) || 0).toLocaleString('es-CO')} COP`
+      });
+      const cotOk = await CloudSyncService.saveCotizacion(cotActualizada);
+      const otResults = await Promise.all(otsModificadas.map(ot => CloudSyncService.saveOrdenTrabajoDetailed(ot)));
+      const otFailed = otResults.some(r => !r.success);
+      markLocalMutation();
+      if (!ledgerRes.success || !cotOk || otFailed) {
+        toast.warning(`Pago de ${targetCot.numero_cot} guardado localmente. Sincronización pendiente (usa "Reintentar").`);
+      } else {
+        toast.success(`Pago en ${targetCot.numero_cot} actualizado y sincronizado.`);
+      }
+    } finally {
+      setSavingCloudLabel(null);
+      setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
+    }
   };
 
   // Detección automática de Stock Bajo ➔ Creación de Solicitud de Insumo S.O.S (sin duplicados)
@@ -2431,26 +2472,28 @@ export const App: React.FC = () => {
     const targetOT = ordenes.find(o => o.id === otId);
     if (!targetOT) return;
 
-    let discountApplied = false;
-    const resinasAfectadasList: Resina[] = [];
-    const filamentosAfectadosList: Filamento[] = [];
-    const insumosAfectadosList: Insumo[] = [];
     const etapasDescuento: EstadoOT[] = ['Curado', 'Pintura y Armado', 'Control de Calidad', 'Listo para Entrega', 'Entregado'];
+    const shouldDeductStock = etapasDescuento.includes(nuevoEstado) && !targetOT.inventario_descontado;
 
-    // Si avanza a una etapa de fabricación avanzada y aún no se ha descontado del inventario
-    if (etapasDescuento.includes(nuevoEstado) && !targetOT.inventario_descontado) {
-      const cant = targetOT.cantidad || 1;
-      const gramosARestar = (targetOT.peso_estimado_g || 40) * cant;
+    const aplicarDescuentoInventarioOT = (otRef: OrdenTrabajo) => {
+      const resinasAfectadasList: Resina[] = [];
+      const filamentosAfectadosList: Filamento[] = [];
+      const insumosAfectadosList: Insumo[] = [];
+      const cant = otRef.cantidad || 1;
+      const gramosARestar = (otRef.peso_estimado_g || 40) * cant;
 
-      const esFDM = targetOT.tecnologia === 'FDM_FILAMENTO' || !!targetOT.filamento_id ||
-        (targetOT.maquina_nombre && targetOT.maquina_nombre.toLowerCase().includes('bambu'));
+      const esFDM = otRef.tecnologia === 'FDM_FILAMENTO' || !!otRef.filamento_id ||
+        (otRef.maquina_nombre && otRef.maquina_nombre.toLowerCase().includes('bambu'));
+
+      const baseFilamentos = StorageService.getFilamentos().length > 0 ? StorageService.getFilamentos() : filamentos;
+      const baseResinas = StorageService.getResinas().length > 0 ? StorageService.getResinas() : resinas;
+      const baseInsumos = StorageService.getInsumos().length > 0 ? StorageService.getInsumos() : insumos;
 
       if (esFDM) {
-        // 1. Descontar filamento del catálogo de filamentos
-        const updatedFilamentos = filamentos.map(f => {
-          const match = f.id === targetOT.filamento_id ||
-            targetOT.filamento_nombre?.toLowerCase().includes(f.color.toLowerCase()) ||
-            `${f.marca} ${f.tipo} ${f.color}`.toLowerCase().includes((targetOT.filamento_nombre || targetOT.resina_nombre || '').toLowerCase());
+        const updatedFilamentos = baseFilamentos.map(f => {
+          const match = f.id === otRef.filamento_id ||
+            otRef.filamento_nombre?.toLowerCase().includes(f.color.toLowerCase()) ||
+            `${f.marca} ${f.tipo} ${f.color}`.toLowerCase().includes((otRef.filamento_nombre || otRef.resina_nombre || '').toLowerCase());
           if (match) {
             const nuevoStock = Math.max(0, Math.round(((f.stock_actual_g || 1000) - gramosARestar) * 10) / 10);
             const upd = { ...f, stock_actual_g: nuevoStock };
@@ -2463,11 +2506,10 @@ export const App: React.FC = () => {
         StorageService.saveFilamentos(updatedFilamentos);
         filamentosAfectadosList.forEach(f => CloudSyncService.saveFilamento(f));
       } else {
-        // 1. Descontar resina líquida del catálogo de resinas
-        const updatedResinas = resinas.map(r => {
-          const match = r.id === targetOT.resina_id ||
-            r.resumen === targetOT.resina_nombre ||
-            `${r.marca} ${r.tipo} ${r.color}`.toLowerCase().includes((targetOT.resina_nombre || '').toLowerCase());
+        const updatedResinas = baseResinas.map(r => {
+          const match = r.id === otRef.resina_id ||
+            r.resumen === otRef.resina_nombre ||
+            `${r.marca} ${r.tipo} ${r.color}`.toLowerCase().includes((otRef.resina_nombre || '').toLowerCase());
           if (match) {
             const nuevoPeso = Math.max(0, Math.round((r.peso_g - gramosARestar) * 10) / 10);
             const upd = { ...r, peso_g: nuevoPeso };
@@ -2481,16 +2523,14 @@ export const App: React.FC = () => {
         resinasAfectadasList.forEach(r => CloudSyncService.saveResina(r));
       }
 
-      // 2. Descontar insumos decimales/porcionados (cintas, herrajes, empaques y alcohol isopropílico para SLA)
       const mlAlcohol = esFDM ? 0 : 30 * cant;
       const insumosAfectadosIds = new Set<string>();
 
-      const updatedInsumos = insumos.map(ins => {
+      const updatedInsumos = baseInsumos.map(ins => {
         const nom = ins.nombre.toLowerCase();
         let nuevoIns = { ...ins };
         let modificado = false;
 
-        // Descuento de alcohol para resina SLA
         if (!esFDM && (nom.includes('alcohol') || nom.includes('isoprop'))) {
           const stockBaseAlc = nuevoIns.stock_actual !== undefined ? nuevoIns.stock_actual : nuevoIns.presentacion;
           const nuevoAlc = Math.max(0, Math.round((stockBaseAlc - mlAlcohol) * 100) / 100);
@@ -2499,8 +2539,7 @@ export const App: React.FC = () => {
           modificado = true;
         }
 
-        // Descuento decimal de insumos / cintas / herrajes (lista_accesorios)
-        const accMatches = (targetOT.lista_accesorios || []).filter(
+        const accMatches = (otRef.lista_accesorios || []).filter(
           a => (a.insumo_id && a.insumo_id === ins.id) || a.nombre.trim().toLowerCase() === nom.trim()
         );
         if (accMatches.length > 0) {
@@ -2512,8 +2551,7 @@ export const App: React.FC = () => {
           modificado = true;
         }
 
-        // Descuento decimal de empaques (lista_empaques)
-        const empMatches = (targetOT.lista_empaques || []).filter(
+        const empMatches = (otRef.lista_empaques || []).filter(
           e => (e.insumo_id && e.insumo_id === ins.id) || e.nombre.trim().toLowerCase() === nom.trim()
         );
         if (empMatches.length > 0) {
@@ -2525,8 +2563,7 @@ export const App: React.FC = () => {
           modificado = true;
         }
 
-        // Descuento de pinturas en ml (lista_pinturas)
-        const pintMatches = (targetOT.lista_pinturas || []).filter(
+        const pintMatches = (otRef.lista_pinturas || []).filter(
           p => (p.insumo_id && p.insumo_id === ins.id) || p.nombre.trim().toLowerCase() === nom.trim()
         );
         if (pintMatches.length > 0) {
@@ -2551,14 +2588,13 @@ export const App: React.FC = () => {
         insumosAfectadosList.forEach(i => CloudSyncService.saveInsumo(i));
       }
 
-      discountApplied = true;
       dispararAlertasStockBajo({
         resinasAfectadas: resinasAfectadasList,
         filamentosAfectados: filamentosAfectadosList,
         insumosAfectados: insumosAfectadosList,
-        origenNota: targetOT.numero_ot
+        origenNota: otRef.numero_ot
       });
-    }
+    };
 
     const pasaAFiado = isEstadoPagoFiado(extraUpdates?.estado_pago);
     const updated = ordenes.map(o => {
@@ -2569,7 +2605,7 @@ export const App: React.FC = () => {
           estado: nuevoEstado,
           operador_asignado: DEFAULT_WORKSHOP_OPERATOR,
           ultima_actividad_at: new Date().toISOString(),
-          inventario_descontado: o.inventario_descontado || discountApplied
+          inventario_descontado: o.inventario_descontado || shouldDeductStock
         };
       }
       if (pasaAFiado) {
@@ -2674,26 +2710,36 @@ export const App: React.FC = () => {
         }
       }
 
-      CloudSyncService.saveOrdenTrabajoDetailed(updatedTargetOT).then(res => {
-        if (res.success) {
-          StorageService.clearEntityMutation('orden', updatedTargetOT.numero_ot);
-          StorageService.clearEntityMutation('orden', updatedTargetOT.id);
-          markLocalMutation('orden');
-          if (nuevoEstado === 'Entregado') {
-            toast.success(`🎉 Orden ${updatedTargetOT.numero_ot} entregada y archivada en el historial.`);
-            runAlertAutoCloseReconciliation({ ordenes: updated });
+      setSavingCloudLabel(`Guardando ${updatedTargetOT.numero_ot}...`);
+      CloudSyncService.saveOrdenTrabajoDetailed(updatedTargetOT)
+        .then(res => {
+          if (res.success) {
+            // Descontar inventario físico SOLO cuando Supabase confirma la transición de etapa
+            if (shouldDeductStock) {
+              aplicarDescuentoInventarioOT(updatedTargetOT);
+            }
+            StorageService.clearEntityMutation('orden', updatedTargetOT.numero_ot);
+            StorageService.clearEntityMutation('orden', updatedTargetOT.id);
+            markLocalMutation('orden');
+            if (nuevoEstado === 'Entregado') {
+              toast.success(`🎉 Orden ${updatedTargetOT.numero_ot} entregada y archivada en el historial.`);
+              runAlertAutoCloseReconciliation({ ordenes: updated });
+            }
+          } else if (res.isBusinessError) {
+            setOrdenes(prevOrdenes);
+            StorageService.saveOrdenes(prevOrdenes);
+            StorageService.clearEntityMutation('orden', updatedTargetOT.numero_ot);
+            StorageService.clearEntityMutation('orden', updatedTargetOT.id);
+            toast.error(`⛔ No se pudo avanzar ${updatedTargetOT.numero_ot}: ${res.error || 'Bloqueado por regla de pago'}`);
+          } else {
+            markLocalMutation('orden');
+            toast.warning(`⚠️ ${updatedTargetOT.numero_ot} guardada localmente; usa "Reintentar" al recuperar señal.`);
           }
-        } else if (res.isBusinessError) {
-          setOrdenes(prevOrdenes);
-          StorageService.saveOrdenes(prevOrdenes);
-          StorageService.clearEntityMutation('orden', updatedTargetOT.numero_ot);
-          StorageService.clearEntityMutation('orden', updatedTargetOT.id);
-          toast.error(`⛔ No se pudo avanzar ${updatedTargetOT.numero_ot}: ${res.error || 'Bloqueado por regla de pago'}`);
-        } else {
-          markLocalMutation('orden');
-          toast.warning(`⚠️ ${updatedTargetOT.numero_ot} guardada localmente; se sincronizará al recuperar señal.`);
-        }
-      });
+        })
+        .finally(() => {
+          setSavingCloudLabel(null);
+          setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
+        });
     }
   };
 
@@ -3094,6 +3140,7 @@ export const App: React.FC = () => {
       }
 
       // Reconciliar en Ledger Central tanto si el abono subió como si bajó o pasó a 0
+      setSavingCloudLabel(`Guardando pago ${targetCC.numero_cc}...`);
       if (Math.round(nuevoAbono) !== Math.round(cuentaPrevia.abono || 0)) {
         CloudSyncService.reconciliarPagoEnLedger({
           cotizacion_id: targetCC.cotizacion_id,
@@ -3105,11 +3152,30 @@ export const App: React.FC = () => {
           metodo_pago: targetCC.metodo_pago || 'Bre-B',
           comprobante_url: targetCC.comprobante_url,
           nota: `Pago actualizado a $${nuevoAbono.toLocaleString('es-CO')} en Cuenta de Cobro ${targetCC.numero_cc}`
-        }).then(() => {
-          CloudSyncService.saveCuentaCobro(targetCC).then(() => markLocalMutation());
-        });
+        })
+          .then(async ledgerRes => {
+            const ccOk = await CloudSyncService.saveCuentaCobro(targetCC);
+            markLocalMutation();
+            if (!ledgerRes.success || !ccOk) {
+              toast.warning(`Pago en ${targetCC.numero_cc} guardado localmente. Sincronización pendiente (usa "Reintentar").`);
+            }
+          })
+          .finally(() => {
+            setSavingCloudLabel(null);
+            setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
+          });
       } else {
-        CloudSyncService.saveCuentaCobro(targetCC).then(() => markLocalMutation());
+        CloudSyncService.saveCuentaCobro(targetCC)
+          .then(ccOk => {
+            markLocalMutation();
+            if (!ccOk) {
+              toast.warning(`Cuenta ${targetCC.numero_cc} guardada localmente; pendiente en nube.`);
+            }
+          })
+          .finally(() => {
+            setSavingCloudLabel(null);
+            setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
+          });
       }
       runAlertAutoCloseReconciliation({ cuentas: updated });
     }
@@ -3626,30 +3692,42 @@ export const App: React.FC = () => {
     StorageService.markEntityMutated('venta', ventaFinal.id, ventaFinal);
 
     // Secuencia síncrona estricta en nube: OTs -> Ledger -> Venta Express (evita race condition Realtime)
-    for (const otGen of nuevasOTsGeneradas) {
-      await CloudSyncService.saveOrdenTrabajo(otGen);
-    }
+    setSavingCloudLabel(`Guardando ${ventaFinal.numero_venta}...`);
+    try {
+      let otFailed = false;
+      for (const otGen of nuevasOTsGeneradas) {
+        const otRes = await CloudSyncService.saveOrdenTrabajoDetailed(otGen);
+        if (!otRes.success) otFailed = true;
+      }
 
-    if (Number(ventaFinal.abono) > 0) {
-      await CloudSyncService.reconciliarPagoEnLedger({
-        pos_venta_id: ventaFinal.id,
-        numero_venta: ventaFinal.numero_venta,
-        orden_trabajo_id: ventaFinal.ot_id || ventaFinal.ot_numero || undefined,
-        numero_ot: ventaFinal.ot_numero,
-        nuevoAbonoTotal: Number(ventaFinal.abono),
-        metodo_pago: ventaFinal.metodo_pago || 'Bre-B',
-        nota: `Abono inicial de $${Number(ventaFinal.abono).toLocaleString('es-CO')} en Venta ${ventaFinal.numero_venta} (${ventaFinal.nombre_producto})`
-      });
-    }
+      let ledgerRes: { success: boolean; error?: string; isBusinessError?: boolean } = { success: true };
+      if (Number(ventaFinal.abono) > 0) {
+        ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
+          pos_venta_id: ventaFinal.id,
+          numero_venta: ventaFinal.numero_venta,
+          orden_trabajo_id: ventaFinal.ot_id || ventaFinal.ot_numero || undefined,
+          numero_ot: ventaFinal.ot_numero,
+          nuevoAbonoTotal: Number(ventaFinal.abono),
+          metodo_pago: ventaFinal.metodo_pago || 'Bre-B',
+          nota: `Abono inicial de $${Number(ventaFinal.abono).toLocaleString('es-CO')} en Venta ${ventaFinal.numero_venta} (${ventaFinal.nombre_producto})`
+        });
+      }
 
-    const res = await CloudSyncService.saveVentaExpress(ventaFinal);
-    markLocalMutation('venta_express');
-    if (res && !res.success && res.error) {
-      toast.warning(`Venta guardada localmente. Pendiente en nube: ${res.error}`);
-    } else {
-      StorageService.clearEntityMutation('venta', ventaFinal.id);
-      StorageService.clearEntityMutation('venta', ventaFinal.numero_venta);
-      toast.success(`Venta ${ventaFinal.numero_venta} registrada correctamente.`);
+      const res = await CloudSyncService.saveVentaExpress(ventaFinal);
+      markLocalMutation('venta_express');
+      if (ledgerRes.isBusinessError) {
+        toast.error(`⛔ Regla contable en ${ventaFinal.numero_venta}: ${ledgerRes.error}`);
+      } else if (!res?.success || !ledgerRes.success || otFailed) {
+        const detalleErr = (!res?.success && res?.error) || ledgerRes.error || 'Cola pendiente en este dispositivo';
+        toast.warning(`Venta ${ventaFinal.numero_venta} guardada localmente. Pendiente en nube (usa "Reintentar"): ${detalleErr}`);
+      } else {
+        StorageService.clearEntityMutation('venta', ventaFinal.id);
+        StorageService.clearEntityMutation('venta', ventaFinal.numero_venta);
+        toast.success(`Venta ${ventaFinal.numero_venta} registrada y sincronizada en la nube.`);
+      }
+    } finally {
+      setSavingCloudLabel(null);
+      setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
     }
   };
 
@@ -3676,8 +3754,17 @@ export const App: React.FC = () => {
       setVentasExpress(updatedRev);
       StorageService.saveVentasExpress(updatedRev);
       StorageService.markEntityMutated('venta', ventaFinal.id, ventaFinal);
-      await CloudSyncService.saveVentaExpress(ventaFinal);
-      markLocalMutation();
+      setSavingCloudLabel(`Guardando revisión ${ventaFinal.numero_venta}...`);
+      try {
+        const revRes = await CloudSyncService.saveVentaExpress(ventaFinal);
+        markLocalMutation('venta_express');
+        if (!revRes?.success) {
+          toast.warning(`Revisión de ${ventaFinal.numero_venta} guardada localmente; pendiente en nube (usa "Reintentar").`);
+        }
+      } finally {
+        setSavingCloudLabel(null);
+        setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
+      }
       return;
     }
 
@@ -3948,36 +4035,48 @@ export const App: React.FC = () => {
     StorageService.saveVentasExpress(updated);
     StorageService.markEntityMutated('venta', ventaFinal.id, ventaFinal);
 
-    // 1. Reconciliar Ledger Central (abonos_pagos) tanto si el abono sube, baja o pasa a $0
-    const nuevoAbono = Number(ventaFinal.abono) || 0;
-    const prevAbono = Number(prevVenta?.abono) || 0;
-    if (Math.round(nuevoAbono) !== Math.round(prevAbono)) {
-      await CloudSyncService.reconciliarPagoEnLedger({
-        pos_venta_id: ventaFinal.id,
-        numero_venta: ventaFinal.numero_venta,
-        orden_trabajo_id: ventaFinal.ot_id || ventaFinal.ot_numero,
-        numero_ot: ventaFinal.ot_numero,
-        cuenta_cobro_id: matchingCC?.id,
-        nuevoAbonoTotal: nuevoAbono,
-        metodo_pago: ventaFinal.metodo_pago || 'Bre-B',
-        nota: `Pago actualizado a $${nuevoAbono.toLocaleString('es-CO')} en POS Express ${ventaFinal.numero_venta} (${ventaFinal.nombre_producto})`
-      });
-    }
+    setSavingCloudLabel(`Guardando cambios ${ventaFinal.numero_venta}...`);
+    try {
+      // 1. Reconciliar Ledger Central (abonos_pagos) tanto si el abono sube, baja o pasa a $0
+      const nuevoAbono = Number(ventaFinal.abono) || 0;
+      const prevAbono = Number(prevVenta?.abono) || 0;
+      let ledgerRes: { success: boolean; error?: string; isBusinessError?: boolean } = { success: true };
+      if (Math.round(nuevoAbono) !== Math.round(prevAbono)) {
+        ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
+          pos_venta_id: ventaFinal.id,
+          numero_venta: ventaFinal.numero_venta,
+          orden_trabajo_id: ventaFinal.ot_id || ventaFinal.ot_numero,
+          numero_ot: ventaFinal.ot_numero,
+          cuenta_cobro_id: matchingCC?.id,
+          nuevoAbonoTotal: nuevoAbono,
+          metodo_pago: ventaFinal.metodo_pago || 'Bre-B',
+          nota: `Pago actualizado a $${nuevoAbono.toLocaleString('es-CO')} en POS Express ${ventaFinal.numero_venta} (${ventaFinal.nombre_producto})`
+        });
+      }
 
-    // 2. Persistir Venta Express y todas las OTs vinculadas después de reconciliar el ledger
-    for (const otMod of otsParaGuardarEnNube) {
-      await CloudSyncService.saveOrdenTrabajo(otMod);
+      // 2. Persistir Venta Express y todas las OTs vinculadas después de reconciliar el ledger
+      let otFailed = false;
+      for (const otMod of otsParaGuardarEnNube) {
+        const otRes = await CloudSyncService.saveOrdenTrabajoDetailed(otMod);
+        if (!otRes.success) otFailed = true;
+      }
+      const res = await CloudSyncService.saveVentaExpress(ventaFinal);
+      markLocalMutation('venta_express');
+      if (ledgerRes.isBusinessError) {
+        toast.error(`⛔ Regla contable en ${ventaFinal.numero_venta}: ${ledgerRes.error}`);
+      } else if (!res?.success || !ledgerRes.success || otFailed) {
+        const detalleErr = (!res?.success && res?.error) || ledgerRes.error || 'Sincronización pendiente';
+        toast.warning(`Cambios en ${ventaFinal.numero_venta} guardados localmente. Pendiente (usa "Reintentar"): ${detalleErr}`);
+      } else {
+        StorageService.clearEntityMutation('venta', ventaFinal.id);
+        StorageService.clearEntityMutation('venta', ventaFinal.numero_venta);
+        toast.success(`Venta ${ventaFinal.numero_venta} actualizada y sincronizada.`);
+      }
+      runAlertAutoCloseReconciliation({ ventasExpress: updated });
+    } finally {
+      setSavingCloudLabel(null);
+      setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
     }
-    const res = await CloudSyncService.saveVentaExpress(ventaFinal);
-    markLocalMutation('venta_express');
-    if (res && !res.success && res.error) {
-      toast.warning(`Cambios guardados localmente. Sincronización pendiente: ${res.error}`);
-    } else {
-      StorageService.clearEntityMutation('venta', ventaFinal.id);
-      StorageService.clearEntityMutation('venta', ventaFinal.numero_venta);
-      toast.success(`Venta ${ventaFinal.numero_venta} actualizada y sincronizada.`);
-    }
-    runAlertAutoCloseReconciliation({ ventasExpress: updated });
   };
 
   const handleEliminarVentaExpress = (ventaId: string, opciones?: CancelacionPOSOptions) => {
@@ -4355,144 +4454,167 @@ export const App: React.FC = () => {
     const prevAbonoItem = item.abono || targetOT?.abono || targetVenta?.abono || targetCuenta?.abono || 0;
     const deltaAbono = Math.max(0, abonoFinal - prevAbonoItem);
 
-    // 1. Reconciliar Ledger Central (abonos_pagos) ante incrementos, correcciones o reversos
-    if (Math.round(abonoFinal) !== Math.round(prevAbonoItem)) {
-      await CloudSyncService.reconciliarPagoEnLedger({
-        cotizacion_id: targetOT?.cotizacion_id || targetCuenta?.cotizacion_id,
-        numero_cot: targetOT?.cotizacion_numero || targetCuenta?.cotizacion_numero,
-        cuenta_cobro_id: targetCuenta?.id,
-        orden_trabajo_id: targetOT?.id || targetOT?.numero_ot,
-        numero_ot: targetOT?.numero_ot,
-        pos_venta_id: targetVenta?.id,
-        numero_venta: targetVenta?.numero_venta,
-        nuevoAbonoTotal: abonoFinal,
-        metodo_pago: datos.metodo_pago || 'Bre-B',
-        comprobante_url: datos.comprobante_pago,
-        nota: `Pago actualizado a $${abonoFinal.toLocaleString('es-CO')} en Cobranzas para ${item.codigo} (${datos.metodo_pago || 'Bre-B'})`
-      });
-    }
+    setSavingCloudLabel(`Guardando pago ${item.codigo}...`);
+    try {
+      let cloudSyncWarning: string | null = null;
+      let ledgerRes: { success: boolean; error?: string; isBusinessError?: boolean } = { success: true };
 
-    // 2. Sincronizar en las Órdenes de Trabajo de taller (soporta lotes POS con OTs hermanas)
-    const siblingPosOTs = targetVenta
-      ? ordenes.filter(o => o.pos_venta_id === targetVenta.id || (targetVenta.ot_ids && targetVenta.ot_ids.includes(o.id)))
-      : [];
-    if (targetVenta && siblingPosOTs.length > 1) {
-      const itemsPend = normalizeVentaItems(targetVenta).filter(it => it.requiere_ot && Math.max(0, it.cantidad - it.cantidad_entregada) > 0);
-      const allocs = distribuirPagoEntreItemsOT(itemsPend, targetVenta.total, abonoFinal);
-      const siblingIds = new Set(siblingPosOTs.map(s => s.id));
-      const otsSyncGuardar: OrdenTrabajo[] = [];
-      const updatedOTs = ordenes.map(o => {
-        if (!siblingIds.has(o.id)) return o;
-        const pIdx = itemsPend.findIndex(it => (it.ot_id && it.ot_id === o.id) || (o.pos_item_id && o.pos_item_id === it.id));
-        const alloc = pIdx !== -1 ? allocs[pIdx] : undefined;
-        const nuevoEstadoOT = (isTotalmentePagado && (o.estado === 'Control de Calidad' || o.estado === 'Pintura y Armado' || o.estado === 'Listo para Entrega'))
+      // 1. Reconciliar Ledger Central (abonos_pagos) ante incrementos, correcciones o reversos
+      if (Math.round(abonoFinal) !== Math.round(prevAbonoItem)) {
+        ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
+          cotizacion_id: targetOT?.cotizacion_id || targetCuenta?.cotizacion_id,
+          numero_cot: targetOT?.cotizacion_numero || targetCuenta?.cotizacion_numero,
+          cuenta_cobro_id: targetCuenta?.id,
+          orden_trabajo_id: targetOT?.id || targetOT?.numero_ot,
+          numero_ot: targetOT?.numero_ot,
+          pos_venta_id: targetVenta?.id,
+          numero_venta: targetVenta?.numero_venta,
+          nuevoAbonoTotal: abonoFinal,
+          metodo_pago: datos.metodo_pago || 'Bre-B',
+          comprobante_url: datos.comprobante_pago,
+          nota: `Pago actualizado a $${abonoFinal.toLocaleString('es-CO')} en Cobranzas para ${item.codigo} (${datos.metodo_pago || 'Bre-B'})`
+        });
+        if (!ledgerRes.success) {
+          cloudSyncWarning = ledgerRes.error || 'No se pudo confirmar abono en Supabase';
+        }
+      }
+
+      // 2. Sincronizar en las Órdenes de Trabajo de taller (soporta lotes POS con OTs hermanas)
+      const siblingPosOTs = targetVenta
+        ? ordenes.filter(o => o.pos_venta_id === targetVenta.id || (targetVenta.ot_ids && targetVenta.ot_ids.includes(o.id)))
+        : [];
+      if (targetVenta && siblingPosOTs.length > 1) {
+        const itemsPend = normalizeVentaItems(targetVenta).filter(it => it.requiere_ot && Math.max(0, it.cantidad - it.cantidad_entregada) > 0);
+        const allocs = distribuirPagoEntreItemsOT(itemsPend, targetVenta.total, abonoFinal);
+        const siblingIds = new Set(siblingPosOTs.map(s => s.id));
+        const otsSyncGuardar: OrdenTrabajo[] = [];
+        const updatedOTs = ordenes.map(o => {
+          if (!siblingIds.has(o.id)) return o;
+          const pIdx = itemsPend.findIndex(it => (it.ot_id && it.ot_id === o.id) || (o.pos_item_id && o.pos_item_id === it.id));
+          const alloc = pIdx !== -1 ? allocs[pIdx] : undefined;
+          const nuevoEstadoOT = (isTotalmentePagado && (o.estado === 'Control de Calidad' || o.estado === 'Pintura y Armado' || o.estado === 'Listo para Entrega'))
+            ? 'Listo para Entrega'
+            : o.estado;
+          const otUpd: OrdenTrabajo = {
+            ...o,
+            estado_pago: alloc ? (esFiadoConsolidado && alloc.saldoOT > 0 ? 'Fiado / Crédito' : alloc.estadoPagoOT) : estadoPagoFinal,
+            abono: alloc ? alloc.abonoOT : o.abono,
+            saldo_pendiente: alloc ? alloc.saldoOT : o.saldo_pendiente,
+            metodo_pago: datos.metodo_pago || o.metodo_pago,
+            comprobante_pago: datos.comprobante_pago || o.comprobante_pago,
+            estado: nuevoEstadoOT
+          };
+          otsSyncGuardar.push(otUpd);
+          return otUpd;
+        });
+        setOrdenes(updatedOTs);
+        StorageService.saveOrdenes(updatedOTs);
+        for (const otUpd of otsSyncGuardar) {
+          StorageService.markEntityMutated('orden', otUpd.numero_ot, otUpd);
+          const otRes = await CloudSyncService.saveOrdenTrabajoDetailed(otUpd);
+          if (!otRes.success) cloudSyncWarning = cloudSyncWarning || otRes.error || `Pendiente OT ${otUpd.numero_ot}`;
+        }
+      } else if (targetOT) {
+        const nuevoEstadoOT = (isTotalmentePagado && (targetOT.estado === 'Control de Calidad' || targetOT.estado === 'Pintura y Armado' || targetOT.estado === 'Listo para Entrega'))
           ? 'Listo para Entrega'
-          : o.estado;
-        const otUpd: OrdenTrabajo = {
-          ...o,
-          estado_pago: alloc ? (esFiadoConsolidado && alloc.saldoOT > 0 ? 'Fiado / Crédito' : alloc.estadoPagoOT) : estadoPagoFinal,
-          abono: alloc ? alloc.abonoOT : o.abono,
-          saldo_pendiente: alloc ? alloc.saldoOT : o.saldo_pendiente,
-          metodo_pago: datos.metodo_pago || o.metodo_pago,
-          comprobante_pago: datos.comprobante_pago || o.comprobante_pago,
+          : targetOT.estado;
+
+        const updatedOT: OrdenTrabajo = {
+          ...targetOT,
+          estado_pago: estadoPagoFinal,
+          abono: abonoFinal,
+          saldo_pendiente: saldoPendienteFinal,
+          metodo_pago: datos.metodo_pago || targetOT.metodo_pago,
+          comprobante_pago: datos.comprobante_pago || targetOT.comprobante_pago,
           estado: nuevoEstadoOT
         };
-        otsSyncGuardar.push(otUpd);
-        return otUpd;
-      });
-      setOrdenes(updatedOTs);
-      StorageService.saveOrdenes(updatedOTs);
-      for (const otUpd of otsSyncGuardar) {
-        StorageService.markEntityMutated('orden', otUpd.numero_ot, otUpd);
-        await CloudSyncService.saveOrdenTrabajo(otUpd);
+        const updatedOTs = ordenes.map(o => o.id === updatedOT.id ? updatedOT : o);
+        setOrdenes(updatedOTs);
+        StorageService.saveOrdenes(updatedOTs);
+        StorageService.markEntityMutated('orden', updatedOT.numero_ot, updatedOT);
+        const otRes = await CloudSyncService.saveOrdenTrabajoDetailed(updatedOT);
+        if (!otRes.success) cloudSyncWarning = cloudSyncWarning || otRes.error || `Pendiente OT ${updatedOT.numero_ot}`;
       }
-    } else if (targetOT) {
-      const nuevoEstadoOT = (isTotalmentePagado && (targetOT.estado === 'Control de Calidad' || targetOT.estado === 'Pintura y Armado' || targetOT.estado === 'Listo para Entrega'))
-        ? 'Listo para Entrega'
-        : targetOT.estado;
 
-      const updatedOT: OrdenTrabajo = {
-        ...targetOT,
-        estado_pago: estadoPagoFinal,
-        abono: abonoFinal,
-        saldo_pendiente: saldoPendienteFinal,
-        metodo_pago: datos.metodo_pago || targetOT.metodo_pago,
-        comprobante_pago: datos.comprobante_pago || targetOT.comprobante_pago,
-        estado: nuevoEstadoOT
-      };
-      const updatedOTs = ordenes.map(o => o.id === updatedOT.id ? updatedOT : o);
-      setOrdenes(updatedOTs);
-      StorageService.saveOrdenes(updatedOTs);
-      StorageService.markEntityMutated('orden', updatedOT.numero_ot, updatedOT);
-      await CloudSyncService.saveOrdenTrabajo(updatedOT);
-    }
+      // 3. Sincronizar en la Cuenta de Cobro formal (si existe o coincide)
+      if (targetCuenta) {
+        const updatedCC: CuentaCobro = {
+          ...targetCuenta,
+          estado_pago: estadoPagoFinal,
+          abono: abonoFinal,
+          saldo_pendiente: saldoPendienteFinal,
+          metodo_pago: datos.metodo_pago || targetCuenta.metodo_pago,
+          comprobante_url: datos.comprobante_pago || targetCuenta.comprobante_url
+        };
+        const updatedCCs = cuentas.map(c => c.id === updatedCC.id ? updatedCC : c);
+        setCuentas(updatedCCs);
+        StorageService.saveCuentas(updatedCCs);
+        StorageService.markEntityMutated('cuenta', updatedCC.id, updatedCC);
+        const ccOk = await CloudSyncService.saveCuentaCobro(updatedCC);
+        if (!ccOk) cloudSyncWarning = cloudSyncWarning || 'Cuenta de cobro pendiente en nube';
+      }
 
-    // 3. Sincronizar en la Cuenta de Cobro formal (si existe o coincide)
-    if (targetCuenta) {
-      const updatedCC: CuentaCobro = {
-        ...targetCuenta,
-        estado_pago: estadoPagoFinal,
-        abono: abonoFinal,
-        saldo_pendiente: saldoPendienteFinal,
-        metodo_pago: datos.metodo_pago || targetCuenta.metodo_pago,
-        comprobante_url: datos.comprobante_pago || targetCuenta.comprobante_url
-      };
-      const updatedCCs = cuentas.map(c => c.id === updatedCC.id ? updatedCC : c);
-      setCuentas(updatedCCs);
-      StorageService.saveCuentas(updatedCCs);
-      StorageService.markEntityMutated('cuenta', updatedCC.id, updatedCC);
-      await CloudSyncService.saveCuentaCobro(updatedCC);
-    }
+      // 4. Sincronizar en la Venta Express de POS (si existe o coincide)
+      if (targetVenta) {
+        const updatedVenta: VentaExpress = {
+          ...targetVenta,
+          estado_pago: estadoPagoFinal as any,
+          es_fiado: esFiadoConsolidado,
+          fecha_prometida_pago: esFiadoConsolidado
+            ? resolveFiadoFechaPrometida(targetVenta.fecha_prometida_pago)
+            : (saldoPendienteFinal > 0 ? targetVenta.fecha_prometida_pago : undefined),
+          abono: abonoFinal,
+          saldo_pendiente: saldoPendienteFinal,
+          metodo_pago: datos.metodo_pago || targetVenta.metodo_pago
+        };
+        const updatedVentas = ventasExpress.map(v => v.id === updatedVenta.id ? updatedVenta : v);
+        setVentasExpress(updatedVentas);
+        StorageService.saveVentasExpress(updatedVentas);
+        StorageService.markEntityMutated('venta', updatedVenta.id, updatedVenta);
+        const vRes = await CloudSyncService.saveVentaExpress(updatedVenta);
+        if (!vRes?.success) cloudSyncWarning = cloudSyncWarning || vRes?.error || 'Venta POS pendiente en nube';
+      }
 
-    // 4. Sincronizar en la Venta Express de POS (si existe o coincide)
-    if (targetVenta) {
-      const updatedVenta: VentaExpress = {
-        ...targetVenta,
-        estado_pago: estadoPagoFinal as any,
-        es_fiado: esFiadoConsolidado,
-        fecha_prometida_pago: esFiadoConsolidado
-          ? resolveFiadoFechaPrometida(targetVenta.fecha_prometida_pago)
-          : (saldoPendienteFinal > 0 ? targetVenta.fecha_prometida_pago : undefined),
-        abono: abonoFinal,
-        saldo_pendiente: saldoPendienteFinal,
-        metodo_pago: datos.metodo_pago || targetVenta.metodo_pago
-      };
-      const updatedVentas = ventasExpress.map(v => v.id === updatedVenta.id ? updatedVenta : v);
-      setVentasExpress(updatedVentas);
-      StorageService.saveVentasExpress(updatedVentas);
-      StorageService.markEntityMutated('venta', updatedVenta.id, updatedVenta);
-      await CloudSyncService.saveVentaExpress(updatedVenta);
-    }
-
-    // 5. Sincronizar en Cotización vinculada si existe
-    const cotId = targetOT?.cotizacion_id || targetCuenta?.cotizacion_id;
-    const cotNum = targetOT?.cotizacion_numero || targetCuenta?.cotizacion_numero;
-    if (cotId || cotNum) {
-      const updatedCots = cotizaciones.map(c => {
-        if ((cotId && c.id === cotId) || (cotNum && c.numero_cot === cotNum)) {
-          return {
-            ...c,
-            abono: abonoFinal,
-            saldo_pendiente: saldoPendienteFinal,
-            estado_pago: estadoPagoFinal,
-            metodo_pago: datos.metodo_pago || c.metodo_pago,
-            comprobante_pago: datos.comprobante_pago || c.comprobante_pago
-          };
+      // 5. Sincronizar en Cotización vinculada si existe
+      const cotId = targetOT?.cotizacion_id || targetCuenta?.cotizacion_id;
+      const cotNum = targetOT?.cotizacion_numero || targetCuenta?.cotizacion_numero;
+      if (cotId || cotNum) {
+        const updatedCots = cotizaciones.map(c => {
+          if ((cotId && c.id === cotId) || (cotNum && c.numero_cot === cotNum)) {
+            return {
+              ...c,
+              abono: abonoFinal,
+              saldo_pendiente: saldoPendienteFinal,
+              estado_pago: estadoPagoFinal,
+              metodo_pago: datos.metodo_pago || c.metodo_pago,
+              comprobante_pago: datos.comprobante_pago || c.comprobante_pago
+            };
+          }
+          return c;
+        });
+        setCotizaciones(updatedCots);
+        StorageService.saveCotizaciones(updatedCots);
+        const cotAfectada = updatedCots.find(c => (cotId && c.id === cotId) || (cotNum && c.numero_cot === cotNum));
+        if (cotAfectada) {
+          StorageService.markEntityMutated('cotizacion', cotAfectada.numero_cot, cotAfectada);
+          const cotOk = await CloudSyncService.saveCotizacion(cotAfectada);
+          if (!cotOk) cloudSyncWarning = cloudSyncWarning || 'Cotización pendiente en nube';
         }
-        return c;
-      });
-      setCotizaciones(updatedCots);
-      StorageService.saveCotizaciones(updatedCots);
-      const cotAfectada = updatedCots.find(c => (cotId && c.id === cotId) || (cotNum && c.numero_cot === cotNum));
-      if (cotAfectada) {
-        StorageService.markEntityMutated('cotizacion', cotAfectada.numero_cot, cotAfectada);
-        await CloudSyncService.saveCotizacion(cotAfectada);
       }
-    }
 
-    markLocalMutation();
-    runAlertAutoCloseReconciliation();
-    toast.success(`Pago actualizado ($${abonoFinal.toLocaleString('es-CO')} COP abonados${deltaAbono > 0 ? ` • +$${deltaAbono.toLocaleString('es-CO')}` : ''}) correctamente.`);
+      markLocalMutation();
+      runAlertAutoCloseReconciliation();
+      if (ledgerRes.isBusinessError) {
+        toast.error(`⛔ Pago rechazado por regla de negocio: ${ledgerRes.error}`);
+      } else if (cloudSyncWarning) {
+        toast.warning(`⚠️ Pago guardado localmente. Pendiente sincronizar en la nube (usa "Reintentar"): ${cloudSyncWarning}`);
+      } else {
+        toast.success(`Pago actualizado ($${abonoFinal.toLocaleString('es-CO')} COP abonados${deltaAbono > 0 ? ` • +$${deltaAbono.toLocaleString('es-CO')}` : ''}) y confirmado en la nube.`);
+      }
+    } finally {
+      setSavingCloudLabel(null);
+      setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
+    }
   };
 
   // Reasignar responsable comercial en Cotización y propagar a OTs/Cuentas vinculadas
@@ -4765,29 +4887,42 @@ export const App: React.FC = () => {
       }
     }
 
-    // 5. Reconciliar Ledger Central (abonos_pagos) si el abono cambió (subió, bajó o se reversó)
-    const nuevoAbonoOT = Number(otActualizada.abono) || 0;
-    const prevAbonoOT = Number(prevOT?.abono) || 0;
-    if (Math.round(nuevoAbonoOT) !== Math.round(prevAbonoOT)) {
-      await CloudSyncService.reconciliarPagoEnLedger({
-        cotizacion_id: otActualizada.cotizacion_id,
-        numero_cot: otActualizada.cotizacion_numero,
-        orden_trabajo_id: otActualizada.id,
-        numero_ot: otActualizada.numero_ot,
-        pos_venta_id: otActualizada.pos_venta_id,
-        numero_venta: ventaMatchActualizada?.numero_venta,
-        nuevoAbonoTotal: nuevoAbonoOT,
-        metodo_pago: otActualizada.metodo_pago || 'Bre-B',
-        comprobante_url: otActualizada.comprobante_pago,
-        nota: `Pago actualizado a $${nuevoAbonoOT.toLocaleString('es-CO')} desde Taller OT ${otActualizada.numero_ot}`
-      });
-    }
+    setSavingCloudLabel(`Guardando ${otActualizada.numero_ot}...`);
+    try {
+      // 5. Reconciliar Ledger Central (abonos_pagos) si el abono cambió (subió, bajó o se reversó)
+      const nuevoAbonoOT = Number(otActualizada.abono) || 0;
+      const prevAbonoOT = Number(prevOT?.abono) || 0;
+      let ledgerOk = true;
+      if (Math.round(nuevoAbonoOT) !== Math.round(prevAbonoOT)) {
+        const ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
+          cotizacion_id: otActualizada.cotizacion_id,
+          numero_cot: otActualizada.cotizacion_numero,
+          orden_trabajo_id: otActualizada.id,
+          numero_ot: otActualizada.numero_ot,
+          pos_venta_id: otActualizada.pos_venta_id,
+          numero_venta: ventaMatchActualizada?.numero_venta,
+          nuevoAbonoTotal: nuevoAbonoOT,
+          metodo_pago: otActualizada.metodo_pago || 'Bre-B',
+          comprobante_url: otActualizada.comprobante_pago,
+          nota: `Pago actualizado a $${nuevoAbonoOT.toLocaleString('es-CO')} desde Taller OT ${otActualizada.numero_ot}`
+        });
+        ledgerOk = ledgerRes.success;
+      }
 
-    await CloudSyncService.saveOrdenTrabajo(otActualizada);
-    if (ventaMatchActualizada) {
-      await CloudSyncService.saveVentaExpress(ventaMatchActualizada);
+      const otRes = await CloudSyncService.saveOrdenTrabajoDetailed(otActualizada);
+      let ventaOk = true;
+      if (ventaMatchActualizada) {
+        const vRes = await CloudSyncService.saveVentaExpress(ventaMatchActualizada);
+        ventaOk = Boolean(vRes?.success);
+      }
+      markLocalMutation('orden');
+      if (!ledgerOk || !otRes.success || !ventaOk) {
+        toast.warning(`Cambios en ${otActualizada.numero_ot} guardados localmente. Pendiente en nube (usa "Reintentar").`);
+      }
+    } finally {
+      setSavingCloudLabel(null);
+      setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
     }
-    markLocalMutation();
   };
 
   // Handler para Eliminar o Cancelar una Orden de Trabajo (OT)
@@ -4867,7 +5002,7 @@ export const App: React.FC = () => {
           });
           toast.info(`Devolución de $${montoAbonado.toLocaleString('es-CO')} registrada en Egresos.`);
         } else if (tratamiento === 'purgar_prueba') {
-          await CloudSyncService.reconciliarPagoEnLedger({
+          const purgeRes = await CloudSyncService.reconciliarPagoEnLedger({
             orden_trabajo_id: otAEliminar.id,
             numero_ot: otAEliminar.numero_ot,
             cotizacion_id: otAEliminar.cotizacion_id,
@@ -4876,10 +5011,15 @@ export const App: React.FC = () => {
             nuevoAbonoTotal: 0,
             nota: `Purga por eliminación de OT (${motivo})`,
           });
-          toast.info(`Registros contables asociados a ${otAEliminar.numero_ot} depurados.`);
+          if (purgeRes.success) {
+            toast.info(`Registros contables asociados a ${otAEliminar.numero_ot} depurados.`);
+          } else {
+            toast.warning(`Purga contable de ${otAEliminar.numero_ot} en cola local (usa "Reintentar").`);
+          }
         }
 
         await CloudSyncService.deleteOrdenTrabajo(otAEliminar.id, otAEliminar.numero_ot);
+        setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
         window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
       } catch (err) {
         console.warn('Error ejecutando política contable al eliminar OT:', err);
@@ -5365,6 +5505,7 @@ export const App: React.FC = () => {
       {/* Header Minimalista Mobile-First */}
       <HeaderMinimal
         cloudStatus={cloudSyncStatus}
+        savingLabel={savingCloudLabel}
         realtimeStatus={realtimeStatus}
         pendingOutboxCount={pendingOutboxCount}
         onClearFailedOutbox={() => {

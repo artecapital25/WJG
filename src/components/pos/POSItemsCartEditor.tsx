@@ -19,7 +19,7 @@ import type {
   ModoDescuentoStockPOS,
   VentaExpressItem
 } from '../../types/pos';
-import { processAndOptimizeImage } from '../../services/imageService';
+import { CloudSyncService } from '../../services/cloudSyncService';
 import { isPosNoDeductionAllowed, resolveDefaultPosStockMode } from '../../services/operationalRulesService';
 import { TEMATICAS_SUGERIDAS } from '../../features/tarifario';
 import {
@@ -76,8 +76,8 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
     if (!file) return;
     try {
       setProcessingIdx(index);
-      const optimized = await processAndOptimizeImage(file, 800, 800, 0.82);
-      updateItemAt(index, { foto_url: optimized });
+      const uploadedUrl = await CloudSyncService.uploadFotoTaller(file, 'piezas');
+      updateItemAt(index, { foto_url: uploadedUrl });
       toast.success(`Foto cargada en Producto #${index + 1}`);
     } catch {
       toast.error('No se pudo procesar la imagen.');

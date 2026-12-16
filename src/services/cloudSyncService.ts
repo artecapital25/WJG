@@ -94,7 +94,7 @@ const recentPaymentsCache = new Map<string, number>();
 
 export interface OutboxSyncTask {
   id: string;
-  type: 'cotizacion' | 'venta_express' | 'orden' | 'cuenta';
+  type: 'cotizacion' | 'venta_express' | 'orden' | 'cuenta' | 'abono';
   payload: any;
   created_at: number;
   retries: number;
@@ -175,6 +175,11 @@ export const CloudSyncService = {
         if (task.type === 'venta_express') return item.payload?.id !== task.payload?.id;
         if (task.type === 'orden') return item.payload?.numero_ot !== task.payload?.numero_ot;
         if (task.type === 'cuenta') return item.payload?.id !== task.payload?.id;
+        if (task.type === 'abono') {
+          const itemKey = item.payload?.orden_trabajo_id || item.payload?.numero_ot || item.payload?.pos_venta_id || item.payload?.cotizacion_id || item.payload?.cuenta_cobro_id || '';
+          const taskKey = task.payload?.orden_trabajo_id || task.payload?.numero_ot || task.payload?.pos_venta_id || task.payload?.cotizacion_id || task.payload?.cuenta_cobro_id || '';
+          return !(itemKey && taskKey && itemKey === taskKey);
+        }
         return true;
       });
 
@@ -228,14 +233,20 @@ export const CloudSyncService = {
       try {
         let success = false;
         let permanentErrMsg: string | null = null;
+        let transientErrMsg: string | null = null;
 
         if (task.type === 'cotizacion') {
           success = await this.saveCotizacion(task.payload, true);
+          if (!success) transientErrMsg = 'Error sincronizando cotización';
         } else if (task.type === 'venta_express') {
           const res = await this.saveVentaExpress(task.payload, true);
           success = Boolean(res.success);
-          if (!success && res.error && isPermanentDbError(res.error)) {
-            permanentErrMsg = res.error;
+          if (!success && res.error) {
+            if (isPermanentDbError(res.error)) {
+              permanentErrMsg = res.error;
+            } else {
+              transientErrMsg = res.error;
+            }
           }
         } else if (task.type === 'orden') {
           const otKey = task.payload?.numero_ot || task.payload?.id || '';
@@ -245,40 +256,66 @@ export const CloudSyncService = {
             const errInfo = lastOrderSaveErrorMap.get(otKey);
             if (errInfo?.isBusinessError) {
               permanentErrMsg = errInfo.error;
+            } else if (errInfo?.error) {
+              transientErrMsg = errInfo.error;
             }
           }
         } else if (task.type === 'cuenta') {
           success = await this.saveCuentaCobro(task.payload, true);
+          if (!success) transientErrMsg = 'Error sincronizando cuenta de cobro';
+        } else if (task.type === 'abono') {
+          const resAbono = await this.reconciliarPagoEnLedger(task.payload, true);
+          success = Boolean(resAbono.success);
+          if (!success && resAbono.error) {
+            if (resAbono.isBusinessError) {
+              permanentErrMsg = resAbono.error;
+            } else {
+              transientErrMsg = resAbono.error;
+            }
+          }
         }
 
         if (success) {
           this.dequeueOutboxTask(task.id);
           synced++;
-        } else if (permanentErrMsg || (task.retries || 0) >= 3) {
+        } else if (permanentErrMsg) {
           const refLabel =
             task.payload?.numero_ot ||
             task.payload?.numero_cot ||
             task.payload?.numero_venta ||
             task.payload?.numero_cc ||
             task.id;
-          const reason = permanentErrMsg || task.lastError || 'Máximo de reintentos alcanzado';
           this.dequeueOutboxTask(task.id);
           discarded++;
-          discardedDetails.push({ type: task.type, ref: refLabel, reason });
+          discardedDetails.push({ type: task.type, ref: refLabel, reason: permanentErrMsg });
         } else if (typeof localStorage !== 'undefined') {
+          // Nunca descartar errores transitorios de red o timeout; conservar en cola con último error
           const curQueue = this.getOutboxQueue();
           const bumped = curQueue.map(it =>
             it.id === task.id
-              ? { ...it, retries: (it.retries || 0) + 1, lastError: task.lastError }
+              ? { ...it, retries: (it.retries || 0) + 1, lastError: transientErrMsg || task.lastError || 'Pendiente de conexión estable' }
               : it
           );
           localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(bumped));
         }
       } catch (e: any) {
         console.warn(`Error flushing outbox task ${task.id}:`, e);
-        if ((task.retries || 0) >= 3) {
+        if (isPermanentDbError(e)) {
           this.dequeueOutboxTask(task.id);
           discarded++;
+          discardedDetails.push({
+            type: task.type,
+            ref: task.payload?.numero_ot || task.payload?.numero_cot || task.payload?.numero_venta || task.id,
+            reason: e?.message || 'Error permanente de base de datos'
+          });
+        } else if (typeof localStorage !== 'undefined') {
+          const curQueue = this.getOutboxQueue();
+          const bumped = curQueue.map(it =>
+            it.id === task.id
+              ? { ...it, retries: (it.retries || 0) + 1, lastError: e?.message || it.lastError }
+              : it
+          );
+          localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(bumped));
         }
       }
     }
@@ -536,39 +573,43 @@ export const CloudSyncService = {
           return 'Borrador';
         };
 
-        const totalFinal = metaFinanciera.total !== undefined ? Number(metaFinanciera.total) : (Number(row.total) || 0);
-        const abonoFinal = metaFinanciera.abono !== undefined ? Number(metaFinanciera.abono) : (row.abono !== undefined ? Number(row.abono) : 0);
-        const saldoFinal = metaFinanciera.saldo_pendiente !== undefined
-          ? Number(metaFinanciera.saldo_pendiente)
-          : (row.saldo_pendiente !== undefined ? Number(row.saldo_pendiente) : Math.max(0, totalFinal - abonoFinal));
+        const totalFinal = (row.total !== null && row.total !== undefined)
+          ? Number(row.total)
+          : (metaFinanciera.total !== undefined ? Number(metaFinanciera.total) : 0);
+        const abonoFinal = (row.abono !== null && row.abono !== undefined)
+          ? Number(row.abono)
+          : (metaFinanciera.abono !== undefined ? Number(metaFinanciera.abono) : 0);
+        const saldoFinal = (row.saldo_pendiente !== null && row.saldo_pendiente !== undefined)
+          ? Number(row.saldo_pendiente)
+          : (metaFinanciera.saldo_pendiente !== undefined ? Number(metaFinanciera.saldo_pendiente) : Math.max(0, totalFinal - abonoFinal));
         const estadoPagoFinal = row.estado_pago || metaFinanciera.estado_pago || (abonoFinal > 0 ? (abonoFinal >= totalFinal && totalFinal > 0 ? 'Pagado Total' : 'Abono Parcial') : 'Pendiente');
 
         return {
           id: row.id,
           numero_cot: row.numero_cot,
           cliente: clienteMapeado,
-          vendedor: normalizeOwnerName(metaFinanciera.vendedor || row.vendedor_nombre) || '',
-          creado_por_id: metaFinanciera.creado_por_id || row.creado_por_id || undefined,
+          vendedor: normalizeOwnerName(row.vendedor_nombre || metaFinanciera.vendedor) || '',
+          creado_por_id: row.creado_por_id || metaFinanciera.creado_por_id || undefined,
           ultima_actividad_at: row.ultima_actividad_at || metaFinanciera.ultima_actividad_at || row.updated_at || row.created_at || undefined,
-          fecha: metaFinanciera.fecha || row.fecha_emision || row.fecha || new Date().toISOString().slice(0, 10),
-          estado: metaFinanciera.estado_ui || normalizarEstadoDbParaUI(row.estado),
+          fecha: row.fecha_emision || row.fecha || metaFinanciera.fecha || new Date().toISOString().slice(0, 10),
+          estado: row.estado ? normalizarEstadoDbParaUI(row.estado) : (metaFinanciera.estado_ui || 'Borrador'),
           items: (itemsRestaurados && itemsRestaurados.length > 0) ? itemsRestaurados : itemsMapeados,
-          subtotal: metaFinanciera.subtotal !== undefined ? Number(metaFinanciera.subtotal) : (Number(row.subtotal) || 0),
-          iva_porcentaje: metaFinanciera.iva_porcentaje !== undefined ? metaFinanciera.iva_porcentaje : (Number(row.iva_porcentaje) || 0),
+          subtotal: (row.subtotal !== null && row.subtotal !== undefined) ? Number(row.subtotal) : (metaFinanciera.subtotal !== undefined ? Number(metaFinanciera.subtotal) : 0),
+          iva_porcentaje: (row.iva_porcentaje !== null && row.iva_porcentaje !== undefined) ? Number(row.iva_porcentaje) : (metaFinanciera.iva_porcentaje !== undefined ? metaFinanciera.iva_porcentaje : 0),
           iva_monto: metaFinanciera.iva_monto,
-          descuento_porcentaje: metaFinanciera.descuento_porcentaje !== undefined ? Number(metaFinanciera.descuento_porcentaje) : (Number(row.descuento_porcentaje) || 0),
+          descuento_porcentaje: (row.descuento_porcentaje !== null && row.descuento_porcentaje !== undefined) ? Number(row.descuento_porcentaje) : (metaFinanciera.descuento_porcentaje !== undefined ? Number(metaFinanciera.descuento_porcentaje) : 0),
           descuento_monto: metaFinanciera.descuento_monto,
-          cupon_codigo: (metaFinanciera as any).cupon_codigo || row.cupon_codigo || undefined,
-          cupon_descuento_monto: (metaFinanciera as any).cupon_descuento_monto ?? (row.cupon_descuento_monto !== undefined ? Number(row.cupon_descuento_monto) : undefined),
+          cupon_codigo: row.cupon_codigo || (metaFinanciera as any).cupon_codigo || undefined,
+          cupon_descuento_monto: row.cupon_descuento_monto !== undefined && row.cupon_descuento_monto !== null ? Number(row.cupon_descuento_monto) : (metaFinanciera as any).cupon_descuento_monto,
           ahorro_volumen_total: metaFinanciera.ahorro_volumen_total,
           total: totalFinal,
-          tiempo_entrega_estimado: metaFinanciera.tiempo_entrega_estimado || row.tiempo_entrega_estimado || '(3) Días hábiles',
+          tiempo_entrega_estimado: row.tiempo_entrega_estimado || metaFinanciera.tiempo_entrega_estimado || '(3) Días hábiles',
           notas: notasLimpia,
-          // Sincronización Financiera Unificada
+          // Sincronización Financiera Unificada (Columnas SQL como SSOT)
           abono: abonoFinal,
           saldo_pendiente: saldoFinal,
           estado_pago: estadoPagoFinal,
-          metodo_pago: metaFinanciera.metodo_pago || row.metodo_pago || 'Bre-B',
+          metodo_pago: row.metodo_pago || metaFinanciera.metodo_pago || 'Bre-B',
           comprobante_pago: metaFinanciera.comprobante_pago || row.comprobante_pago || undefined,
           modo_margen: (metaFinanciera as any).modo_margen || row.modo_margen || 'margen_bruto',
           costo_total_taller: (metaFinanciera as any).costo_total_taller ?? (row.costo_total_taller !== undefined ? Number(row.costo_total_taller) : undefined),
@@ -694,23 +735,34 @@ export const CloudSyncService = {
         const obsParsed = parseOtMeta(row.observaciones);
         const meta = { ...obsParsed.meta, ...descParsed.meta };
 
-        const rawEstado = meta.estado_ui || row.estado_actual || row.estado || 'EN_COLA_OT';
-        const estadoFinal: EstadoOT = dbToUiEstadoMap[rawEstado] || (meta.estado_ui as EstadoOT) || 'En Cola';
+        const dbEstadoRaw = row.estado_actual || row.estado;
+        let estadoFinal: EstadoOT;
+        if (dbEstadoRaw) {
+          if (dbEstadoRaw === 'CONTROL_CALIDAD' && meta.estado_ui === 'Listo para Entrega') {
+            estadoFinal = 'Listo para Entrega';
+          } else {
+            estadoFinal = dbToUiEstadoMap[dbEstadoRaw] || (meta.estado_ui as EstadoOT) || 'En Cola';
+          }
+        } else {
+          estadoFinal = dbToUiEstadoMap[meta.estado_ui] || 'En Cola';
+        }
 
-        const rawTotal = meta.total !== undefined
-          ? Number(meta.total)
-          : (row.total_ot !== null && row.total_ot !== undefined ? Number(row.total_ot) : (Number(row.precio_cobrado) || 0));
-        // Resolución estricta de abono preservando exactamente el 0 tras reversiones (nunca usar `||`)
-        const rawAbono = meta.abono !== undefined
-          ? Number(meta.abono)
-          : (row.total_abonado !== null && row.total_abonado !== undefined
-            ? Number(row.total_abonado)
-            : (row.abono !== null && row.abono !== undefined ? Number(row.abono) : 0));
+        const rawTotal = (row.total_ot !== null && row.total_ot !== undefined)
+          ? Number(row.total_ot)
+          : (row.precio_cobrado !== null && row.precio_cobrado !== undefined
+            ? Number(row.precio_cobrado)
+            : (meta.total !== undefined ? Number(meta.total) : 0));
+        // Resolución estricta de abono desde columnas SQL reales primero (SSOT), preservando 0 tras reversiones
+        const rawAbono = (row.total_abonado !== null && row.total_abonado !== undefined)
+          ? Number(row.total_abonado)
+          : (row.abono !== null && row.abono !== undefined
+            ? Number(row.abono)
+            : (meta.abono !== undefined ? Number(meta.abono) : 0));
         const total = isNaN(rawTotal) ? 0 : rawTotal;
         const abono = isNaN(rawAbono) ? 0 : Math.max(0, rawAbono);
-        const saldo = meta.saldo_pendiente !== undefined
-          ? Math.max(0, Number(meta.saldo_pendiente))
-          : (row.saldo_pendiente !== null && row.saldo_pendiente !== undefined ? Math.max(0, Number(row.saldo_pendiente)) : Math.max(0, total - abono));
+        const saldo = (row.saldo_pendiente !== null && row.saldo_pendiente !== undefined)
+          ? Math.max(0, Number(row.saldo_pendiente))
+          : (meta.saldo_pendiente !== undefined ? Math.max(0, Number(meta.saldo_pendiente)) : Math.max(0, total - abono));
 
         const estadoPagoFinal: any = row.estado_pago || meta.estado_pago || (saldo <= 0 && total > 0 ? 'Pagado Total' : (abono > 0 ? 'Abono Parcial' : 'Pendiente'));
 
@@ -774,74 +826,48 @@ export const CloudSyncService = {
     }
   },
 
-  // 5. Traer Cuentas de Cobro desde la Nube (Ledger Unificado con ordenes_trabajo sin falsos cruces)
+  // 5. Derivar Cuentas de Cobro desde Órdenes de Trabajo (Ledger Unificado sin doble consulta)
+  mapOrdenesToCuentas(ordenes: OrdenTrabajo[]): CuentaCobro[] {
+    return ordenes.map((ot): CuentaCobro => {
+      const total = Number(ot.precio_cobrado) || 0;
+      const abono = Math.max(0, Number(ot.abono) || 0);
+      const saldo = ot.saldo_pendiente !== undefined ? Math.max(0, Number(ot.saldo_pendiente)) : Math.max(0, total - abono);
+      const numOT = ot.numero_ot || 'OT-000';
+      const numCC = numOT.startsWith('CC-') ? numOT : `CC-${numOT.replace(/^OT-/, '')}`;
+
+      return {
+        id: ot.id,
+        numero_cc: numCC,
+        cotizacion_id: ot.cotizacion_id || '',
+        cotizacion_numero: ot.cotizacion_numero || '',
+        cliente: {
+          id: ot.cliente_id || `cli-${ot.id}`,
+          codigo: 1,
+          nombre: ot.cliente_nombre || 'Cliente General',
+          nit_cc: '',
+          telefono: ot.cliente_telefono || '',
+          correo: ''
+        },
+        fecha_emision: (ot.fecha_creacion || new Date().toISOString()).slice(0, 10),
+        items_resumen: ot.item_nombre || ot.detalles_tecnicos || 'Servicios de Impresión 3D y Manufactura',
+        total,
+        abono,
+        saldo_pendiente: saldo,
+        estado_pago: ot.estado_pago || (saldo <= 0 && total > 0 ? 'Pagado Total' : (abono > 0 ? 'Abono Parcial' : 'Pendiente')),
+        metodo_pago: ot.metodo_pago || 'Bre-B',
+        comprobante_url: ot.comprobante_pago || undefined,
+        vendedor_responsable: ot.vendedor_responsable || undefined,
+        ultima_actividad_at: ot.ultima_actividad_at || ot.fecha_creacion || undefined
+      };
+    });
+  },
+
   async fetchCuentas(): Promise<CuentaCobro[] | null> {
     if (!this.isAvailable()) return null;
     try {
-      const { data: otData, error: otErr } = await supabase!
-        .from('ordenes_trabajo')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (!otErr && otData) {
-        return otData.map((row: any): CuentaCobro => {
-          let meta: Record<string, any> = {};
-          const rawText = row.item_descripcion || row.observaciones || '';
-          const prefix = '<!-- WJ_OT_META:';
-          const suffix = ':WJ_OT_META -->';
-          const s = rawText.indexOf(prefix);
-          const eIdx = rawText.indexOf(suffix);
-          if (s !== -1 && eIdx > s) {
-            try {
-              meta = JSON.parse(decodeURIComponent(rawText.substring(s + prefix.length, eIdx))) || {};
-            } catch (_) {}
-          }
-          const cleanDesc = rawText.replace(/<!-- WJ_OT_META:[\s\S]*?:WJ_OT_META -->/g, '').trim();
-
-          const rawTotal = meta.total !== undefined
-            ? Number(meta.total)
-            : (row.total_ot !== null && row.total_ot !== undefined ? Number(row.total_ot) : (Number(row.precio_cobrado) || 0));
-          const rawAbono = meta.abono !== undefined
-            ? Number(meta.abono)
-            : (row.total_abonado !== null && row.total_abonado !== undefined
-              ? Number(row.total_abonado)
-              : (row.abono !== null && row.abono !== undefined ? Number(row.abono) : 0));
-          const total = isNaN(rawTotal) ? 0 : rawTotal;
-          const abono = isNaN(rawAbono) ? 0 : Math.max(0, rawAbono);
-          const saldo = meta.saldo_pendiente !== undefined
-            ? Math.max(0, Number(meta.saldo_pendiente))
-            : (row.saldo_pendiente !== null && row.saldo_pendiente !== undefined ? Math.max(0, Number(row.saldo_pendiente)) : Math.max(0, total - abono));
-          const numOT = row.numero_ot || 'OT-000';
-          const numCC = numOT.startsWith('CC-') ? numOT : `CC-${numOT.replace(/^OT-/, '')}`;
-
-          return {
-            id: row.id,
-            numero_cc: numCC,
-            cotizacion_id: meta.cotizacion_id || row.cotizacion_id || '',
-            cotizacion_numero: meta.cotizacion_numero || row.cotizacion_numero || '',
-            cliente: {
-              id: row.cliente_id || `cli-${row.id}`,
-              codigo: 1,
-              nombre: row.cliente_nombre || 'Cliente General',
-              nit_cc: '',
-              telefono: row.cliente_telefono || '',
-              correo: ''
-            },
-            fecha_emision: (row.created_at || new Date().toISOString()).slice(0, 10),
-            items_resumen: row.item_nombre || cleanDesc || 'Servicios de Impresión 3D y Manufactura',
-            total,
-            abono,
-            saldo_pendiente: saldo,
-            estado_pago: (row.estado_pago as any) || (meta.estado_pago as any) || (saldo <= 0 && total > 0 ? 'Pagado Total' : (abono > 0 ? 'Abono Parcial' : 'Pendiente')),
-            metodo_pago: meta.metodo_pago || row.metodo_pago || 'Bre-B',
-            comprobante_url: row.comprobante_pago || undefined,
-            vendedor_responsable: normalizeOwnerName(meta.vendedor_responsable || row.vendedor_responsable) || undefined,
-            ultima_actividad_at: row.ultima_actividad_at || meta.ultima_actividad_at || row.updated_at || row.created_at || undefined
-          };
-        });
-      }
-
-      return [];
+      const ordenes = await this.fetchOrdenes();
+      if (ordenes === null) return null;
+      return this.mapOrdenesToCuentas(ordenes);
     } catch (e) {
       console.warn('Exception in fetchCuentas:', e);
       return [];
@@ -1519,23 +1545,23 @@ export const CloudSyncService = {
           } catch (_) {}
         }
 
-        const totalFinal = snapshotMeta.total !== undefined ? Number(snapshotMeta.total) : (Number(row.total) || 0);
-        const abonoFinal = snapshotMeta.abono !== undefined ? Number(snapshotMeta.abono) : (Number(row.abono) || 0);
-        const saldoFinal = snapshotMeta.saldo_pendiente !== undefined
-          ? Number(snapshotMeta.saldo_pendiente)
-          : (row.saldo_pendiente !== undefined ? Number(row.saldo_pendiente) : Math.max(0, totalFinal - abonoFinal));
+        const totalFinal = (row.total !== null && row.total !== undefined) ? Number(row.total) : (snapshotMeta.total !== undefined ? Number(snapshotMeta.total) : 0);
+        const abonoFinal = (row.abono !== null && row.abono !== undefined) ? Number(row.abono) : (snapshotMeta.abono !== undefined ? Number(snapshotMeta.abono) : 0);
+        const saldoFinal = (row.saldo_pendiente !== null && row.saldo_pendiente !== undefined)
+          ? Number(row.saldo_pendiente)
+          : (snapshotMeta.saldo_pendiente !== undefined ? Number(snapshotMeta.saldo_pendiente) : Math.max(0, totalFinal - abonoFinal));
         const estadoPagoFinal = row.estado_pago || snapshotMeta.estado_pago || (saldoFinal <= 0 && totalFinal > 0 ? 'Pagado Total' : abonoFinal > 0 ? 'Abono Parcial' : 'Pendiente');
 
         return {
           id: row.id,
           numero_venta: row.numero_venta,
           foto_url: row.foto_url || undefined,
-          nombre_producto: snapshotMeta.nombre_producto || row.nombre_producto,
-          cliente_id: snapshotMeta.cliente_id || row.cliente_id || undefined,
-          cliente_nombre: snapshotMeta.cliente_nombre || row.cliente_nombre,
-          cliente_telefono: snapshotMeta.cliente_telefono ?? row.cliente_telefono ?? '',
-          cliente_nit_cc: snapshotMeta.cliente_nit_cc || row.cliente_nit_cc || undefined,
-          cliente_correo: snapshotMeta.cliente_correo || row.cliente_correo || undefined,
+          nombre_producto: row.nombre_producto || snapshotMeta.nombre_producto,
+          cliente_id: row.cliente_id || snapshotMeta.cliente_id || undefined,
+          cliente_nombre: row.cliente_nombre || snapshotMeta.cliente_nombre,
+          cliente_telefono: row.cliente_telefono ?? snapshotMeta.cliente_telefono ?? '',
+          cliente_nit_cc: row.cliente_nit_cc || snapshotMeta.cliente_nit_cc || undefined,
+          cliente_correo: row.cliente_correo || snapshotMeta.cliente_correo || undefined,
           subtotal: subtotalVal,
           iva_porcentaje: ivaPorcentajeVal,
           iva_monto: ivaMontoVal,
@@ -1544,13 +1570,13 @@ export const CloudSyncService = {
           abono: abonoFinal,
           saldo_pendiente: saldoFinal,
           estado_pago: estadoPagoFinal as any,
-          fecha_venta: snapshotMeta.fecha_venta || row.fecha_venta || new Date().toISOString().slice(0, 10),
+          fecha_venta: row.fecha_venta || snapshotMeta.fecha_venta || new Date().toISOString().slice(0, 10),
           fecha_prometida_pago: row.fecha_prometida_pago || snapshotMeta.fecha_prometida_pago || undefined,
           cupon_codigo: row.cupon_codigo || snapshotMeta.cupon_codigo || undefined,
           cupon_descuento_monto: row.cupon_descuento_monto !== undefined ? Number(row.cupon_descuento_monto) : (snapshotMeta.cupon_descuento_monto !== undefined ? Number(snapshotMeta.cupon_descuento_monto) : undefined),
           notas: notasLimpia,
-          metodo_pago: snapshotMeta.metodo_pago || row.metodo_pago || 'Bre-B',
-          creado_por: normalizeOwnerName(snapshotMeta.creado_por ?? row.creado_por) || '',
+          metodo_pago: row.metodo_pago || snapshotMeta.metodo_pago || 'Bre-B',
+          creado_por: normalizeOwnerName(row.creado_por ?? snapshotMeta.creado_por) || '',
           creado_por_id: snapshotMeta.creado_por_id || row.creado_por_id || undefined,
           ultima_actividad_at: row.ultima_actividad_at || snapshotMeta.ultima_actividad_at || row.updated_at || row.created_at || undefined,
           requiere_ot: snapshotMeta.requiere_ot !== undefined ? Boolean(snapshotMeta.requiere_ot) : Boolean(row.requiere_ot),
@@ -1607,13 +1633,28 @@ export const CloudSyncService = {
       const creadorCanonico = normalizeOwnerName(venta.creado_por) || '';
       const nowIsoPos = new Date().toISOString();
 
-      const itemsParaSnapshot = Array.isArray(venta.items) && venta.items.length > 0
-        ? venta.items.map(it =>
-            it.foto_url && it.foto_url.startsWith('data:image/') && it.foto_url.length > 350000
-              ? { ...it, foto_url: undefined }
-              : it
-          )
-        : undefined;
+      // Migrar automáticamente fotos Base64 a Supabase Storage antes de persistir
+      const uploadedDataUrlCache = new Map<string, string>();
+      const uploadIfBase64 = async (src?: string): Promise<string | undefined> => {
+        if (!src || typeof src !== 'string') return src;
+        if (!src.startsWith('data:image/')) return src;
+        const cached = uploadedDataUrlCache.get(src);
+        if (cached) return cached;
+        const url = await this.uploadFotoTaller(src, 'piezas');
+        uploadedDataUrlCache.set(src, url);
+        return url;
+      };
+
+      const fotoPrincipalUrl = await uploadIfBase64(venta.foto_url);
+      let itemsLimpias = Array.isArray(venta.items) ? venta.items : undefined;
+      if (itemsLimpias && itemsLimpias.length > 0) {
+        itemsLimpias = await Promise.all(
+          itemsLimpias.map(async it => ({
+            ...it,
+            foto_url: await uploadIfBase64(it.foto_url)
+          }))
+        );
+      }
 
       const snapshotPrefix = '<!-- WJ_POS_FISCAL:';
       const snapshotSuffix = ':WJ_POS_FISCAL -->';
@@ -1622,50 +1663,14 @@ export const CloudSyncService = {
         subtotal: venta.subtotal || venta.total,
         iva_porcentaje: venta.iva_porcentaje || 0,
         iva_monto: venta.iva_monto || 0,
-        iva_regimen_nota: venta.iva_regimen_nota || 'Régimen Simple / No Responsable',
-        total: Number(venta.total) || 0,
-        abono: Number(venta.abono) || 0,
-        saldo_pendiente: Number(venta.saldo_pendiente) || 0,
-        estado_pago: venta.estado_pago,
-        metodo_pago: venta.metodo_pago || 'Bre-B',
-        creado_por: creadorCanonico,
-        creado_por_id: venta.creado_por_id || undefined,
-        ultima_actividad_at: venta.ultima_actividad_at || nowIsoPos,
-        fecha_venta: venta.fecha_venta,
-        fecha_prometida_pago: venta.fecha_prometida_pago || null,
-        nombre_producto: venta.nombre_producto,
-        cliente_id: venta.cliente_id || null,
-        cliente_nombre: venta.cliente_nombre,
-        cliente_telefono: venta.cliente_telefono || '',
-        cliente_nit_cc: normalizarNitCc(venta.cliente_nit_cc) || null,
-        cliente_correo: normalizarCorreo(venta.cliente_correo) || null,
-        requiere_ot: Boolean(venta.requiere_ot),
-        estado_diseno: venta.estado_diseno || null,
-        ot_id: venta.ot_id || null,
-        ot_numero: venta.ot_numero || null,
-        tematica_ocasion: venta.tematica_ocasion || null,
-        tarifa_id: venta.tarifa_id || null,
-        modo_descuento_stock: venta.modo_descuento_stock || (venta.descontar_stock ? 'inmediato' : 'ninguno'),
-        stock_descontado_definitivo: Boolean(venta.stock_descontado_definitivo),
-        estado_revision: venta.estado_revision || 'pendiente',
-        revisado_por: venta.revisado_por || null,
-        revisado_at: venta.revisado_at || null,
-        items: itemsParaSnapshot,
-        estado_entrega: venta.estado_entrega || undefined,
-        cantidad_entregada_total: venta.cantidad_entregada_total,
-        cantidad_pendiente_total: venta.cantidad_pendiente_total,
-        es_fiado: Boolean(venta.es_fiado),
-        cupon_codigo: venta.cupon_codigo || null,
-        cupon_descuento_monto: Number(venta.cupon_descuento_monto) || 0,
-        ot_ids: venta.ot_ids,
-        ot_numeros: venta.ot_numeros
+        iva_regimen_nota: venta.iva_regimen_nota || 'Régimen Simple / No Responsable'
       };
-      const notasConFiscal = `${rawNotas}\n${snapshotPrefix}${encodeURIComponent(JSON.stringify(fiscalData))}${snapshotSuffix}`;
+      const notasConFiscal = `${rawNotas ? `${rawNotas}\n` : ''}${snapshotPrefix}${encodeURIComponent(JSON.stringify(fiscalData))}${snapshotSuffix}`;
 
       const corePayload = {
         id: venta.id,
         numero_venta: venta.numero_venta,
-        foto_url: venta.foto_url || null,
+        foto_url: fotoPrincipalUrl || null,
         nombre_producto: venta.nombre_producto,
         cliente_nombre: venta.cliente_nombre,
         cliente_telefono: venta.cliente_telefono || null,
@@ -1710,7 +1715,7 @@ export const CloudSyncService = {
         revisado_at: venta.revisado_at || null,
         creado_por_id: (venta.creado_por_id && UUID_REGEX.test(venta.creado_por_id)) ? venta.creado_por_id : null,
         ultima_actividad_at: venta.ultima_actividad_at || nowIsoPos,
-        items_detalle: Array.isArray(venta.items) ? venta.items : [],
+        items_detalle: Array.isArray(itemsLimpias) ? itemsLimpias : [],
         estado_entrega: venta.estado_entrega || (venta.requiere_ot ? 'no_entregado' : 'entregado'),
         cantidad_entregada_total: venta.cantidad_entregada_total ?? (venta.requiere_ot ? 0 : (venta.cantidad_vendida || 1)),
         cantidad_pendiente_total: venta.cantidad_pendiente_total ?? (venta.requiere_ot ? (venta.cantidad_vendida || 1) : 0),
@@ -2332,6 +2337,10 @@ export const CloudSyncService = {
   async saveProductoStock(prod: ProductoStock): Promise<boolean> {
     if (!this.isAvailable()) return false;
     try {
+      let imagenUrlFinal = prod.imagen_url || null;
+      if (imagenUrlFinal && imagenUrlFinal.startsWith('data:image/')) {
+        imagenUrlFinal = await this.uploadFotoTaller(imagenUrlFinal, 'piezas');
+      }
       const payload = {
         id: prod.id,
         codigo: String(prod.codigo || ''),
@@ -2342,7 +2351,7 @@ export const CloudSyncService = {
         descripcion: prod.descripcion || null,
         dimensiones: prod.dimensiones || null,
         material: prod.material || null,
-        imagen_url: prod.imagen_url || null,
+        imagen_url: imagenUrlFinal,
         fecha_actualizacion: new Date().toISOString()
       };
 
@@ -2914,6 +2923,7 @@ export const CloudSyncService = {
       const { data, error } = await supabase!
         .from('configuracion_taller')
         .select('*')
+        .order('updated_at', { ascending: false })
         .limit(1)
         .maybeSingle();
 
@@ -3023,7 +3033,18 @@ export const CloudSyncService = {
         ot_regla_anticipo_50: cfg.ot_regla_anticipo_50 === 'estricto' ? 'estricto' : 'flexible'
       };
 
-      const { data: existing } = await supabase!.from('configuracion_taller').select('id').limit(1).maybeSingle();
+      const { data: existing, error: existingErr } = await supabase!
+        .from('configuracion_taller')
+        .select('id')
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (existingErr) {
+        console.warn('Error consultando configuracion_taller antes de guardar:', existingErr.message);
+        return false;
+      }
+
       if (existing?.id) {
         let { error } = await supabase!.from('configuracion_taller').update({ ...extendedPayload, id: existing.id }).eq('id', existing.id);
         if (error && (error.code === 'PGRST204' || error.code === '42703' || /column/i.test(error.message || ''))) {
@@ -3432,35 +3453,103 @@ export const CloudSyncService = {
     }
   },
 
-  // 21.1b Reconciliación Exacta de Abonos en abonos_pagos (Permite incrementar, corregir a la baja o reversar a $0)
-  async reconciliarPagoEnLedger(params: {
-    pos_venta_id?: string;
-    numero_venta?: string;
-    cotizacion_id?: string;
-    numero_cot?: string;
-    orden_trabajo_id?: string;
-    numero_ot?: string;
-    cuenta_cobro_id?: string;
-    nuevoAbonoTotal: number;
-    metodo_pago?: string;
-    comprobante_url?: string;
-    nota?: string;
-  }): Promise<boolean> {
-    if (!this.isAvailable()) return false;
-    try {
-      const nuevoAbono = Math.max(0, Math.round(Number(params.nuevoAbonoTotal) || 0));
+  // 21.1b Reconciliación Atómica de Abonos en abonos_pagos (RPC ACID + Auditoría + Outbox)
+  async reconciliarPagoEnLedger(
+    params: {
+      pos_venta_id?: string;
+      numero_venta?: string;
+      cotizacion_id?: string;
+      numero_cot?: string;
+      orden_trabajo_id?: string;
+      numero_ot?: string;
+      cuenta_cobro_id?: string;
+      nuevoAbonoTotal: number;
+      metodo_pago?: string;
+      comprobante_url?: string;
+      nota?: string;
+      es_fiado?: boolean;
+      cliente_id?: string;
+      cliente_nombre?: string;
+      origen_modulo?: string;
+      actor?: string;
+    },
+    isFlushingQueue: boolean = false
+  ): Promise<{ success: boolean; error?: string; queued?: boolean; isBusinessError?: boolean }> {
+    const nuevoAbono = Math.max(0, Math.round(Number(params.nuevoAbonoTotal) || 0));
+    if (!this.isAvailable()) {
+      if (!isFlushingQueue) {
+        this.enqueueOutboxTask({ type: 'abono', payload: params });
+      }
+      return { success: false, error: 'Sin conexión a Supabase.', queued: !isFlushingQueue, isBusinessError: false };
+    }
 
-      // Resolver UUID real de OT si llegó numero_ot
-      let otUuid: string | undefined = (params.orden_trabajo_id && UUID_REGEX.test(params.orden_trabajo_id))
+    try {
+      const otUuidArg = (params.orden_trabajo_id && UUID_REGEX.test(params.orden_trabajo_id))
         ? params.orden_trabajo_id
-        : undefined;
-      if (!otUuid && (params.numero_ot || (params.orden_trabajo_id && !UUID_REGEX.test(params.orden_trabajo_id)))) {
-        const numBuscar = params.numero_ot || params.orden_trabajo_id!;
+        : null;
+      const numeroOtArg = params.numero_ot || (params.orden_trabajo_id && !UUID_REGEX.test(params.orden_trabajo_id) ? params.orden_trabajo_id : null);
+      const cotUuidArg = (params.cotizacion_id && UUID_REGEX.test(params.cotizacion_id))
+        ? params.cotizacion_id
+        : null;
+      const cliUuidArg = (params.cliente_id && UUID_REGEX.test(params.cliente_id))
+        ? params.cliente_id
+        : null;
+
+      if (typeof (supabase as any).rpc === 'function') {
+        const { error: rpcErr } = await supabase!.rpc('rpc_reconciliar_abono', {
+          p_nuevo_abono_total: nuevoAbono,
+          p_orden_trabajo_id: otUuidArg,
+          p_numero_ot: numeroOtArg || null,
+          p_pos_venta_id: params.pos_venta_id || null,
+          p_numero_venta: params.numero_venta || null,
+          p_cotizacion_id: cotUuidArg,
+          p_numero_cot: params.numero_cot || null,
+          p_cuenta_cobro_id: params.cuenta_cobro_id || null,
+          p_metodo_pago: params.metodo_pago || 'BRE_B',
+          p_comprobante_url: params.comprobante_url || null,
+          p_nota: params.nota || null,
+          p_actor: params.actor || activeActorName || 'Equipo WJGEEKS',
+          p_es_fiado: params.es_fiado ?? null,
+          p_cliente_id: cliUuidArg,
+          p_cliente_nombre: params.cliente_nombre || null,
+          p_origen_modulo: params.origen_modulo || null,
+        });
+
+        if (!rpcErr) {
+          this.broadcastChange('payment', 'upsert');
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
+          }
+          return { success: true };
+        }
+
+        const missingRpc =
+          rpcErr.code === '42883' ||
+          rpcErr.code === 'PGRST202' ||
+          /function .*rpc_reconciliar_abono.* does not exist/i.test(rpcErr.message || '');
+
+        if (!missingRpc) {
+          const isPerm = isPermanentDbError(rpcErr);
+          if (!isPerm && !isFlushingQueue) {
+            this.enqueueOutboxTask({ type: 'abono', payload: params });
+          }
+          return {
+            success: false,
+            error: rpcErr.message || 'Error conciliando abono en Supabase',
+            queued: !isPerm && !isFlushingQueue,
+            isBusinessError: isPerm,
+          };
+        }
+      }
+
+      // Fallback legacy si la RPC aún no estuviera disponible en el entorno
+      let otUuid: string | undefined = otUuidArg || undefined;
+      if (!otUuid && numeroOtArg) {
         try {
           const { data: otRow } = await supabase!
             .from('ordenes_trabajo')
             .select('id')
-            .eq('numero_ot', numBuscar)
+            .eq('numero_ot', numeroOtArg)
             .maybeSingle();
           if (otRow?.id && UUID_REGEX.test(otRow.id)) {
             otUuid = otRow.id;
@@ -3468,10 +3557,7 @@ export const CloudSyncService = {
         } catch (_) {}
       }
 
-      // Resolver UUID real de Cotización si llegó numero_cot
-      let cotUuid: string | undefined = (params.cotizacion_id && UUID_REGEX.test(params.cotizacion_id))
-        ? params.cotizacion_id
-        : undefined;
+      let cotUuid: string | undefined = cotUuidArg || undefined;
       if (!cotUuid && params.numero_cot) {
         try {
           const { data: cotRow } = await supabase!
@@ -3485,7 +3571,6 @@ export const CloudSyncService = {
         } catch (_) {}
       }
 
-      // Recolectar todos los asientos coincidentes en abonos_pagos sin duplicar por ID
       const matchedMap = new Map<string, any>();
       const conds: string[] = [];
       if (params.pos_venta_id) conds.push(`pos_venta_id.eq.${params.pos_venta_id}`);
@@ -3506,7 +3591,6 @@ export const CloudSyncService = {
             if (r?.id) matchedMap.set(r.id, r);
           });
         } else if (directErr) {
-          // Fallback compatible si pos_venta_id o cuenta_cobro_id no existen en la tabla
           const safeConds: string[] = [];
           if (otUuid) safeConds.push(`orden_trabajo_id.eq.${otUuid}`);
           if (cotUuid) safeConds.push(`cotizacion_id.eq.${cotUuid}`);
@@ -3540,10 +3624,10 @@ export const CloudSyncService = {
 
       if (nuevoAbono === sumaActual) {
         if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
-        return true;
+        return { success: true };
       }
 
-      // Caso A: Reverso total a $0 o Caso B: Corrección a la baja (< sumaActual)
+      let legacyOk = false;
       if (nuevoAbono <= 0 || nuevoAbono < sumaActual) {
         const idsToDelete = matchingRows.map(r => r.id).filter(Boolean);
         if (idsToDelete.length > 0) {
@@ -3552,9 +3636,9 @@ export const CloudSyncService = {
         }
         if (nuevoAbono <= 0) {
           if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
-          return true;
+          return { success: true };
         }
-        return await this.savePayment({
+        legacyOk = await this.savePayment({
           id: `pay-adj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           monto: nuevoAbono,
           metodo_pago: params.metodo_pago || 'Bre-B',
@@ -3567,25 +3651,55 @@ export const CloudSyncService = {
           origen_modulo: params.pos_venta_id ? 'pos' : (params.cuenta_cobro_id ? 'cuenta_cobro' : 'taller'),
           nota: params.nota || `Ajuste de abono a $${nuevoAbono.toLocaleString('es-CO')} (${params.numero_venta || params.numero_ot || params.numero_cot || 'Registro'})`
         }, true);
+      } else {
+        const delta = nuevoAbono - sumaActual;
+        legacyOk = await this.savePayment({
+          id: `pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          monto: delta,
+          metodo_pago: params.metodo_pago || 'Bre-B',
+          comprobante_url: params.comprobante_url,
+          cotizacion_id: cotUuid || params.cotizacion_id,
+          orden_trabajo_id: otUuid || params.orden_trabajo_id,
+          pos_venta_id: params.pos_venta_id || params.numero_venta,
+          cuenta_cobro_id: params.cuenta_cobro_id,
+          origen_modulo: params.pos_venta_id ? 'pos' : (params.cuenta_cobro_id ? 'cuenta_cobro' : 'taller'),
+          nota: params.nota || `Abono de $${delta.toLocaleString('es-CO')} (${params.numero_venta || params.numero_ot || params.numero_cot || 'Registro'})`
+        }, true);
       }
 
-      // Caso C: Incremento real (> sumaActual)
-      const delta = nuevoAbono - sumaActual;
-      return await this.savePayment({
-        id: `pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        monto: delta,
-        metodo_pago: params.metodo_pago || 'Bre-B',
-        comprobante_url: params.comprobante_url,
-        cotizacion_id: cotUuid || params.cotizacion_id,
-        orden_trabajo_id: otUuid || params.orden_trabajo_id,
-        pos_venta_id: params.pos_venta_id || params.numero_venta,
-        cuenta_cobro_id: params.cuenta_cobro_id,
-        origen_modulo: params.pos_venta_id ? 'pos' : (params.cuenta_cobro_id ? 'cuenta_cobro' : 'taller'),
-        nota: params.nota || `Abono de $${delta.toLocaleString('es-CO')} (${params.numero_venta || params.numero_ot || params.numero_cot || 'Registro'})`
-      }, true);
+      if (!legacyOk && !isFlushingQueue) {
+        this.enqueueOutboxTask({ type: 'abono', payload: params });
+      }
+      return legacyOk
+        ? { success: true }
+        : { success: false, error: 'No se pudo asentar el abono en Supabase.', queued: !isFlushingQueue };
     } catch (e: any) {
       console.warn('Exception in reconciliarPagoEnLedger:', e?.message || e);
-      return false;
+      const isPerm = isPermanentDbError(e);
+      if (!isPerm && !isFlushingQueue) {
+        this.enqueueOutboxTask({ type: 'abono', payload: params });
+      }
+      return {
+        success: false,
+        error: e?.message || 'Error de conexión conciliando abono',
+        queued: !isPerm && !isFlushingQueue,
+        isBusinessError: isPerm,
+      };
+    }
+  },
+
+  async fetchAbonosHistorial(filtro?: { orden_trabajo_id?: string; pos_venta_id?: string; cotizacion_id?: string }): Promise<any[]> {
+    if (!this.isAvailable()) return [];
+    try {
+      let query = supabase!.from('abonos_pagos_historial').select('*').order('created_at', { ascending: false }).limit(150);
+      if (filtro?.orden_trabajo_id) query = query.eq('orden_trabajo_id', filtro.orden_trabajo_id);
+      if (filtro?.pos_venta_id) query = query.eq('pos_venta_id', filtro.pos_venta_id);
+      if (filtro?.cotizacion_id) query = query.eq('cotizacion_id', filtro.cotizacion_id);
+      const { data, error } = await query;
+      if (error) return [];
+      return data || [];
+    } catch {
+      return [];
     }
   },
 
@@ -4143,7 +4257,7 @@ export const CloudSyncService = {
       return null;
     }
 
-    // Debounce por entidad (200ms) para propagación ágil evitando tormentas de refetch al guardar lotes o ítems
+    // Debounce por entidad (600ms) para propagación ágil evitando tormentas de refetch al guardar lotes o ítems
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
     const triggerDebounced = (key: string, fn?: () => void) => {
       if (!fn) return;
@@ -4154,7 +4268,7 @@ export const CloudSyncService = {
         setTimeout(() => {
           timers.delete(key);
           fn();
-        }, 200)
+        }, 600)
       );
     };
 
@@ -4276,18 +4390,11 @@ export const CloudSyncService = {
           emitLedgerRefresh();
           options?.onRemoteActivity?.({ entity: 'cotizacion', action: p?.eventType });
         })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'cotizacion_items' }, () => {
-          triggerDebounced('cotizacion', onCotizacionChange);
-          emitLedgerRefresh();
-        })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'ordenes_trabajo' }, (p: any) => {
           triggerDebounced('orden', onOTChange);
           triggerDebounced('cuenta', onCuentaChange);
           emitLedgerRefresh();
           options?.onRemoteActivity?.({ entity: 'orden', action: p?.eventType });
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'historial_estados_ot' }, () => {
-          triggerDebounced('orden', onOTChange);
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'abonos_pagos' }, (p: any) => {
           triggerDebounced('orden', onOTChange);
@@ -4299,9 +4406,6 @@ export const CloudSyncService = {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'egresos_taller' }, () => {
           emitLedgerRefresh();
           options?.onRemoteActivity?.({ entity: 'egreso' });
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'bi_saved_charts' }, () => {
-          emitLedgerRefresh();
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'ventas_express' }, (p: any) => {
           triggerDebounced('venta_express', onVentaExpressChange);
@@ -4317,59 +4421,11 @@ export const CloudSyncService = {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'productos_stock' }, () => {
           triggerDebounced('stock', onStockChange);
         })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'maquinas' }, () => {
-          triggerDebounced('maquina', onMaquinaChange);
-          triggerDebounced('catalogo', onCatalogChange);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'insumos' }, () => {
-          triggerDebounced('catalogo', onCatalogChange);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'resinas' }, () => {
-          triggerDebounced('catalogo', onCatalogChange);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'filamentos' }, () => {
-          triggerDebounced('catalogo', onCatalogChange);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'produccion_interna' }, () => {
-          triggerDebounced('catalogo', onCatalogChange);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'configuracion_taller' }, () => {
-          triggerDebounced('catalogo', onCatalogChange);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'usuarios_taller' }, () => {
-          triggerDebounced('catalogo', onCatalogChange);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'proveedores' }, () => {
-          triggerDebounced('catalogo', onCatalogChange);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'tarifas_tamanos' }, () => {
-          triggerDebounced('catalogo', onCatalogChange);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'tarifario_categorias' }, () => {
-          triggerDebounced('catalogo', onCatalogChange);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'tarifario_receta_insumos' }, () => {
-          triggerDebounced('catalogo', onCatalogChange);
-        })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'clientes' }, () => {
           triggerDebounced('cliente', onClientesChange);
-          triggerDebounced('catalogo', onCatalogChange);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'backlog_mejoras_empresa' }, () => {
-          triggerDebounced('backlog', onBacklogChange);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'consumos_reales_produccion' }, () => {
-          triggerDebounced('consumo_real', onConsumosRealesChange);
-          emitLedgerRefresh();
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'herramientas_links' }, () => {
-          triggerDebounced('herramienta', onHerramientasChange);
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_events' }, () => {
           triggerDebounced('calendar_event', onCalendarEventsChange);
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'plantillas_mensajes' }, () => {
-          triggerDebounced('plantilla_mensaje', onPlantillasChange);
         });
 
       currentChannel = ch;
