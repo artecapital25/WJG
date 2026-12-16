@@ -39,6 +39,7 @@ import {
   CalendarEvent,
   Cliente,
   ConfiguracionTaller,
+  DatosPagoRegistro,
   Insumo,
   OrdenTrabajo,
   TabType,
@@ -76,6 +77,10 @@ import { openWhatsApp } from '../../services/whatsappService';
 import { ModalEditarVentaExpress } from './ModalEditarVentaExpress';
 import { ModalConfirmacionWhatsApp } from '../common/ModalConfirmacionWhatsApp';
 import { ModalVisualizadorDocumento } from '../common/ModalVisualizadorDocumento';
+import { ModalRegistrarPago } from '../common/ModalRegistrarPago';
+import { ComprobantePagoUploader } from '../payments/ComprobantePagoUploader';
+import { ComprobanteLightboxModal } from '../payments/ComprobanteLightboxModal';
+import { isImageProofRef } from '../../services/paymentProofStorageService';
 import { WjgMessageDispatcherModal } from '../messaging/WjgMessageDispatcherModal';
 import { DocumentDispatchActions } from '../messaging/DocumentDispatchActions';
 import { generarPDFReciboPOSBase64, obtenerBlobURLReciboPOS } from '../../services/pdfService';
@@ -124,6 +129,8 @@ interface POSExpressViewProps {
   googleCalendarConnected?: boolean;
   activeOperator?: string;
   activeOperatorId?: string;
+  canManagePayments?: boolean;
+  canReversePayments?: boolean;
   onAlertEventSaved?: (event: CalendarEvent) => void;
   cupones?: CuponDescuento[];
   onAplicarCupon?: (codigo: string) => void;
@@ -152,6 +159,8 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
   googleCalendarConnected = false,
   activeOperator,
   activeOperatorId,
+  canManagePayments = true,
+  canReversePayments = true,
   onAlertEventSaved,
   cupones = [],
   onAplicarCupon
@@ -176,6 +185,8 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
   const [abono, setAbono] = useState<number | ''>(40000);
   const [fechaPrometida, setFechaPrometida] = useState<string>(() => resolveFiadoFechaPrometida());
   const [metodoPago, setMetodoPago] = useState<string>('Bre-B');
+  const [referenciaPagoPOS, setReferenciaPagoPOS] = useState<string>('');
+  const [comprobanteUrlPOS, setComprobanteUrlPOS] = useState<string | null>(null);
   const [copiadoLlavePOS, setCopiadoLlavePOS] = useState<boolean>(false);
 
   const handleCopiarLlaveBreB = () => {
@@ -235,10 +246,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
   };
   const [ventaParaEliminar, setVentaParaEliminar] = useState<VentaExpress | null>(null);
   const [ventaParaAbono, setVentaParaAbono] = useState<VentaExpress | null>(null);
-  const [estadoPagoModal, setEstadoPagoModal] = useState<EstadoPagoExpress>('Abono Parcial');
-  const [abonoTotalModal, setAbonoTotalModal] = useState<number>(0);
-  const [metodoPagoModal, setMetodoPagoModal] = useState<string>('Bre-B');
-  const [modalFechaPrometida, setModalFechaPrometida] = useState<string>('');
+  const [soportePosLightbox, setSoportePosLightbox] = useState<VentaExpress | null>(null);
   const [ventaParaConfirmarWhatsApp, setVentaParaConfirmarWhatsApp] = useState<VentaExpress | null>(null);
   const [ivaPorcentajePOS, setIvaPorcentajePOS] = useState<number>(0);
   const [cuponCodigoPOS, setCuponCodigoPOS] = useState<string>('');
@@ -472,6 +480,8 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       fecha_prometida_pago: fechaPrometidaFinal,
       notas: notas.trim(),
       metodo_pago: metodoPago,
+      referencia_pago: referenciaPagoPOS.trim() || undefined,
+      comprobante_url: comprobanteUrlPOS || undefined,
       creado_por: normalizeOwnerName(activeOperator) || '',
       creado_por_id: resolveOwnerId(activeOperator, usuarios) || activeOperatorId,
       ultima_actividad_at: new Date().toISOString(),
@@ -559,57 +569,34 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     setTotal(80000);
     setAbono(40000);
     setNotas('');
+    setReferenciaPagoPOS('');
+    setComprobanteUrlPOS(null);
     setCuponCodigoPOS('');
     setCuponDescuentoPOS(0);
     setVentaParaConfirmarWhatsApp(null);
   };
 
-  // Abrir modal de gestión / corrección de pago (permite incrementar, corregir a la baja, fiado o reversar a $0)
+  // Abrir modal unificado de gestión / corrección de pago POS
   const abrirModalGestionPagoPOS = (venta: VentaExpress) => {
     setVentaParaAbono(venta);
-    const esPagadoTotal = venta.saldo_pendiente <= 0 && venta.total > 0;
-    const esFiadoActual = Boolean(venta.es_fiado || venta.estado_pago === 'Fiado / Crédito') && !esPagadoTotal;
-    const estadoInicial: EstadoPagoExpress = esPagadoTotal
-      ? 'Pagado Total'
-      : esFiadoActual
-        ? 'Fiado / Crédito'
-        : (venta.abono > 0 ? 'Abono Parcial' : 'Pendiente');
-    setEstadoPagoModal(estadoInicial);
-    setAbonoTotalModal(venta.abono || 0);
-    setMetodoPagoModal(venta.metodo_pago || 'Bre-B');
-    setModalFechaPrometida(venta.fecha_prometida_pago || fechaPrometida);
   };
 
-  // Guardar abono o corrección de pago en modal
-  const handleGuardarAbonoModal = (e: React.FormEvent) => {
-    e.preventDefault();
+  // Confirmar pago desde ModalRegistrarPago unificado
+  const handleConfirmarPagoPOSModal = (datos: DatosPagoRegistro) => {
     if (!ventaParaAbono) return;
-
-    let nuevoAbonoTotal = 0;
-    if (estadoPagoModal === 'Pagado Total') {
-      nuevoAbonoTotal = ventaParaAbono.total;
-    } else if (estadoPagoModal === 'Pendiente') {
-      nuevoAbonoTotal = 0;
-    } else {
-      nuevoAbonoTotal = Math.min(ventaParaAbono.total, Math.max(0, Number(abonoTotalModal) || 0));
-    }
-
-    const nuevoSaldo = Math.max(0, ventaParaAbono.total - nuevoAbonoTotal);
-    const esFiadoFinal = estadoPagoModal === 'Fiado / Crédito' && nuevoSaldo > 0;
-    const nuevoEstadoPago = resolveEstadoPagoPOS({
-      total: ventaParaAbono.total,
-      abono: nuevoAbonoTotal,
-      esFiado: esFiadoFinal
-    });
+    const nuevoSaldo = Math.max(0, ventaParaAbono.total - datos.abono);
+    const esFiadoFinal = datos.estado_pago === 'Fiado / Crédito' && nuevoSaldo > 0;
 
     const updated: VentaExpress = {
       ...ventaParaAbono,
-      abono: nuevoAbonoTotal,
+      abono: datos.abono,
       saldo_pendiente: nuevoSaldo,
-      estado_pago: nuevoEstadoPago,
+      estado_pago: datos.estado_pago as EstadoPagoExpress,
       es_fiado: esFiadoFinal,
-      fecha_prometida_pago: nuevoSaldo > 0 ? (modalFechaPrometida || ventaParaAbono.fecha_prometida_pago) : undefined,
-      metodo_pago: metodoPagoModal || ventaParaAbono.metodo_pago || 'Bre-B'
+      fecha_prometida_pago: nuevoSaldo > 0 ? (datos.fecha_prometida_pago || ventaParaAbono.fecha_prometida_pago) : undefined,
+      metodo_pago: datos.metodo_pago || ventaParaAbono.metodo_pago || 'Bre-B',
+      referencia_pago: datos.referencia_pago !== undefined ? datos.referencia_pago : ventaParaAbono.referencia_pago,
+      comprobante_url: datos.comprobante_url === null ? undefined : (datos.comprobante_url ?? ventaParaAbono.comprobante_url)
     };
 
     onActualizarVenta(updated, { origen: 'abono' });
@@ -1416,6 +1403,21 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
               </div>
             </div>
 
+            {abonoNum > 0 && (
+              <div style={{ marginBottom: '16px' }}>
+                <ComprobantePagoUploader
+                  compact
+                  referencia={referenciaPagoPOS}
+                  onReferenciaChange={setReferenciaPagoPOS}
+                  comprobanteUrl={comprobanteUrlPOS}
+                  onComprobanteUrlChange={setComprobanteUrlPOS}
+                  metodoPago={metodoPago}
+                  contextTag="pos-nueva"
+                  disabled={!canManagePayments}
+                />
+              </div>
+            )}
+
             {/* RESUMEN AUTOMÁTICO DE ENTREGAS Y ÓRDENES DE TRABAJO (OT) */}
             <div style={{
               background: itemsSummary.requiereOT ? 'rgba(56, 189, 248, 0.06)' : 'rgba(16, 185, 129, 0.06)',
@@ -1815,8 +1817,22 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                       />
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--border-subtle)', flexWrap: 'wrap', gap: '8px', width: '100%', minWidth: 0 }}>
-                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                        📅 Venta: {venta.fecha_venta} {venta.metodo_pago && `• 💳 ${venta.metodo_pago}`}
+                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <span>📅 Venta: {venta.fecha_venta} {venta.metodo_pago && `• 💳 ${venta.metodo_pago}`}</span>
+                        {venta.referencia_pago && (
+                          <span style={{ color: '#7dd3fc', background: 'rgba(56, 189, 248, 0.12)', border: '1px solid rgba(56, 189, 248, 0.3)', borderRadius: '5px', padding: '1px 6px', fontWeight: 700 }}>
+                            Ref: {venta.referencia_pago}
+                          </span>
+                        )}
+                        {isImageProofRef(venta.comprobante_url) && (
+                          <button
+                            type="button"
+                            onClick={() => setSoportePosLightbox(venta)}
+                            style={{ fontSize: '0.7rem', color: '#34d399', background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '5px', padding: '1px 7px', fontWeight: 700, cursor: 'pointer' }}
+                          >
+                            📎 Ver soporte
+                          </button>
+                        )}
                       </div>
 
                       <div className="btn-group-mobile">
@@ -1908,294 +1924,53 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
         </div>
       </div>
 
-      {/* MODAL DE GESTIÓN Y CORRECCIÓN DE PAGO POS */}
-      {ventaParaAbono && (() => {
-        const abonoObjetivoPreview = estadoPagoModal === 'Pagado Total'
-          ? ventaParaAbono.total
-          : estadoPagoModal === 'Pendiente'
-            ? 0
-            : Math.min(ventaParaAbono.total, Math.max(0, Number(abonoTotalModal) || 0));
-        const nuevoSaldoPreview = Math.max(0, ventaParaAbono.total - abonoObjetivoPreview);
-        const esReversion = abonoObjetivoPreview < (ventaParaAbono.abono || 0);
-        return (
-          <div
-            style={{
-              position: 'fixed',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              background: 'rgba(0, 0, 0, 0.85)',
-              backdropFilter: 'blur(6px)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              zIndex: 99999,
-              padding: '16px'
-            }}
-            onClick={() => setVentaParaAbono(null)}
-          >
-            <div
-              className="glass-card"
-              style={{ maxWidth: '460px', width: '100%', margin: 0, padding: '24px', maxHeight: '92vh', overflowY: 'auto' }}
-              onClick={e => e.stopPropagation()}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                <h3 style={{ margin: 0, fontSize: '1.12rem', fontWeight: 800, color: '#fff' }}>
-                  💳 Gestionar / Corregir Pago • {ventaParaAbono.numero_venta}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setVentaParaAbono(null)}
-                  style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', fontSize: '1.2rem', cursor: 'pointer', minWidth: '32px', minHeight: '32px' }}
-                >
-                  ✕
-                </button>
-              </div>
+      {/* MODAL UNIFICADO DE GESTIÓN Y CORRECCIÓN DE PAGO POS */}
+      {ventaParaAbono && (
+        <ModalRegistrarPago
+          isOpen={true}
+          onClose={() => setVentaParaAbono(null)}
+          entityKey={`pos-${ventaParaAbono.id}`}
+          contextoEntidad={{
+            tipo: 'pos',
+            pos_venta_id: ventaParaAbono.id,
+            orden_trabajo_id: ventaParaAbono.ot_id,
+            numero_doc: ventaParaAbono.numero_venta,
+          }}
+          titulo={`Gestionar / Corregir Pago • ${ventaParaAbono.numero_venta}`}
+          subtitulo={`${ventaParaAbono.nombre_producto} • Cliente: ${ventaParaAbono.cliente_nombre}`}
+          referenciaDoc={ventaParaAbono.numero_venta}
+          clienteNombre={ventaParaAbono.cliente_nombre}
+          clienteTelefono={ventaParaAbono.cliente_telefono}
+          montoTotal={ventaParaAbono.total}
+          pagoActual={{
+            estado_pago: ventaParaAbono.estado_pago as any,
+            abono: ventaParaAbono.abono,
+            saldo_pendiente: ventaParaAbono.saldo_pendiente,
+            metodo_pago: ventaParaAbono.metodo_pago,
+            referencia_pago: ventaParaAbono.referencia_pago,
+            comprobante_url: ventaParaAbono.comprobante_url,
+            fecha_prometida_pago: ventaParaAbono.fecha_prometida_pago
+          }}
+          mostrarFechaPrometida={true}
+          esAprobacionCotizacion={false}
+          canManagePayments={canManagePayments}
+          canReversePayments={canReversePayments}
+          onConfirmarPago={handleConfirmarPagoPOSModal}
+        />
+      )}
 
-              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '14px', padding: '10px 12px', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-                <div>Cliente: <strong style={{ color: '#fff' }}>{ventaParaAbono.cliente_nombre}</strong></div>
-                <div>Producto: <strong style={{ color: '#e2e8f0' }}>{ventaParaAbono.nombre_producto}</strong></div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px', paddingTop: '6px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                  <span>Total Venta: <strong style={{ color: '#fff' }}>${ventaParaAbono.total.toLocaleString('es-CO')}</strong></span>
-                  <span>Abonado Actual: <strong style={{ color: '#38bdf8' }}>${(ventaParaAbono.abono || 0).toLocaleString('es-CO')}</strong></span>
-                </div>
-              </div>
-
-              <form onSubmit={handleGuardarAbonoModal}>
-                {/* Selector de 4 estados para corregir libremente */}
-                <div style={{ marginBottom: '14px' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
-                    ESTADO DE PAGO REAL:
-                  </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEstadoPagoModal('Pendiente');
-                        setAbonoTotalModal(0);
-                      }}
-                      className="btn btn-sm"
-                      style={{
-                        minHeight: '40px',
-                        fontWeight: 700,
-                        fontSize: '0.76rem',
-                        background: estadoPagoModal === 'Pendiente' ? 'rgba(239, 68, 68, 0.22)' : 'rgba(255,255,255,0.04)',
-                        border: `1px solid ${estadoPagoModal === 'Pendiente' ? '#ef4444' : 'rgba(255,255,255,0.12)'}`,
-                        color: estadoPagoModal === 'Pendiente' ? '#fca5a5' : 'var(--text-muted)'
-                      }}
-                    >
-                      Sin Pago ($0)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEstadoPagoModal('Fiado / Crédito');
-                        if (abonoTotalModal >= ventaParaAbono.total) {
-                          setAbonoTotalModal(0);
-                        }
-                      }}
-                      className="btn btn-sm"
-                      style={{
-                        minHeight: '40px',
-                        fontWeight: 700,
-                        fontSize: '0.76rem',
-                        background: estadoPagoModal === 'Fiado / Crédito' ? 'rgba(168, 85, 247, 0.22)' : 'rgba(255,255,255,0.04)',
-                        border: `1px solid ${estadoPagoModal === 'Fiado / Crédito' ? '#a855f7' : 'rgba(255,255,255,0.12)'}`,
-                        color: estadoPagoModal === 'Fiado / Crédito' ? '#d8b4fe' : 'var(--text-muted)'
-                      }}
-                    >
-                      🤝 Fiado / Crédito
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEstadoPagoModal('Abono Parcial');
-                        if (abonoTotalModal <= 0 || abonoTotalModal >= ventaParaAbono.total) {
-                          setAbonoTotalModal(Math.round(ventaParaAbono.total / 2));
-                        }
-                      }}
-                      className="btn btn-sm"
-                      style={{
-                        minHeight: '40px',
-                        fontWeight: 700,
-                        fontSize: '0.76rem',
-                        background: estadoPagoModal === 'Abono Parcial' ? 'rgba(245, 158, 11, 0.22)' : 'rgba(255,255,255,0.04)',
-                        border: `1px solid ${estadoPagoModal === 'Abono Parcial' ? '#f59e0b' : 'rgba(255,255,255,0.12)'}`,
-                        color: estadoPagoModal === 'Abono Parcial' ? '#fcd34d' : 'var(--text-muted)'
-                      }}
-                    >
-                      Abono Parcial
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEstadoPagoModal('Pagado Total');
-                        setAbonoTotalModal(ventaParaAbono.total);
-                      }}
-                      className="btn btn-sm"
-                      style={{
-                        minHeight: '40px',
-                        fontWeight: 700,
-                        fontSize: '0.76rem',
-                        background: estadoPagoModal === 'Pagado Total' ? 'rgba(16, 185, 129, 0.22)' : 'rgba(255,255,255,0.04)',
-                        border: `1px solid ${estadoPagoModal === 'Pagado Total' ? '#10b981' : 'rgba(255,255,255,0.12)'}`,
-                        color: estadoPagoModal === 'Pagado Total' ? '#6ee7b7' : 'var(--text-muted)'
-                      }}
-                    >
-                      Pagado 100%
-                    </button>
-                  </div>
-                </div>
-
-                {/* Monto total abonado acumulado (sin step restrictivo) */}
-                {(estadoPagoModal === 'Abono Parcial' || estadoPagoModal === 'Fiado / Crédito') && (
-                  <div style={{ marginBottom: '14px' }}>
-                    <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
-                      ABONO TOTAL RECIBIDO ACUMULADO (COP):
-                    </label>
-                    <WjgNumberInput
-                      value={abonoTotalModal}
-                      onChange={setAbonoTotalModal}
-                      baseValue={0}
-                      min={0}
-                      max={ventaParaAbono.total}
-                      autoFocus
-                      required={estadoPagoModal === 'Abono Parcial'}
-                      inputStyle={{ fontSize: '1.15rem', fontWeight: 800, padding: '10px 12px' }}
-                    />
-                    <div style={{ display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => setAbonoTotalModal(Math.round(ventaParaAbono.total * 0.5))}
-                      >
-                        50% (${Math.round(ventaParaAbono.total * 0.5).toLocaleString('es-CO')})
-                      </button>
-                      {ventaParaAbono.saldo_pendiente > 0 && ventaParaAbono.abono > 0 && (
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => setAbonoTotalModal(ventaParaAbono.total)}
-                        >
-                          Completar Saldo (+${ventaParaAbono.saldo_pendiente.toLocaleString('es-CO')})
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {nuevoSaldoPreview > 0 && (
-                  <div style={{ marginBottom: '14px' }}>
-                    <label style={{ fontSize: '0.75rem', fontWeight: 700, color: estadoPagoModal === 'Fiado / Crédito' ? '#d8b4fe' : 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
-                      FECHA PACTADA DE PAGO:
-                    </label>
-                    <input
-                      type="date"
-                      className="form-input"
-                      value={modalFechaPrometida}
-                      onChange={e => setModalFechaPrometida(e.target.value)}
-                      required={estadoPagoModal === 'Fiado / Crédito'}
-                    />
-                  </div>
-                )}
-
-                {/* Método de pago */}
-                <div style={{ marginBottom: '14px' }}>
-                  <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
-                    MÉTODO DE PAGO:
-                  </label>
-                  <WjgSelect
-                    value={metodoPagoModal}
-                    onChange={setMetodoPagoModal}
-                    options={[
-                      { value: 'Bre-B', label: 'Bre-B / Llave' },
-                      { value: 'Nequi', label: 'Nequi' },
-                      { value: 'Efectivo', label: 'Efectivo' },
-                      { value: 'Transferencia', label: 'Transferencia Bancaria' },
-                      { value: 'Tarjeta', label: 'Tarjeta / Datáfono' },
-                    ]}
-                  />
-                </div>
-
-                {/* Resumen de impacto y alerta si es reversión */}
-                <div style={{
-                  marginBottom: '14px',
-                  padding: '10px 12px',
-                  borderRadius: '10px',
-                  background: esReversion ? 'rgba(245, 158, 11, 0.12)' : 'rgba(16, 185, 129, 0.08)',
-                  border: `1px solid ${esReversion ? 'rgba(245, 158, 11, 0.35)' : 'rgba(16, 185, 129, 0.25)'}`,
-                  fontSize: '0.78rem'
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Nuevo Abono Total:</span>
-                    <strong style={{ color: '#fff' }}>${abonoObjetivoPreview.toLocaleString('es-CO')} COP</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Nuevo Saldo Pendiente:</span>
-                    <strong style={{ color: nuevoSaldoPreview > 0 ? '#fbbf24' : '#34d399' }}>
-                      ${nuevoSaldoPreview.toLocaleString('es-CO')} COP
-                    </strong>
-                  </div>
-                  {esReversion && (
-                    <div style={{ marginTop: '6px', color: '#fcd34d', fontSize: '0.72rem' }}>
-                      ⚠️ Reversión detectada: el libro contable (<code>abonos_pagos</code>) y cuentas asociadas se ajustarán al instante.
-                    </div>
-                  )}
-                </div>
-
-                {/* Llave Bre-B en Modal de Abono */}
-                <div style={{
-                  marginBottom: '16px',
-                  padding: '8px 12px',
-                  borderRadius: '8px',
-                  background: 'rgba(6, 182, 212, 0.1)',
-                  border: '1px solid rgba(6, 182, 212, 0.3)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center'
-                }}>
-                  <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
-                    Llave <strong style={{ color: '#06b6d4' }}>Bre-B</strong>: <span style={{ color: '#38bdf8', fontWeight: 800 }}>0090778625</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleCopiarLlaveBreB}
-                    className="btn btn-sm"
-                    style={{
-                      background: copiadoLlavePOS ? 'rgba(16, 185, 129, 0.25)' : 'rgba(6, 182, 212, 0.2)',
-                      border: `1px solid ${copiadoLlavePOS ? '#10b981' : '#06b6d4'}`,
-                      color: copiadoLlavePOS ? '#34d399' : '#38bdf8',
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      padding: '3px 8px'
-                    }}
-                  >
-                    {copiadoLlavePOS ? '¡Copiada!' : 'Copiar'}
-                  </button>
-                </div>
-
-                <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => setVentaParaAbono(null)}
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    style={{ fontWeight: 800 }}
-                  >
-                    {esReversion ? 'Aplicar Corrección' : 'Guardar Pago'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        );
-      })()}
+      {/* Visor Privado de Soporte POS */}
+      <ComprobanteLightboxModal
+        isOpen={Boolean(soportePosLightbox)}
+        onClose={() => setSoportePosLightbox(null)}
+        comprobanteRef={soportePosLightbox?.comprobante_url}
+        referencia={soportePosLightbox?.referencia_pago}
+        monto={soportePosLightbox?.abono}
+        metodo={soportePosLightbox?.metodo_pago}
+        fecha={soportePosLightbox?.fecha_venta}
+        titulo={`Comprobante • ${soportePosLightbox?.numero_venta || ''}`}
+        subtitulo={soportePosLightbox?.cliente_nombre}
+      />
 
       {/* MODAL EDITAR VENTA EXPRESS */}
       {ventaParaEditar && (

@@ -58,6 +58,8 @@ export interface VentaExpress {
   fecha_prometida_pago?: string; // YYYY-MM-DD
   notas?: string;
   metodo_pago?: string; // Bre-B, Nequi, Efectivo, Transferencia
+  referencia_pago?: string;
+  comprobante_url?: string;
   creado_por?: string; // Germán, Wendy, Juan
   creado_por_id?: string;
   ultima_actividad_at?: string;

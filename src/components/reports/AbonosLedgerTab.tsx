@@ -7,6 +7,7 @@ import {
   ChevronUp,
   Download,
   Edit3,
+  Eye,
   History,
   LayoutGrid,
   Plus,
@@ -18,7 +19,10 @@ import {
 } from 'lucide-react';
 import type { PaymentRecord } from '../../types';
 import { CloudSyncService } from '../../services/cloudSyncService';
+import { isImageProofRef } from '../../services/paymentProofStorageService';
 import { ModalHistorialAbonos } from '../common/ModalHistorialAbonos';
+import { ComprobantePagoUploader } from '../payments/ComprobantePagoUploader';
+import { ComprobanteLightboxModal } from '../payments/ComprobanteLightboxModal';
 import { detectarDuplicadosAbonos } from '../../services/inventoryDeductionHelper';
 import { getBogotaDateString } from '../../utils/processRadarHelper';
 import {
@@ -43,6 +47,8 @@ interface AbonosLedgerTabProps {
   activeOperator?: string;
   loading: boolean;
   onRefresh: () => Promise<void>;
+  canManagePayments?: boolean;
+  canReversePayments?: boolean;
 }
 
 const ORIGEN_OPTIONS = [
@@ -98,6 +104,8 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
   activeOperator = 'Taller',
   loading,
   onRefresh,
+  canManagePayments = true,
+  canReversePayments = true,
 }) => {
   const [search, setSearch] = useState('');
   const [filtroMetodo, setFiltroMetodo] = useState('TODOS');
@@ -120,6 +128,7 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
   const [newReferencia, setNewReferencia] = useState('');
   const [newTipoMov, setNewTipoMov] = useState<'INGRESO' | 'RETENIDO_CANCELACION' | 'AJUSTE'>('INGRESO');
   const [newNota, setNewNota] = useState('');
+  const [newComprobanteUrl, setNewComprobanteUrl] = useState<string | null>(null);
   const [savingCreate, setSavingCreate] = useState(false);
 
   const [editingAbono, setEditingAbono] = useState<PaymentRecord | null>(null);
@@ -129,11 +138,21 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
   const [editReferencia, setEditReferencia] = useState('');
   const [editTipoMov, setEditTipoMov] = useState<'INGRESO' | 'RETENIDO_CANCELACION' | 'AJUSTE'>('INGRESO');
   const [editNota, setEditNota] = useState('');
+  const [editComprobanteUrl, setEditComprobanteUrl] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<PaymentRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [historialOpen, setHistorialOpen] = useState(false);
+  const [soporteLightbox, setSoporteLightbox] = useState<{
+    url?: string | null;
+    ref?: string;
+    monto?: number;
+    metodo?: string;
+    fecha?: string;
+    titulo: string;
+    subtitulo?: string;
+  } | null>(null);
 
   const formatCOP = (val: number) =>
     new Intl.NumberFormat('es-CO', {
@@ -359,6 +378,7 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
           origen_modulo: newOrigen,
           cliente_nombre: newCliente.trim() || 'Cliente / Mostrador',
           referencia_pago: newReferencia.trim() || 'Registro manual en Libro',
+          comprobante_url: newComprobanteUrl || undefined,
           tipo_movimiento: newTipoMov,
           registrado_por: activeOperator,
           nota: newNota.trim() || undefined,
@@ -373,6 +393,7 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
         setNewCliente('');
         setNewReferencia('');
         setNewNota('');
+        setNewComprobanteUrl(null);
         await onRefresh();
       } else {
         toast.error('No se pudo registrar el movimiento en Supabase.');
@@ -419,6 +440,7 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
     setEditReferencia(ab.referencia_pago || '');
     setEditTipoMov(ab.tipo_movimiento || 'INGRESO');
     setEditNota(ab.nota || '');
+    setEditComprobanteUrl(ab.comprobante_url || null);
   };
 
   const handleSaveEdit = async () => {
@@ -434,6 +456,7 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
         metodo_pago: editMetodo,
         cliente_nombre: editCliente.trim() || undefined,
         referencia_pago: editReferencia.trim() || undefined,
+        comprobante_url: editComprobanteUrl,
         tipo_movimiento: editTipoMov,
         nota: editNota.trim() || undefined,
       });
@@ -680,14 +703,16 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
             </div>
 
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-              <WjgButton
-                size="sm"
-                variant="save"
-                leftIcon={<Plus size={14} />}
-                onClick={() => setCreateOpen(true)}
-              >
-                Registrar Recaudo
-              </WjgButton>
+              {canManagePayments && (
+                <WjgButton
+                  size="sm"
+                  variant="save"
+                  leftIcon={<Plus size={14} />}
+                  onClick={() => setCreateOpen(true)}
+                >
+                  Registrar Recaudo
+                </WjgButton>
+              )}
               <WjgButton
                 size="sm"
                 variant="secondary"
@@ -1071,6 +1096,24 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
                             <span style={{ fontWeight: 700, fontSize: '0.84rem' }}>
                               {ab.referencia_pago || '—'}
                             </span>
+                            {isImageProofRef(ab.comprobante_url) && (
+                              <WjgButton
+                                size="sm"
+                                variant="secondary"
+                                leftIcon={<Eye size={12} />}
+                                onClick={() => setSoporteLightbox({
+                                  url: ab.comprobante_url,
+                                  ref: ab.referencia_pago,
+                                  monto: Number(ab.monto) || 0,
+                                  metodo: ab.metodo_pago,
+                                  fecha: fechaFmt,
+                                  titulo: `Soporte • ${ab.referencia_pago || origenCfg.label}`,
+                                  subtitulo: ab.cliente_nombre,
+                                })}
+                              >
+                                Ver soporte
+                              </WjgButton>
+                            )}
                             {isDup && (
                               <WjgBadge variant="warning" icon={<AlertTriangle size={11} />}>
                                 Posible duplicado
@@ -1108,22 +1151,26 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
                         </td>
                         <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                           <div style={{ display: 'inline-flex', gap: '6px' }}>
-                            <WjgButton
-                              size="sm"
-                              variant="secondary"
-                              aria-label="Editar abono"
-                              onClick={() => openEdit(ab)}
-                              leftIcon={<Edit3 size={13} />}
-                            >
-                              Editar
-                            </WjgButton>
-                            <WjgButton
-                              size="sm"
-                              variant="danger"
-                              aria-label="Eliminar abono"
-                              onClick={() => setDeleteTarget(ab)}
-                              leftIcon={<Trash2 size={13} />}
-                            />
+                            {canManagePayments && (
+                              <WjgButton
+                                size="sm"
+                                variant="secondary"
+                                aria-label="Editar abono"
+                                onClick={() => openEdit(ab)}
+                                leftIcon={<Edit3 size={13} />}
+                              >
+                                Editar
+                              </WjgButton>
+                            )}
+                            {canReversePayments && (
+                              <WjgButton
+                                size="sm"
+                                variant="danger"
+                                aria-label="Eliminar abono"
+                                onClick={() => setDeleteTarget(ab)}
+                                leftIcon={<Trash2 size={13} />}
+                              />
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1232,25 +1279,48 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
                                         {ab.nota}
                                       </div>
                                     )}
-                                    <div style={{ display: 'flex', gap: '8px' }}>
-                                      <WjgButton
-                                        size="sm"
-                                        variant="secondary"
-                                        leftIcon={<Edit3 size={13} />}
-                                        onClick={() => openEdit(ab)}
-                                        style={{ flex: 1 }}
-                                      >
-                                        Editar
-                                      </WjgButton>
-                                      <WjgButton
-                                        size="sm"
-                                        variant="danger"
-                                        leftIcon={<Trash2 size={13} />}
-                                        onClick={() => setDeleteTarget(ab)}
-                                        style={{ flex: 1 }}
-                                      >
-                                        Eliminar
-                                      </WjgButton>
+                                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                                      {isImageProofRef(ab.comprobante_url) && (
+                                        <WjgButton
+                                          size="sm"
+                                          variant="secondary"
+                                          leftIcon={<Eye size={13} />}
+                                          onClick={() => setSoporteLightbox({
+                                            url: ab.comprobante_url,
+                                            ref: ab.referencia_pago,
+                                            monto: Number(ab.monto) || 0,
+                                            metodo: ab.metodo_pago,
+                                            fecha: fechaFmt,
+                                            titulo: `Soporte • ${ab.referencia_pago || origenCfg.label}`,
+                                            subtitulo: ab.cliente_nombre,
+                                          })}
+                                          style={{ flex: 1 }}
+                                        >
+                                          Ver soporte
+                                        </WjgButton>
+                                      )}
+                                      {canManagePayments && (
+                                        <WjgButton
+                                          size="sm"
+                                          variant="secondary"
+                                          leftIcon={<Edit3 size={13} />}
+                                          onClick={() => openEdit(ab)}
+                                          style={{ flex: 1 }}
+                                        >
+                                          Editar
+                                        </WjgButton>
+                                      )}
+                                      {canReversePayments && (
+                                        <WjgButton
+                                          size="sm"
+                                          variant="danger"
+                                          leftIcon={<Trash2 size={13} />}
+                                          onClick={() => setDeleteTarget(ab)}
+                                          style={{ flex: 1 }}
+                                        >
+                                          Eliminar
+                                        </WjgButton>
+                                      )}
                                     </div>
                                   </div>
                                 </td>
@@ -1346,22 +1416,44 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
                       </div>
 
                       <div className="btn-group-mobile">
-                        <WjgButton
-                          size="sm"
-                          variant="secondary"
-                          leftIcon={<Edit3 size={13} />}
-                          onClick={() => openEdit(ab)}
-                        >
-                          Editar
-                        </WjgButton>
-                        <WjgButton
-                          size="sm"
-                          variant="danger"
-                          leftIcon={<Trash2 size={13} />}
-                          onClick={() => setDeleteTarget(ab)}
-                        >
-                          Eliminar
-                        </WjgButton>
+                        {isImageProofRef(ab.comprobante_url) && (
+                          <WjgButton
+                            size="sm"
+                            variant="secondary"
+                            leftIcon={<Eye size={13} />}
+                            onClick={() => setSoporteLightbox({
+                              url: ab.comprobante_url,
+                              ref: ab.referencia_pago,
+                              monto: Number(ab.monto) || 0,
+                              metodo: ab.metodo_pago,
+                              fecha: fechaFmt,
+                              titulo: `Soporte • ${ab.referencia_pago || origenCfg.label}`,
+                              subtitulo: ab.cliente_nombre,
+                            })}
+                          >
+                            Ver soporte
+                          </WjgButton>
+                        )}
+                        {canManagePayments && (
+                          <WjgButton
+                            size="sm"
+                            variant="secondary"
+                            leftIcon={<Edit3 size={13} />}
+                            onClick={() => openEdit(ab)}
+                          >
+                            Editar
+                          </WjgButton>
+                        )}
+                        {canReversePayments && (
+                          <WjgButton
+                            size="sm"
+                            variant="danger"
+                            leftIcon={<Trash2 size={13} />}
+                            onClick={() => setDeleteTarget(ab)}
+                          >
+                            Eliminar
+                          </WjgButton>
+                        )}
                       </div>
                     </div>
                   );
@@ -1424,20 +1516,23 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '10px' }}>
-            <WjgTextInput
-              label="Cliente"
-              value={newCliente}
-              onChange={setNewCliente}
-              placeholder="Nombre del cliente"
-            />
-            <WjgTextInput
-              label="Referencia (POS / OT / COT)"
-              value={newReferencia}
-              onChange={setNewReferencia}
-              placeholder="Ej: POS-046, 26-077..."
-            />
-          </div>
+          <WjgTextInput
+            label="Cliente"
+            value={newCliente}
+            onChange={setNewCliente}
+            placeholder="Nombre del cliente"
+          />
+
+          <ComprobantePagoUploader
+            referencia={newReferencia}
+            onReferenciaChange={setNewReferencia}
+            comprobanteUrl={newComprobanteUrl}
+            onComprobanteUrlChange={setNewComprobanteUrl}
+            metodoPago={newMetodo}
+            contextTag="ledger-create"
+            compact
+            enablePaste
+          />
 
           <WjgTextArea
             label="Nota contable"
@@ -1485,20 +1580,23 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-            <WjgTextInput
-              label="Cliente"
-              value={editCliente}
-              onChange={setEditCliente}
-              placeholder="Nombre del cliente"
-            />
-            <WjgTextInput
-              label="Referencia (POS / OT / COT)"
-              value={editReferencia}
-              onChange={setEditReferencia}
-              placeholder="Ej: POS-010, OT-0042"
-            />
-          </div>
+          <WjgTextInput
+            label="Cliente"
+            value={editCliente}
+            onChange={setEditCliente}
+            placeholder="Nombre del cliente"
+          />
+
+          <ComprobantePagoUploader
+            referencia={editReferencia}
+            onReferenciaChange={setEditReferencia}
+            comprobanteUrl={editComprobanteUrl}
+            onComprobanteUrlChange={setEditComprobanteUrl}
+            metodoPago={editMetodo}
+            contextTag="ledger-edit"
+            compact
+            enablePaste
+          />
 
           <div>
             <label className="form-label">Clasificación del movimiento</label>
@@ -1538,6 +1636,20 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
         isOpen={historialOpen}
         onClose={() => setHistorialOpen(false)}
       />
+
+      {soporteLightbox && (
+        <ComprobanteLightboxModal
+          isOpen={!!soporteLightbox}
+          onClose={() => setSoporteLightbox(null)}
+          comprobanteRef={soporteLightbox.url}
+          referencia={soporteLightbox.ref}
+          monto={soporteLightbox.monto}
+          metodo={soporteLightbox.metodo}
+          fecha={soporteLightbox.fecha}
+          titulo={soporteLightbox.titulo}
+          subtitulo={soporteLightbox.subtitulo}
+        />
+      )}
     </div>
   );
 };

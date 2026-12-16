@@ -496,6 +496,11 @@ export interface DatosPagoRegistro {
   saldo_pendiente: number;
   metodo_pago?: string;
   comprobante_pago?: string;
+  referencia_pago?: string;
+  comprobante_url?: string | null;
+  fecha_prometida_pago?: string;
+  nota?: string;
+  soporte_modificado?: boolean;
 }
 
 export interface Cotizacion {
@@ -524,6 +529,8 @@ export interface Cotizacion {
   saldo_pendiente?: number;
   metodo_pago?: string;
   comprobante_pago?: string;
+  referencia_pago?: string;
+  comprobante_url?: string;
   tracking_token?: string;
 
   // Uso Interno Taller (NO imprimir en PDF ni WhatsApp cliente)
@@ -612,6 +619,8 @@ export interface OrdenTrabajo {
   saldo_pendiente?: number;
   metodo_pago?: string;
   comprobante_pago?: string;
+  referencia_pago?: string;
+  comprobante_url?: string;
   fotos_avance?: FotoAvanceOT[];
   vendedor_responsable?: string;
   vendedor_responsable_id?: string;
@@ -646,6 +655,7 @@ export interface CuentaCobro {
   saldo_pendiente: number;
   estado_pago: EstadoPago;
   metodo_pago?: string;
+  referencia_pago?: string;
   comprobante_url?: string;
   vendedor_responsable?: string;
   ultima_actividad_at?: string;

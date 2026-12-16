@@ -43,6 +43,8 @@ import { WjgMessageDispatcherModal } from '../messaging/WjgMessageDispatcherModa
 import { DocumentDispatchActions } from '../messaging/DocumentDispatchActions';
 import { detect3DPlatform, formatExternalUrl } from '../../services/platformUtils';
 import { ModalRegistrarPago } from '../common/ModalRegistrarPago';
+import { ComprobanteLightboxModal } from '../payments/ComprobanteLightboxModal';
+import { isImageProofRef } from '../../services/paymentProofStorageService';
 import { StorageService } from '../../services/storageService';
 import { CatalogoClientesStats, FiltroTipoCliente, coincideBusquedaCliente } from '../../utils/customerClassification';
 import { OwnerBadgeSelector } from '../common/OwnerBadgeSelector';
@@ -74,6 +76,8 @@ interface CotizacionesListProps {
   googleCalendarConnected?: boolean;
   activeOperator?: string;
   activeOperatorId?: string;
+  canManagePayments?: boolean;
+  canReversePayments?: boolean;
   onAlertEventSaved?: (event: CalendarEvent) => void;
 }
 
@@ -100,6 +104,8 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
   googleCalendarConnected = false,
   activeOperator,
   activeOperatorId,
+  canManagePayments = true,
+  canReversePayments = true,
   onAlertEventSaved
 }) => {
   const [syncingLocals, setSyncingLocals] = useState(false);
@@ -114,6 +120,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
   const [criterioOrden, setCriterioOrden] = useState<TipoOrden>('reciente');
   const [previewModalImg, setPreviewModalImg] = useState<{ url: string; title: string } | null>(null);
   const [cotParaGestionarPago, setCotParaGestionarPago] = useState<{ cot: Cotizacion; esAprobacion: boolean } | null>(null);
+  const [soporteCotLightbox, setSoporteCotLightbox] = useState<Cotizacion | null>(null);
   const [cotParaEliminar, setCotParaEliminar] = useState<Cotizacion | null>(null);
 
   const cotizacionesSinProduccionAlerts = useMemo(
@@ -720,6 +727,29 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
                         <span style={{ opacity: 0.85, fontSize: '0.68rem' }}>($ {cot.total.toLocaleString('es-CO')})</span>
                       </span>
                     )}
+                    {(() => {
+                      const refTxt = cot.referencia_pago || (!isImageProofRef(cot.comprobante_pago) ? cot.comprobante_pago : '');
+                      const imgRef = cot.comprobante_url || (isImageProofRef(cot.comprobante_pago) ? cot.comprobante_pago : undefined);
+                      if (!refTxt && !imgRef) return null;
+                      return (
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '6px', marginTop: '5px', flexWrap: 'wrap' }}>
+                          {refTxt && (
+                            <span style={{ fontSize: '0.68rem', color: '#7dd3fc', background: 'rgba(56, 189, 248, 0.12)', border: '1px solid rgba(56, 189, 248, 0.3)', borderRadius: '5px', padding: '1px 6px', fontWeight: 700 }}>
+                              Ref: {refTxt}
+                            </span>
+                          )}
+                          {imgRef && (
+                            <button
+                              type="button"
+                              onClick={() => setSoporteCotLightbox(cot)}
+                              style={{ fontSize: '0.68rem', color: '#34d399', background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '5px', padding: '1px 7px', fontWeight: 700, cursor: 'pointer' }}
+                            >
+                              📎 Ver soporte
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>
@@ -1093,11 +1123,17 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
         </div>
       )}
 
-      {/* Modal para Registrar o Modificar Pago de Cotización */}
+      {/* Modal Unificado para Registrar o Modificar Pago de Cotización */}
       {cotParaGestionarPago && (
         <ModalRegistrarPago
           isOpen={true}
           onClose={() => setCotParaGestionarPago(null)}
+          entityKey={`cot-${cotParaGestionarPago.cot.id}-${cotParaGestionarPago.esAprobacion ? 'aprob' : 'pago'}`}
+          contextoEntidad={{
+            tipo: 'cotizacion',
+            cotizacion_id: cotParaGestionarPago.cot.id,
+            numero_doc: cotParaGestionarPago.cot.numero_cot,
+          }}
           titulo={cotParaGestionarPago.esAprobacion ? 'Aprobar Cotización y Registrar Pago' : `Gestión de Pago • Cot: ${cotParaGestionarPago.cot.numero_cot}`}
           subtitulo={`Cliente: ${cotParaGestionarPago.cot.cliente.nombre} • Total: $${cotParaGestionarPago.cot.total.toLocaleString('es-CO')} COP`}
           referenciaDoc={`Cot: ${cotParaGestionarPago.cot.numero_cot}`}
@@ -1109,12 +1145,35 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
             abono: cotParaGestionarPago.cot.abono,
             saldo_pendiente: cotParaGestionarPago.cot.saldo_pendiente,
             metodo_pago: cotParaGestionarPago.cot.metodo_pago,
-            comprobante_pago: cotParaGestionarPago.cot.comprobante_pago
+            comprobante_pago: cotParaGestionarPago.cot.comprobante_pago,
+            referencia_pago: cotParaGestionarPago.cot.referencia_pago,
+            comprobante_url: cotParaGestionarPago.cot.comprobante_url
           }}
           esAprobacionCotizacion={cotParaGestionarPago.esAprobacion}
+          canManagePayments={canManagePayments}
+          canReversePayments={canReversePayments}
           onConfirmarPago={handleConfirmarPagoModal}
         />
       )}
+
+      {/* Visor Privado de Comprobante de Cotización */}
+      <ComprobanteLightboxModal
+        isOpen={Boolean(soporteCotLightbox)}
+        onClose={() => setSoporteCotLightbox(null)}
+        comprobanteRef={
+          soporteCotLightbox?.comprobante_url ||
+          (isImageProofRef(soporteCotLightbox?.comprobante_pago) ? soporteCotLightbox?.comprobante_pago : undefined)
+        }
+        referencia={
+          soporteCotLightbox?.referencia_pago ||
+          (!isImageProofRef(soporteCotLightbox?.comprobante_pago) ? soporteCotLightbox?.comprobante_pago : undefined)
+        }
+        monto={soporteCotLightbox?.abono}
+        metodo={soporteCotLightbox?.metodo_pago}
+        fecha={soporteCotLightbox?.fecha}
+        titulo={`Comprobante • Cot. ${soporteCotLightbox?.numero_cot || ''}`}
+        subtitulo={soporteCotLightbox?.cliente?.nombre}
+      />
 
       {/* Modal de Confirmación para Eliminar Cotización */}
       {cotParaEliminar && (

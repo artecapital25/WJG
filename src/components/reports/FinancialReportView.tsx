@@ -66,18 +66,15 @@ import {
   WjgBadge,
   WjgButton,
   WjgCard,
-  WjgModal,
-  WjgNumberInput,
   WjgProgressBar,
   WjgSelect,
-  WjgSwitch,
   WjgTabs,
-  WjgTextInput,
   getAlertSurfaceClassName,
   resolvePaymentAlert,
   toast,
   type WjgTabOption
 } from '../ui';
+import { ModalRegistrarPago } from '../common/ModalRegistrarPago';
 import { AbonosLedgerTab } from './AbonosLedgerTab';
 import { EgresosCashflowTab } from './EgresosCashflowTab';
 import { ClosedOrdersArchiveTab } from './ClosedOrdersArchiveTab';
@@ -116,6 +113,8 @@ interface FinancialReportViewProps {
   onActualizarPrecioTarifa?: (tarifa: TarifaTamano) => void;
   onActualizarPrecioVitrina?: (producto: ProductoStock) => void;
   whatsappStatus?: 'operativo' | 'alerta_critica' | 'desconocido';
+  canManagePayments?: boolean;
+  canReversePayments?: boolean;
 }
 
 export interface ItemPedidoUnificado {
@@ -164,7 +163,9 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
   onNavigateTab,
   onSaveCupon,
   onDeleteCupon,
-  whatsappStatus = 'operativo'
+  whatsappStatus = 'operativo',
+  canManagePayments = true,
+  canReversePayments = true
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<FinanceSubTab>('resumen');
   const resolvedConfig = useMemo(() => config || StorageService.getConfig(), [config]);
@@ -175,11 +176,6 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
   const [showCarteraAudit, setShowCarteraAudit] = useState<boolean>(false);
   const [showPipelineMes, setShowPipelineMes] = useState<boolean>(true);
   const [auditModalItem, setAuditModalItem] = useState<CarteraAuditItem | null>(null);
-  const [auditAbono, setAuditAbono] = useState<number>(0);
-  const [auditMetodo, setAuditMetodo] = useState<string>('Bre-B');
-  const [auditEsFiado, setAuditEsFiado] = useState<boolean>(false);
-  const [auditFechaPrometida, setAuditFechaPrometida] = useState<string>('');
-  const [savingAudit, setSavingAudit] = useState<boolean>(false);
 
   const refreshAccountingData = useCallback(async () => {
     setCargandoBalance(true);
@@ -559,10 +555,6 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
 
   const openAuditModal = (item: CarteraAuditItem) => {
     setAuditModalItem(item);
-    setAuditAbono(item.abono);
-    setAuditMetodo(item.sourcePos?.metodo_pago || item.sourceCot?.metodo_pago || 'Bre-B');
-    setAuditEsFiado(item.esFiado);
-    setAuditFechaPrometida(item.fechaPrometida || new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10));
   };
 
   const handleLiquidarItem100 = async (item: CarteraAuditItem) => {
@@ -594,53 +586,6 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
       return;
     }
     toast.info('Abre Cuentas de Cobro para liquidar cuentas manuales.');
-  };
-
-  const handleSaveAuditModal = async () => {
-    if (!auditModalItem) return;
-    setSavingAudit(true);
-    try {
-      const clampedAbono = Math.max(0, Math.min(auditModalItem.total, Number(auditAbono) || 0));
-      const nuevoSaldo = Math.max(0, auditModalItem.total - clampedAbono);
-      const nuevoEstado =
-        nuevoSaldo <= 0
-          ? 'Pagado Total'
-          : auditEsFiado
-          ? 'Fiado / Crédito'
-          : clampedAbono > 0
-          ? 'Abono Parcial'
-          : 'Pendiente';
-
-      if (auditModalItem.tipo === 'POS' && auditModalItem.sourcePos && onActualizarVenta) {
-        await onActualizarVenta(
-          {
-            ...auditModalItem.sourcePos,
-            abono: clampedAbono,
-            saldo_pendiente: nuevoSaldo,
-            estado_pago: nuevoEstado,
-            es_fiado: auditEsFiado && nuevoSaldo > 0,
-            fecha_prometida_pago: nuevoSaldo > 0 ? auditFechaPrometida || undefined : undefined,
-            metodo_pago: auditMetodo
-          },
-          { origen: 'abono' }
-        );
-        toast.success(`Conciliación guardada en ${auditModalItem.codigo}.`);
-        setAuditModalItem(null);
-        await refreshAccountingData();
-      } else if (auditModalItem.tipo === 'COTIZACION' && auditModalItem.sourceCot && onActualizarPagoCotizacion) {
-        await onActualizarPagoCotizacion(auditModalItem.sourceCot.id, {
-          estado_pago: nuevoEstado,
-          abono: clampedAbono,
-          saldo_pendiente: nuevoSaldo,
-          metodo_pago: auditMetodo
-        });
-        toast.success(`Pago actualizado en cotización ${auditModalItem.codigo}.`);
-        setAuditModalItem(null);
-        await refreshAccountingData();
-      }
-    } finally {
-      setSavingAudit(false);
-    }
   };
 
   const egresosFiltradosMes = useMemo(() => {
@@ -935,6 +880,8 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
           activeOperator={activeOperator}
           loading={cargandoBalance}
           onRefresh={refreshAccountingData}
+          canManagePayments={canManagePayments}
+          canReversePayments={canReversePayments}
         />
       )}
 
@@ -1921,66 +1868,86 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
             </div>
           </div>
 
-          {/* Modal de Conciliación Rápida de Cartera */}
-          <WjgModal
-            isOpen={Boolean(auditModalItem)}
-            onClose={() => !savingAudit && setAuditModalItem(null)}
-            title={`Conciliar Saldo — ${auditModalItem?.codigo || ''}`}
-            subtitle={`${auditModalItem?.cliente || ''} • Total: $${(auditModalItem?.total || 0).toLocaleString('es-CO')}`}
-            maxWidth="480px"
-            footer={
-              <>
-                <WjgButton variant="secondary" size="sm" onClick={() => setAuditModalItem(null)} disabled={savingAudit}>
-                  Cancelar
-                </WjgButton>
-                <WjgButton variant="save" size="sm" loading={savingAudit} onClick={handleSaveAuditModal}>
-                  Guardar Conciliación
-                </WjgButton>
-              </>
-            }
-          >
-            {auditModalItem && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <WjgNumberInput
-                  label="Total abonado acumulado ($)"
-                  value={auditAbono}
-                  onChange={setAuditAbono}
-                  min={0}
-                  max={auditModalItem.total}
-                  unit="COP"
-                />
-                <div>
-                  <label className="form-label">Medio de pago</label>
-                  <WjgSelect
-                    value={auditMetodo}
-                    onChange={setAuditMetodo}
-                    options={[
-                      { value: 'Bre-B', label: 'Bre-B (Llave Única)' },
-                      { value: 'Nequi', label: 'Nequi' },
-                      { value: 'Efectivo', label: 'Efectivo' },
-                      { value: 'Transferencia', label: 'Transferencia' }
-                    ]}
-                  />
-                </div>
-                {auditModalItem.tipo === 'POS' && auditAbono < auditModalItem.total && (
-                  <>
-                    <WjgSwitch
-                      checked={auditEsFiado}
-                      onChange={setAuditEsFiado}
-                      label="Marcar como Fiado / Crédito"
-                      description="Exige fecha pactada de pago y activa recordatorios"
-                    />
-                    <WjgTextInput
-                      label="Fecha prometida de pago"
-                      type="date"
-                      value={auditFechaPrometida}
-                      onChange={setAuditFechaPrometida}
-                    />
-                  </>
-                )}
-              </div>
-            )}
-          </WjgModal>
+          {/* Modal Unificado de Conciliación de Cartera */}
+          {auditModalItem && (
+            <ModalRegistrarPago
+              isOpen={Boolean(auditModalItem)}
+              onClose={() => setAuditModalItem(null)}
+              entityKey={`audit-${auditModalItem.tipo}-${auditModalItem.id}`}
+              contextoEntidad={
+                auditModalItem.tipo === 'POS'
+                  ? {
+                      tipo: 'pos',
+                      pos_venta_id: auditModalItem.sourcePos?.id || auditModalItem.id,
+                      numero_doc: auditModalItem.codigo,
+                    }
+                  : auditModalItem.tipo === 'COTIZACION'
+                  ? {
+                      tipo: 'cotizacion',
+                      cotizacion_id: auditModalItem.sourceCot?.id || auditModalItem.id,
+                      numero_doc: auditModalItem.codigo,
+                    }
+                  : {
+                      tipo: 'cuenta',
+                      cuenta_cobro_id: auditModalItem.id,
+                      numero_doc: auditModalItem.codigo,
+                    }
+              }
+              titulo={`Conciliar Saldo • ${auditModalItem.codigo}`}
+              subtitulo={`${auditModalItem.cliente} — Total: $${auditModalItem.total.toLocaleString('es-CO')}`}
+              referenciaDoc={auditModalItem.codigo}
+              clienteNombre={auditModalItem.cliente}
+              clienteTelefono={auditModalItem.telefono}
+              montoTotal={auditModalItem.total}
+              pagoActual={{
+                estado_pago: (auditModalItem.sourcePos?.estado_pago || auditModalItem.sourceCot?.estado_pago) as any,
+                abono: auditModalItem.abono,
+                saldo_pendiente: auditModalItem.saldo,
+                metodo_pago: auditModalItem.sourcePos?.metodo_pago || auditModalItem.sourceCot?.metodo_pago || 'Bre-B',
+                referencia_pago: auditModalItem.sourcePos?.referencia_pago || auditModalItem.sourceCot?.referencia_pago,
+                comprobante_url: auditModalItem.sourcePos?.comprobante_url || auditModalItem.sourceCot?.comprobante_url,
+                comprobante_pago: auditModalItem.sourcePos?.comprobante_url || auditModalItem.sourceCot?.comprobante_url,
+                fecha_prometida_pago: auditModalItem.sourcePos?.fecha_prometida_pago || auditModalItem.fechaPrometida,
+              }}
+              esAprobacionCotizacion={false}
+              mostrarFechaPrometida={auditModalItem.tipo === 'POS'}
+              canManagePayments={canManagePayments}
+              canReversePayments={canReversePayments}
+              onConfirmarPago={async (datos) => {
+                if (auditModalItem.tipo === 'POS' && auditModalItem.sourcePos && onActualizarVenta) {
+                  await onActualizarVenta(
+                    {
+                      ...auditModalItem.sourcePos,
+                      abono: datos.abono,
+                      saldo_pendiente: datos.saldo_pendiente,
+                      estado_pago: datos.estado_pago as any,
+                      es_fiado: datos.estado_pago === 'Fiado / Crédito' && datos.saldo_pendiente > 0,
+                      fecha_prometida_pago:
+                        datos.saldo_pendiente > 0
+                          ? datos.fecha_prometida_pago || auditModalItem.sourcePos.fecha_prometida_pago
+                          : undefined,
+                      metodo_pago: datos.metodo_pago,
+                      referencia_pago: datos.referencia_pago,
+                      comprobante_url: datos.comprobante_url || undefined,
+                    },
+                    { origen: 'abono' }
+                  );
+                  toast.success(`Conciliación guardada en ${auditModalItem.codigo}.`);
+                  setAuditModalItem(null);
+                  await refreshAccountingData();
+                  return;
+                }
+                if (auditModalItem.tipo === 'COTIZACION' && auditModalItem.sourceCot && onActualizarPagoCotizacion) {
+                  await onActualizarPagoCotizacion(auditModalItem.sourceCot.id, datos);
+                  toast.success(`Pago actualizado en cotización ${auditModalItem.codigo}.`);
+                  setAuditModalItem(null);
+                  await refreshAccountingData();
+                  return;
+                }
+                toast.info('Abre Cuentas de Cobro para conciliar cuentas manuales.');
+              }}
+            />
+          )}
         </>
       )}
     </div>

@@ -52,6 +52,8 @@ export interface WorkOrdersPipelineProps {
   onNavigateTab?: (tab: TabType) => void;
   onOpenDailyBriefing?: () => void;
   onOpenProduccionInterna?: () => void;
+  canManagePayments?: boolean;
+  canReversePayments?: boolean;
 }
 
 export interface HandoffConfig {

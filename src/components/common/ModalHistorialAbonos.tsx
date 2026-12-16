@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowRight, ChevronDown, ChevronUp, History, RefreshCw } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronUp, Eye, History, RefreshCw } from 'lucide-react';
 import { CloudSyncService } from '../../services/cloudSyncService';
+import { isImageProofRef } from '../../services/paymentProofStorageService';
+import { ComprobanteLightboxModal } from '../payments/ComprobanteLightboxModal';
 import {
   WjgBadge,
   WjgButton,
@@ -84,6 +86,15 @@ export const ModalHistorialAbonos: React.FC<ModalHistorialAbonosProps> = ({
 }) => {
   const [registros, setRegistros] = useState<AbonoHistorialRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [soporteLightbox, setSoporteLightbox] = useState<{
+    url?: string | null;
+    ref?: string;
+    monto?: number;
+    metodo?: string;
+    fecha?: string;
+    titulo: string;
+    subtitulo?: string;
+  } | null>(null);
   const [search, setSearch] = useState('');
   const [filtroAccion, setFiltroAccion] = useState('TODAS');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -344,8 +355,13 @@ export const ModalHistorialAbonos: React.FC<ModalHistorialAbonosProps> = ({
                           {row.snapshot_json.cliente_nombre && (
                             <div>Cliente: <strong style={{ color: 'var(--text-main)' }}>{row.snapshot_json.cliente_nombre}</strong></div>
                           )}
-                          {row.snapshot_json.referencia_pago && (
-                            <div>Referencia: <strong style={{ color: 'var(--text-main)' }}>{row.snapshot_json.referencia_pago}</strong></div>
+                          {(row.snapshot_json.referencia_transaccion || row.snapshot_json.referencia_pago) && (
+                            <div>
+                              Referencia:{' '}
+                              <strong style={{ color: 'var(--text-main)' }}>
+                                {row.snapshot_json.referencia_transaccion || row.snapshot_json.referencia_pago}
+                              </strong>
+                            </div>
                           )}
                           {row.snapshot_json.origen_modulo && (
                             <div>Módulo: <strong style={{ color: 'var(--text-main)' }}>{row.snapshot_json.origen_modulo}</strong></div>
@@ -361,6 +377,26 @@ export const ModalHistorialAbonos: React.FC<ModalHistorialAbonosProps> = ({
                               ID Abono Original: <code style={{ color: '#7dd3fc' }}>{row.abono_original_id}</code>
                             </div>
                           )}
+                          {isImageProofRef(row.snapshot_json.comprobante_url) && (
+                            <div style={{ gridColumn: '1 / -1', marginTop: '4px' }}>
+                              <WjgButton
+                                size="sm"
+                                variant="secondary"
+                                leftIcon={<Eye size={13} />}
+                                onClick={() => setSoporteLightbox({
+                                  url: row.snapshot_json?.comprobante_url,
+                                  ref: row.snapshot_json?.referencia_transaccion || row.snapshot_json?.referencia_pago,
+                                  monto: Number(row.monto_anterior ?? row.monto_nuevo ?? 0),
+                                  metodo: row.metodo_pago || row.snapshot_json?.metodo_pago,
+                                  fecha: formatFechaBogota(row.snapshot_json?.created_at || row.created_at),
+                                  titulo: `Soporte Archivado (${row.accion})`,
+                                  subtitulo: row.snapshot_json?.cliente_nombre || undefined,
+                                })}
+                              >
+                                Ver soporte archivado
+                              </WjgButton>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -371,6 +407,20 @@ export const ModalHistorialAbonos: React.FC<ModalHistorialAbonosProps> = ({
           </div>
         )}
       </div>
+
+      {soporteLightbox && (
+        <ComprobanteLightboxModal
+          isOpen={!!soporteLightbox}
+          onClose={() => setSoporteLightbox(null)}
+          comprobanteRef={soporteLightbox.url}
+          referencia={soporteLightbox.ref}
+          monto={soporteLightbox.monto}
+          metodo={soporteLightbox.metodo}
+          fecha={soporteLightbox.fecha}
+          titulo={soporteLightbox.titulo}
+          subtitulo={soporteLightbox.subtitulo}
+        />
+      )}
     </WjgModal>
   );
 };

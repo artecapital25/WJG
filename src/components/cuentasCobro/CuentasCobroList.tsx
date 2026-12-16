@@ -43,6 +43,8 @@ import { ModalCancelarVentaPOS } from '../pos/ModalCancelarVentaPOS';
 import { ModalConfirmarEliminarCobro, InfoCobroAEliminar } from '../common/ModalConfirmarEliminarCobro';
 import { ModalVisualizadorDocumento } from '../common/ModalVisualizadorDocumento';
 import { ModalHistorialAbonos } from '../common/ModalHistorialAbonos';
+import { ComprobanteLightboxModal } from '../payments/ComprobanteLightboxModal';
+import { isImageProofRef } from '../../services/paymentProofStorageService';
 import { CloudSyncService } from '../../services/cloudSyncService';
 import { WjgAlertBanner, WjgBadge, WjgButton, WjgProgressBar, WjgSearchInput, WjgSelect, WjgStatCard, WjgTabs, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
 import { OwnerBadgeSelector } from '../common/OwnerBadgeSelector';
@@ -120,6 +122,8 @@ interface CuentasCobroListProps {
   activeOperator?: string;
   activeOperatorId?: string;
   onAlertEventSaved?: (event: CalendarEvent) => void;
+  canManagePayments?: boolean;
+  canReversePayments?: boolean;
 }
 
 export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
@@ -143,7 +147,9 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
   googleCalendarConnected = false,
   activeOperator,
   activeOperatorId,
-  onAlertEventSaved
+  onAlertEventSaved,
+  canManagePayments = true,
+  canReversePayments = true
 }) => {
   const cuentasPendientesAlerts = useMemo(() => evaluateFinanzasCuentasAlerts(cuentas), [cuentas]);
   const [subTab, setSubTab] = useState<'deudores' | 'ordenes' | 'pos' | 'cuentas' | 'saldadas'>('deudores');
@@ -157,6 +163,15 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
 
   // Modal Centralizado Unificado de Pagos (Bre-B & Nequi)
   const [itemParaAbono, setItemParaAbono] = useState<ItemDeudaConsolidado | null>(null);
+  const [soporteLightbox, setSoporteLightbox] = useState<{
+    url?: string | null;
+    ref?: string;
+    monto?: number;
+    metodo?: string;
+    fecha?: string;
+    titulo: string;
+    subtitulo?: string;
+  } | null>(null);
   const [cuentaParaEliminar, setCuentaParaEliminar] = useState<CuentaCobro | null>(null);
   const [ventaParaEditar, setVentaParaEditar] = useState<VentaExpress | null>(null);
   const [ventaParaEliminar, setVentaParaEliminar] = useState<VentaExpress | null>(null);
@@ -384,7 +399,9 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
           abono: datos.abono,
           saldo_pendiente: datos.saldo_pendiente,
           metodo_pago: datos.metodo_pago,
-          comprobante_pago: datos.comprobante_pago,
+          comprobante_pago: (datos.comprobante_url || datos.comprobante_pago) || undefined,
+          referencia_pago: datos.referencia_pago,
+          comprobante_url: datos.comprobante_url || undefined,
           estado: nuevoEstado
         });
       } else if (item.rawCuenta) {
@@ -395,7 +412,10 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
           abono: datos.abono,
           saldo_pendiente: datos.saldo_pendiente,
           estado_pago: datos.estado_pago as any,
-          metodo_pago: datos.metodo_pago
+          metodo_pago: datos.metodo_pago,
+          referencia_pago: datos.referencia_pago,
+          comprobante_url: datos.comprobante_url || undefined,
+          fecha_prometida_pago: datos.fecha_prometida_pago || item.rawVenta.fecha_prometida_pago
         });
       }
     }
@@ -1032,6 +1052,42 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                               )}
                               <span>Total: ${item.total.toLocaleString('es-CO')}</span>
                               <span style={{ color: '#34d399' }}>Abonado: ${item.abono.toLocaleString('es-CO')}</span>
+                              {(() => {
+                                const refItem = item.rawOT?.referencia_pago || item.rawCuenta?.referencia_pago || item.rawVenta?.referencia_pago;
+                                const proofItem = item.rawOT?.comprobante_url || item.rawOT?.comprobante_pago || item.rawCuenta?.comprobante_url || item.rawVenta?.comprobante_url;
+                                return (
+                                  <>
+                                    {refItem && (
+                                      <span style={{ color: '#7dd3fc', fontWeight: 700 }}>Ref: {refItem}</span>
+                                    )}
+                                    {isImageProofRef(proofItem) && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setSoporteLightbox({
+                                          url: proofItem,
+                                          ref: refItem,
+                                          monto: item.abono,
+                                          metodo: item.rawOT?.metodo_pago || item.rawCuenta?.metodo_pago || item.rawVenta?.metodo_pago,
+                                          titulo: `Soporte de Pago • ${item.codigo}`,
+                                          subtitulo: item.cliente_nombre,
+                                        })}
+                                        style={{
+                                          background: 'rgba(14, 165, 233, 0.14)',
+                                          border: '1px solid rgba(56, 189, 248, 0.35)',
+                                          borderRadius: '6px',
+                                          color: '#38bdf8',
+                                          padding: '1px 7px',
+                                          fontSize: '0.68rem',
+                                          fontWeight: 700,
+                                          cursor: 'pointer',
+                                        }}
+                                      >
+                                        📎 Ver soporte
+                                      </button>
+                                    )}
+                                  </>
+                                );
+                              })()}
                               <OwnerBadgeSelector
                                 owner={item.vendedor_responsable}
                                 prefix="Resp"
@@ -1045,22 +1101,24 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                             <span style={{ fontWeight: 800, color: '#fbbf24', fontSize: '0.92rem' }}>
                               ${item.saldo.toLocaleString('es-CO')}
                             </span>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => setItemParaAbono(item)}
-                              style={{ 
-                                padding: '3px 10px', 
-                                fontSize: '0.72rem', 
-                                background: 'rgba(56, 189, 248, 0.15)', 
-                                border: '1px solid rgba(56, 189, 248, 0.4)', 
-                                color: 'var(--brand-cyan)',
-                                fontWeight: 800
-                              }}
-                              title={`Registrar pago o abono para ${item.codigo}`}
-                            >
-                              + Abono
-                            </button>
+                            {canManagePayments && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => setItemParaAbono(item)}
+                                style={{ 
+                                  padding: '3px 10px', 
+                                  fontSize: '0.72rem', 
+                                  background: 'rgba(56, 189, 248, 0.15)', 
+                                  border: '1px solid rgba(56, 189, 248, 0.4)', 
+                                  color: 'var(--brand-cyan)',
+                                  fontWeight: 800
+                                }}
+                                title={`Registrar pago o abono para ${item.codigo}`}
+                              >
+                                + Abono
+                              </button>
+                            )}
                             {item.abono > 0 && (
                               <button
                                 type="button"
@@ -1225,6 +1283,37 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                             <span>Op: {ot.operador_asignado}</span>
                           </>
                         )}
+                        {ot.referencia_pago && (
+                          <>
+                            <span>•</span>
+                            <span style={{ color: '#7dd3fc', fontWeight: 700 }}>Ref: {ot.referencia_pago}</span>
+                          </>
+                        )}
+                        {isImageProofRef(ot.comprobante_url || ot.comprobante_pago) && (
+                          <button
+                            type="button"
+                            onClick={() => setSoporteLightbox({
+                              url: ot.comprobante_url || ot.comprobante_pago,
+                              ref: ot.referencia_pago,
+                              monto: ot.abono,
+                              metodo: ot.metodo_pago,
+                              titulo: `Soporte • ${ot.numero_ot}`,
+                              subtitulo: ot.cliente_nombre,
+                            })}
+                            style={{
+                              background: 'rgba(14, 165, 233, 0.14)',
+                              border: '1px solid rgba(56, 189, 248, 0.35)',
+                              borderRadius: '6px',
+                              color: '#38bdf8',
+                              padding: '1px 7px',
+                              fontSize: '0.68rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            📎 Ver soporte
+                          </button>
+                        )}
                         <OwnerBadgeSelector
                           owner={resolveSaleOwnerForOT(ot, cotizaciones, ventasExpress)}
                           prefix="Resp"
@@ -1300,7 +1389,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                       <span>Cobrar / Notificar</span>
                     </button>
 
-                    {onActualizarOT && (
+                    {canManagePayments && onActualizarOT && (
                       <button 
                         type="button"
                         className="btn btn-primary btn-sm"
@@ -1409,8 +1498,37 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                       <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#fff', marginTop: '2px' }}>
                         {v.nombre_producto} • 👤 {v.cliente_nombre}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                        Fecha: {v.fecha_venta} | WhatsApp: {v.cliente_telefono}
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span>Fecha: {v.fecha_venta} | WhatsApp: {v.cliente_telefono}</span>
+                        {v.referencia_pago && (
+                          <span style={{ color: '#7dd3fc', fontWeight: 700 }}>Ref: {v.referencia_pago}</span>
+                        )}
+                        {isImageProofRef(v.comprobante_url) && (
+                          <button
+                            type="button"
+                            onClick={() => setSoporteLightbox({
+                              url: v.comprobante_url,
+                              ref: v.referencia_pago,
+                              monto: v.abono,
+                              metodo: v.metodo_pago,
+                              fecha: v.fecha_venta,
+                              titulo: `Soporte POS • ${v.numero_venta}`,
+                              subtitulo: v.cliente_nombre,
+                            })}
+                            style={{
+                              background: 'rgba(14, 165, 233, 0.14)',
+                              border: '1px solid rgba(56, 189, 248, 0.35)',
+                              borderRadius: '6px',
+                              color: '#38bdf8',
+                              padding: '1px 7px',
+                              fontSize: '0.68rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            📎 Ver soporte
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1437,14 +1555,14 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                         <Edit3 size={14} color="var(--brand-cyan)" />
                       </button>
 
-                      {!esPagado && onUpdateVentaExpress && (
+                      {canManagePayments && (onUpdateVentaExpress || onRegistrarPagoConsolidado) && (
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
                           onClick={() => handleAbrirAbonoVenta(v)}
                         >
                           <DollarSign size={14} color="#34d399" />
-                          <span>Abonar</span>
+                          <span>{esPagado ? 'Pago / Soporte' : 'Abonar'}</span>
                         </button>
                       )}
 
@@ -1550,8 +1668,37 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                     <div style={{ fontSize: '0.95rem', fontWeight: 600, marginTop: '4px' }}>
                       👤 {cuenta.cliente.nombre}
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      📅 {cuenta.fecha_emision} | Ref. Cot: {cuenta.cotizacion_numero} | 📱 {cuenta.cliente.telefono}
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span>📅 {cuenta.fecha_emision} | Ref. Cot: {cuenta.cotizacion_numero} | 📱 {cuenta.cliente.telefono}</span>
+                      {cuenta.referencia_pago && (
+                        <span style={{ color: '#7dd3fc', fontWeight: 700 }}>Ref: {cuenta.referencia_pago}</span>
+                      )}
+                      {isImageProofRef(cuenta.comprobante_url) && (
+                        <button
+                          type="button"
+                          onClick={() => setSoporteLightbox({
+                            url: cuenta.comprobante_url,
+                            ref: cuenta.referencia_pago,
+                            monto: cuenta.abono,
+                            metodo: cuenta.metodo_pago,
+                            fecha: cuenta.fecha_emision,
+                            titulo: `Soporte • ${cuenta.numero_cc}`,
+                            subtitulo: cuenta.cliente.nombre,
+                          })}
+                          style={{
+                            background: 'rgba(14, 165, 233, 0.14)',
+                            border: '1px solid rgba(56, 189, 248, 0.35)',
+                            borderRadius: '6px',
+                            color: '#38bdf8',
+                            padding: '1px 7px',
+                            fontSize: '0.68rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          📎 Ver soporte
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -1637,14 +1784,14 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                     <span>Descargar PDF</span>
                   </button>
 
-                  {cuenta.saldo_pendiente > 0 && (
+                  {canManagePayments && (
                     <button 
                       className="btn btn-primary btn-sm"
                       style={{ marginLeft: 'auto' }}
                       onClick={() => handleAbrirAbonoCuenta(cuenta)}
                     >
                       <DollarSign size={14} />
-                      <span>Registrar Abono</span>
+                      <span>{cuenta.saldo_pendiente > 0 ? 'Registrar Abono' : 'Pago / Soporte'}</span>
                     </button>
                   )}
 
@@ -1705,6 +1852,8 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                 detalle: c.items_resumen || `Ref. ${c.cotizacion_numero}`,
                 total: Number(c.total) || 0,
                 metodo: c.metodo_pago || 'Bre-B',
+                referencia_pago: c.referencia_pago,
+                comprobante_url: c.comprobante_url,
                 rawCuenta: c,
               }))),
           ...(filtroSaldadasTipo === 'cuenta'
@@ -1719,6 +1868,8 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                 detalle: v.nombre_producto || 'Venta POS Express',
                 total: Number(v.total) || 0,
                 metodo: v.metodo_pago || 'Bre-B',
+                referencia_pago: v.referencia_pago,
+                comprobante_url: v.comprobante_url,
                 rawVenta: v,
               }))),
         ]
@@ -1806,8 +1957,37 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                       <WjgBadge variant="success">PAGADO 100%</WjgBadge>
                     </div>
                     <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-main)' }}>{it.cliente}</div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      {it.fecha || '—'} · {it.metodo} · {it.detalle}
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span>{it.fecha || '—'} · {it.metodo} · {it.detalle}</span>
+                      {it.referencia_pago && (
+                        <span style={{ color: '#7dd3fc', fontWeight: 700 }}>Ref: {it.referencia_pago}</span>
+                      )}
+                      {isImageProofRef(it.comprobante_url) && (
+                        <button
+                          type="button"
+                          onClick={() => setSoporteLightbox({
+                            url: it.comprobante_url,
+                            ref: it.referencia_pago,
+                            monto: it.total,
+                            metodo: it.metodo,
+                            fecha: it.fecha,
+                            titulo: `Soporte • ${it.numero}`,
+                            subtitulo: it.cliente,
+                          })}
+                          style={{
+                            background: 'rgba(14, 165, 233, 0.14)',
+                            border: '1px solid rgba(56, 189, 248, 0.35)',
+                            borderRadius: '6px',
+                            color: '#38bdf8',
+                            padding: '1px 7px',
+                            fontSize: '0.68rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          📎 Ver soporte
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -1815,6 +1995,21 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                     <div className="tabular-nums" style={{ fontWeight: 900, fontSize: '1.1rem', color: '#34d399' }}>
                       ${it.total.toLocaleString('es-CO')}
                     </div>
+                    {canManagePayments && (
+                      <WjgButton
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          if (it.kind === 'cuenta' && it.rawCuenta) {
+                            handleAbrirAbonoCuenta(it.rawCuenta);
+                          } else if (it.kind === 'pos' && it.rawVenta) {
+                            handleAbrirAbonoVenta(it.rawVenta);
+                          }
+                        }}
+                      >
+                        Pago / Soporte
+                      </WjgButton>
+                    )}
                     {it.kind === 'cuenta' && it.rawCuenta && (
                       <>
                         <WjgButton size="sm" variant="secondary" onClick={() => handleAbrirVisorCuenta(it.rawCuenta)}>
@@ -1854,6 +2049,14 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
         <ModalRegistrarPago
           isOpen={!!itemParaAbono}
           onClose={() => setItemParaAbono(null)}
+          entityKey={itemParaAbono.id}
+          contextoEntidad={{
+            tipo: itemParaAbono.tipo === 'ot' ? 'ot' : itemParaAbono.tipo === 'pos' ? 'pos' : 'cuenta',
+            orden_trabajo_id: itemParaAbono.rawOT?.id,
+            pos_venta_id: itemParaAbono.rawVenta?.id,
+            cuenta_cobro_id: itemParaAbono.rawCuenta?.id,
+            numero_doc: itemParaAbono.codigo,
+          }}
           titulo={`Registrar Abono • ${itemParaAbono.codigo}`}
           subtitulo={`${itemParaAbono.cliente_nombre} — ${itemParaAbono.descripcion}`}
           referenciaDoc={itemParaAbono.codigo}
@@ -1861,13 +2064,34 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
           clienteTelefono={itemParaAbono.cliente_telefono}
           montoTotal={itemParaAbono.total}
           pagoActual={{
+            estado_pago: itemParaAbono.rawOT?.estado_pago || itemParaAbono.rawCuenta?.estado_pago || (itemParaAbono.rawVenta?.estado_pago as any),
             abono: itemParaAbono.abono,
             saldo_pendiente: itemParaAbono.saldo,
             metodo_pago: itemParaAbono.rawOT?.metodo_pago || itemParaAbono.rawCuenta?.metodo_pago || itemParaAbono.rawVenta?.metodo_pago || 'Bre-B',
-            comprobante_pago: itemParaAbono.rawOT?.comprobante_pago || itemParaAbono.rawCuenta?.comprobante_url
+            comprobante_pago: itemParaAbono.rawOT?.comprobante_url || itemParaAbono.rawOT?.comprobante_pago || itemParaAbono.rawCuenta?.comprobante_url || itemParaAbono.rawVenta?.comprobante_url,
+            comprobante_url: itemParaAbono.rawOT?.comprobante_url || itemParaAbono.rawOT?.comprobante_pago || itemParaAbono.rawCuenta?.comprobante_url || itemParaAbono.rawVenta?.comprobante_url,
+            referencia_pago: itemParaAbono.rawOT?.referencia_pago || itemParaAbono.rawCuenta?.referencia_pago || itemParaAbono.rawVenta?.referencia_pago,
+            fecha_prometida_pago: itemParaAbono.rawVenta?.fecha_prometida_pago,
           }}
           esAprobacionCotizacion={false}
+          mostrarFechaPrometida={itemParaAbono.tipo === 'pos'}
+          canManagePayments={canManagePayments}
+          canReversePayments={canReversePayments}
           onConfirmarPago={(datos) => handleConfirmarPagoItem(itemParaAbono, datos)}
+        />
+      )}
+
+      {soporteLightbox && (
+        <ComprobanteLightboxModal
+          isOpen={!!soporteLightbox}
+          onClose={() => setSoporteLightbox(null)}
+          comprobanteRef={soporteLightbox.url}
+          referencia={soporteLightbox.ref}
+          monto={soporteLightbox.monto}
+          metodo={soporteLightbox.metodo}
+          fecha={soporteLightbox.fecha}
+          titulo={soporteLightbox.titulo}
+          subtitulo={soporteLightbox.subtitulo}
         />
       )}
 

@@ -157,7 +157,9 @@ export function useTallerOrders({
       abono: datos.abono,
       saldo_pendiente: datos.saldo_pendiente,
       metodo_pago: datos.metodo_pago,
-      comprobante_pago: datos.comprobante_pago,
+      referencia_pago: datos.referencia_pago !== undefined ? datos.referencia_pago : otParaPago.referencia_pago,
+      comprobante_url: datos.comprobante_url === null ? undefined : (datos.comprobante_url ?? otParaPago.comprobante_url),
+      comprobante_pago: datos.referencia_pago || datos.comprobante_pago || (datos.comprobante_url === null ? undefined : datos.comprobante_url) || otParaPago.comprobante_pago,
       estado: nuevoEstado
     };
     onActualizarOT(updatedOT);

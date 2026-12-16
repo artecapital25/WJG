@@ -60,6 +60,7 @@ import {
   normalizeOwnerName,
   DEFAULT_WORKSHOP_OPERATOR
 } from '../utils/salesOwnership';
+import { uploadPaymentProof, isImageProofRef } from './paymentProofStorageService';
 
 // Interfaz canónica para el Balance Financiero Consolidado
 export const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -506,6 +507,8 @@ export const CloudSyncService = {
           saldo_pendiente?: number;
           metodo_pago?: string;
           comprobante_pago?: string;
+          referencia_pago?: string;
+          comprobante_url?: string;
           modo_margen?: ModoMargen;
           costo_total_taller?: number;
           utilidad_neta_estimada?: number;
@@ -545,6 +548,8 @@ export const CloudSyncService = {
                   saldo_pendiente: parsed.saldo_pendiente,
                   metodo_pago: parsed.metodo_pago,
                   comprobante_pago: parsed.comprobante_pago,
+                  referencia_pago: parsed.referencia_pago,
+                  comprobante_url: parsed.comprobante_url,
                   modo_margen: parsed.modo_margen,
                   costo_total_taller: parsed.costo_total_taller,
                   utilidad_neta_estimada: parsed.utilidad_neta_estimada,
@@ -592,7 +597,15 @@ export const CloudSyncService = {
           creado_por_id: row.creado_por_id || metaFinanciera.creado_por_id || undefined,
           ultima_actividad_at: row.ultima_actividad_at || metaFinanciera.ultima_actividad_at || row.updated_at || row.created_at || undefined,
           fecha: row.fecha_emision || row.fecha || metaFinanciera.fecha || new Date().toISOString().slice(0, 10),
-          estado: row.estado ? normalizarEstadoDbParaUI(row.estado) : (metaFinanciera.estado_ui || 'Borrador'),
+          estado:
+            metaFinanciera.estado_ui === 'Facturada' ||
+            (row.estado === 'APROBADA' && estadoPagoFinal === 'Pagado Total' && totalFinal > 0)
+              ? 'Facturada'
+              : metaFinanciera.estado_ui === 'Parcial' && row.estado === 'BORRADOR'
+              ? 'Parcial'
+              : row.estado
+              ? normalizarEstadoDbParaUI(row.estado)
+              : (metaFinanciera.estado_ui || 'Borrador'),
           items: (itemsRestaurados && itemsRestaurados.length > 0) ? itemsRestaurados : itemsMapeados,
           subtotal: (row.subtotal !== null && row.subtotal !== undefined) ? Number(row.subtotal) : (metaFinanciera.subtotal !== undefined ? Number(metaFinanciera.subtotal) : 0),
           iva_porcentaje: (row.iva_porcentaje !== null && row.iva_porcentaje !== undefined) ? Number(row.iva_porcentaje) : (metaFinanciera.iva_porcentaje !== undefined ? metaFinanciera.iva_porcentaje : 0),
@@ -611,6 +624,8 @@ export const CloudSyncService = {
           estado_pago: estadoPagoFinal,
           metodo_pago: row.metodo_pago || metaFinanciera.metodo_pago || 'Bre-B',
           comprobante_pago: metaFinanciera.comprobante_pago || row.comprobante_pago || undefined,
+          referencia_pago: row.referencia_pago || metaFinanciera.referencia_pago || (!isImageProofRef(metaFinanciera.comprobante_pago || row.comprobante_pago) ? (metaFinanciera.comprobante_pago || row.comprobante_pago || undefined) : undefined),
+          comprobante_url: row.comprobante_url || metaFinanciera.comprobante_url || (isImageProofRef(metaFinanciera.comprobante_pago || row.comprobante_pago) ? (metaFinanciera.comprobante_pago || row.comprobante_pago || undefined) : undefined),
           modo_margen: (metaFinanciera as any).modo_margen || row.modo_margen || 'margen_bruto',
           costo_total_taller: (metaFinanciera as any).costo_total_taller ?? (row.costo_total_taller !== undefined ? Number(row.costo_total_taller) : undefined),
           utilidad_neta_estimada: (metaFinanciera as any).utilidad_neta_estimada ?? (row.utilidad_neta_estimada !== undefined ? Number(row.utilidad_neta_estimada) : undefined),
@@ -813,6 +828,8 @@ export const CloudSyncService = {
           estado_pago: estadoPagoFinal,
           metodo_pago: meta.metodo_pago || row.metodo_pago || 'Bre-B',
           comprobante_pago: row.comprobante_pago || undefined,
+          referencia_pago: row.referencia_pago || meta.referencia_pago || (!isImageProofRef(row.comprobante_pago) ? (row.comprobante_pago || undefined) : undefined),
+          comprobante_url: row.comprobante_url || meta.comprobante_url || (isImageProofRef(row.comprobante_pago) ? (row.comprobante_pago || undefined) : undefined),
           inventario_descontado: meta.inventario_descontado !== undefined ? Boolean(meta.inventario_descontado) : Boolean(row.inventario_descontado),
           costo_real_acumulado: meta.costo_real_acumulado !== undefined ? Number(meta.costo_real_acumulado) : (row.costo_real_acumulado !== undefined ? Number(row.costo_real_acumulado) : 0),
           fotos_avance: Array.isArray(row.fotos_avance)
@@ -855,7 +872,8 @@ export const CloudSyncService = {
         saldo_pendiente: saldo,
         estado_pago: ot.estado_pago || (saldo <= 0 && total > 0 ? 'Pagado Total' : (abono > 0 ? 'Abono Parcial' : 'Pendiente')),
         metodo_pago: ot.metodo_pago || 'Bre-B',
-        comprobante_url: ot.comprobante_pago || undefined,
+        referencia_pago: ot.referencia_pago || (!isImageProofRef(ot.comprobante_pago) ? (ot.comprobante_pago || undefined) : undefined),
+        comprobante_url: ot.comprobante_url || (isImageProofRef(ot.comprobante_pago) ? (ot.comprobante_pago || undefined) : undefined),
         vendedor_responsable: ot.vendedor_responsable || undefined,
         ultima_actividad_at: ot.ultima_actividad_at || ot.fecha_creacion || undefined
       };
@@ -935,6 +953,8 @@ export const CloudSyncService = {
         saldo_pendiente: saldoCot,
         metodo_pago: cot.metodo_pago || 'Bre-B',
         comprobante_pago: cot.comprobante_pago || undefined,
+        referencia_pago: cot.referencia_pago || undefined,
+        comprobante_url: cot.comprobante_url || undefined,
         modo_margen: cot.modo_margen || 'margen_bruto',
         costo_total_taller: Number(cot.costo_total_taller) || 0,
         utilidad_neta_estimada: Number(cot.utilidad_neta_estimada) || 0,
@@ -975,6 +995,8 @@ export const CloudSyncService = {
         estado_pago: payloadSnapshot.estado_pago,
         metodo_pago: payloadSnapshot.metodo_pago,
         comprobante_pago: cot.comprobante_pago || null,
+        referencia_pago: cot.referencia_pago || null,
+        comprobante_url: cot.comprobante_url || null,
         costo_total_taller: Number(cot.costo_total_taller) || 0,
         utilidad_neta_estimada: Number(cot.utilidad_neta_estimada) || 0,
         modo_margen: cot.modo_margen || 'margen_bruto',
@@ -1100,6 +1122,8 @@ export const CloudSyncService = {
         estado_ui: ot.estado,
         estado_pago: ot.estado_pago || (saldoCalc <= 0 && totalOtCalc > 0 ? 'Pagado Total' : (totalAbonadoCalc > 0 ? 'Abono Parcial' : 'Pendiente')),
         metodo_pago: ot.metodo_pago || 'Bre-B',
+        referencia_pago: ot.referencia_pago || undefined,
+        comprobante_url: ot.comprobante_url || undefined,
         tiempo_impresion_min: ot.tiempo_impresion_min || 0,
         tiempo_armado_min: ot.tiempo_armado_min || 0,
         tiempo_pintura_min: ot.tiempo_pintura_min || 0,
@@ -1152,7 +1176,10 @@ export const CloudSyncService = {
         grupo_vinculado_total: ot.grupo_vinculado_total ?? null,
         inventario_descontado: Boolean(ot.inventario_descontado),
         costo_real_acumulado: Number(ot.costo_real_acumulado) || 0,
-        fotos_avance: Array.isArray(ot.fotos_avance) ? ot.fotos_avance.slice(0, 6) : []
+        fotos_avance: Array.isArray(ot.fotos_avance) ? ot.fotos_avance.slice(0, 6) : [],
+        referencia_pago: ot.referencia_pago || null,
+        comprobante_url: ot.comprobante_url || null,
+        comprobante_pago: ot.comprobante_pago || ot.referencia_pago || null
       };
 
       // Intento en Core V3 (con columnas extendidas y fallback limpio ante columnas faltantes)
@@ -1576,6 +1603,8 @@ export const CloudSyncService = {
           cupon_descuento_monto: row.cupon_descuento_monto !== undefined ? Number(row.cupon_descuento_monto) : (snapshotMeta.cupon_descuento_monto !== undefined ? Number(snapshotMeta.cupon_descuento_monto) : undefined),
           notas: notasLimpia,
           metodo_pago: row.metodo_pago || snapshotMeta.metodo_pago || 'Bre-B',
+          referencia_pago: row.referencia_pago || snapshotMeta.referencia_pago || undefined,
+          comprobante_url: row.comprobante_url || snapshotMeta.comprobante_url || undefined,
           creado_por: normalizeOwnerName(row.creado_por ?? snapshotMeta.creado_por) || '',
           creado_por_id: snapshotMeta.creado_por_id || row.creado_por_id || undefined,
           ultima_actividad_at: row.ultima_actividad_at || snapshotMeta.ultima_actividad_at || row.updated_at || row.created_at || undefined,
@@ -1646,6 +1675,10 @@ export const CloudSyncService = {
       };
 
       const fotoPrincipalUrl = await uploadIfBase64(venta.foto_url);
+      let comprobanteUrlFinal = venta.comprobante_url;
+      if (comprobanteUrlFinal && comprobanteUrlFinal.startsWith('data:image/')) {
+        comprobanteUrlFinal = await uploadPaymentProof(comprobanteUrlFinal, venta.numero_venta || venta.id);
+      }
       let itemsLimpias = Array.isArray(venta.items) ? venta.items : undefined;
       if (itemsLimpias && itemsLimpias.length > 0) {
         itemsLimpias = await Promise.all(
@@ -1663,7 +1696,9 @@ export const CloudSyncService = {
         subtotal: venta.subtotal || venta.total,
         iva_porcentaje: venta.iva_porcentaje || 0,
         iva_monto: venta.iva_monto || 0,
-        iva_regimen_nota: venta.iva_regimen_nota || 'Régimen Simple / No Responsable'
+        iva_regimen_nota: venta.iva_regimen_nota || 'Régimen Simple / No Responsable',
+        referencia_pago: venta.referencia_pago || undefined,
+        comprobante_url: comprobanteUrlFinal || undefined
       };
       const notasConFiscal = `${rawNotas ? `${rawNotas}\n` : ''}${snapshotPrefix}${encodeURIComponent(JSON.stringify(fiscalData))}${snapshotSuffix}`;
 
@@ -1724,6 +1759,8 @@ export const CloudSyncService = {
         cupon_descuento_monto: Number(venta.cupon_descuento_monto) || 0,
         ot_ids: Array.isArray(venta.ot_ids) ? venta.ot_ids : (venta.ot_id ? [venta.ot_id] : []),
         ot_numeros: Array.isArray(venta.ot_numeros) ? venta.ot_numeros : (venta.ot_numero ? [venta.ot_numero] : []),
+        referencia_pago: venta.referencia_pago || null,
+        comprobante_url: comprobanteUrlFinal || null,
         updated_at: nowIsoPos
       };
 
@@ -3400,6 +3437,11 @@ export const CloudSyncService = {
         } catch (_) {}
       }
 
+      let comprobanteUrlSafe = payment.comprobante_url || null;
+      if (comprobanteUrlSafe && comprobanteUrlSafe.startsWith('data:image/')) {
+        comprobanteUrlSafe = await uploadPaymentProof(comprobanteUrlSafe, payment.referencia_pago || 'ledger');
+      }
+
       const payload = {
         orden_trabajo_id: otUuid,
         cotizacion_id: cotUuid,
@@ -3412,7 +3454,7 @@ export const CloudSyncService = {
         monto: montoNum,
         metodo_pago: metodoFinal,
         referencia_transaccion: payment.referencia_pago || 'Registro Sistema',
-        comprobante_url: payment.comprobante_url || null,
+        comprobante_url: comprobanteUrlSafe,
         cuenta_receptora: cuentaReceptora,
         nota: payment.nota || null
       };
@@ -3465,7 +3507,9 @@ export const CloudSyncService = {
       cuenta_cobro_id?: string;
       nuevoAbonoTotal: number;
       metodo_pago?: string;
-      comprobante_url?: string;
+      referencia_pago?: string;
+      comprobante_url?: string | null;
+      actualizar_soporte?: boolean;
       nota?: string;
       es_fiado?: boolean;
       cliente_id?: string;
@@ -3476,9 +3520,20 @@ export const CloudSyncService = {
     isFlushingQueue: boolean = false
   ): Promise<{ success: boolean; error?: string; queued?: boolean; isBusinessError?: boolean }> {
     const nuevoAbono = Math.max(0, Math.round(Number(params.nuevoAbonoTotal) || 0));
+    let resolvedComprobanteUrl: string | null = params.comprobante_url ?? null;
+    if (resolvedComprobanteUrl && resolvedComprobanteUrl.startsWith('data:image/')) {
+      resolvedComprobanteUrl = await uploadPaymentProof(
+        resolvedComprobanteUrl,
+        params.numero_venta || params.numero_cot || params.numero_ot || 'abono'
+      );
+    }
+
     if (!this.isAvailable()) {
       if (!isFlushingQueue) {
-        this.enqueueOutboxTask({ type: 'abono', payload: params });
+        this.enqueueOutboxTask({
+          type: 'abono',
+          payload: { ...params, comprobante_url: resolvedComprobanteUrl }
+        });
       }
       return { success: false, error: 'Sin conexión a Supabase.', queued: !isFlushingQueue, isBusinessError: false };
     }
@@ -3506,13 +3561,15 @@ export const CloudSyncService = {
           p_numero_cot: params.numero_cot || null,
           p_cuenta_cobro_id: params.cuenta_cobro_id || null,
           p_metodo_pago: params.metodo_pago || 'BRE_B',
-          p_comprobante_url: params.comprobante_url || null,
+          p_comprobante_url: resolvedComprobanteUrl,
           p_nota: params.nota || null,
           p_actor: params.actor || activeActorName || 'Equipo WJGEEKS',
           p_es_fiado: params.es_fiado ?? null,
           p_cliente_id: cliUuidArg,
           p_cliente_nombre: params.cliente_nombre || null,
           p_origen_modulo: params.origen_modulo || null,
+          p_referencia_pago: params.referencia_pago ?? null,
+          p_actualizar_soporte: Boolean(params.actualizar_soporte),
         });
 
         if (!rpcErr) {
@@ -3623,6 +3680,17 @@ export const CloudSyncService = {
       const sumaActual = Math.round(matchingRows.reduce((sum, r) => sum + (Number(r.monto) || 0), 0));
 
       if (nuevoAbono === sumaActual) {
+        if (params.actualizar_soporte && matchingRows.length > 0) {
+          const latestRow = [...matchingRows].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0];
+          if (latestRow?.id) {
+            await this.updateAbono(latestRow.id, {
+              metodo_pago: params.metodo_pago || latestRow.metodo_pago,
+              referencia_pago: params.referencia_pago ?? latestRow.referencia_transaccion,
+              comprobante_url: resolvedComprobanteUrl === null ? '' : resolvedComprobanteUrl,
+              nota: params.nota || latestRow.nota,
+            });
+          }
+        }
         if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
         return { success: true };
       }
@@ -3642,8 +3710,8 @@ export const CloudSyncService = {
           id: `pay-adj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           monto: nuevoAbono,
           metodo_pago: params.metodo_pago || 'Bre-B',
-          referencia_pago: 'Corrección / Ajuste de Abono',
-          comprobante_url: params.comprobante_url,
+          referencia_pago: params.referencia_pago || 'Corrección / Ajuste de Abono',
+          comprobante_url: resolvedComprobanteUrl || undefined,
           cotizacion_id: cotUuid || params.cotizacion_id,
           orden_trabajo_id: otUuid || params.orden_trabajo_id,
           pos_venta_id: params.pos_venta_id || params.numero_venta,
@@ -3657,7 +3725,8 @@ export const CloudSyncService = {
           id: `pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           monto: delta,
           metodo_pago: params.metodo_pago || 'Bre-B',
-          comprobante_url: params.comprobante_url,
+          referencia_pago: params.referencia_pago || 'Registro Sistema',
+          comprobante_url: resolvedComprobanteUrl || undefined,
           cotizacion_id: cotUuid || params.cotizacion_id,
           orden_trabajo_id: otUuid || params.orden_trabajo_id,
           pos_venta_id: params.pos_venta_id || params.numero_venta,
@@ -3835,16 +3904,59 @@ export const CloudSyncService = {
   },
 
   // 21.4 Consultar historial financiero unificado (mapeado desde el ledger canónico abonos_pagos)
-  async fetchPayments(filtro?: { cotizacion_id?: string; pos_venta_id?: string; cliente_id?: string; orden_trabajo_id?: string }): Promise<PaymentRecord[]> {
+  async fetchPayments(filtro?: {
+    cotizacion_id?: string;
+    pos_venta_id?: string;
+    cliente_id?: string;
+    orden_trabajo_id?: string;
+    cuenta_cobro_id?: string;
+    numero_doc?: string;
+  }): Promise<PaymentRecord[]> {
     if (!this.isAvailable()) return [];
     try {
-      let query = supabase!.from('abonos_pagos').select('*').order('created_at', { ascending: false });
-      if (filtro?.cotizacion_id) query = query.eq('cotizacion_id', filtro.cotizacion_id);
-      if (filtro?.orden_trabajo_id) query = query.eq('orden_trabajo_id', filtro.orden_trabajo_id);
-      if (filtro?.pos_venta_id) query = query.eq('pos_venta_id', filtro.pos_venta_id);
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data || []).map((row: any) => ({
+      const orConds: string[] = [];
+      if (filtro?.cotizacion_id && UUID_REGEX.test(filtro.cotizacion_id)) {
+        orConds.push(`cotizacion_id.eq.${filtro.cotizacion_id}`);
+      }
+      if (filtro?.orden_trabajo_id && UUID_REGEX.test(filtro.orden_trabajo_id)) {
+        orConds.push(`orden_trabajo_id.eq.${filtro.orden_trabajo_id}`);
+      }
+      if (filtro?.pos_venta_id) {
+        orConds.push(`pos_venta_id.eq.${filtro.pos_venta_id}`);
+      }
+      if (filtro?.cuenta_cobro_id) {
+        orConds.push(`cuenta_cobro_id.eq.${filtro.cuenta_cobro_id}`);
+      }
+
+      let rows: any[] = [];
+      if (orConds.length > 0) {
+        const { data, error } = await supabase!
+          .from('abonos_pagos')
+          .select('*')
+          .or(orConds.join(','))
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        rows = data || [];
+      } else {
+        const { data, error } = await supabase!
+          .from('abonos_pagos')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(100);
+        if (error) throw error;
+        rows = data || [];
+      }
+
+      if (rows.length === 0 && filtro?.numero_doc) {
+        const { data: noteRows } = await supabase!
+          .from('abonos_pagos')
+          .select('*')
+          .ilike('nota', `%${filtro.numero_doc}%`)
+          .order('created_at', { ascending: false });
+        if (Array.isArray(noteRows)) rows = noteRows;
+      }
+
+      return rows.map((row: any) => ({
         id: row.id,
         monto: Number(row.monto) || 0,
         metodo_pago: row.metodo_pago || 'Bre-B',
@@ -3985,7 +4097,10 @@ export const CloudSyncService = {
     }
   },
 
-  async updateAbono(id: string, patch: Partial<PaymentRecord>): Promise<boolean> {
+  async updateAbono(
+    id: string,
+    patch: Partial<Omit<PaymentRecord, 'comprobante_url'>> & { comprobante_url?: string | null }
+  ): Promise<boolean> {
     if (!this.isAvailable() || !id) return false;
     try {
       let refsRow: any = null;
@@ -4021,6 +4136,13 @@ export const CloudSyncService = {
       if (patch.nota !== undefined) updateBody.nota = patch.nota;
       if (patch.cliente_nombre !== undefined) updateBody.cliente_nombre = patch.cliente_nombre;
       if (patch.referencia_pago !== undefined) updateBody.referencia_transaccion = patch.referencia_pago;
+      if (patch.comprobante_url !== undefined) {
+        let nextCompUrl = patch.comprobante_url ? patch.comprobante_url : null;
+        if (nextCompUrl && nextCompUrl.startsWith('data:image/')) {
+          nextCompUrl = await uploadPaymentProof(nextCompUrl, patch.referencia_pago || id);
+        }
+        updateBody.comprobante_url = nextCompUrl;
+      }
       if (patch.tipo_movimiento !== undefined) updateBody.tipo_movimiento = patch.tipo_movimiento;
       if (patch.fecha_pago !== undefined) updateBody.fecha_pago = patch.fecha_pago;
 

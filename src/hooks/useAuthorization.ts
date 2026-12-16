@@ -4,6 +4,11 @@ import { TabType } from '../types';
 import { HubAreaPermission, UsuarioTaller } from '../types/usuarios.types';
 
 const ALL_AREAS: HubAreaPermission[] = ['ventas', 'taller', 'finanzas', 'gestion', 'herramientas'];
+export const AREA_ADMIN_ROLES = ['ADMIN_COBRANZAS', 'PINTURA_ACABADOS', 'IMPRESION_MANTENIMIENTO'];
+
+export function canRoleManagePayments(rol?: string, activo: boolean = true): boolean {
+  return Boolean(activo && rol && AREA_ADMIN_ROLES.includes(rol));
+}
 
 const TAB_TO_AREA: Record<TabType, HubAreaPermission> = {
   cotizador: 'ventas',
@@ -60,6 +65,9 @@ export function useAuthorization(activeOperatorName: string = 'Juan', usuarios: 
   }, [activeOperatorName, usuarios]);
 
   const isAdmin = Boolean(currentUser.activo && currentUser.rol === 'ADMIN_COBRANZAS');
+  const isAreaAdmin = canRoleManagePayments(currentUser.rol, currentUser.activo);
+  const canManagePayments = isAreaAdmin;
+  const canReversePayments = isAreaAdmin;
 
   const permisos: HubAreaPermission[] = useMemo(() => {
     if (!currentUser.activo) return [];
@@ -92,6 +100,9 @@ export function useAuthorization(activeOperatorName: string = 'Juan', usuarios: 
     canAccessHub,
     canAccessTab,
     isAdmin,
+    isAreaAdmin,
+    canManagePayments,
+    canReversePayments,
     isGermanAdmin: isAdmin
   };
 }

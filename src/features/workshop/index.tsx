@@ -472,6 +472,14 @@ export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => 
         <ModalRegistrarPago
           isOpen={true}
           onClose={() => taller.setOtParaPago(null)}
+          entityKey={`ot-${taller.otParaPago.id}`}
+          contextoEntidad={{
+            tipo: 'ot',
+            orden_trabajo_id: taller.otParaPago.id,
+            cotizacion_id: taller.otParaPago.cotizacion_id || undefined,
+            pos_venta_id: taller.otParaPago.pos_venta_id || undefined,
+            numero_doc: taller.otParaPago.numero_ot,
+          }}
           titulo={`Gestión de Pago • ${taller.otParaPago.numero_ot}`}
           subtitulo={`${taller.otParaPago.item_nombre} • Cliente: ${taller.otParaPago.cliente_nombre}`}
           referenciaDoc={taller.otParaPago.numero_ot}
@@ -487,9 +495,13 @@ export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => 
             abono: taller.otParaPago.abono,
             saldo_pendiente: taller.otParaPago.saldo_pendiente,
             metodo_pago: taller.otParaPago.metodo_pago,
-            comprobante_pago: taller.otParaPago.comprobante_pago
+            comprobante_pago: taller.otParaPago.comprobante_pago,
+            referencia_pago: taller.otParaPago.referencia_pago,
+            comprobante_url: taller.otParaPago.comprobante_url
           }}
           esAprobacionCotizacion={false}
+          canManagePayments={props.canManagePayments ?? true}
+          canReversePayments={props.canReversePayments ?? true}
           onConfirmarPago={taller.handleConfirmarPagoOT}
         />
       )}

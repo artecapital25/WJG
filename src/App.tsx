@@ -138,6 +138,7 @@ import {
   requiresFiadoConversionBy50Rule,
   resolveFiadoFechaPrometida
 } from './services/operationalRulesService';
+import { resolveCotizacionEstadoTrasPago } from './components/payments/paymentModalState';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>(() => {
@@ -270,7 +271,7 @@ export const App: React.FC = () => {
 
   // Hook de Usuarios de Taller y RBAC (solo consulta cuando el operador está autenticado con JWT)
   const { usuarios: usuariosTaller, cambiarPin, recuperarPin } = useUsuariosTaller(canLoadStaffData);
-  const { currentUser, permisos, canAccessHub, canAccessTab } = useAuthorization(activeOperator, usuariosTaller);
+  const { currentUser, permisos, canAccessHub, canAccessTab, canManagePayments, canReversePayments } = useAuthorization(activeOperator, usuariosTaller);
 
   useEffect(() => {
     if (['cotizador', 'cotizaciones', 'pos'].includes(activeTab)) setActiveHub('ventas');
@@ -2047,7 +2048,20 @@ export const App: React.FC = () => {
       estadoPagoFinal = 'Fiado / Crédito';
     }
     const metodoPagoFinal: string | undefined = datosPago?.metodo_pago || cot.metodo_pago;
-    const comprobanteFinal: string | undefined = datosPago?.comprobante_pago || cot.comprobante_pago;
+    const referenciaFinal: string | undefined =
+      datosPago?.referencia_pago !== undefined ? datosPago.referencia_pago : cot.referencia_pago;
+    const comprobanteUrlFinal: string | undefined =
+      datosPago?.comprobante_url === null
+        ? undefined
+        : (datosPago?.comprobante_url ?? cot.comprobante_url);
+    const comprobanteFinal: string | undefined =
+      referenciaFinal || datosPago?.comprobante_pago || comprobanteUrlFinal || cot.comprobante_pago;
+    const estadoComercialFinal: EstadoCotizacion = resolveCotizacionEstadoTrasPago(
+      cot.estado,
+      cot.total,
+      saldoFinal,
+      true
+    );
 
     // 2. Actualizar estado y pagos de la cotización
     const nowIso = new Date().toISOString();
@@ -2058,11 +2072,13 @@ export const App: React.FC = () => {
       vendedor: vendedorCanonico,
       creado_por_id: vendedorId,
       ultima_actividad_at: nowIso,
-      estado: 'Aceptada' as EstadoCotizacion,
+      estado: estadoComercialFinal,
       estado_pago: estadoPagoFinal,
       abono: abonoFinal,
       saldo_pendiente: saldoFinal,
       metodo_pago: metodoPagoFinal,
+      referencia_pago: referenciaFinal,
+      comprobante_url: comprobanteUrlFinal,
       comprobante_pago: comprobanteFinal
     };
 
@@ -2150,6 +2166,8 @@ export const App: React.FC = () => {
           abono: itemAbono,
           saldo_pendiente: itemSaldo,
           metodo_pago: metodoPagoFinal,
+          referencia_pago: referenciaFinal,
+          comprobante_url: comprobanteUrlFinal,
           comprobante_pago: comprobanteFinal
         });
       }
@@ -2180,6 +2198,8 @@ export const App: React.FC = () => {
           abono: itemAbono,
           saldo_pendiente: itemSaldo,
           metodo_pago: metodoPagoFinal || o.metodo_pago,
+          referencia_pago: referenciaFinal !== undefined ? referenciaFinal : o.referencia_pago,
+          comprobante_url: datosPago?.comprobante_url === null ? undefined : (comprobanteUrlFinal || o.comprobante_url),
           comprobante_pago: comprobanteFinal || o.comprobante_pago,
           operador_asignado: DEFAULT_WORKSHOP_OPERATOR,
           vendedor_responsable: vendedorCanonico || o.vendedor_responsable,
@@ -2218,7 +2238,8 @@ export const App: React.FC = () => {
           saldo_pendiente: saldoFinal,
           estado_pago: estadoPagoFinal,
           metodo_pago: metodoPagoFinal || c.metodo_pago,
-          comprobante_url: comprobanteFinal || c.comprobante_url
+          referencia_pago: referenciaFinal !== undefined ? referenciaFinal : c.referencia_pago,
+          comprobante_url: datosPago?.comprobante_url === null ? undefined : (comprobanteUrlFinal || c.comprobante_url)
         } : c
       );
       const ccActualizada = updatedCuentas.find(c => c.id === ccExistente.id);
@@ -2240,7 +2261,8 @@ export const App: React.FC = () => {
         saldo_pendiente: saldoFinal,
         estado_pago: estadoPagoFinal,
         metodo_pago: metodoPagoFinal,
-        comprobante_url: comprobanteFinal
+        referencia_pago: referenciaFinal,
+        comprobante_url: comprobanteUrlFinal
       };
       updatedCuentas = [nuevaCC, ...cuentas];
       StorageService.markEntityMutated('cuenta', nuevaCC.id, nuevaCC);
@@ -2253,13 +2275,18 @@ export const App: React.FC = () => {
     setSavingCloudLabel(`Aprobando ${cot.numero_cot}...`);
     try {
       let ledgerOk = true;
-      if (abonoFinal !== (cot.abono || 0) || abonoFinal > 0) {
+      if (abonoFinal !== (cot.abono || 0) || abonoFinal > 0 || Boolean(datosPago?.soporte_modificado)) {
         const ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
           cotizacion_id: cot.id,
           numero_cot: cot.numero_cot,
           nuevoAbonoTotal: abonoFinal,
           metodo_pago: metodoPagoFinal || 'Bre-B',
-          comprobante_url: comprobanteFinal,
+          referencia_pago: referenciaFinal,
+          comprobante_url: datosPago?.comprobante_url === null ? null : (comprobanteUrlFinal ?? null),
+          actualizar_soporte: Boolean(datosPago?.soporte_modificado),
+          cliente_id: cot.cliente?.id,
+          cliente_nombre: cot.cliente?.nombre,
+          origen_modulo: 'cotizacion',
           nota: `Pago en aprobación Cotización ${cot.numero_cot}: $${abonoFinal.toLocaleString('es-CO')} COP`
         });
         ledgerOk = ledgerRes.success;
@@ -2308,21 +2335,39 @@ export const App: React.FC = () => {
     }
   };
 
-  // Actualizar solo el pago de una Cotización (sin alterar estado de aprobación ni redirigir)
+  // Actualizar solo el pago de una Cotización (reflejo inmediato en Facturada, Cobranzas y Libro)
   const handleActualizarPagoCotizacion = async (cotId: string, datosPago: DatosPagoRegistro) => {
     markLocalMutation();
     const targetCot = cotizaciones.find(c => c.id === cotId);
     if (!targetCot) return;
 
     const nowIso = new Date().toISOString();
+    const referenciaFinal =
+      datosPago.referencia_pago !== undefined ? datosPago.referencia_pago : targetCot.referencia_pago;
+    const comprobanteUrlFinal =
+      datosPago.comprobante_url === null
+        ? undefined
+        : (datosPago.comprobante_url ?? targetCot.comprobante_url);
+    const comprobanteFinal =
+      referenciaFinal || datosPago.comprobante_pago || comprobanteUrlFinal || targetCot.comprobante_pago;
+    const nuevoEstadoComercial = resolveCotizacionEstadoTrasPago(
+      targetCot.estado,
+      targetCot.total,
+      datosPago.saldo_pendiente,
+      false
+    );
+
     const cotActualizada: Cotizacion = {
       ...targetCot,
       ultima_actividad_at: nowIso,
+      estado: nuevoEstadoComercial,
       estado_pago: datosPago.estado_pago,
       abono: datosPago.abono,
       saldo_pendiente: datosPago.saldo_pendiente,
       metodo_pago: datosPago.metodo_pago,
-      comprobante_pago: datosPago.comprobante_pago
+      referencia_pago: referenciaFinal,
+      comprobante_url: comprobanteUrlFinal,
+      comprobante_pago: comprobanteFinal
     };
 
     const updatedCots = cotizaciones.map(c => c.id === cotId ? cotActualizada : c);
@@ -2349,7 +2394,9 @@ export const App: React.FC = () => {
           abono: itemAbono,
           saldo_pendiente: itemSaldo,
           metodo_pago: datosPago.metodo_pago || o.metodo_pago,
-          comprobante_pago: datosPago.comprobante_pago || o.comprobante_pago
+          referencia_pago: referenciaFinal !== undefined ? referenciaFinal : o.referencia_pago,
+          comprobante_url: datosPago.comprobante_url === null ? undefined : (comprobanteUrlFinal || o.comprobante_url),
+          comprobante_pago: comprobanteFinal || o.comprobante_pago
         };
         otsModificadas.push(otUpd);
         return otUpd;
@@ -2373,7 +2420,8 @@ export const App: React.FC = () => {
           saldo_pendiente: datosPago.saldo_pendiente,
           estado_pago: datosPago.estado_pago,
           metodo_pago: datosPago.metodo_pago || c.metodo_pago,
-          comprobante_url: datosPago.comprobante_pago || c.comprobante_url
+          referencia_pago: referenciaFinal !== undefined ? referenciaFinal : c.referencia_pago,
+          comprobante_url: datosPago.comprobante_url === null ? undefined : (comprobanteUrlFinal || c.comprobante_url)
         } : c
       );
       setCuentas(updatedCCs);
@@ -2397,7 +2445,8 @@ export const App: React.FC = () => {
         saldo_pendiente: datosPago.saldo_pendiente,
         estado_pago: datosPago.estado_pago,
         metodo_pago: datosPago.metodo_pago,
-        comprobante_url: datosPago.comprobante_pago
+        referencia_pago: referenciaFinal,
+        comprobante_url: comprobanteUrlFinal
       };
       const updatedCCs = [nuevaCC, ...cuentas];
       setCuentas(updatedCCs);
@@ -2406,26 +2455,44 @@ export const App: React.FC = () => {
       CloudSyncService.saveCuentaCobro(nuevaCC);
     }
 
+    const debeReconciliarLedger =
+      Math.round(Number(datosPago.abono) || 0) !== Math.round(Number(targetCot.abono) || 0) ||
+      Boolean(datosPago.soporte_modificado);
+
     setSavingCloudLabel(`Guardando pago ${targetCot.numero_cot}...`);
     try {
-      const ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
-        cotizacion_id: targetCot.id,
-        numero_cot: targetCot.numero_cot,
-        orden_trabajo_id: otsModificadas[0]?.id,
-        numero_ot: otsModificadas[0]?.numero_ot,
-        nuevoAbonoTotal: Number(datosPago.abono) || 0,
-        metodo_pago: datosPago.metodo_pago || 'Bre-B',
-        comprobante_url: datosPago.comprobante_pago,
-        nota: `Actualización de pago en Cotización ${targetCot.numero_cot}: $${(Number(datosPago.abono) || 0).toLocaleString('es-CO')} COP`
-      });
+      const ledgerRes = debeReconciliarLedger
+        ? await CloudSyncService.reconciliarPagoEnLedger({
+            cotizacion_id: targetCot.id,
+            numero_cot: targetCot.numero_cot,
+            orden_trabajo_id: otsModificadas[0]?.id,
+            numero_ot: otsModificadas[0]?.numero_ot,
+            nuevoAbonoTotal: Number(datosPago.abono) || 0,
+            metodo_pago: datosPago.metodo_pago || 'Bre-B',
+            referencia_pago: referenciaFinal,
+            comprobante_url: datosPago.comprobante_url === null ? null : (comprobanteUrlFinal ?? null),
+            actualizar_soporte: Boolean(datosPago.soporte_modificado),
+            cliente_id: targetCot.cliente?.id,
+            cliente_nombre: targetCot.cliente?.nombre,
+            origen_modulo: 'cotizacion',
+            nota: `Actualización de pago en Cotización ${targetCot.numero_cot}: $${(Number(datosPago.abono) || 0).toLocaleString('es-CO')} COP`
+          })
+        : { success: true };
       const cotOk = await CloudSyncService.saveCotizacion(cotActualizada);
       const otResults = await Promise.all(otsModificadas.map(ot => CloudSyncService.saveOrdenTrabajoDetailed(ot)));
       const otFailed = otResults.some(r => !r.success);
       markLocalMutation();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
+      }
       if (!ledgerRes.success || !cotOk || otFailed) {
         toast.warning(`Pago de ${targetCot.numero_cot} guardado localmente. Sincronización pendiente (usa "Reintentar").`);
       } else {
-        toast.success(`Pago en ${targetCot.numero_cot} actualizado y sincronizado.`);
+        toast.success(
+          nuevoEstadoComercial === 'Facturada'
+            ? `Pago en ${targetCot.numero_cot} liquidado 100% y marcado como Facturada.`
+            : `Pago en ${targetCot.numero_cot} actualizado y sincronizado.`
+        );
       }
     } finally {
       setSavingCloudLabel(null);
@@ -3661,7 +3728,10 @@ export const App: React.FC = () => {
           estado_pago: estadoPagoOT,
           abono: pagoAlloc.abonoOT,
           saldo_pendiente: pagoAlloc.saldoOT,
-          metodo_pago: ventaFinal.metodo_pago
+          metodo_pago: ventaFinal.metodo_pago,
+          referencia_pago: ventaFinal.referencia_pago,
+          comprobante_url: ventaFinal.comprobante_url,
+          comprobante_pago: ventaFinal.referencia_pago || ventaFinal.comprobante_url
         };
 
         runningOrders.unshift(nuevaOT);
@@ -3709,6 +3779,11 @@ export const App: React.FC = () => {
           numero_ot: ventaFinal.ot_numero,
           nuevoAbonoTotal: Number(ventaFinal.abono),
           metodo_pago: ventaFinal.metodo_pago || 'Bre-B',
+          referencia_pago: ventaFinal.referencia_pago,
+          comprobante_url: ventaFinal.comprobante_url || null,
+          cliente_id: ventaFinal.cliente_id,
+          cliente_nombre: ventaFinal.cliente_nombre,
+          origen_modulo: 'pos',
           nota: `Abono inicial de $${Number(ventaFinal.abono).toLocaleString('es-CO')} en Venta ${ventaFinal.numero_venta} (${ventaFinal.nombre_producto})`
         });
       }
@@ -3788,6 +3863,14 @@ export const App: React.FC = () => {
         es_fiado: esFiadoFinal,
         ultima_actividad_at: nowIso,
         metodo_pago: ventaActualizada.metodo_pago || prevVenta.metodo_pago,
+        referencia_pago:
+          ventaActualizada.referencia_pago !== undefined
+            ? ventaActualizada.referencia_pago
+            : prevVenta.referencia_pago,
+        comprobante_url:
+          ventaActualizada.comprobante_url !== undefined
+            ? ventaActualizada.comprobante_url
+            : prevVenta.comprobante_url,
         fecha_prometida_pago: saldoNuevo > 0 ? (ventaActualizada.fecha_prometida_pago ?? prevVenta.fecha_prometida_pago) : undefined
       };
     } else {
@@ -3938,7 +4021,10 @@ export const App: React.FC = () => {
             estado_pago: estadoPagoOT,
             abono: alloc.abonoOT,
             saldo_pendiente: alloc.saldoOT,
-            metodo_pago: ventaFinal.metodo_pago
+            metodo_pago: ventaFinal.metodo_pago,
+            referencia_pago: ventaFinal.referencia_pago,
+            comprobante_url: ventaFinal.comprobante_url,
+            comprobante_pago: ventaFinal.referencia_pago || ventaFinal.comprobante_url
           };
           runningOrders.unshift(nuevaOT);
           newlyCreatedOTs.push(nuevaOT);
@@ -3980,6 +4066,9 @@ export const App: React.FC = () => {
           abono: alloc ? alloc.abonoOT : (existingSiblingOTs.length === 1 ? ventaFinal.abono : o.abono),
           saldo_pendiente: alloc ? alloc.saldoOT : (existingSiblingOTs.length === 1 ? ventaFinal.saldo_pendiente : o.saldo_pendiente),
           metodo_pago: ventaFinal.metodo_pago || o.metodo_pago,
+          referencia_pago: ventaFinal.referencia_pago !== undefined ? ventaFinal.referencia_pago : o.referencia_pago,
+          comprobante_url: ventaFinal.comprobante_url !== undefined ? ventaFinal.comprobante_url : o.comprobante_url,
+          comprobante_pago: ventaFinal.referencia_pago || ventaFinal.comprobante_url || o.comprobante_pago,
           imagen_url: itemMatch?.foto_url || ventaFinal.foto_url || o.imagen_url,
           stl_estado: (itemMatch?.estado_diseno || ventaFinal.estado_diseno) === 'requiere_nuevo' ? 'Modelado Pendiente' : 'Diseñado por Germán',
           stl_url: itemMatch?.enlace_diseno || ventaFinal.enlace_diseno || o.stl_url,
@@ -4022,7 +4111,9 @@ export const App: React.FC = () => {
         abono: ventaFinal.abono,
         saldo_pendiente: ventaFinal.saldo_pendiente,
         estado_pago: ventaFinal.estado_pago as EstadoPago,
-        metodo_pago: ventaFinal.metodo_pago || matchingCC.metodo_pago
+        metodo_pago: ventaFinal.metodo_pago || matchingCC.metodo_pago,
+        referencia_pago: ventaFinal.referencia_pago !== undefined ? ventaFinal.referencia_pago : matchingCC.referencia_pago,
+        comprobante_url: ventaFinal.comprobante_url !== undefined ? ventaFinal.comprobante_url : matchingCC.comprobante_url
       };
       const updatedCCs = cuentas.map(c => c.id === matchingCC.id ? ccActualizada : c);
       setCuentas(updatedCCs);
@@ -4037,11 +4128,14 @@ export const App: React.FC = () => {
 
     setSavingCloudLabel(`Guardando cambios ${ventaFinal.numero_venta}...`);
     try {
-      // 1. Reconciliar Ledger Central (abonos_pagos) tanto si el abono sube, baja o pasa a $0
+      // 1. Reconciliar Ledger Central (abonos_pagos) tanto si el abono sube, baja, pasa a $0 o cambia soporte/referencia
       const nuevoAbono = Number(ventaFinal.abono) || 0;
       const prevAbono = Number(prevVenta?.abono) || 0;
+      const soporteCambioPOS =
+        (ventaFinal.referencia_pago || '') !== (prevVenta?.referencia_pago || '') ||
+        (ventaFinal.comprobante_url || '') !== (prevVenta?.comprobante_url || '');
       let ledgerRes: { success: boolean; error?: string; isBusinessError?: boolean } = { success: true };
-      if (Math.round(nuevoAbono) !== Math.round(prevAbono)) {
+      if (Math.round(nuevoAbono) !== Math.round(prevAbono) || soporteCambioPOS) {
         ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
           pos_venta_id: ventaFinal.id,
           numero_venta: ventaFinal.numero_venta,
@@ -4050,6 +4144,13 @@ export const App: React.FC = () => {
           cuenta_cobro_id: matchingCC?.id,
           nuevoAbonoTotal: nuevoAbono,
           metodo_pago: ventaFinal.metodo_pago || 'Bre-B',
+          referencia_pago: ventaFinal.referencia_pago,
+          comprobante_url: ventaFinal.comprobante_url ?? null,
+          actualizar_soporte: soporteCambioPOS,
+          es_fiado: ventaFinal.es_fiado,
+          cliente_id: ventaFinal.cliente_id,
+          cliente_nombre: ventaFinal.cliente_nombre,
+          origen_modulo: 'pos',
           nota: `Pago actualizado a $${nuevoAbono.toLocaleString('es-CO')} en POS Express ${ventaFinal.numero_venta} (${ventaFinal.nombre_producto})`
         });
       }
@@ -4453,14 +4554,25 @@ export const App: React.FC = () => {
 
     const prevAbonoItem = item.abono || targetOT?.abono || targetVenta?.abono || targetCuenta?.abono || 0;
     const deltaAbono = Math.max(0, abonoFinal - prevAbonoItem);
+    const refFinalCons =
+      datos.referencia_pago !== undefined
+        ? datos.referencia_pago
+        : (targetOT?.referencia_pago || targetVenta?.referencia_pago || targetCuenta?.referencia_pago);
+    const compUrlFinalCons =
+      datos.comprobante_url === null
+        ? undefined
+        : (datos.comprobante_url ?? targetOT?.comprobante_url ?? targetVenta?.comprobante_url ?? targetCuenta?.comprobante_url);
+    const compLegacyCons = refFinalCons || datos.comprobante_pago || compUrlFinalCons;
+    const debeReconciliarCons =
+      Math.round(abonoFinal) !== Math.round(prevAbonoItem) || Boolean(datos.soporte_modificado);
 
     setSavingCloudLabel(`Guardando pago ${item.codigo}...`);
     try {
       let cloudSyncWarning: string | null = null;
       let ledgerRes: { success: boolean; error?: string; isBusinessError?: boolean } = { success: true };
 
-      // 1. Reconciliar Ledger Central (abonos_pagos) ante incrementos, correcciones o reversos
-      if (Math.round(abonoFinal) !== Math.round(prevAbonoItem)) {
+      // 1. Reconciliar Ledger Central (abonos_pagos) ante incrementos, correcciones, reversos o cambio de soporte
+      if (debeReconciliarCons) {
         ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
           cotizacion_id: targetOT?.cotizacion_id || targetCuenta?.cotizacion_id,
           numero_cot: targetOT?.cotizacion_numero || targetCuenta?.cotizacion_numero,
@@ -4471,7 +4583,12 @@ export const App: React.FC = () => {
           numero_venta: targetVenta?.numero_venta,
           nuevoAbonoTotal: abonoFinal,
           metodo_pago: datos.metodo_pago || 'Bre-B',
-          comprobante_url: datos.comprobante_pago,
+          referencia_pago: refFinalCons,
+          comprobante_url: datos.comprobante_url === null ? null : (compUrlFinalCons ?? null),
+          actualizar_soporte: Boolean(datos.soporte_modificado),
+          es_fiado: esFiadoConsolidado,
+          cliente_id: targetVenta?.cliente_id || targetOT?.cliente_id || targetCuenta?.cliente?.id,
+          cliente_nombre: item.cliente_nombre,
           nota: `Pago actualizado a $${abonoFinal.toLocaleString('es-CO')} en Cobranzas para ${item.codigo} (${datos.metodo_pago || 'Bre-B'})`
         });
         if (!ledgerRes.success) {
@@ -4501,7 +4618,9 @@ export const App: React.FC = () => {
             abono: alloc ? alloc.abonoOT : o.abono,
             saldo_pendiente: alloc ? alloc.saldoOT : o.saldo_pendiente,
             metodo_pago: datos.metodo_pago || o.metodo_pago,
-            comprobante_pago: datos.comprobante_pago || o.comprobante_pago,
+            referencia_pago: refFinalCons !== undefined ? refFinalCons : o.referencia_pago,
+            comprobante_url: datos.comprobante_url === null ? undefined : (compUrlFinalCons || o.comprobante_url),
+            comprobante_pago: compLegacyCons || o.comprobante_pago,
             estado: nuevoEstadoOT
           };
           otsSyncGuardar.push(otUpd);
@@ -4525,7 +4644,9 @@ export const App: React.FC = () => {
           abono: abonoFinal,
           saldo_pendiente: saldoPendienteFinal,
           metodo_pago: datos.metodo_pago || targetOT.metodo_pago,
-          comprobante_pago: datos.comprobante_pago || targetOT.comprobante_pago,
+          referencia_pago: refFinalCons !== undefined ? refFinalCons : targetOT.referencia_pago,
+          comprobante_url: datos.comprobante_url === null ? undefined : (compUrlFinalCons || targetOT.comprobante_url),
+          comprobante_pago: compLegacyCons || targetOT.comprobante_pago,
           estado: nuevoEstadoOT
         };
         const updatedOTs = ordenes.map(o => o.id === updatedOT.id ? updatedOT : o);
@@ -4544,7 +4665,8 @@ export const App: React.FC = () => {
           abono: abonoFinal,
           saldo_pendiente: saldoPendienteFinal,
           metodo_pago: datos.metodo_pago || targetCuenta.metodo_pago,
-          comprobante_url: datos.comprobante_pago || targetCuenta.comprobante_url
+          referencia_pago: refFinalCons !== undefined ? refFinalCons : targetCuenta.referencia_pago,
+          comprobante_url: datos.comprobante_url === null ? undefined : (compUrlFinalCons || targetCuenta.comprobante_url)
         };
         const updatedCCs = cuentas.map(c => c.id === updatedCC.id ? updatedCC : c);
         setCuentas(updatedCCs);
@@ -4561,11 +4683,13 @@ export const App: React.FC = () => {
           estado_pago: estadoPagoFinal as any,
           es_fiado: esFiadoConsolidado,
           fecha_prometida_pago: esFiadoConsolidado
-            ? resolveFiadoFechaPrometida(targetVenta.fecha_prometida_pago)
-            : (saldoPendienteFinal > 0 ? targetVenta.fecha_prometida_pago : undefined),
+            ? resolveFiadoFechaPrometida(datos.fecha_prometida_pago || targetVenta.fecha_prometida_pago)
+            : (saldoPendienteFinal > 0 ? (datos.fecha_prometida_pago || targetVenta.fecha_prometida_pago) : undefined),
           abono: abonoFinal,
           saldo_pendiente: saldoPendienteFinal,
-          metodo_pago: datos.metodo_pago || targetVenta.metodo_pago
+          metodo_pago: datos.metodo_pago || targetVenta.metodo_pago,
+          referencia_pago: refFinalCons !== undefined ? refFinalCons : targetVenta.referencia_pago,
+          comprobante_url: datos.comprobante_url === null ? undefined : (compUrlFinalCons || targetVenta.comprobante_url)
         };
         const updatedVentas = ventasExpress.map(v => v.id === updatedVenta.id ? updatedVenta : v);
         setVentasExpress(updatedVentas);
@@ -4583,11 +4707,14 @@ export const App: React.FC = () => {
           if ((cotId && c.id === cotId) || (cotNum && c.numero_cot === cotNum)) {
             return {
               ...c,
+              estado: resolveCotizacionEstadoTrasPago(c.estado, c.total, saldoPendienteFinal, false),
               abono: abonoFinal,
               saldo_pendiente: saldoPendienteFinal,
               estado_pago: estadoPagoFinal,
               metodo_pago: datos.metodo_pago || c.metodo_pago,
-              comprobante_pago: datos.comprobante_pago || c.comprobante_pago
+              referencia_pago: refFinalCons !== undefined ? refFinalCons : c.referencia_pago,
+              comprobante_url: datos.comprobante_url === null ? undefined : (compUrlFinalCons || c.comprobante_url),
+              comprobante_pago: compLegacyCons || c.comprobante_pago
             };
           }
           return c;
@@ -4770,6 +4897,8 @@ export const App: React.FC = () => {
           abono: otActualizada.abono,
           saldo_pendiente: otActualizada.saldo_pendiente,
           metodo_pago: otActualizada.metodo_pago || o.metodo_pago,
+          referencia_pago: otActualizada.referencia_pago !== undefined ? otActualizada.referencia_pago : o.referencia_pago,
+          comprobante_url: otActualizada.comprobante_url !== undefined ? otActualizada.comprobante_url : o.comprobante_url,
           comprobante_pago: otActualizada.comprobante_pago || o.comprobante_pago
         };
       }
@@ -4796,13 +4925,19 @@ export const App: React.FC = () => {
           });
         }
 
+        const saldoCotUpd = otActualizada.saldo_pendiente !== undefined ? otActualizada.saldo_pendiente : c.saldo_pendiente ?? 0;
         return {
           ...c,
           items: updatedItems,
+          estado: otActualizada.estado_pago
+            ? resolveCotizacionEstadoTrasPago(c.estado, c.total, saldoCotUpd, false)
+            : c.estado,
           estado_pago: otActualizada.estado_pago || c.estado_pago,
           abono: otActualizada.abono !== undefined ? otActualizada.abono : c.abono,
-          saldo_pendiente: otActualizada.saldo_pendiente !== undefined ? otActualizada.saldo_pendiente : c.saldo_pendiente,
+          saldo_pendiente: saldoCotUpd,
           metodo_pago: otActualizada.metodo_pago || c.metodo_pago,
+          referencia_pago: otActualizada.referencia_pago !== undefined ? otActualizada.referencia_pago : c.referencia_pago,
+          comprobante_url: otActualizada.comprobante_url !== undefined ? otActualizada.comprobante_url : c.comprobante_url,
           comprobante_pago: otActualizada.comprobante_pago || c.comprobante_pago
         };
       });
@@ -4833,7 +4968,8 @@ export const App: React.FC = () => {
                 saldo_pendiente: otActualizada.saldo_pendiente !== undefined ? otActualizada.saldo_pendiente : cc.saldo_pendiente,
                 estado_pago: otActualizada.estado_pago || cc.estado_pago,
                 metodo_pago: otActualizada.metodo_pago || cc.metodo_pago,
-                comprobante_url: otActualizada.comprobante_pago || cc.comprobante_url
+                referencia_pago: otActualizada.referencia_pago !== undefined ? otActualizada.referencia_pago : cc.referencia_pago,
+                comprobante_url: otActualizada.comprobante_url !== undefined ? otActualizada.comprobante_url : cc.comprobante_url
               };
             }
             return cc;
@@ -4877,7 +5013,9 @@ export const App: React.FC = () => {
           fecha_prometida_pago: esFiadoMatch
             ? resolveFiadoFechaPrometida(ventaMatch.fecha_prometida_pago)
             : (saldoConsolidado > 0 ? ventaMatch.fecha_prometida_pago : undefined),
-          metodo_pago: otActualizada.metodo_pago || ventaMatch.metodo_pago
+          metodo_pago: otActualizada.metodo_pago || ventaMatch.metodo_pago,
+          referencia_pago: otActualizada.referencia_pago !== undefined ? otActualizada.referencia_pago : ventaMatch.referencia_pago,
+          comprobante_url: otActualizada.comprobante_url !== undefined ? otActualizada.comprobante_url : ventaMatch.comprobante_url
         };
         ventaMatchActualizada = vUpd;
         const updatedVentas = ventasExpress.map(v => v.id === ventaMatch.id ? vUpd : v);
@@ -4889,11 +5027,14 @@ export const App: React.FC = () => {
 
     setSavingCloudLabel(`Guardando ${otActualizada.numero_ot}...`);
     try {
-      // 5. Reconciliar Ledger Central (abonos_pagos) si el abono cambió (subió, bajó o se reversó)
+      // 5. Reconciliar Ledger Central (abonos_pagos) si el abono cambió o cambió el soporte/referencia
       const nuevoAbonoOT = Number(otActualizada.abono) || 0;
       const prevAbonoOT = Number(prevOT?.abono) || 0;
+      const soporteCambioOT =
+        (otActualizada.referencia_pago || '') !== (prevOT?.referencia_pago || '') ||
+        (otActualizada.comprobante_url || '') !== (prevOT?.comprobante_url || '');
       let ledgerOk = true;
-      if (Math.round(nuevoAbonoOT) !== Math.round(prevAbonoOT)) {
+      if (Math.round(nuevoAbonoOT) !== Math.round(prevAbonoOT) || soporteCambioOT) {
         const ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
           cotizacion_id: otActualizada.cotizacion_id,
           numero_cot: otActualizada.cotizacion_numero,
@@ -4903,7 +5044,11 @@ export const App: React.FC = () => {
           numero_venta: ventaMatchActualizada?.numero_venta,
           nuevoAbonoTotal: nuevoAbonoOT,
           metodo_pago: otActualizada.metodo_pago || 'Bre-B',
-          comprobante_url: otActualizada.comprobante_pago,
+          referencia_pago: otActualizada.referencia_pago,
+          comprobante_url: otActualizada.comprobante_url ?? null,
+          actualizar_soporte: soporteCambioOT,
+          cliente_id: otActualizada.cliente_id,
+          cliente_nombre: otActualizada.cliente_nombre,
           nota: `Pago actualizado a $${nuevoAbonoOT.toLocaleString('es-CO')} desde Taller OT ${otActualizada.numero_ot}`
         });
         ledgerOk = ledgerRes.success;
@@ -5633,6 +5778,8 @@ export const App: React.FC = () => {
                   onNavigateTab={setActiveTab}
                   onOpenDailyBriefing={() => setShowDailyBriefingModal(true)}
                   onOpenProduccionInterna={() => setShowModalProduccionInterna(true)}
+                  canManagePayments={canManagePayments}
+                  canReversePayments={canReversePayments}
                 />
               )}
 
@@ -5675,6 +5822,8 @@ export const App: React.FC = () => {
                   googleCalendarConnected={Boolean(googleCalendarStatus?.connected)}
                   activeOperator={activeOperator}
                   activeOperatorId={currentUser?.id}
+                  canManagePayments={canManagePayments}
+                  canReversePayments={canReversePayments}
                   onAlertEventSaved={(ev) => {
                     setCalendarEvents(prev => {
                       const next = prev.some(e => e.id === ev.id) ? prev.map(e => (e.id === ev.id ? ev : e)) : [ev, ...prev];
@@ -5709,6 +5858,8 @@ export const App: React.FC = () => {
                   activeOperatorId={currentUser?.id}
                   cupones={cupones}
                   onAplicarCupon={handleRegistrarUsoCupon}
+                  canManagePayments={canManagePayments}
+                  canReversePayments={canReversePayments}
                   onAlertEventSaved={(ev) => {
                     setCalendarEvents(prev => {
                       const next = prev.some(e => e.id === ev.id) ? prev.map(e => (e.id === ev.id ? ev : e)) : [ev, ...prev];
@@ -5741,6 +5892,8 @@ export const App: React.FC = () => {
                   googleCalendarConnected={Boolean(googleCalendarStatus?.connected)}
                   activeOperator={activeOperator}
                   activeOperatorId={currentUser?.id}
+                  canManagePayments={canManagePayments}
+                  canReversePayments={canReversePayments}
                   onAlertEventSaved={(ev) => {
                     setCalendarEvents(prev => {
                       const next = prev.some(e => e.id === ev.id) ? prev.map(e => (e.id === ev.id ? ev : e)) : [ev, ...prev];
@@ -5919,6 +6072,8 @@ export const App: React.FC = () => {
                   onDeleteCupon={handleDeleteCupon}
                   onActualizarPrecioTarifa={(tarifa) => handleSaveTarifaTamano(tarifa, true)}
                   onActualizarPrecioVitrina={handleActualizarPrecioVitrina}
+                  canManagePayments={canManagePayments}
+                  canReversePayments={canReversePayments}
                 />
               )}
 
