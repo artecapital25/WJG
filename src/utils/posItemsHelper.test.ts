@@ -5,12 +5,14 @@ import {
   calcularStockEsperadoPorProductoPOS,
   createEmptyPosItem,
   distribuirPagoEntreItemsOT,
+  markVentaFullyDelivered,
   normalizeVentaItems,
   resolveEstadoPagoPOS,
-  summarizeVentaItems
+  summarizeVentaItems,
+  syncVentaDeliveryFromDeliveredOTs
 } from './posItemsHelper';
 import { crearDocPDFReciboPOS } from '../services/pdfService';
-import type { ConfiguracionTaller } from '../types';
+import type { ConfiguracionTaller, OrdenTrabajo } from '../types';
 import type { VentaExpress } from '../types/pos';
 
 const mockConfig: ConfiguracionTaller = {
@@ -192,5 +194,85 @@ describe('posItemsHelper — POS 2.0 multi-producto, entrega parcial y fiado', (
     const docTicket = crearDocPDFReciboPOS(ventaFiada, mockConfig, 'ticket80mm', null);
     expect(docCarta.getNumberOfPages()).toBeGreaterThanOrEqual(1);
     expect(docTicket.getNumberOfPages()).toBeGreaterThanOrEqual(1);
+  });
+
+  it('sincroniza entrega desde OT Entregado, marca entrega rápida sin doble descuento y devuelve stock vacío en POS cancelada', () => {
+    const itemConOT = createEmptyPosItem({
+      id: 'it-ot-1',
+      nombre_producto: 'Cascanueces 20cm',
+      producto_stock_id: 'prod-casca',
+      modo_descuento_stock: 'inmediato',
+      cantidad: 2,
+      cantidad_entregada: 1,
+      estado_entrega: 'parcial',
+      precio_unitario: 60000,
+      ot_id: 'ot-sync-1',
+      ot_numero: 'OT-0501',
+    });
+
+    const venta: VentaExpress = {
+      id: 'pos-sync-1',
+      numero_venta: 'POS-501',
+      nombre_producto: 'Cascanueces 20cm',
+      cliente_nombre: 'Carlos Sync',
+      cliente_telefono: '3005556677',
+      total: 120000,
+      abono: 120000,
+      saldo_pendiente: 0,
+      estado_pago: 'Pagado Total',
+      fecha_venta: '2026-12-17',
+      items: [itemConOT],
+      ot_id: 'ot-sync-1',
+      ot_numero: 'OT-0501',
+      ot_ids: ['ot-sync-1'],
+      ot_numeros: ['OT-0501'],
+      estado_entrega: 'parcial',
+      cantidad_entregada_total: 1,
+      cantidad_pendiente_total: 1,
+      requiere_ot: true,
+    };
+
+    const otEntregada: OrdenTrabajo = {
+      id: 'ot-sync-1',
+      numero_ot: 'OT-0501',
+      cotizacion_id: '',
+      cotizacion_numero: 'POS-501',
+      pos_venta_id: 'pos-sync-1',
+      pos_item_id: 'it-ot-1',
+      cliente_nombre: 'Carlos Sync',
+      cliente_telefono: '3005556677',
+      item_nombre: 'Cascanueces 20cm',
+      cantidad: 1,
+      estado: 'Entregado',
+      operador_asignado: 'Juan',
+      fecha_creacion: '2026-12-17',
+      tiempo_impresion_min: 120,
+      tiempo_armado_min: 15,
+      tiempo_pintura_min: 30,
+      resina_nombre: 'Gris',
+      maquina_nombre: 'Mono 4',
+      detalles_tecnicos: '',
+    };
+
+    const { updatedVenta, changed } = syncVentaDeliveryFromDeliveredOTs(venta, [otEntregada]);
+    expect(changed).toBe(true);
+    expect(updatedVenta.estado_entrega).toBe('entregado');
+    expect(updatedVenta.cantidad_entregada_total).toBe(2);
+    expect(updatedVenta.cantidad_pendiente_total).toBe(0);
+    expect(updatedVenta.requiere_ot).toBe(false);
+    expect(updatedVenta.items?.[0].ot_numero).toBe('OT-0501');
+
+    // Delta de stock solo descuenta la 1 unidad faltante (no 2)
+    const deltas = calcularAjustesStockMultiItemPOS(venta, updatedVenta);
+    expect(deltas).toEqual([{ productoId: 'prod-casca', deltaStock: -1 }]);
+
+    // Marcar entrega rápida sobre una copia y validar idempotencia (sin doble descuento)
+    const deliveredDirect = markVentaFullyDelivered(venta);
+    expect(deliveredDirect.estado_entrega).toBe('entregado');
+    expect(calcularAjustesStockMultiItemPOS(deliveredDirect, deliveredDirect)).toEqual([]);
+
+    // POS cancelada retorna Map vacío en stock esperado
+    const cancelada: VentaExpress = { ...deliveredDirect, estado_pago: 'Cancelada' };
+    expect(calcularStockEsperadoPorProductoPOS(cancelada).size).toBe(0);
   });
 });

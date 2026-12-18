@@ -10,15 +10,87 @@ function isCanceledText(raw?: string | null): boolean {
   return clean.includes('cancel') || clean.includes('anul') || clean.includes('rechaz') || clean.includes('expir');
 }
 
+function getLinkedOTsForVenta(venta: VentaExpress, ordenes: OrdenTrabajo[] = []): OrdenTrabajo[] {
+  return ordenes.filter(
+    ot =>
+      otMatchesVenta(ot, venta) ||
+      (Array.isArray(venta.ot_ids) && venta.ot_ids.includes(ot.id)) ||
+      (Array.isArray(venta.ot_numeros) && venta.ot_numeros.includes(ot.numero_ot))
+  );
+}
+
+export function isVentaExpressCanceled(venta?: VentaExpress | null): boolean {
+  if (!venta) return false;
+  return (
+    venta.estado_pago === 'Cancelada' ||
+    isCanceledText(venta.estado_pago) ||
+    Boolean(venta.cancelada_at)
+  );
+}
+
+export function isCotizacionCanceled(cot?: Cotizacion | null): boolean {
+  if (!cot) return false;
+  return (
+    cot.estado === 'Rechazada' ||
+    cot.estado === 'Cancelada' ||
+    isCanceledText(cot.estado)
+  );
+}
+
+export function isVentaExpressDelivered100(
+  venta: VentaExpress,
+  ordenes: OrdenTrabajo[] = []
+): boolean {
+  if (!venta) return false;
+  const items = normalizeVentaItems(venta);
+  const summary = summarizeVentaItems(items);
+  const linkedOTs = getLinkedOTsForVenta(venta, ordenes);
+
+  if (linkedOTs.length > 0) {
+    if (linkedOTs.some(ot => ot.estado !== 'Entregado')) {
+      return false;
+    }
+    // Todas las OTs vinculadas están en Entregado: verificar que no haya ítems sin OT pendientes
+    const pendingItems = items.filter(it => it.estado_entrega !== 'entregado');
+    if (pendingItems.length === 0) return true;
+    const allPendingCoveredByDeliveredOTs = pendingItems.every(it => {
+      const matched = linkedOTs.find(
+        ot =>
+          (it.ot_id && ot.id === it.ot_id) ||
+          (it.ot_numero && ot.numero_ot === it.ot_numero) ||
+          (ot.pos_item_id && ot.pos_item_id === it.id)
+      );
+      if (matched) return matched.estado === 'Entregado';
+      return pendingItems.length === 1 || linkedOTs.length >= pendingItems.length;
+    });
+    return allPendingCoveredByDeliveredOTs;
+  }
+
+  return summary.estadoEntregaGlobal === 'entregado';
+}
+
+export function isCotizacionDelivered100(
+  cot: Cotizacion,
+  ordenes: OrdenTrabajo[] = []
+): boolean {
+  if (!cot) return false;
+  const linkedOTs = ordenes.filter(
+    ot =>
+      (ot.cotizacion_id && ot.cotizacion_id === cot.id) ||
+      (cot.numero_cot && ot.cotizacion_numero === cot.numero_cot)
+  );
+  return linkedOTs.length > 0 && linkedOTs.every(ot => ot.estado === 'Entregado');
+}
+
 /**
- * Regla operativa POS: un pedido POS queda cerrado operativamente (sale de la vista POS Express)
- * cuando está pagado al 100%, sus ítems figuran entregados y todas sus OTs vinculadas están en "Entregado".
+ * Regla operativa POS: un pedido POS queda cerrado operativamente (sale de la lista activa POS Express)
+ * cuando NO está cancelado, está pagado al 100%, sus ítems figuran entregados y todas sus OTs vinculadas están en "Entregado".
  */
 export function isVentaExpressClosed(
   venta: VentaExpress,
   ordenes: OrdenTrabajo[] = []
 ): boolean {
-  if (!venta || isCanceledText(venta.estado_pago) || isCanceledText(venta.notas)) return false;
+  if (!venta || isVentaExpressCanceled(venta)) return false;
   const total = Math.max(0, Number(venta.total) || 0);
   if (total <= 0) return false;
 
@@ -29,27 +101,18 @@ export function isVentaExpressClosed(
   const isPaid100 = venta.estado_pago === 'Pagado Total' || saldo <= 0;
   if (!isPaid100) return false;
 
-  const summary = summarizeVentaItems(normalizeVentaItems(venta));
-  const isDelivered100 = summary.estadoEntregaGlobal === 'entregado';
-  if (!isDelivered100) return false;
-
-  const linkedOTs = ordenes.filter(ot => otMatchesVenta(ot, venta));
-  if (linkedOTs.length > 0 && linkedOTs.some(ot => ot.estado !== 'Entregado')) {
-    return false;
-  }
-
-  return true;
+  return isVentaExpressDelivered100(venta, ordenes);
 }
 
 /**
- * Regla operativa Cotizaciones: una cotización sale de la vista operativa de Cotizaciones
+ * Regla operativa Cotizaciones: una cotización sale de la lista operativa de Cotizaciones
  * cuando está confirmada/facturada, pagada al 100% y todas sus OTs vinculadas en Taller están en "Entregado".
  */
 export function isCotizacionClosed(
   cot: Cotizacion,
   ordenes: OrdenTrabajo[] = []
 ): boolean {
-  if (!cot || isCanceledText(cot.estado) || !isConfirmedSaleEstado(cot.estado)) return false;
+  if (!cot || isCotizacionCanceled(cot) || !isConfirmedSaleEstado(cot.estado)) return false;
   const total = Math.max(0, Number(cot.total) || 0);
   if (total <= 0) return false;
 
@@ -60,13 +123,21 @@ export function isCotizacionClosed(
   const isPaid100 = cot.estado_pago === 'Pagado Total' || saldo <= 0;
   if (!isPaid100) return false;
 
-  const linkedOTs = ordenes.filter(
-    ot =>
-      (ot.cotizacion_id && ot.cotizacion_id === cot.id) ||
-      (cot.numero_cot && ot.cotizacion_numero === cot.numero_cot)
-  );
+  return isCotizacionDelivered100(cot, ordenes);
+}
 
-  return linkedOTs.length > 0 && linkedOTs.every(ot => ot.estado === 'Entregado');
+export function isVentaExpressArchived(
+  venta: VentaExpress,
+  ordenes: OrdenTrabajo[] = []
+): boolean {
+  return isVentaExpressClosed(venta, ordenes) || isVentaExpressCanceled(venta);
+}
+
+export function isCotizacionArchived(
+  cot: Cotizacion,
+  ordenes: OrdenTrabajo[] = []
+): boolean {
+  return isCotizacionClosed(cot, ordenes) || isCotizacionCanceled(cot);
 }
 
 /**
@@ -113,9 +184,12 @@ export function isOrdenTrabajoClosed(
   return true;
 }
 
+export type ClosedOrderArchiveStatus = 'ENTREGADO_PAGADO' | 'CANCELADO' | 'NO_ACEPTADA';
+
 export interface ClosedOrderArchiveItem {
   id: string;
   origen: 'POS' | 'COTIZACION';
+  estadoArchivo: ClosedOrderArchiveStatus;
   numeroDoc: string;
   fecha: string;
   clienteNombre: string;
@@ -125,6 +199,8 @@ export interface ClosedOrderArchiveItem {
   metodoPago: string;
   responsable: string;
   otRelacionadas: string[];
+  motivoCancelacion?: string;
+  abonoRetenido?: number;
   rawVenta?: VentaExpress;
   rawCotizacion?: Cotizacion;
 }
@@ -138,13 +214,17 @@ export function buildClosedOrdersArchive(params: {
   const archive: ClosedOrderArchiveItem[] = [];
 
   for (const v of ventasExpress) {
-    if (!isVentaExpressClosed(v, ordenes)) continue;
-    const linked = ordenes.filter(ot => otMatchesVenta(ot, v)).map(ot => ot.numero_ot);
+    const canceled = isVentaExpressCanceled(v);
+    const closed = !canceled && isVentaExpressClosed(v, ordenes);
+    if (!canceled && !closed) continue;
+
+    const linked = getLinkedOTsForVenta(v, ordenes).map(ot => ot.numero_ot);
     archive.push({
-      id: `closed-pos-${v.id}`,
+      id: `${canceled ? 'canceled' : 'closed'}-pos-${v.id}`,
       origen: 'POS',
+      estadoArchivo: canceled ? 'CANCELADO' : 'ENTREGADO_PAGADO',
       numeroDoc: v.numero_venta,
-      fecha: (v.fecha_venta || v.ultima_actividad_at || '').slice(0, 10),
+      fecha: (v.cancelada_at || v.fecha_venta || v.ultima_actividad_at || '').slice(0, 10),
       clienteNombre: v.cliente_nombre || 'Cliente Mostrador',
       clienteTelefono: v.cliente_telefono || '',
       descripcion: v.nombre_producto || 'Venta POS Express',
@@ -152,12 +232,17 @@ export function buildClosedOrdersArchive(params: {
       metodoPago: v.metodo_pago || 'Bre-B',
       responsable: normalizeOwnerName(v.creado_por) || 'Taller',
       otRelacionadas: linked,
+      motivoCancelacion: canceled ? v.cancelada_motivo : undefined,
+      abonoRetenido: canceled && Number(v.abono) > 0 ? Math.round(Number(v.abono)) : undefined,
       rawVenta: v,
     });
   }
 
   for (const c of cotizaciones) {
-    if (!isCotizacionClosed(c, ordenes)) continue;
+    const canceled = isCotizacionCanceled(c);
+    const closed = !canceled && isCotizacionClosed(c, ordenes);
+    if (!canceled && !closed) continue;
+
     const linked = ordenes
       .filter(
         ot =>
@@ -168,11 +253,18 @@ export function buildClosedOrdersArchive(params: {
     const desc = (c.items || [])
       .map(it => `${it.nombre_item}${it.cantidad > 1 ? ` (x${it.cantidad})` : ''}`)
       .join(', ');
+    const estadoArchivo: ClosedOrderArchiveStatus = canceled
+      ? c.estado === 'Rechazada'
+        ? 'NO_ACEPTADA'
+        : 'CANCELADO'
+      : 'ENTREGADO_PAGADO';
+
     archive.push({
-      id: `closed-cot-${c.id}`,
+      id: `${canceled ? 'canceled' : 'closed'}-cot-${c.id}`,
       origen: 'COTIZACION',
+      estadoArchivo,
       numeroDoc: c.numero_cot,
-      fecha: (c.fecha || c.ultima_actividad_at || '').slice(0, 10),
+      fecha: (c.cancelada_at || c.fecha || c.ultima_actividad_at || '').slice(0, 10),
       clienteNombre: c.cliente?.nombre || 'Cliente General',
       clienteTelefono: c.cliente?.telefono || '',
       descripcion: desc || 'Cotización 3D',
@@ -180,6 +272,8 @@ export function buildClosedOrdersArchive(params: {
       metodoPago: c.metodo_pago || 'Bre-B',
       responsable: normalizeOwnerName(c.vendedor) || 'Taller',
       otRelacionadas: linked,
+      motivoCancelacion: canceled ? c.cancelada_motivo : undefined,
+      abonoRetenido: canceled && Number(c.abono) > 0 ? Math.round(Number(c.abono)) : undefined,
       rawCotizacion: c,
     });
   }

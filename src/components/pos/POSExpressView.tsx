@@ -22,15 +22,24 @@ import {
   Link2,
   X,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  PackageCheck,
+  Eye,
+  ShieldCheck,
+  XCircle
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { WjgBadge, WjgButton, WjgNumberInput, WjgProgressBar, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
+import { WjgActionMenu, WjgBadge, WjgButton, WjgConfirmModal, WjgNumberInput, WjgProgressBar, WjgSelect, getAlertSurfaceClassName, resolvePaymentAlert, toast, type WjgActionMenuItem } from '../ui';
 import { hasPosDraftContent, requestScrollToPageTop } from '../../utils/scrollHelper';
 import { SalesFilterToolbar } from '../common/SalesFilterToolbar';
+import { ArchivedOrdersAccordion, type ArchivedSubFilter } from '../common/ArchivedOrdersAccordion';
 import { CouponInputBar } from '../../features/coupons/components/CouponInputBar';
-import { isVentaExpressClosed } from '../../utils/orderClosureHelper';
-import type { CuponDescuento } from '../../types';
+import {
+  isVentaExpressArchived,
+  isVentaExpressCanceled,
+  isVentaExpressDelivered100
+} from '../../utils/orderClosureHelper';
+import type { ConsumoRealProduccion, CuponDescuento } from '../../types';
 import {
   VentaExpress,
   EstadoPagoExpress,
@@ -85,7 +94,6 @@ import { ComprobantePagoUploader } from '../payments/ComprobantePagoUploader';
 import { ComprobanteLightboxModal } from '../payments/ComprobanteLightboxModal';
 import { isImageProofRef } from '../../services/paymentProofStorageService';
 import { WjgMessageDispatcherModal } from '../messaging/WjgMessageDispatcherModal';
-import { DocumentDispatchActions } from '../messaging/DocumentDispatchActions';
 import { generarPDFReciboPOSBase64, obtenerBlobURLReciboPOS } from '../../services/pdfService';
 import { LEYENDA_IVA_CERO } from '../../features/cotizador/utils/pricingCalculator';
 import { StorageService } from '../../services/storageService';
@@ -121,12 +129,15 @@ interface POSExpressViewProps {
   tarifasTamanos?: TarifaTamano[];
   tarifarioCategorias?: TarifarioCategoria[];
   insumos?: Insumo[];
+  consumosReales?: ConsumoRealProduccion[];
   onGuardarVenta: (nuevaVenta: VentaExpress) => void;
   onActualizarVenta: (ventaActualizada: VentaExpress, opciones?: { origen?: 'edicion' | 'abono' | 'revision' }) => void;
+  onMarcarEntregada?: (venta: VentaExpress) => Promise<void> | void;
   onReasignarResponsable?: (ventaId: string, nuevoResponsable: string | null) => void;
   onEliminarVenta?: (ventaId: string, opciones?: CancelacionPOSOptions) => void;
   onCrearCliente?: (cliente: Cliente, opciones?: { allowShorterName?: boolean }) => Cliente | void;
   onNavigateTab?: (tab: TabType) => void;
+  onOpenClosedArchive?: () => void;
   usuarios?: UsuarioTaller[];
   calendarEvents?: CalendarEvent[];
   googleCalendarConnected?: boolean;
@@ -151,12 +162,15 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
   tarifasTamanos = [],
   tarifarioCategorias = [],
   insumos = [],
+  consumosReales = [],
   onGuardarVenta,
   onActualizarVenta,
+  onMarcarEntregada,
   onReasignarResponsable,
   onEliminarVenta,
   onCrearCliente,
   onNavigateTab,
+  onOpenClosedArchive,
   usuarios = [],
   calendarEvents = [],
   googleCalendarConnected = false,
@@ -215,12 +229,20 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     return new CatalogoClientesStats(listadoCotizaciones, ventas);
   }, [cotizaciones, ventas]);
 
-  // Ventas operativas activas (excluye pedidos entregados y pagados al 100%, que permanecen en Finanzas)
+  // Ventas operativas activas vs Entregados y Cancelados (desplegable al fondo + Finanzas)
   const ventasOperativas = useMemo(
-    () => ventas.filter(v => !isVentaExpressClosed(v, ordenes)),
+    () => ventas.filter(v => !isVentaExpressArchived(v, ordenes)),
     [ventas, ordenes]
   );
-  const ventasCerradasCount = Math.max(0, ventas.length - ventasOperativas.length);
+  const ventasArchivadas = useMemo(
+    () => ventas.filter(v => isVentaExpressArchived(v, ordenes)),
+    [ventas, ordenes]
+  );
+  const ventasCerradasCount = ventasArchivadas.length;
+  const [archivedOpen, setArchivedOpen] = useState<boolean>(false);
+  const [archivedSubFilter, setArchivedSubFilter] = useState<ArchivedSubFilter>('todos');
+  const [ventaParaEntregar, setVentaParaEntregar] = useState<VentaExpress | null>(null);
+  const [ventaConfirmarEnvio, setVentaConfirmarEnvio] = useState<VentaExpress | null>(null);
 
   // Conteos para los chips segmentadores por tipo de cliente
   const conteosTipoCliente = useMemo(() => {
@@ -647,8 +669,8 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     }
   };
 
-  // Filtrado de ventas operativas con búsqueda y segmentación por tipo de cliente
-  const ventasFiltradas = ventasOperativas.filter(v => {
+  // Filtrado de ventas operativas y archivadas con búsqueda y segmentación por tipo de cliente
+  const matchesCommonPosFilters = (v: VentaExpress) => {
     const q = busqueda.toLowerCase();
     const matchItems = (v.items || []).some(it => it.nombre_producto.toLowerCase().includes(q));
     const matchBusqueda = coincideBusquedaCliente({ nombre: v.cliente_nombre, telefono: v.cliente_telefono }, busqueda) ||
@@ -658,7 +680,6 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
 
     if (!matchBusqueda) return false;
 
-    // Filtro por tipo de cliente (Nuevo vs Recurrente)
     if (filtroTipoCliente === 'nuevos' && !clientesStats.esClienteNuevo({ nombre: v.cliente_nombre, telefono: v.cliente_telefono })) {
       return false;
     }
@@ -666,12 +687,17 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
       return false;
     }
 
-    // Filtro por responsable comercial
     if (!matchesOwnerFilter(v.creado_por, filtroResponsable, activeOperator)) {
       return false;
     }
 
-    if (filtroEstado === 'todos') return true;
+    return true;
+  };
+
+  const ventasFiltradas = (filtroEstado === 'archivados' ? ventasArchivadas : ventasOperativas).filter(v => {
+    if (!matchesCommonPosFilters(v)) return false;
+
+    if (filtroEstado === 'todos' || filtroEstado === 'archivados') return true;
     if (filtroEstado === 'pendientes') return v.saldo_pendiente > 0;
     if (filtroEstado === 'fiados') return (Boolean(v.es_fiado) || v.estado_pago === 'Fiado / Crédito') && v.saldo_pendiente > 0;
     if (filtroEstado === 'pagados') return v.saldo_pendiente <= 0;
@@ -683,12 +709,498 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     return true;
   });
 
-  // Métricas rápidas del POS
-  const totalPorCobrar = ventas.reduce((sum, v) => sum + v.saldo_pendiente, 0);
+  const ventasArchivadasBase = ventasArchivadas.filter(matchesCommonPosFilters);
+  const ventasArchivadasEntregadasCount = ventasArchivadasBase.filter(v => !isVentaExpressCanceled(v)).length;
+  const ventasArchivadasCanceladasCount = ventasArchivadasBase.filter(v => isVentaExpressCanceled(v)).length;
+  const ventasArchivadasFiltradas = ventasArchivadasBase.filter(v => {
+    if (archivedSubFilter === 'entregados') return !isVentaExpressCanceled(v);
+    if (archivedSubFilter === 'cancelados') return isVentaExpressCanceled(v);
+    return true;
+  });
+  const effectiveArchivedOpen = archivedOpen || (busqueda.trim() !== '' && ventasArchivadasBase.length > 0);
+
+  // Métricas rápidas del POS (excluye ventas canceladas)
+  const totalPorCobrar = ventas
+    .filter(v => !isVentaExpressCanceled(v))
+    .reduce((sum, v) => sum + v.saldo_pendiente, 0);
   const totalAlertasUrgentes = ventas.filter(v => {
+    if (isVentaExpressCanceled(v)) return false;
     const a = calcularAlertaCobro(v.fecha_prometida_pago, v.saldo_pendiente);
     return a.nivel === 'vencido' || a.nivel === 'hoy';
   }).length;
+
+  // Helper único de tarjeta POS (usado en lista activa y en acordeón Entregados y Cancelados)
+  const renderVentaCard = (venta: VentaExpress) => {
+    const esCancelada = isVentaExpressCanceled(venta);
+    const alerta = calcularAlertaCobro(venta.fecha_prometida_pago, venta.saldo_pendiente);
+    const esPagado = !esCancelada && venta.saldo_pendiente <= 0;
+    const esEntregado100 = !esCancelada && isVentaExpressDelivered100(venta, ordenes);
+    const payAlert = resolvePaymentAlert({
+      total: venta.total,
+      abono: venta.abono,
+      saldoPendiente: venta.saldo_pendiente,
+      estadoPago: venta.estado_pago,
+      vencido: alerta.nivel === 'vencido' || alerta.nivel === 'hoy',
+      porVencer: alerta.nivel === 'proximo',
+      cancelado: esCancelada,
+    });
+    const itemsNorm = normalizeVentaItems(venta);
+    const itemSummary = summarizeVentaItems(itemsNorm);
+    const otsVinculadas = ordenes.filter(
+      o =>
+        o.pos_venta_id === venta.id ||
+        (Array.isArray(venta.ot_ids) && venta.ot_ids.includes(o.id)) ||
+        (venta.ot_id && o.id === venta.ot_id) ||
+        (venta.ot_numero && o.numero_ot === venta.ot_numero)
+    );
+    const esFiadoVenta = !esCancelada && (Boolean(venta.es_fiado) || venta.estado_pago === 'Fiado / Crédito') && venta.saldo_pendiente > 0;
+    const esRevisionAprobada = venta.estado_revision === 'aprobada';
+
+    const handleSolicitarEnvioCliente = () => {
+      if (esRevisionAprobada) {
+        setVentaParaNotificar({ venta, modo: esPagado ? 'comprobante' : 'cobro' });
+      } else {
+        setVentaConfirmarEnvio(venta);
+      }
+    };
+
+    const menuItems: WjgActionMenuItem[] = [
+      ...(!esCancelada && !esEntregado100 && onMarcarEntregada
+        ? [
+            {
+              id: 'entregar',
+              label: 'Marcar Entregado',
+              subtitle: esPagado ? 'Pasa directo a Entregados y Cancelados' : 'Descuenta stock y deja saldo pendiente',
+              icon: <PackageCheck size={14} />,
+              tone: 'cyan' as const,
+              onClick: () => setVentaParaEntregar(venta),
+            },
+          ]
+        : []),
+      ...(!esCancelada
+        ? [
+            {
+              id: 'pago',
+              label: esPagado ? 'Cambiar / Corregir Pago' : 'Registrar Abono',
+              icon: esPagado ? <RotateCcw size={14} /> : <DollarSign size={14} />,
+              tone: (esPagado ? 'warning' : 'success') as 'warning' | 'success',
+              onClick: () => abrirModalGestionPagoPOS(venta),
+            },
+          ]
+        : []),
+      {
+        id: 'editar',
+        label: 'Editar Venta',
+        icon: <Edit3 size={14} />,
+        tone: 'cyan',
+        onClick: () => setVentaParaEditar(venta),
+      },
+      {
+        id: 'pdf',
+        label: 'Recibo PDF / WhatsApp',
+        icon: <FileText size={14} />,
+        tone: 'cyan',
+        onClick: () => handleAbrirVisorDocumento(venta, 'ticket80mm'),
+      },
+      {
+        id: 'revisar',
+        label: 'Revisar (Grupo WA)',
+        icon: <Eye size={14} />,
+        dividerBefore: true,
+        onClick: () => setVentaParaNotificar({ venta, modo: 'revision' }),
+      },
+      ...(!esRevisionAprobada
+        ? [
+            {
+              id: 'aprobar-rev',
+              label: 'Aprobar Revisión Interna',
+              icon: <ShieldCheck size={14} />,
+              tone: 'success' as const,
+              onClick: () => {
+                onActualizarVenta(
+                  {
+                    ...venta,
+                    estado_revision: 'aprobada',
+                    revisado_por: activeOperator || 'Equipo WJGEEKS',
+                    revisado_at: new Date().toISOString(),
+                  },
+                  { origen: 'revision' }
+                );
+                toast.success(`Venta ${venta.numero_venta} aprobada para envío al cliente.`);
+              },
+            },
+          ]
+        : []),
+      ...(!esCancelada
+        ? [
+            {
+              id: 'enviar-cli',
+              label: esPagado ? 'Enviar Comprobante al Cliente' : 'Cobrar / Enviar al Cliente',
+              icon: <Send size={14} />,
+              tone: 'success' as const,
+              onClick: handleSolicitarEnvioCliente,
+            },
+          ]
+        : []),
+      ...(onEliminarVenta
+        ? [
+            {
+              id: 'cancelar',
+              label: esCancelada ? 'Eliminar Definitivamente' : 'Cancelar Venta / Eliminar',
+              subtitle: esCancelada ? 'Purgar registro de la base de datos' : 'Archivar como cancelada o eliminar',
+              icon: esCancelada ? <Trash2 size={14} /> : <XCircle size={14} />,
+              tone: 'danger' as const,
+              dividerBefore: true,
+              onClick: () => setVentaParaEliminar(venta),
+            },
+          ]
+        : []),
+    ];
+
+    return (
+      <div
+        key={venta.id}
+        className={getAlertSurfaceClassName(payAlert.tone, 'glass-card')}
+        style={{ margin: 0, padding: '14px', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box', overflow: 'hidden' }}
+      >
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', flexWrap: 'wrap', width: '100%', minWidth: 0 }}>
+          {/* Miniatura Foto */}
+          {venta.foto_url ? (
+            <img
+              src={venta.foto_url}
+              alt={venta.nombre_producto}
+              style={{ width: '64px', height: '64px', borderRadius: '10px', objectFit: 'cover', flexShrink: 0, border: '1px solid var(--border-subtle)' }}
+            />
+          ) : (
+            <div style={{ width: '64px', height: '64px', borderRadius: '10px', background: 'rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: '1px solid var(--border-subtle)' }}>
+              <Camera size={22} color="var(--text-muted)" />
+            </div>
+          )}
+
+          {/* Información Principal */}
+          <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
+              <div style={{ minWidth: 0, flex: '1 1 180px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                  <span style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--brand-cyan)' }}>
+                    {venta.numero_venta}
+                  </span>
+                  {esCancelada ? (
+                    <WjgBadge variant="neutral">🚫 Cancelada</WjgBadge>
+                  ) : (
+                    <span style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 800,
+                      padding: '2px 8px',
+                      borderRadius: '6px',
+                      background: alerta.badgeBg,
+                      color: alerta.color,
+                      maxWidth: '100%',
+                      wordBreak: 'break-word'
+                    }}>
+                      {alerta.texto}
+                    </span>
+                  )}
+                  {!esCancelada && (
+                    <WjgBadge variant={esRevisionAprobada ? 'success' : venta.estado_revision === 'en_revision' ? 'warning' : 'neutral'}>
+                      {esRevisionAprobada ? '✓ Rev. Aprobada' : venta.estado_revision === 'en_revision' ? 'En revisión' : 'Sin revisión'}
+                    </WjgBadge>
+                  )}
+                </div>
+
+                <h4 style={{ margin: '3px 0 2px 0', fontSize: '1rem', fontWeight: 800, color: '#fff', overflowWrap: 'anywhere' }}>
+                  {venta.nombre_producto}
+                </h4>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '4px 0', width: '100%', minWidth: 0 }}>
+                  {esCancelada ? (
+                    <WjgBadge variant="neutral">
+                      {venta.cancelada_motivo ? `Motivo: ${venta.cancelada_motivo}` : 'Pedido cancelado y archivado'}
+                    </WjgBadge>
+                  ) : (
+                    <WjgBadge variant={
+                      esEntregado100
+                        ? (esPagado ? 'success' : 'warning')
+                        : itemSummary.estadoEntregaGlobal === 'parcial'
+                          ? 'warning'
+                          : 'info'
+                    }>
+                      {esEntregado100
+                        ? (esPagado ? '✅ Entregado · Pagado 100%' : '📦 Entregado · Saldo pendiente')
+                        : itemSummary.estadoEntregaGlobal === 'parcial'
+                          ? `📦 Entrega Parcial (${itemSummary.cantidadEntregadaTotal}/${itemSummary.cantidadTotal})`
+                          : `🛠️ En Producción (${itemSummary.cantidadPendienteTotal} pend.)`}
+                    </WjgBadge>
+                  )}
+                  {esFiadoVenta && (
+                    <WjgBadge variant="purple">
+                      🤝 Fiado / Crédito{venta.fecha_prometida_pago ? ` • Paga: ${venta.fecha_prometida_pago}` : ''}
+                    </WjgBadge>
+                  )}
+                  {venta.tematica_ocasion && (
+                    <WjgBadge variant="purple">🎨 {venta.tematica_ocasion}</WjgBadge>
+                  )}
+                  {!esCancelada && resolveModoDescuentoStockPOS(venta) === 'parcial_al_liquidar' && venta.producto_stock_id && !ventaTieneStockDescontado(venta) && (
+                    <WjgBadge variant="warning">📦 En crédito (descuenta al liquidar)</WjgBadge>
+                  )}
+                </div>
+
+                {otsVinculadas.length > 0 && (
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '4px' }}>
+                    {otsVinculadas.map(ot => (
+                      <span key={ot.id} style={{ fontSize: '0.68rem', fontWeight: 700, padding: '1px 6px', borderRadius: '5px', background: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
+                        {ot.numero_ot} ({ot.estado})
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '4px', marginBottom: '4px' }}>
+                  <span style={{ fontSize: '0.88rem', color: '#fff', fontWeight: 700, overflowWrap: 'anywhere' }}>
+                    👤 {venta.cliente_nombre}
+                  </span>
+                  {clientesStats.esClienteNuevo({ nombre: venta.cliente_nombre, telefono: venta.cliente_telefono }) ? (
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '3px',
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                        padding: '1px 7px',
+                        borderRadius: '9999px',
+                        background: 'rgba(16, 185, 129, 0.15)',
+                        color: '#34d399',
+                        border: '1px solid rgba(16, 185, 129, 0.35)'
+                      }}
+                      title="Primera cotización o compra registrada"
+                    >
+                      <UserPlus size={10} />
+                      Nuevo
+                    </span>
+                  ) : (
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '3px',
+                        fontSize: '0.68rem',
+                        fontWeight: 700,
+                        padding: '1px 7px',
+                        borderRadius: '9999px',
+                        background: 'rgba(59, 130, 246, 0.15)',
+                        color: '#60a5fa',
+                        border: '1px solid rgba(59, 130, 246, 0.35)'
+                      }}
+                      title={`Cliente frecuente (${clientesStats.getTransaccionesCount({ nombre: venta.cliente_nombre, telefono: venta.cliente_telefono })} transacciones)`}
+                    >
+                      <UserCheck size={10} />
+                      Frecuente
+                    </span>
+                  )}
+                  {venta.cliente_telefono && (
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      • 📱 {venta.cliente_telefono}
+                    </span>
+                  )}
+                  <OwnerBadgeSelector
+                    owner={venta.creado_por}
+                    usuarios={usuarios}
+                    prefix="Venta"
+                    compact
+                    onReassign={onReasignarResponsable ? (val) => onReasignarResponsable(venta.id, val) : undefined}
+                  />
+                </div>
+
+                {venta.requiere_ot && !esCancelada && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
+                    <span style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 800,
+                      padding: '2px 8px',
+                      borderRadius: '6px',
+                      background: 'rgba(56, 189, 248, 0.15)',
+                      color: 'var(--brand-cyan)',
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      maxWidth: '100%',
+                      wordBreak: 'break-word'
+                    }}>
+                      <Wrench size={11} />
+                      <span>{venta.ot_numeros?.length ? venta.ot_numeros.join(' · ') : (venta.ot_numero || 'OT en Taller')}</span>
+                    </span>
+
+                    <span style={{
+                      fontSize: '0.7rem',
+                      fontWeight: 800,
+                      padding: '2px 8px',
+                      borderRadius: '6px',
+                      background: venta.estado_diseno === 'requiere_nuevo' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.15)',
+                      color: venta.estado_diseno === 'requiere_nuevo' ? '#fbbf24' : '#34d399',
+                      border: `1px solid ${venta.estado_diseno === 'requiere_nuevo' ? 'rgba(245, 158, 11, 0.35)' : 'rgba(16, 185, 129, 0.35)'}`,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}>
+                      {venta.estado_diseno === 'requiere_nuevo' ? '🎨 Req. Diseño Nuevo' : '🟢 Diseño Listo'}
+                    </span>
+
+                    {onNavigateTab && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigateTab('workflow')}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: 'var(--brand-cyan)',
+                          fontSize: '0.7rem',
+                          cursor: 'pointer',
+                          textDecoration: 'underline',
+                          fontWeight: 700,
+                          padding: '0 2px'
+                        }}
+                        title="Ir al Pipeline de Taller para ver esta OT"
+                      >
+                        Ver en Taller →
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Valores */}
+              <div style={{ textAlign: 'left', flexShrink: 0, maxWidth: '100%' }}>
+                <div style={{ fontSize: '1.1rem', fontWeight: 800, color: esCancelada ? '#94a3b8' : esPagado ? '#34d399' : '#fbbf24' }}>
+                  {esCancelada
+                    ? 'CANCELADA'
+                    : esPagado
+                      ? 'PAGADO COMPLETO'
+                      : `Debe: $${venta.saldo_pendiente.toLocaleString('es-CO')}`}
+                </div>
+                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                  Total: ${venta.total.toLocaleString('es-CO')} • Abono: ${venta.abono.toLocaleString('es-CO')}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Desglose multi-ítem */}
+        {itemsNorm.length > 1 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '10px', padding: '8px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.45)', border: '1px solid rgba(255,255,255,0.06)', width: '100%', boxSizing: 'border-box', minWidth: 0 }}>
+            {itemsNorm.map(it => {
+              const pend = Math.max(0, it.cantidad - it.cantidad_entregada);
+              return (
+                <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: '0.72rem', flexWrap: 'wrap', minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: '1 1 140px' }}>
+                    {it.foto_url && (
+                      <img src={it.foto_url} alt={it.nombre_producto} style={{ width: '22px', height: '22px', borderRadius: '4px', objectFit: 'cover', flexShrink: 0 }} />
+                    )}
+                    <span style={{ color: '#e2e8f0', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {it.cantidad}x {it.nombre_producto}
+                    </span>
+                  </div>
+                  <span style={{ color: pend > 0 && !esEntregado100 ? '#fbbf24' : '#34d399', fontWeight: 700, flexShrink: 0 }}>
+                    ${it.subtotal.toLocaleString('es-CO')} • {pend > 0 && !esEntregado100 ? `Entr ${it.cantidad_entregada}/${it.cantidad}` : 'Entregado'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Barra de progreso */}
+        {!esCancelada && (
+          <div style={{ marginTop: '10px', width: '100%', minWidth: 0 }}>
+            <WjgProgressBar
+              percent={payAlert.percent ?? 0}
+              label="Pago"
+              rightText={`${payAlert.percent ?? 0}% ($${venta.abono.toLocaleString('es-CO')} / $${venta.total.toLocaleString('es-CO')})`}
+              size="sm"
+              showPercent={false}
+            />
+          </div>
+        )}
+
+        {/* Pie simplificado: máximo 2-3 botones primarios + menú Más (⋯) */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--border-subtle)', flexWrap: 'wrap', gap: '8px', width: '100%', minWidth: 0 }}>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <span>📅 Venta: {venta.fecha_venta} {venta.metodo_pago && `• 💳 ${venta.metodo_pago}`}</span>
+            {venta.referencia_pago && (
+              <span style={{ color: '#7dd3fc', background: 'rgba(56, 189, 248, 0.12)', border: '1px solid rgba(56, 189, 248, 0.3)', borderRadius: '5px', padding: '1px 6px', fontWeight: 700 }}>
+                Ref: {venta.referencia_pago}
+              </span>
+            )}
+            {isImageProofRef(venta.comprobante_url) && (
+              <button
+                type="button"
+                onClick={() => setSoportePosLightbox(venta)}
+                style={{ fontSize: '0.7rem', color: '#34d399', background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '5px', padding: '1px 7px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                📎 Ver soporte
+              </button>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginLeft: 'auto' }}>
+            {!esCancelada && !esPagado && (
+              <WjgButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                leftIcon={<DollarSign size={13} color="#4ade80" />}
+                onClick={() => abrirModalGestionPagoPOS(venta)}
+                style={{ borderColor: 'rgba(74, 222, 128, 0.45)', color: '#4ade80' }}
+                title="Registrar abono o liquidar saldo"
+              >
+                Abonar
+              </WjgButton>
+            )}
+
+            {!esCancelada && !esEntregado100 && onMarcarEntregada && (
+              <WjgButton
+                type="button"
+                variant="cyan"
+                size="sm"
+                leftIcon={<PackageCheck size={13} />}
+                onClick={() => setVentaParaEntregar(venta)}
+                title="Marcar entrega al 100%"
+              >
+                Entregar
+              </WjgButton>
+            )}
+
+            {!esCancelada ? (
+              <WjgButton
+                type="button"
+                variant="whatsapp"
+                size="sm"
+                leftIcon={<Send size={13} />}
+                onClick={handleSolicitarEnvioCliente}
+                title={esPagado ? 'Enviar comprobante al cliente' : 'Cobrar / Enviar al cliente'}
+              >
+                Enviar
+              </WjgButton>
+            ) : (
+              <WjgButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                leftIcon={<FileText size={13} />}
+                onClick={() => handleAbrirVisorDocumento(venta, 'ticket80mm')}
+              >
+                Recibo PDF
+              </WjgButton>
+            )}
+
+            <WjgActionMenu items={menuItems} triggerLabel="Más" />
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div style={{ maxWidth: '1200px', width: '100%', minWidth: 0, overflowX: 'clip', margin: '0 auto', paddingBottom: '70px' }}>
@@ -743,11 +1255,11 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
             <WjgButton
               size="sm"
               variant="secondary"
-              onClick={() => onNavigateTab?.('finanzas')}
-              title="Los pedidos entregados y pagados al 100% se archivan automáticamente en Finanzas"
+              onClick={() => (onOpenClosedArchive ? onOpenClosedArchive() : onNavigateTab?.('finanzas'))}
+              title="Ver historial completo en Entregados y Cancelados (Finanzas)"
               style={{ borderColor: 'rgba(16, 185, 129, 0.35)', color: '#34d399', borderRadius: '9999px' }}
             >
-              📦 {ventasCerradasCount} cerrados (100%) en Finanzas
+              📦 {ventasCerradasCount} en Entregados y Cancelados
             </WjgButton>
           )}
         </div>
@@ -1662,7 +2174,8 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
               { id: 'urgentes', label: '⚠️ Alertas', accentColor: '#f87171' },
               { id: 'pendientes', label: 'Por Cobrar' },
               { id: 'fiados', label: '🤝 Fiado', accentColor: '#d8b4fc' },
-              { id: 'pagados', label: 'Pagadas (En entrega/OT)' },
+              { id: 'pagados', label: 'Pagadas (Por entregar)' },
+              { id: 'archivados', label: '📦 Entregados / Cancelados', badge: ventasArchivadas.length, accentColor: '#34d399' },
             ]}
             filtroTipoCliente={filtroTipoCliente}
             onFiltroTipoClienteChange={setFiltroTipoCliente}
@@ -1672,9 +2185,15 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
             usuarios={usuarios}
             activeOperator={activeOperator}
             summaryText={
-              <>
-                Mostrando <strong style={{ color: 'var(--brand-cyan)' }}>{ventasFiltradas.length}</strong> de <strong>{ventasOperativas.length}</strong> ventas activas
-              </>
+              filtroEstado === 'archivados' ? (
+                <>
+                  Mostrando <strong style={{ color: '#34d399' }}>{ventasFiltradas.length}</strong> de <strong>{ventasArchivadas.length}</strong> pedidos entregados/cancelados
+                </>
+              ) : (
+                <>
+                  Mostrando <strong style={{ color: 'var(--brand-cyan)' }}>{ventasFiltradas.length}</strong> de <strong>{ventasOperativas.length}</strong> ventas activas
+                </>
+              )
             }
             hasActiveFilters={
               busqueda.trim() !== '' ||
@@ -1694,397 +2213,55 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
           {ventasFiltradas.length === 0 ? (
             <div className="glass-card" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
               <Receipt size={40} style={{ opacity: 0.4, marginBottom: '10px' }} />
-              <div style={{ fontWeight: 700, fontSize: '1rem' }}>No hay ventas express registradas con este filtro</div>
+              <div style={{ fontWeight: 700, fontSize: '1rem' }}>
+                {filtroEstado === 'archivados'
+                  ? 'No hay pedidos en Entregados y Cancelados con este filtro'
+                  : 'No hay ventas express pendientes con este filtro'}
+              </div>
               <p style={{ fontSize: '0.82rem', marginTop: '4px', marginBottom: '14px' }}>
-                Despliega el formulario de Nueva Venta Express para registrar una venta rápida.
+                {filtroEstado === 'archivados'
+                  ? 'Los pedidos pagados y entregados al 100% o cancelados aparecerán aquí.'
+                  : 'Despliega el formulario de Nueva Venta Express para registrar una venta rápida.'}
               </p>
-              <WjgButton
-                type="button"
-                size="sm"
-                variant="cyan"
-                leftIcon={<Plus size={15} />}
-                onClick={() => {
-                  setFormNuevaVentaOpen(true);
-                  requestScrollToPageTop('smooth');
-                }}
-              >
-                Nueva Venta Express
-              </WjgButton>
+              {filtroEstado !== 'archivados' && (
+                <WjgButton
+                  type="button"
+                  size="sm"
+                  variant="cyan"
+                  leftIcon={<Plus size={15} />}
+                  onClick={() => {
+                    setFormNuevaVentaOpen(true);
+                    requestScrollToPageTop('smooth');
+                  }}
+                >
+                  Nueva Venta Express
+                </WjgButton>
+              )}
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%', minWidth: 0 }}>
-              {ventasFiltradas.map(venta => {
-                const alerta = calcularAlertaCobro(venta.fecha_prometida_pago, venta.saldo_pendiente);
-                const esPagado = venta.saldo_pendiente <= 0;
-                const payAlert = resolvePaymentAlert({
-                  total: venta.total,
-                  abono: venta.abono,
-                  saldoPendiente: venta.saldo_pendiente,
-                  estadoPago: venta.estado_pago,
-                  vencido: alerta.nivel === 'vencido' || alerta.nivel === 'hoy',
-                  porVencer: alerta.nivel === 'proximo',
-                });
-                const itemsNorm = normalizeVentaItems(venta);
-                const itemSummary = summarizeVentaItems(itemsNorm);
-                const otsVinculadas = ordenes.filter(o => o.pos_venta_id === venta.id);
-                const esFiadoVenta = (Boolean(venta.es_fiado) || venta.estado_pago === 'Fiado / Crédito') && venta.saldo_pendiente > 0;
-
-                return (
-                  <div
-                    key={venta.id}
-                    className={getAlertSurfaceClassName(payAlert.tone, 'glass-card')}
-                    style={{ margin: 0, padding: '14px', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box', overflow: 'hidden' }}
-                  >
-                    <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', flexWrap: 'wrap', width: '100%', minWidth: 0 }}>
-                      {/* Miniatura Foto */}
-                      {venta.foto_url ? (
-                        <img
-                          src={venta.foto_url}
-                          alt={venta.nombre_producto}
-                          style={{ width: '64px', height: '64px', borderRadius: '10px', objectFit: 'cover', flexShrink: 0, border: '1px solid var(--border-subtle)' }}
-                        />
-                      ) : (
-                        <div style={{ width: '64px', height: '64px', borderRadius: '10px', background: 'rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, border: '1px solid var(--border-subtle)' }}>
-                          <Camera size={22} color="var(--text-muted)" />
-                        </div>
-                      )}
-
-                      {/* Información Principal */}
-                      <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
-                          <div style={{ minWidth: 0, flex: '1 1 180px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                              <span style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--brand-cyan)' }}>
-                                {venta.numero_venta}
-                              </span>
-                              <span style={{
-                                fontSize: '0.72rem',
-                                fontWeight: 800,
-                                padding: '2px 8px',
-                                borderRadius: '6px',
-                                background: alerta.badgeBg,
-                                color: alerta.color,
-                                maxWidth: '100%',
-                                wordBreak: 'break-word'
-                              }}>
-                                {alerta.texto}
-                              </span>
-                            </div>
-
-                            <h4 style={{ margin: '3px 0 2px 0', fontSize: '1rem', fontWeight: 800, color: '#fff', overflowWrap: 'anywhere' }}>
-                              {venta.nombre_producto}
-                            </h4>
-
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', margin: '4px 0', width: '100%', minWidth: 0 }}>
-                              <WjgBadge variant={
-                                itemSummary.estadoEntregaGlobal === 'entregado'
-                                  ? 'success'
-                                  : itemSummary.estadoEntregaGlobal === 'parcial'
-                                    ? 'warning'
-                                    : 'info'
-                              }>
-                                {itemSummary.estadoEntregaGlobal === 'entregado'
-                                  ? `✅ Entregado (${itemSummary.cantidadEntregadaTotal}/${itemSummary.cantidadTotal})`
-                                  : itemSummary.estadoEntregaGlobal === 'parcial'
-                                    ? `📦 Entrega Parcial (${itemSummary.cantidadEntregadaTotal}/${itemSummary.cantidadTotal})`
-                                    : `🛠️ En Producción (${itemSummary.cantidadPendienteTotal} pend.)`}
-                              </WjgBadge>
-                              {esFiadoVenta && (
-                                <WjgBadge variant="purple">
-                                  🤝 Fiado / Crédito{venta.fecha_prometida_pago ? ` • Paga: ${venta.fecha_prometida_pago}` : ''}
-                                </WjgBadge>
-                              )}
-                              {venta.tematica_ocasion && (
-                                <WjgBadge variant="purple">🎨 {venta.tematica_ocasion}</WjgBadge>
-                              )}
-                              {resolveModoDescuentoStockPOS(venta) === 'parcial_al_liquidar' && venta.producto_stock_id && !ventaTieneStockDescontado(venta) && (
-                                <WjgBadge variant="warning">📦 En crédito (descuenta al liquidar)</WjgBadge>
-                              )}
-                            </div>
-
-                            {otsVinculadas.length > 0 && (
-                              <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '4px' }}>
-                                {otsVinculadas.map(ot => (
-                                  <span key={ot.id} style={{ fontSize: '0.68rem', fontWeight: 700, padding: '1px 6px', borderRadius: '5px', background: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
-                                    {ot.numero_ot} ({ot.estado})
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '4px', marginBottom: '4px' }}>
-                              <span style={{ fontSize: '0.88rem', color: '#fff', fontWeight: 700, overflowWrap: 'anywhere' }}>
-                                👤 {venta.cliente_nombre}
-                              </span>
-                              {clientesStats.esClienteNuevo({ nombre: venta.cliente_nombre, telefono: venta.cliente_telefono }) ? (
-                                <span
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '3px',
-                                    fontSize: '0.68rem',
-                                    fontWeight: 700,
-                                    padding: '1px 7px',
-                                    borderRadius: '9999px',
-                                    background: 'rgba(16, 185, 129, 0.15)',
-                                    color: '#34d399',
-                                    border: '1px solid rgba(16, 185, 129, 0.35)'
-                                  }}
-                                  title="Primera cotización o compra registrada"
-                                >
-                                  <UserPlus size={10} />
-                                  Nuevo
-                                </span>
-                              ) : (
-                                <span
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '3px',
-                                    fontSize: '0.68rem',
-                                    fontWeight: 700,
-                                    padding: '1px 7px',
-                                    borderRadius: '9999px',
-                                    background: 'rgba(59, 130, 246, 0.15)',
-                                    color: '#60a5fa',
-                                    border: '1px solid rgba(59, 130, 246, 0.35)'
-                                  }}
-                                  title={`Cliente frecuente (${clientesStats.getTransaccionesCount({ nombre: venta.cliente_nombre, telefono: venta.cliente_telefono })} transacciones)`}
-                                >
-                                  <UserCheck size={10} />
-                                  Frecuente
-                                </span>
-                              )}
-                              {venta.cliente_telefono && (
-                                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                                  • 📱 {venta.cliente_telefono}
-                                </span>
-                              )}
-                              <OwnerBadgeSelector
-                                owner={venta.creado_por}
-                                usuarios={usuarios}
-                                prefix="Venta"
-                                compact
-                                onReassign={onReasignarResponsable ? (val) => onReasignarResponsable(venta.id, val) : undefined}
-                              />
-                            </div>
-
-                            {/* Badge de OT y Estado del Diseño */}
-                            {venta.requiere_ot ? (
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
-                                <span style={{
-                                  fontSize: '0.72rem',
-                                  fontWeight: 800,
-                                  padding: '2px 8px',
-                                  borderRadius: '6px',
-                                  background: 'rgba(56, 189, 248, 0.15)',
-                                  color: 'var(--brand-cyan)',
-                                  border: '1px solid rgba(56, 189, 248, 0.35)',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  maxWidth: '100%',
-                                  wordBreak: 'break-word'
-                                }}>
-                                  <Wrench size={11} />
-                                  <span>{venta.ot_numeros?.length ? venta.ot_numeros.join(' · ') : (venta.ot_numero || 'OT en Taller')}</span>
-                                </span>
-
-                                <span style={{
-                                  fontSize: '0.7rem',
-                                  fontWeight: 800,
-                                  padding: '2px 8px',
-                                  borderRadius: '6px',
-                                  background: venta.estado_diseno === 'requiere_nuevo' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-                                  color: venta.estado_diseno === 'requiere_nuevo' ? '#fbbf24' : '#34d399',
-                                  border: `1px solid ${venta.estado_diseno === 'requiere_nuevo' ? 'rgba(245, 158, 11, 0.35)' : 'rgba(16, 185, 129, 0.35)'}`,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px'
-                                }}>
-                                  {venta.estado_diseno === 'requiere_nuevo' ? '🎨 Req. Diseño Nuevo' : '🟢 Diseño Listo'}
-                                </span>
-
-                                {onNavigateTab && (
-                                  <button
-                                    type="button"
-                                    onClick={() => onNavigateTab('workflow')}
-                                    style={{
-                                      background: 'transparent',
-                                      border: 'none',
-                                      color: 'var(--brand-cyan)',
-                                      fontSize: '0.7rem',
-                                      cursor: 'pointer',
-                                      textDecoration: 'underline',
-                                      fontWeight: 700,
-                                      padding: '0 2px'
-                                    }}
-                                    title="Ir al Pipeline de Taller para ver esta OT"
-                                  >
-                                    Ver en Taller →
-                                  </button>
-                                )}
-                              </div>
-                            ) : (
-                              <div style={{ marginTop: '4px' }}>
-                                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                                  📦 Mostrador (Sin OT)
-                                </span>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Valores */}
-                          <div style={{ textAlign: 'left', flexShrink: 0, maxWidth: '100%' }}>
-                            <div style={{ fontSize: '1.1rem', fontWeight: 800, color: esPagado ? '#34d399' : '#fbbf24' }}>
-                              {esPagado ? 'PAGADO COMPLETO' : `Debe: $${venta.saldo_pendiente.toLocaleString('es-CO')}`}
-                            </div>
-                            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                              Total: ${venta.total.toLocaleString('es-CO')} • Abono: ${venta.abono.toLocaleString('es-CO')}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Desglose multi-ítem a todo lo ancho */}
-                    {itemsNorm.length > 1 && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '10px', padding: '8px', borderRadius: '8px', background: 'rgba(15, 23, 42, 0.45)', border: '1px solid rgba(255,255,255,0.06)', width: '100%', boxSizing: 'border-box', minWidth: 0 }}>
-                        {itemsNorm.map(it => {
-                          const pend = Math.max(0, it.cantidad - it.cantidad_entregada);
-                          return (
-                            <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontSize: '0.72rem', flexWrap: 'wrap', minWidth: 0 }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: '1 1 140px' }}>
-                                {it.foto_url && (
-                                  <img src={it.foto_url} alt={it.nombre_producto} style={{ width: '22px', height: '22px', borderRadius: '4px', objectFit: 'cover', flexShrink: 0 }} />
-                                )}
-                                <span style={{ color: '#e2e8f0', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                  {it.cantidad}x {it.nombre_producto}
-                                </span>
-                              </div>
-                              <span style={{ color: pend > 0 ? '#fbbf24' : '#34d399', fontWeight: 700, flexShrink: 0 }}>
-                                ${it.subtotal.toLocaleString('es-CO')} • {pend > 0 ? `Entr ${it.cantidad_entregada}/${it.cantidad}` : 'Entregado'}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {/* Barra de progreso y pie de tarjeta al 100% del ancho */}
-                    <div style={{ marginTop: '10px', width: '100%', minWidth: 0 }}>
-                      <WjgProgressBar
-                        percent={payAlert.percent ?? 0}
-                        label="Pago"
-                        rightText={`${payAlert.percent ?? 0}% ($${venta.abono.toLocaleString('es-CO')} / $${venta.total.toLocaleString('es-CO')})`}
-                        size="sm"
-                        showPercent={false}
-                      />
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px', paddingTop: '10px', borderTop: '1px solid var(--border-subtle)', flexWrap: 'wrap', gap: '8px', width: '100%', minWidth: 0 }}>
-                      <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                        <span>📅 Venta: {venta.fecha_venta} {venta.metodo_pago && `• 💳 ${venta.metodo_pago}`}</span>
-                        {venta.referencia_pago && (
-                          <span style={{ color: '#7dd3fc', background: 'rgba(56, 189, 248, 0.12)', border: '1px solid rgba(56, 189, 248, 0.3)', borderRadius: '5px', padding: '1px 6px', fontWeight: 700 }}>
-                            Ref: {venta.referencia_pago}
-                          </span>
-                        )}
-                        {isImageProofRef(venta.comprobante_url) && (
-                          <button
-                            type="button"
-                            onClick={() => setSoportePosLightbox(venta)}
-                            style={{ fontSize: '0.7rem', color: '#34d399', background: 'rgba(16, 185, 129, 0.14)', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '5px', padding: '1px 7px', fontWeight: 700, cursor: 'pointer' }}
-                          >
-                            📎 Ver soporte
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="btn-group-mobile">
-                        <WjgButton
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          leftIcon={<Edit3 size={13} color="var(--brand-cyan)" />}
-                          onClick={() => setVentaParaEditar(venta)}
-                          title="Editar datos de esta venta"
-                        >
-                          Editar
-                        </WjgButton>
-
-                        <WjgButton
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          leftIcon={<FileText size={13} />}
-                          onClick={() => handleAbrirVisorDocumento(venta, 'ticket80mm')}
-                          style={{ borderColor: 'rgba(56, 189, 248, 0.4)', color: 'var(--brand-cyan)' }}
-                          title="Ver recibo formal en PDF y copiar texto para WhatsApp"
-                        >
-                          Recibo PDF
-                        </WjgButton>
-
-                        <WjgButton
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          leftIcon={esPagado ? <RotateCcw size={13} color="#fbbf24" /> : <DollarSign size={13} color="#4ade80" />}
-                          onClick={() => abrirModalGestionPagoPOS(venta)}
-                          style={{
-                            borderColor: esPagado ? 'rgba(245, 158, 11, 0.45)' : 'rgba(74, 222, 128, 0.4)',
-                            color: esPagado ? '#fbbf24' : '#4ade80'
-                          }}
-                          title={esPagado ? 'Corregir o cambiar abono / estado de pago' : 'Registrar abono o liquidar saldo'}
-                        >
-                          {esPagado ? 'Cambiar Pago' : 'Abonar'}
-                        </WjgButton>
-
-                        {onEliminarVenta && (
-                          <WjgButton
-                            type="button"
-                            variant="danger"
-                            size="sm"
-                            leftIcon={<Trash2 size={13} />}
-                            onClick={() => setVentaParaEliminar(venta)}
-                            title="Eliminar venta express"
-                          >
-                            Eliminar
-                          </WjgButton>
-                        )}
-
-                        <DocumentDispatchActions
-                          documentType="pos"
-                          documentNumber={venta.numero_venta}
-                          estadoRevision={venta.estado_revision}
-                          revisadoPor={venta.revisado_por}
-                          revisadoAt={venta.revisado_at}
-                          clientActionLabel={esPagado ? 'Enviar Comprobante' : 'Cobrar / Enviar al Cliente'}
-                          onSendToReview={() => setVentaParaNotificar({ venta, modo: 'revision' })}
-                          onApproveReview={() => {
-                            onActualizarVenta(
-                              {
-                                ...venta,
-                                estado_revision: 'aprobada',
-                                revisado_por: activeOperator || 'Equipo WJGEEKS',
-                                revisado_at: new Date().toISOString()
-                              },
-                              { origen: 'revision' }
-                            );
-                            toast.success(`Venta ${venta.numero_venta} aprobada para envío al cliente.`);
-                          }}
-                          onSendToClient={() =>
-                            setVentaParaNotificar({
-                              venta,
-                              modo: esPagado ? 'comprobante' : 'cobro'
-                            })
-                          }
-                        />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+              {ventasFiltradas.map(venta => renderVentaCard(venta))}
             </div>
+          )}
+
+          {/* Desplegable al fondo: Entregados y Cancelados */}
+          {filtroEstado !== 'archivados' && (
+            <ArchivedOrdersAccordion
+              isOpen={effectiveArchivedOpen}
+              onToggle={() => setArchivedOpen(prev => !prev)}
+              totalCount={ventasArchivadasBase.length}
+              deliveredCount={ventasArchivadasEntregadasCount}
+              canceledCount={ventasArchivadasCanceladasCount}
+              subFilter={archivedSubFilter}
+              onSubFilterChange={setArchivedSubFilter}
+              hasSearchQuery={busqueda.trim() !== ''}
+              onOpenFinanceArchive={onOpenClosedArchive || (() => onNavigateTab?.('finanzas'))}
+              entityLabel="ventas POS"
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%', minWidth: 0 }}>
+                {ventasArchivadasFiltradas.map(venta => renderVentaCard(venta))}
+              </div>
+            </ArchivedOrdersAccordion>
           )}
         </div>
       </div>
@@ -2189,11 +2366,60 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
         venta={ventaParaEliminar}
         ordenes={ordenes}
         productosStock={productosStock}
+        consumosReales={consumosReales}
         onClose={() => setVentaParaEliminar(null)}
         onConfirmarCancelacion={(id, opts) => {
           if (onEliminarVenta) onEliminarVenta(id, opts);
           setVentaParaEliminar(null);
         }}
+      />
+
+      {/* Confirmación de entrega rápida POS */}
+      <WjgConfirmModal
+        isOpen={Boolean(ventaParaEntregar)}
+        onClose={() => setVentaParaEntregar(null)}
+        onConfirm={() => {
+          if (ventaParaEntregar && onMarcarEntregada) {
+            void onMarcarEntregada(ventaParaEntregar);
+          }
+          setVentaParaEntregar(null);
+        }}
+        title={ventaParaEntregar ? `Marcar ${ventaParaEntregar.numero_venta} como Entregada` : 'Marcar Entregada'}
+        message={
+          ventaParaEntregar
+            ? `${
+                ventaParaEntregar.saldo_pendiente <= 0
+                  ? 'La venta ya está pagada al 100%, así que pasará automáticamente a Entregados y Cancelados.'
+                  : `La venta aún tiene un saldo de $${ventaParaEntregar.saldo_pendiente.toLocaleString('es-CO')} COP, por lo que seguirá visible en POS como Entregada · Saldo pendiente.`
+              }${
+                (ventaParaEntregar.items || []).some(it => Boolean(it.producto_stock_id)) || ventaParaEntregar.producto_stock_id
+                  ? ' Se descontarán de bodega las unidades físicas pendientes que aún no hayan sido descontadas.'
+                  : ''
+              }`
+            : ''
+        }
+        confirmText="Confirmar Entrega"
+        cancelText="Cancelar"
+        variant="primary"
+      />
+
+      {/* Guardia de revisión interna al enviar desde el botón simplificado */}
+      <WjgConfirmModal
+        isOpen={Boolean(ventaConfirmarEnvio)}
+        onClose={() => setVentaConfirmarEnvio(null)}
+        onConfirm={() => {
+          const target = ventaConfirmarEnvio;
+          setVentaConfirmarEnvio(null);
+          if (target) {
+            const pagado = target.saldo_pendiente <= 0 && !isVentaExpressCanceled(target);
+            setVentaParaNotificar({ venta: target, modo: pagado ? 'comprobante' : 'cobro' });
+          }
+        }}
+        title={ventaConfirmarEnvio ? `Enviar Venta ${ventaConfirmarEnvio.numero_venta} sin revisión aprobada` : 'Enviar sin revisión'}
+        message="Este documento aún no tiene el visto bueno del equipo en el Grupo de Revisión. ¿Deseas enviarlo al cliente de todas formas?"
+        confirmText="Sí, enviar al cliente"
+        cancelText="Volver a revisar"
+        variant="warning"
       />
 
       {/* Modal de Confirmación y Despacho WhatsApp + Correo Corporativo */}

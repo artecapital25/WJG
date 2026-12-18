@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Archive,
   Ban,
   Boxes,
   FlaskConical,
@@ -7,10 +8,11 @@ import {
   Undo2,
   Wrench
 } from 'lucide-react';
-import type { OrdenTrabajo, ProductoStock, TratamientoAbonoOT } from '../../types';
+import type { ConsumoRealProduccion, OrdenTrabajo, ProductoStock, TratamientoAbonoOT } from '../../types';
 import type { CancelacionPOSOptions, VentaExpress } from '../../types/pos';
 import { calcularStockEsperadoPorProductoPOS, normalizeVentaItems } from '../../utils/posItemsHelper';
 import {
+  WjgAlertBanner,
   WjgButton,
   WjgModal,
   WjgSelect,
@@ -23,6 +25,7 @@ export interface ModalCancelarVentaPOSProps {
   venta: VentaExpress | null;
   ordenes?: OrdenTrabajo[];
   productosStock?: ProductoStock[];
+  consumosReales?: ConsumoRealProduccion[];
   onClose: () => void;
   onConfirmarCancelacion: (ventaId: string, opciones: CancelacionPOSOptions) => void;
 }
@@ -45,7 +48,7 @@ const TRATAMIENTOS_ABONO: Array<{
 }> = [
   {
     id: 'retener_abono',
-    title: 'Retener abono por costos / producción',
+    title: 'Retener abono (ya estaba en producción / costos)',
     desc: 'Mantiene el dinero en caja marcado como Retenido por Cancelación.',
     color: '#fbbf24',
     bg: 'rgba(245, 158, 11, 0.12)',
@@ -54,8 +57,8 @@ const TRATAMIENTOS_ABONO: Array<{
   },
   {
     id: 'devolver_abono',
-    title: 'Devolver dinero al cliente (registrar egreso)',
-    desc: 'Registra automáticamente un egreso en Flujo de Caja (DEVOLUCION_CLIENTE).',
+    title: 'Devolver dinero al cliente (anular saldo y registrar egreso)',
+    desc: 'Registra automáticamente un egreso en Flujo de Caja (DEVOLUCION_CLIENTE) y deja el pago neto en $0.',
     color: '#38bdf8',
     bg: 'rgba(56, 189, 248, 0.12)',
     border: 'rgba(56, 189, 248, 0.45)',
@@ -63,8 +66,8 @@ const TRATAMIENTOS_ABONO: Array<{
   },
   {
     id: 'purgar_prueba',
-    title: 'Purgar registro y limpiar abonos',
-    desc: 'Borra la venta y elimina los abonos vinculados en abonos_pagos.',
+    title: 'Anular pago a $0 y limpiar abonos (error / prueba)',
+    desc: 'Deja el pago de la venta en $0 y elimina los abonos vinculados en abonos_pagos.',
     color: '#f87171',
     bg: 'rgba(239, 68, 68, 0.12)',
     border: 'rgba(239, 68, 68, 0.45)',
@@ -77,23 +80,47 @@ export const ModalCancelarVentaPOS: React.FC<ModalCancelarVentaPOSProps> = ({
   venta,
   ordenes = [],
   productosStock = [],
+  consumosReales = [],
   onClose,
   onConfirmarCancelacion
 }) => {
+  const [modo, setModo] = useState<'archivar' | 'eliminar'>('archivar');
   const [motivo, setMotivo] = useState(MOTIVOS_POS[0].value);
   const [notaExtra, setNotaExtra] = useState('');
   const [devolverStock, setDevolverStock] = useState(true);
   const [cancelarOTs, setCancelarOTs] = useState(true);
+  const [devolverMaterialesOT, setDevolverMaterialesOT] = useState(false);
   const [tratamientoAbono, setTratamientoAbono] = useState<TratamientoAbonoOT>('purgar_prueba');
+
+  const otIdsSet = new Set([venta?.ot_id, ...(venta?.ot_ids || [])].filter(Boolean));
+  const otNumsSet = new Set([venta?.ot_numero, ...(venta?.ot_numeros || [])].filter(Boolean));
+  const otsVinculadas = venta
+    ? ordenes.filter(
+        o =>
+          o.pos_venta_id === venta.id ||
+          otIdsSet.has(o.id) ||
+          otNumsSet.has(o.numero_ot)
+      )
+    : [];
+
+  const hayOTEnProduccion = otsVinculadas.some(o =>
+    ['Imprimiendo', 'Curado', 'Pintura y Armado', 'Control de Calidad', 'Listo para Entrega', 'Entregado'].includes(o.estado)
+  );
+  const otIdsLinkedSet = new Set(otsVinculadas.map(o => o.id));
+  const tieneMaterialesDescontados =
+    otsVinculadas.some(o => Boolean(o.inventario_descontado)) ||
+    consumosReales.some(c => otIdsLinkedSet.has(c.orden_trabajo_id) && Boolean(c.descontado_de_inventario));
 
   useEffect(() => {
     if (!isOpen || !venta) return;
+    setModo('archivar');
     setMotivo(MOTIVOS_POS[0].value);
     setNotaExtra('');
     setDevolverStock(true);
     setCancelarOTs(true);
-    setTratamientoAbono((venta.abono || 0) > 0 ? 'retener_abono' : 'purgar_prueba');
-  }, [isOpen, venta?.id]);
+    setDevolverMaterialesOT(tieneMaterialesDescontados && !hayOTEnProduccion);
+    setTratamientoAbono((venta.abono || 0) > 0 ? (hayOTEnProduccion ? 'retener_abono' : 'devolver_abono') : 'purgar_prueba');
+  }, [isOpen, venta?.id, tieneMaterialesDescontados, hayOTEnProduccion]);
 
   if (!isOpen || !venta) return null;
 
@@ -108,23 +135,16 @@ export const ModalCancelarVentaPOS: React.FC<ModalCancelarVentaPOSProps> = ({
     };
   });
 
-  const otIdsSet = new Set([venta.ot_id, ...(venta.ot_ids || [])].filter(Boolean));
-  const otNumsSet = new Set([venta.ot_numero, ...(venta.ot_numeros || [])].filter(Boolean));
-  const otsVinculadas = ordenes.filter(
-    o =>
-      o.pos_venta_id === venta.id ||
-      otIdsSet.has(o.id) ||
-      otNumsSet.has(o.numero_ot)
-  );
-
   const tieneAbono = (venta.abono || 0) > 0;
 
   const handleConfirm = () => {
     const motivoFinal = notaExtra.trim() ? `${motivo}: ${notaExtra.trim()}` : motivo;
     onConfirmarCancelacion(venta.id, {
+      modo,
       motivo: motivoFinal,
       devolverStock,
       cancelarOTs,
+      devolverMaterialesOT: cancelarOTs && tieneMaterialesDescontados ? devolverMaterialesOT : false,
       tratamientoAbono: tieneAbono ? tratamientoAbono : 'purgar_prueba'
     });
     onClose();
@@ -134,23 +154,70 @@ export const ModalCancelarVentaPOS: React.FC<ModalCancelarVentaPOSProps> = ({
     <WjgModal
       isOpen={isOpen}
       onClose={onClose}
-      title={`Cancelar / Eliminar ${venta.numero_venta}`}
+      title={modo === 'archivar' ? `Cancelar Venta ${venta.numero_venta}` : `Eliminar Definitivamente ${venta.numero_venta}`}
       subtitle={`${venta.cliente_nombre} • Total: $${venta.total.toLocaleString('es-CO')} COP`}
-      icon={<Trash2 size={18} color="#f87171" />}
-      maxWidth="560px"
-      borderColor="rgba(239, 68, 68, 0.4)"
+      icon={modo === 'archivar' ? <Archive size={18} color="#fbbf24" /> : <Trash2 size={18} color="#f87171" />}
+      maxWidth="580px"
+      borderColor={modo === 'archivar' ? 'rgba(245, 158, 11, 0.45)' : 'rgba(239, 68, 68, 0.45)'}
       footer={
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', width: '100%' }}>
           <WjgButton variant="secondary" size="sm" onClick={onClose}>
             Volver
           </WjgButton>
-          <WjgButton variant="danger" size="sm" leftIcon={<Trash2 size={14} />} onClick={handleConfirm}>
-            Confirmar Cancelación y Rollback
+          <WjgButton
+            variant={modo === 'archivar' ? 'warning' : 'danger'}
+            size="sm"
+            leftIcon={modo === 'archivar' ? <Archive size={14} /> : <Trash2 size={14} />}
+            onClick={handleConfirm}
+          >
+            {modo === 'archivar' ? 'Confirmar Cancelación y Archivar' : 'Eliminar Definitivamente'}
           </WjgButton>
         </div>
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {/* Selector de Modo: Archivar vs Eliminar Definitivamente */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={() => setModo('archivar')}
+            style={{
+              textAlign: 'left',
+              padding: '10px 12px',
+              borderRadius: '10px',
+              cursor: 'pointer',
+              background: modo === 'archivar' ? 'rgba(245, 158, 11, 0.14)' : 'rgba(15, 23, 42, 0.45)',
+              border: `1px solid ${modo === 'archivar' ? 'rgba(245, 158, 11, 0.55)' : 'rgba(255,255,255,0.1)'}`,
+            }}
+          >
+            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: modo === 'archivar' ? '#fbbf24' : '#e2e8f0' }}>
+              🚫 Cancelar y Archivar
+            </div>
+            <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '2px' }}>
+              Sale de pendientes y queda en Entregados y Cancelados.
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setModo('eliminar')}
+            style={{
+              textAlign: 'left',
+              padding: '10px 12px',
+              borderRadius: '10px',
+              cursor: 'pointer',
+              background: modo === 'eliminar' ? 'rgba(239, 68, 68, 0.14)' : 'rgba(15, 23, 42, 0.45)',
+              border: `1px solid ${modo === 'eliminar' ? 'rgba(239, 68, 68, 0.55)' : 'rgba(255,255,255,0.1)'}`,
+            }}
+          >
+            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: modo === 'eliminar' ? '#f87171' : '#e2e8f0' }}>
+              🗑️ Eliminar Registro
+            </div>
+            <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '2px' }}>
+              Borra por completo (ideal para datos de prueba o error).
+            </div>
+          </button>
+        </div>
+
         {/* Resumen de ítems */}
         <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(15, 23, 42, 0.55)', border: '1px solid rgba(255,255,255,0.08)', fontSize: '0.78rem' }}>
           <div style={{ fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
@@ -168,13 +235,13 @@ export const ModalCancelarVentaPOS: React.FC<ModalCancelarVentaPOSProps> = ({
           ))}
         </div>
 
-        {/* Rollback de Stock */}
+        {/* Rollback de Stock de figuras físicas */}
         {stockDetalle.length > 0 && (
           <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.8rem', fontWeight: 700, color: '#34d399' }}>
                 <Boxes size={15} />
-                <span>Devolver unidades entregadas al inventario</span>
+                <span>Devolver figuras físicas al inventario</span>
               </div>
               <WjgSwitch checked={devolverStock} onChange={setDevolverStock} label="Devolver stock" />
             </div>
@@ -186,9 +253,9 @@ export const ModalCancelarVentaPOS: React.FC<ModalCancelarVentaPOSProps> = ({
           </div>
         )}
 
-        {/* Rollback de OTs */}
+        {/* Rollback de OTs y Materiales */}
         {otsVinculadas.length > 0 && (
-          <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(56, 189, 248, 0.08)', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
+          <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(56, 189, 248, 0.08)', border: '1px solid rgba(56, 189, 248, 0.3)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.8rem', fontWeight: 700, color: '#38bdf8' }}>
                 <Wrench size={15} />
@@ -196,19 +263,44 @@ export const ModalCancelarVentaPOS: React.FC<ModalCancelarVentaPOSProps> = ({
               </div>
               <WjgSwitch checked={cancelarOTs} onChange={setCancelarOTs} label="Cancelar OTs" />
             </div>
-            <div style={{ marginTop: '6px', fontSize: '0.73rem', color: '#cbd5e1' }}>
+            <div style={{ fontSize: '0.73rem', color: '#cbd5e1' }}>
               {otsVinculadas.map(o => (
                 <div key={o.id}>• {o.numero_ot}: {o.item_nombre} ({o.estado})</div>
               ))}
             </div>
+
+            {cancelarOTs && tieneMaterialesDescontados && (
+              <div style={{ paddingTop: '8px', borderTop: '1px solid rgba(56, 189, 248, 0.2)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+                  <span style={{ fontSize: '0.77rem', fontWeight: 700, color: '#e2e8f0' }}>
+                    🧪 Devolver resina / filamento / insumos descontados a bodega
+                  </span>
+                  <WjgSwitch
+                    checked={devolverMaterialesOT}
+                    onChange={setDevolverMaterialesOT}
+                    label="Devolver materiales"
+                  />
+                </div>
+                {hayOTEnProduccion && (
+                  <div style={{ fontSize: '0.7rem', color: '#fbbf24', marginTop: '4px' }}>
+                    ⚠️ Esta OT ya avanzó en producción: desactiva si el material ya se gastó en impresión/pintura.
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
         {/* Tratamiento de Abonos */}
         {tieneAbono && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {hayOTEnProduccion && (
+              <WjgAlertBanner tone="warning" title="Pedido en producción detectado">
+                Puedes retener el abono por costos de fabricación o elegir devolverlo si corresponde.
+              </WjgAlertBanner>
+            )}
             <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#fbbf24' }}>
-              Tratamiento del dinero abonado (${(venta.abono || 0).toLocaleString('es-CO')} COP):
+              Decisión sobre el dinero abonado (${(venta.abono || 0).toLocaleString('es-CO')} COP):
             </div>
             {TRATAMIENTOS_ABONO.map(opt => {
               const active = tratamientoAbono === opt.id;

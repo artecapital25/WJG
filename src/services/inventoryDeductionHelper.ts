@@ -1,5 +1,6 @@
 import type { EgresoTaller, PaymentRecord, VentaExpress, ModoDescuentoStockPOS } from '../types';
 import { calcularAjustesStockMultiItemPOS, normalizePosItem } from '../utils/posItemsHelper';
+import { isVentaExpressCanceled } from '../utils/orderClosureHelper';
 
 export interface MetodoCajaResumen {
   metodo: 'BRE_B' | 'NEQUI' | 'EFECTIVO' | 'OTROS';
@@ -223,6 +224,7 @@ export function debeDescontarStockDefinitivo(venta: Partial<VentaExpress>): bool
 export function calcularUnidadesComprometidasCredito(ventas: VentaExpress[]): Map<string, number> {
   const map = new Map<string, number>();
   for (const v of ventas) {
+    if (isVentaExpressCanceled(v)) continue;
     if (Array.isArray(v.items) && v.items.length > 0) {
       if (Number(v.saldo_pendiente ?? 0) <= 0) continue;
       for (const rawIt of v.items) {

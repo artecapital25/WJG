@@ -18,6 +18,7 @@ import { UsuarioTaller } from '../types/usuarios.types';
 import { CloudSyncService } from './cloudSyncService';
 import { StorageService } from './storageService';
 import { GoogleCalendarService } from './googleCalendarService';
+import { isVentaExpressCanceled } from '../utils/orderClosureHelper';
 import {
   DispatchSummary,
   MessagingHubService,
@@ -198,6 +199,7 @@ export function evaluateVentasPosAlerts(
 ): OperationalAlertCandidate[] {
   return ventasExpress
     .filter(v => {
+      if (isVentaExpressCanceled(v)) return false;
       const saldo = v.saldo_pendiente ?? Math.max(0, (v.total || 0) - (v.abono || 0));
       return saldo > 0 && v.estado_pago !== 'Pagado Total';
     })

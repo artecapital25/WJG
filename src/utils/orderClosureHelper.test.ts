@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildClosedOrdersArchive,
+  isCotizacionArchived,
+  isCotizacionCanceled,
   isCotizacionClosed,
   isOrdenTrabajoClosed,
+  isVentaExpressArchived,
+  isVentaExpressCanceled,
   isVentaExpressClosed,
+  isVentaExpressDelivered100,
 } from './orderClosureHelper';
 import type { Cotizacion, OrdenTrabajo } from '../types';
 import type { VentaExpress } from '../types/pos';
@@ -135,5 +140,96 @@ describe('orderClosureHelper', () => {
     });
     expect(archive).toHaveLength(2);
     expect(archive.map(a => a.origen).sort()).toEqual(['COTIZACION', 'POS']);
+    expect(archive.every(a => a.estadoArchivo === 'ENTREGADO_PAGADO')).toBe(true);
+  });
+
+  it('cierra POS cuando su OT vinculada pasa a Entregado (retrocompatibilidad), y la mantiene activa si tiene saldo', () => {
+    const ventaConOTDesincronizada: VentaExpress = {
+      ...baseVenta,
+      id: 'pos-ot-entregada',
+      numero_venta: 'POS-090',
+      estado_entrega: 'no_entregado',
+      requiere_ot: true,
+      ot_id: 'ot-pos-90',
+      ot_numero: 'OT-0090',
+    };
+    const otEntregada: OrdenTrabajo = {
+      ...baseOT,
+      id: 'ot-pos-90',
+      numero_ot: 'OT-0090',
+      pos_venta_id: 'pos-ot-entregada',
+      cotizacion_id: '',
+      cotizacion_numero: 'POS-090',
+      estado: 'Entregado',
+    };
+    expect(isVentaExpressDelivered100(ventaConOTDesincronizada, [otEntregada])).toBe(true);
+    expect(isVentaExpressClosed(ventaConOTDesincronizada, [otEntregada])).toBe(true);
+
+    // Entregada pero con saldo pendiente > 0 -> sigue activa en POS
+    const ventaEntregadaConSaldo: VentaExpress = {
+      ...ventaConOTDesincronizada,
+      abono: 50000,
+      saldo_pendiente: 70000,
+      estado_pago: 'Abono Parcial',
+    };
+    expect(isVentaExpressDelivered100(ventaEntregadaConSaldo, [otEntregada])).toBe(true);
+    expect(isVentaExpressClosed(ventaEntregadaConSaldo, [otEntregada])).toBe(false);
+  });
+
+  it('evita falsos positivos en notas en español y archiva correctamente POS canceladas y cotizaciones rechazadas/canceladas', () => {
+    const ventaConNotaCancelarPago: VentaExpress = {
+      ...baseVenta,
+      id: 'pos-nota',
+      abono: 60000,
+      saldo_pendiente: 60000,
+      estado_pago: 'Abono Parcial',
+      notas: 'Cliente cancela saldo mañana en efectivo',
+    };
+    expect(isVentaExpressCanceled(ventaConNotaCancelarPago)).toBe(false);
+    expect(isVentaExpressArchived(ventaConNotaCancelarPago, [])).toBe(false);
+
+    const ventaCancelada: VentaExpress = {
+      ...baseVenta,
+      id: 'pos-canc',
+      numero_venta: 'POS-099',
+      estado_pago: 'Cancelada',
+      abono: 0,
+      saldo_pendiente: 0,
+      cancelada_motivo: 'Cliente canceló',
+      cancelada_at: '2026-12-17T20:00:00Z',
+    };
+    expect(isVentaExpressCanceled(ventaCancelada)).toBe(true);
+    expect(isVentaExpressArchived(ventaCancelada, [])).toBe(true);
+
+    const cotRechazada: Cotizacion = {
+      ...baseCot,
+      id: 'cot-rech',
+      numero_cot: '26-098',
+      estado: 'Rechazada',
+      saldo_pendiente: 0,
+      cancelada_motivo: 'Fuera de presupuesto',
+    };
+    const cotCancelada: Cotizacion = {
+      ...baseCot,
+      id: 'cot-canc',
+      numero_cot: '26-099',
+      estado: 'Cancelada',
+      saldo_pendiente: 0,
+      cancelada_motivo: 'Detenida por el cliente',
+    };
+    expect(isCotizacionCanceled(cotRechazada)).toBe(true);
+    expect(isCotizacionArchived(cotRechazada, [])).toBe(true);
+    expect(isCotizacionCanceled(cotCancelada)).toBe(true);
+    expect(isCotizacionArchived(cotCancelada, [])).toBe(true);
+
+    const archive = buildClosedOrdersArchive({
+      ventasExpress: [ventaCancelada],
+      cotizaciones: [cotRechazada, cotCancelada],
+      ordenes: [],
+    });
+    expect(archive).toHaveLength(3);
+    expect(archive.find(a => a.numeroDoc === 'POS-099')?.estadoArchivo).toBe('CANCELADO');
+    expect(archive.find(a => a.numeroDoc === '26-098')?.estadoArchivo).toBe('NO_ACEPTADA');
+    expect(archive.find(a => a.numeroDoc === '26-099')?.estadoArchivo).toBe('CANCELADO');
   });
 });

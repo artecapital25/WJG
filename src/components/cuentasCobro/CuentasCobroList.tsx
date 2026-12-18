@@ -46,6 +46,7 @@ import { ModalHistorialAbonos } from '../common/ModalHistorialAbonos';
 import { ComprobanteLightboxModal } from '../payments/ComprobanteLightboxModal';
 import { isImageProofRef } from '../../services/paymentProofStorageService';
 import { CloudSyncService } from '../../services/cloudSyncService';
+import { isVentaExpressCanceled } from '../../utils/orderClosureHelper';
 import { WjgAlertBanner, WjgBadge, WjgButton, WjgProgressBar, WjgSearchInput, WjgSelect, WjgStatCard, WjgTabs, getAlertSurfaceClassName, resolvePaymentAlert, toast } from '../ui';
 import { OwnerBadgeSelector } from '../common/OwnerBadgeSelector';
 import {
@@ -552,6 +553,7 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
 
     // 2. Procesar Ventas Express con saldo pendiente (que no estén ya incluidas en una Cuenta)
     ventasExpress.forEach(v => {
+      if (isVentaExpressCanceled(v)) return;
       if (v.saldo_pendiente <= 0) return;
       if (matchedVentaIds.has(v.id)) return; // Ya representada en Cuenta de Cobro
 
@@ -672,7 +674,7 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
   // Métricas Totales (Separando estrictamente Pendientes vs Ya Saldadas al 100%)
   const totalCarteraGlobal = deudoresConsolidados.reduce((sum, d) => sum + d.saldo_pendiente, 0);
   const totalDeudoresCount = deudoresConsolidados.length;
-  const ventasExpressPendientes = ventasExpress.filter(v => (Number(v.saldo_pendiente) || 0) > 0);
+  const ventasExpressPendientes = ventasExpress.filter(v => !isVentaExpressCanceled(v) && (Number(v.saldo_pendiente) || 0) > 0);
   const cuentasFormalesPendientes = cuentas.filter(
     c => (Number(c.saldo_pendiente) || 0) > 0 && c.estado_pago !== 'Pagado Total'
   );
@@ -688,9 +690,9 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
       ventasExpress
         .filter(
           v =>
+            !isVentaExpressCanceled(v) &&
             (Number(v.total) || 0) > 0 &&
-            ((Number(v.saldo_pendiente) || 0) <= 0 || v.estado_pago === 'Pagado Total') &&
-            !String(v.estado_pago || '').toLowerCase().includes('cancel')
+            ((Number(v.saldo_pendiente) || 0) <= 0 || v.estado_pago === 'Pagado Total')
         )
         .sort((a, b) => (b.fecha_venta || '').localeCompare(a.fecha_venta || '')),
     [ventasExpress]

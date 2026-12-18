@@ -517,6 +517,9 @@ export const CloudSyncService = {
           revisado_at?: string;
           creado_por_id?: string;
           ultima_actividad_at?: string;
+          cancelada_motivo?: string;
+          cancelada_at?: string;
+          cancelada_por?: string;
         } = {};
         if (row.notas && row.notas.includes('<!-- WJ_ITEMS_SNAPSHOT:')) {
           try {
@@ -557,7 +560,10 @@ export const CloudSyncService = {
                   revisado_por: parsed.revisado_por,
                   revisado_at: parsed.revisado_at,
                   creado_por_id: parsed.creado_por_id,
-                  ultima_actividad_at: parsed.ultima_actividad_at
+                  ultima_actividad_at: parsed.ultima_actividad_at,
+                  cancelada_motivo: parsed.cancelada_motivo,
+                  cancelada_at: parsed.cancelada_at,
+                  cancelada_por: parsed.cancelada_por
                 };
               }
               notasLimpia = row.notas.replace(/<!-- WJ_ITEMS_SNAPSHOT:[\s\S]*?:WJ_ITEMS_SNAPSHOT -->/g, '').trim();
@@ -598,7 +604,9 @@ export const CloudSyncService = {
           ultima_actividad_at: row.ultima_actividad_at || metaFinanciera.ultima_actividad_at || row.updated_at || row.created_at || undefined,
           fecha: row.fecha_emision || row.fecha || metaFinanciera.fecha || new Date().toISOString().slice(0, 10),
           estado:
-            metaFinanciera.estado_ui === 'Facturada' ||
+            row.estado === 'CANCELADA'
+              ? (metaFinanciera.estado_ui === 'Cancelada' ? 'Cancelada' : 'Rechazada')
+              : metaFinanciera.estado_ui === 'Facturada' ||
             (row.estado === 'APROBADA' && estadoPagoFinal === 'Pagado Total' && totalFinal > 0)
               ? 'Facturada'
               : metaFinanciera.estado_ui === 'Parcial' && row.estado === 'BORRADOR'
@@ -631,7 +639,10 @@ export const CloudSyncService = {
           utilidad_neta_estimada: (metaFinanciera as any).utilidad_neta_estimada ?? (row.utilidad_neta_estimada !== undefined ? Number(row.utilidad_neta_estimada) : undefined),
           estado_revision: (metaFinanciera.estado_revision || row.estado_revision || 'pendiente') as EstadoRevisionDocumento,
           revisado_por: metaFinanciera.revisado_por || row.revisado_por || undefined,
-          revisado_at: metaFinanciera.revisado_at || row.revisado_at || undefined
+          revisado_at: metaFinanciera.revisado_at || row.revisado_at || undefined,
+          cancelada_motivo: metaFinanciera.cancelada_motivo || undefined,
+          cancelada_at: metaFinanciera.cancelada_at || undefined,
+          cancelada_por: metaFinanciera.cancelada_por || undefined
         };
       });
     } catch (e) {
@@ -960,7 +971,10 @@ export const CloudSyncService = {
         utilidad_neta_estimada: Number(cot.utilidad_neta_estimada) || 0,
         estado_revision: cot.estado_revision || 'pendiente',
         revisado_por: cot.revisado_por || undefined,
-        revisado_at: cot.revisado_at || undefined
+        revisado_at: cot.revisado_at || undefined,
+        cancelada_motivo: cot.cancelada_motivo || undefined,
+        cancelada_at: cot.cancelada_at || undefined,
+        cancelada_por: cot.cancelada_por || undefined
       };
       const encodedSnapshot = encodeURIComponent(JSON.stringify(payloadSnapshot));
       const notasConSnapshot = `${rawNotas}\n${snapshotPrefix}${encodedSnapshot}${snapshotSuffix}`;
@@ -1642,7 +1656,11 @@ export const CloudSyncService = {
             : (Array.isArray(snapshotMeta.ot_ids) && snapshotMeta.ot_ids.length > 0 ? snapshotMeta.ot_ids : undefined),
           ot_numeros: Array.isArray(row.ot_numeros) && row.ot_numeros.length > 0
             ? row.ot_numeros
-            : (Array.isArray(snapshotMeta.ot_numeros) && snapshotMeta.ot_numeros.length > 0 ? snapshotMeta.ot_numeros : undefined)
+            : (Array.isArray(snapshotMeta.ot_numeros) && snapshotMeta.ot_numeros.length > 0 ? snapshotMeta.ot_numeros : undefined),
+          cancelada_motivo: snapshotMeta.cancelada_motivo || undefined,
+          cancelada_at: snapshotMeta.cancelada_at || undefined,
+          cancelada_por: snapshotMeta.cancelada_por || undefined,
+          tratamiento_abono_cancelacion: snapshotMeta.tratamiento_abono_cancelacion || undefined
         };
       });
     } catch (e) {
@@ -1698,7 +1716,11 @@ export const CloudSyncService = {
         iva_monto: venta.iva_monto || 0,
         iva_regimen_nota: venta.iva_regimen_nota || 'Régimen Simple / No Responsable',
         referencia_pago: venta.referencia_pago || undefined,
-        comprobante_url: comprobanteUrlFinal || undefined
+        comprobante_url: comprobanteUrlFinal || undefined,
+        cancelada_motivo: venta.cancelada_motivo || undefined,
+        cancelada_at: venta.cancelada_at || undefined,
+        cancelada_por: venta.cancelada_por || undefined,
+        tratamiento_abono_cancelacion: venta.tratamiento_abono_cancelacion || undefined
       };
       const notasConFiscal = `${rawNotas ? `${rawNotas}\n` : ''}${snapshotPrefix}${encodeURIComponent(JSON.stringify(fiscalData))}${snapshotSuffix}`;
 
@@ -1947,6 +1969,136 @@ export const CloudSyncService = {
     } catch (e: any) {
       console.warn('Exception in deleteCotizacion:', e);
       return { success: false, error: e?.message || 'Error eliminando cotización' };
+    }
+  },
+
+  // Reconciliar cancelación (archivo sin borrado) de Venta POS en abonos_pagos y ordenes_trabajo
+  async reconciliarCancelacionVentaPOS(params: {
+    id: string;
+    numero_venta?: string;
+    ot_id?: string;
+    ot_numero?: string;
+    cancelarOTs?: boolean;
+    tratamientoAbono?: TratamientoAbonoOT;
+    otIds?: string[];
+    otNumeros?: string[];
+  }): Promise<{ success: boolean; error?: string }> {
+    if (!this.isAvailable()) return { success: false, error: 'Offline' };
+    const tratamiento: TratamientoAbonoOT = params.tratamientoAbono || 'purgar_prueba';
+    const cancelarOTs = params.cancelarOTs !== false;
+    const allOtIds = Array.from(new Set([params.ot_id, ...(params.otIds || [])].filter((v): v is string => Boolean(v))));
+    const allOtNums = Array.from(new Set([params.ot_numero, ...(params.otNumeros || [])].filter((v): v is string => Boolean(v))));
+
+    try {
+      try {
+        const conds: string[] = [`pos_venta_id.eq.${params.id}`];
+        if (params.numero_venta) conds.push(`pos_venta_id.eq.${params.numero_venta}`);
+        allOtIds.forEach(oid => {
+          if (UUID_REGEX.test(oid)) conds.push(`orden_trabajo_id.eq.${oid}`);
+        });
+
+        if (tratamiento === 'purgar_prueba') {
+          await supabase!.from('abonos_pagos').delete().or(conds.join(','));
+          if (params.numero_venta) {
+            await supabase!.from('abonos_pagos').delete().ilike('nota', `%${params.numero_venta}%`);
+          }
+        } else if (tratamiento === 'retener_abono') {
+          await supabase!
+            .from('abonos_pagos')
+            .update({ tipo_movimiento: 'RETENIDO_CANCELACION', orden_trabajo_id: null })
+            .or(conds.join(','));
+        } else {
+          await supabase!
+            .from('abonos_pagos')
+            .update({ orden_trabajo_id: null })
+            .or(conds.join(','));
+        }
+      } catch (eLedger) {
+        console.warn('[reconciliarCancelacionVentaPOS] Advertencia en abonos_pagos:', eLedger);
+      }
+
+      if (cancelarOTs) {
+        try {
+          const otConds: string[] = [`pos_venta_id.eq.${params.id}`];
+          if (params.numero_venta) otConds.push(`grupo_vinculado_id.eq.${params.numero_venta}`);
+          allOtNums.forEach(num => otConds.push(`numero_ot.eq.${num}`));
+          allOtIds.forEach(oid => {
+            if (UUID_REGEX.test(oid)) otConds.push(`id.eq.${oid}`);
+          });
+          await supabase!.from('ordenes_trabajo').delete().or(otConds.join(','));
+          this.broadcastChange('orden', 'delete');
+        } catch (eOT) {
+          console.warn('[reconciliarCancelacionVentaPOS] Advertencia limpiando OTs:', eOT);
+        }
+      }
+      return { success: true };
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Error reconciliando cancelación POS' };
+    }
+  },
+
+  // Reconciliar cancelación (archivo sin borrado) de Cotización en abonos_pagos y ordenes_trabajo
+  async reconciliarCancelacionCotizacion(params: {
+    id: string;
+    numero_cot?: string;
+    cancelarOTs?: boolean;
+    tratamientoAbono?: TratamientoAbonoOT;
+  }): Promise<{ success: boolean; error?: string }> {
+    if (!this.isAvailable()) return { success: false, error: 'Offline' };
+    const isUuid = Boolean(params.id && UUID_REGEX.test(params.id));
+    const tratamiento: TratamientoAbonoOT = params.tratamientoAbono || 'purgar_prueba';
+    const cancelarOTs = params.cancelarOTs !== false;
+
+    try {
+      try {
+        const conds: string[] = [];
+        if (isUuid) conds.push(`cotizacion_id.eq.${params.id}`);
+
+        if (tratamiento === 'purgar_prueba') {
+          if (conds.length > 0) {
+            await supabase!.from('abonos_pagos').delete().or(conds.join(','));
+          }
+          if (params.numero_cot) {
+            await supabase!.from('abonos_pagos').delete().ilike('nota', `%${params.numero_cot}%`);
+          }
+        } else if (tratamiento === 'retener_abono') {
+          if (conds.length > 0) {
+            await supabase!
+              .from('abonos_pagos')
+              .update({ tipo_movimiento: 'RETENIDO_CANCELACION', orden_trabajo_id: null })
+              .or(conds.join(','));
+          }
+        } else {
+          if (conds.length > 0) {
+            await supabase!
+              .from('abonos_pagos')
+              .update({ orden_trabajo_id: null })
+              .or(conds.join(','));
+          }
+        }
+      } catch (eLedger) {
+        console.warn('[reconciliarCancelacionCotizacion] Advertencia en abonos_pagos:', eLedger);
+      }
+
+      if (cancelarOTs) {
+        try {
+          let otQuery = supabase!.from('ordenes_trabajo').delete();
+          if (isUuid && params.numero_cot) {
+            otQuery = otQuery.or(`cotizacion_id.eq.${params.id},cotizacion_numero.eq.${params.numero_cot}`);
+          } else if (isUuid) {
+            otQuery = otQuery.eq('cotizacion_id', params.id);
+          } else if (params.numero_cot) {
+            otQuery = otQuery.eq('cotizacion_numero', params.numero_cot);
+          }
+          await otQuery;
+          this.broadcastChange('orden', 'delete');
+        } catch (eOT) {
+          console.warn('[reconciliarCancelacionCotizacion] Advertencia limpiando OTs:', eOT);
+        }
+      }
+      return { success: true };
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Error reconciliando cancelación de cotización' };
     }
   },
 

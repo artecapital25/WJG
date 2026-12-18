@@ -486,7 +486,15 @@ export interface RegistroProduccionInterna {
   notas?: string;
 }
 
-export type EstadoCotizacion = 'Borrador' | 'Enviada' | 'Aceptada' | 'Rechazada' | 'Facturada' | 'Parcial';
+export type EstadoCotizacion = 'Borrador' | 'Enviada' | 'Aceptada' | 'Rechazada' | 'Cancelada' | 'Facturada' | 'Parcial';
+
+export interface CancelacionCotizacionOptions {
+  estadoDestino: 'Rechazada' | 'Cancelada';
+  motivo: string;
+  cancelarOTs: boolean;
+  devolverMaterialesOT: boolean;
+  tratamientoAbono: TratamientoAbonoOT;
+}
 
 export type EstadoPago = 'Pendiente' | 'Abono Parcial' | 'Fiado / Crédito' | 'Pagado Total';
 
@@ -544,6 +552,11 @@ export interface Cotizacion {
   revisado_at?: string;
   creado_por_id?: string;
   ultima_actividad_at?: string;
+
+  // Trazabilidad de Cancelación / No Aceptación
+  cancelada_motivo?: string;
+  cancelada_at?: string;
+  cancelada_por?: string;
 }
 
 export type EstadoOT = 'En Cola' | 'Imprimiendo' | 'Curado' | 'Pintura y Armado' | 'Control de Calidad' | 'Listo para Entrega' | 'Entregado';

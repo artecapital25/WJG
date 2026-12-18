@@ -1,6 +1,6 @@
 import type { EstadoRevisionDocumento } from '../features/tarifario/types/tarifario.types';
 
-export type EstadoPagoExpress = 'Pagado Total' | 'Abono Parcial' | 'Fiado / Crédito' | 'Pendiente';
+export type EstadoPagoExpress = 'Pagado Total' | 'Abono Parcial' | 'Fiado / Crédito' | 'Pendiente' | 'Cancelada';
 
 export type EstadoEntregaPOS = 'entregado' | 'parcial' | 'no_entregado';
 
@@ -32,9 +32,11 @@ export interface VentaExpressItem {
 }
 
 export interface CancelacionPOSOptions {
+  modo?: 'archivar' | 'eliminar';
   motivo: string;
   devolverStock: boolean;
   cancelarOTs: boolean;
+  devolverMaterialesOT?: boolean;
   tratamientoAbono: import('./index').TratamientoAbonoOT;
 }
 
@@ -103,6 +105,12 @@ export interface VentaExpress {
   es_fiado?: boolean;
   ot_ids?: string[];
   ot_numeros?: string[];
+
+  // Trazabilidad de Cancelación / Archivado
+  cancelada_motivo?: string;
+  cancelada_at?: string;
+  cancelada_por?: string;
+  tratamiento_abono_cancelacion?: import('./index').TratamientoAbonoOT;
 }
 
 export type NivelAlertaPago = 'vencido' | 'hoy' | 'proximo' | 'al_dia' | 'pagado';

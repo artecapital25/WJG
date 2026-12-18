@@ -47,6 +47,7 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [filtroOrigen, setFiltroOrigen] = useState<'TODOS' | 'POS' | 'COTIZACION'>('TODOS');
+  const [filtroEstadoArchivo, setFiltroEstadoArchivo] = useState<'TODOS' | 'ENTREGADO_PAGADO' | 'CANCELADO'>('TODOS');
   const [filtroMes, setFiltroMes] = useState<string>('TODOS');
   const [filtroResponsable, setFiltroResponsable] = useState<string>('todos');
   const [mobileLayout, setMobileLayout] = useState<'tabla' | 'tarjetas'>('tabla');
@@ -83,6 +84,8 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
     const q = search.trim().toLowerCase();
     return allClosed.filter(item => {
       if (filtroOrigen !== 'TODOS' && item.origen !== filtroOrigen) return false;
+      if (filtroEstadoArchivo === 'ENTREGADO_PAGADO' && item.estadoArchivo !== 'ENTREGADO_PAGADO') return false;
+      if (filtroEstadoArchivo === 'CANCELADO' && item.estadoArchivo === 'ENTREGADO_PAGADO') return false;
       if (filtroMes !== 'TODOS' && !item.fecha.startsWith(filtroMes)) return false;
       if (
         filtroResponsable !== 'todos' &&
@@ -95,16 +98,25 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
         item.numeroDoc.toLowerCase().includes(q) ||
         item.clienteNombre.toLowerCase().includes(q) ||
         item.descripcion.toLowerCase().includes(q) ||
+        (item.motivoCancelacion || '').toLowerCase().includes(q) ||
         item.otRelacionadas.some(ot => ot.toLowerCase().includes(q))
       );
     });
-  }, [allClosed, filtroOrigen, filtroMes, filtroResponsable, activeOperator, search]);
+  }, [allClosed, filtroOrigen, filtroEstadoArchivo, filtroMes, filtroResponsable, activeOperator, search]);
 
   const stats = useMemo(() => {
-    const totalCOP = filtered.reduce((sum, it) => sum + it.total, 0);
+    const entregados = filtered.filter(it => it.estadoArchivo === 'ENTREGADO_PAGADO');
+    const cancelados = filtered.filter(it => it.estadoArchivo !== 'ENTREGADO_PAGADO');
+    const totalCOP = entregados.reduce((sum, it) => sum + it.total, 0);
     const posCount = filtered.filter(it => it.origen === 'POS').length;
     const cotCount = filtered.filter(it => it.origen === 'COTIZACION').length;
-    return { totalCOP, posCount, cotCount };
+    return {
+      totalCOP,
+      entregadosCount: entregados.length,
+      canceladosCount: cancelados.length,
+      posCount,
+      cotCount,
+    };
   }, [filtered]);
 
   const handlePreview = async (item: ClosedOrderArchiveItem) => {
@@ -151,32 +163,34 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '12px' }}>
         <WjgStatCard
-          label="Pedidos Cerrados (100%)"
-          value={filtered.length}
+          label="Entregados (100%)"
+          value={stats.entregadosCount}
           subtitle="Entregados + Pagados 100%"
           accentColor="#34d399"
           icon={<CheckCircle2 size={16} />}
         />
         <WjgStatCard
-          label="Total Liquidado"
+          label="Total Liquidado (Entregados)"
           value={`$${stats.totalCOP.toLocaleString('es-CO')}`}
-          subtitle="Permanece consolidado en Finanzas"
+          subtitle="Excluye cancelados y no aceptados"
           accentColor="#38bdf8"
         />
         <WjgStatCard
-          label="POS Express Cerradas"
-          value={stats.posCount}
-          accentColor="#22d3ee"
+          label="Cancelados / No Aceptados"
+          value={stats.canceladosCount}
+          subtitle="Archivados con historial"
+          accentColor="#fbbf24"
         />
         <WjgStatCard
-          label="Cotizaciones Cerradas"
-          value={stats.cotCount}
+          label="Por Origen"
+          value={`${stats.posCount} POS · ${stats.cotCount} Cot`}
+          subtitle={`${filtered.length} registro(s) en vista`}
           accentColor="#a855f7"
         />
       </div>
 
       <WjgCard padding="14px" style={{ width: '100%', boxSizing: 'border-box' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '8px', marginBottom: '14px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: '8px', marginBottom: '14px' }}>
           <WjgSearchInput
             compact
             value={search}
@@ -185,12 +199,22 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
           />
           <WjgSelect
             compact
+            value={filtroEstadoArchivo}
+            onChange={v => setFiltroEstadoArchivo(v as 'TODOS' | 'ENTREGADO_PAGADO' | 'CANCELADO')}
+            options={[
+              { value: 'TODOS', label: 'Todos los estados' },
+              { value: 'ENTREGADO_PAGADO', label: '✅ Entregados (100%)' },
+              { value: 'CANCELADO', label: '🚫 Cancelados / No Aceptados' },
+            ]}
+          />
+          <WjgSelect
+            compact
             value={filtroOrigen}
             onChange={v => setFiltroOrigen(v as 'TODOS' | 'POS' | 'COTIZACION')}
             options={[
               { value: 'TODOS', label: 'Todos los orígenes' },
-              { value: 'POS', label: 'POS Express Cerradas' },
-              { value: 'COTIZACION', label: 'Cotizaciones Cerradas' },
+              { value: 'POS', label: 'POS Express' },
+              { value: 'COTIZACION', label: 'Cotizaciones' },
             ]}
           />
           <WjgSelect
@@ -234,8 +258,8 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
         {filtered.length === 0 ? (
           <WjgEmptyState
             icon={<Archive size={32} />}
-            title="Sin pedidos cerrados en este filtro"
-            description="Los pedidos POS y Cotizaciones con entrega completada y pago al 100% aparecerán archivados aquí para auditoría contable y reimpresión."
+            title="Sin pedidos en Entregados y Cancelados con este filtro"
+            description="Los pedidos POS y Cotizaciones entregados y pagados al 100%, junto con los cancelados o no aceptados, aparecerán archivados aquí para auditoría contable y reimpresión."
           />
         ) : (
           <>
@@ -245,66 +269,97 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
                   <tr>
                     <th>Fecha</th>
                     <th>Origen / Doc</th>
+                    <th>Estado</th>
                     <th>Cliente</th>
-                    <th>Detalle / OTs</th>
+                    <th>Detalle / Motivo</th>
                     <th>Medio</th>
                     <th>Asesor</th>
-                    <th style={{ textAlign: 'right' }}>Total Liquidado</th>
+                    <th style={{ textAlign: 'right' }}>Total</th>
                     <th style={{ textAlign: 'right' }}>Documento</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map(item => (
-                    <tr key={item.id}>
-                      <td style={{ whiteSpace: 'nowrap', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                        {item.fecha || '—'}
-                      </td>
-                      <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                          <WjgBadge variant={item.origen === 'POS' ? 'cyan' : 'purple'}>
-                            {item.origen === 'POS' ? 'POS' : 'COT'}
-                          </WjgBadge>
-                          <strong style={{ fontSize: '0.84rem' }}>{item.numeroDoc}</strong>
-                        </div>
-                      </td>
-                      <td style={{ fontWeight: 700 }}>{item.clienteNombre}</td>
-                      <td style={{ maxWidth: '280px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        <div>{item.descripcion}</div>
-                        {item.otRelacionadas.length > 0 && (
-                          <div style={{ marginTop: '3px', color: '#34d399', fontWeight: 700 }}>
-                            OT: {item.otRelacionadas.join(', ')}
+                  {filtered.map(item => {
+                    const isEntregado = item.estadoArchivo === 'ENTREGADO_PAGADO';
+                    return (
+                      <tr key={item.id} style={!isEntregado ? { opacity: 0.85 } : undefined}>
+                        <td style={{ whiteSpace: 'nowrap', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                          {item.fecha || '—'}
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <WjgBadge variant={item.origen === 'POS' ? 'cyan' : 'purple'}>
+                              {item.origen === 'POS' ? 'POS' : 'COT'}
+                            </WjgBadge>
+                            <strong style={{ fontSize: '0.84rem' }}>{item.numeroDoc}</strong>
                           </div>
-                        )}
-                      </td>
-                      <td>
-                        <WjgBadge variant="neutral">{item.metodoPago}</WjgBadge>
-                      </td>
-                      <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{item.responsable}</td>
-                      <td className="tabular-nums" style={{ textAlign: 'right', fontWeight: 900, color: '#34d399' }}>
-                        ${item.total.toLocaleString('es-CO')}
-                      </td>
-                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'inline-flex', gap: '6px' }}>
-                          <WjgButton
-                            size="sm"
-                            variant="secondary"
-                            leftIcon={<Eye size={13} />}
-                            onClick={() => handlePreview(item)}
-                          >
-                            Ver
-                          </WjgButton>
-                          <WjgButton
-                            size="sm"
-                            variant="cyan"
-                            leftIcon={<FileDown size={13} />}
-                            onClick={() => handleDownloadPdf(item)}
-                          >
-                            PDF
-                          </WjgButton>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td>
+                          {isEntregado ? (
+                            <WjgBadge variant="success">✅ Entregado · 100%</WjgBadge>
+                          ) : item.estadoArchivo === 'NO_ACEPTADA' ? (
+                            <WjgBadge variant="warning">❌ No Aceptada</WjgBadge>
+                          ) : (
+                            <WjgBadge variant="neutral">🚫 Cancelada</WjgBadge>
+                          )}
+                        </td>
+                        <td style={{ fontWeight: 700 }}>{item.clienteNombre}</td>
+                        <td style={{ maxWidth: '280px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                          <div>{item.descripcion}</div>
+                          {item.otRelacionadas.length > 0 && (
+                            <div style={{ marginTop: '3px', color: '#34d399', fontWeight: 700 }}>
+                              OT: {item.otRelacionadas.join(', ')}
+                            </div>
+                          )}
+                          {item.motivoCancelacion && (
+                            <div style={{ marginTop: '3px', color: '#fbbf24', fontWeight: 600 }}>
+                              Motivo: {item.motivoCancelacion}
+                            </div>
+                          )}
+                          {item.abonoRetenido ? (
+                            <div style={{ marginTop: '2px', color: '#38bdf8', fontWeight: 700 }}>
+                              Abono retenido: ${item.abonoRetenido.toLocaleString('es-CO')}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td>
+                          <WjgBadge variant="neutral">{item.metodoPago}</WjgBadge>
+                        </td>
+                        <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{item.responsable}</td>
+                        <td
+                          className="tabular-nums"
+                          style={{
+                            textAlign: 'right',
+                            fontWeight: 900,
+                            color: isEntregado ? '#34d399' : '#94a3b8',
+                            textDecoration: isEntregado ? 'none' : 'line-through',
+                          }}
+                        >
+                          ${item.total.toLocaleString('es-CO')}
+                        </td>
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <div style={{ display: 'inline-flex', gap: '6px' }}>
+                            <WjgButton
+                              size="sm"
+                              variant="secondary"
+                              leftIcon={<Eye size={13} />}
+                              onClick={() => handlePreview(item)}
+                            >
+                              Ver
+                            </WjgButton>
+                            <WjgButton
+                              size="sm"
+                              variant="cyan"
+                              leftIcon={<FileDown size={13} />}
+                              onClick={() => handleDownloadPdf(item)}
+                            >
+                              PDF
+                            </WjgButton>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -323,6 +378,7 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
                     <tbody>
                       {filtered.map(item => {
                         const isOpen = expandedId === item.id;
+                        const isEntregado = item.estadoArchivo === 'ENTREGADO_PAGADO';
                         const shortDate = item.fecha && /^\d{4}-\d{2}-\d{2}/.test(item.fecha)
                           ? item.fecha.slice(5, 10)
                           : (item.fecha || '—');
@@ -356,10 +412,17 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
                                   {item.clienteNombre}
                                 </div>
                                 <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                                  {item.numeroDoc}
+                                  {item.numeroDoc} · {isEntregado ? '✅' : item.estadoArchivo === 'NO_ACEPTADA' ? '❌' : '🚫'}
                                 </div>
                               </td>
-                              <td className="tabular-nums" style={{ textAlign: 'right', fontWeight: 900, color: '#10b981' }}>
+                              <td
+                                className="tabular-nums"
+                                style={{
+                                  textAlign: 'right',
+                                  fontWeight: 900,
+                                  color: isEntregado ? '#10b981' : '#94a3b8',
+                                }}
+                              >
                                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', justifyContent: 'flex-end' }}>
                                   ${item.total.toLocaleString('es-CO')}
                                   {isOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
@@ -373,6 +436,11 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
                                     <div style={{ fontSize: '0.76rem', color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
                                       {item.descripcion}
                                     </div>
+                                    {item.motivoCancelacion && (
+                                      <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#fbbf24' }}>
+                                        Motivo: {item.motivoCancelacion}
+                                      </div>
+                                    )}
                                     {item.otRelacionadas.length > 0 && (
                                       <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#10b981' }}>
                                         OT asociadas: {item.otRelacionadas.join(', ')}
@@ -383,7 +451,13 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
                                         <WjgBadge variant="neutral">{item.metodoPago}</WjgBadge>
                                         <span>👤 {item.responsable}</span>
                                       </span>
-                                      <WjgBadge variant="success">Entregado · 100%</WjgBadge>
+                                      {isEntregado ? (
+                                        <WjgBadge variant="success">Entregado · 100%</WjgBadge>
+                                      ) : item.estadoArchivo === 'NO_ACEPTADA' ? (
+                                        <WjgBadge variant="warning">No Aceptada</WjgBadge>
+                                      ) : (
+                                        <WjgBadge variant="neutral">Cancelada</WjgBadge>
+                                      )}
                                     </div>
                                     <div style={{ display: 'flex', gap: '8px' }}>
                                       <WjgButton size="sm" variant="secondary" leftIcon={<Eye size={13} />} onClick={() => handlePreview(item)} style={{ flex: 1 }}>
@@ -403,7 +477,7 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
                     </tbody>
                     <tfoot>
                       <tr>
-                        <td colSpan={2}>{filtered.length} pedido(s) cerrado(s)</td>
+                        <td colSpan={2}>{stats.entregadosCount} entregados · {stats.canceladosCount} cancelados</td>
                         <td className="tabular-nums" style={{ textAlign: 'right', color: '#10b981' }}>
                           ${stats.totalCOP.toLocaleString('es-CO')}
                         </td>
@@ -414,44 +488,56 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
               </div>
             ) : (
               <div className="wjg-mobile-cards-only">
-                {filtered.map(item => (
-                  <div
-                    key={item.id}
-                    style={{
-                      padding: '12px',
-                      borderRadius: '12px',
-                      border: '1px solid rgba(16, 185, 129, 0.28)',
-                      background: 'var(--bg-surface)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '6px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <WjgBadge variant={item.origen === 'POS' ? 'cyan' : 'purple'}>{item.origen}</WjgBadge>
-                        <strong>{item.numeroDoc}</strong>
+                {filtered.map(item => {
+                  const isEntregado = item.estadoArchivo === 'ENTREGADO_PAGADO';
+                  return (
+                    <div
+                      key={item.id}
+                      style={{
+                        padding: '12px',
+                        borderRadius: '12px',
+                        border: `1px solid ${isEntregado ? 'rgba(16, 185, 129, 0.28)' : 'rgba(148, 163, 184, 0.25)'}`,
+                        background: 'var(--bg-surface)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <WjgBadge variant={item.origen === 'POS' ? 'cyan' : 'purple'}>{item.origen}</WjgBadge>
+                          <strong>{item.numeroDoc}</strong>
+                        </div>
+                        <strong className="tabular-nums" style={{ color: isEntregado ? '#10b981' : '#94a3b8' }}>
+                          ${item.total.toLocaleString('es-CO')}
+                        </strong>
                       </div>
-                      <strong className="tabular-nums" style={{ color: '#10b981' }}>
-                        ${item.total.toLocaleString('es-CO')}
-                      </strong>
+                      <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-main)' }}>{item.clienteNombre}</div>
+                      <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{item.descripcion}</div>
+                      {item.motivoCancelacion && (
+                        <div style={{ fontSize: '0.72rem', color: '#fbbf24' }}>Motivo: {item.motivoCancelacion}</div>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
+                        <span>{item.fecha} · {item.responsable}</span>
+                        {isEntregado ? (
+                          <WjgBadge variant="success">Entregado · 100%</WjgBadge>
+                        ) : item.estadoArchivo === 'NO_ACEPTADA' ? (
+                          <WjgBadge variant="warning">No Aceptada</WjgBadge>
+                        ) : (
+                          <WjgBadge variant="neutral">Cancelada</WjgBadge>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
+                        <WjgButton size="sm" variant="secondary" leftIcon={<Eye size={13} />} onClick={() => handlePreview(item)} style={{ flex: 1 }}>
+                          Ver
+                        </WjgButton>
+                        <WjgButton size="sm" variant="cyan" leftIcon={<FileDown size={13} />} onClick={() => handleDownloadPdf(item)} style={{ flex: 1 }}>
+                          PDF
+                        </WjgButton>
+                      </div>
                     </div>
-                    <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-main)' }}>{item.clienteNombre}</div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{item.descripcion}</div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
-                      <span>{item.fecha} · {item.responsable}</span>
-                      <WjgBadge variant="success">Entregado · 100%</WjgBadge>
-                    </div>
-                    <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
-                      <WjgButton size="sm" variant="secondary" leftIcon={<Eye size={13} />} onClick={() => handlePreview(item)} style={{ flex: 1 }}>
-                        Ver
-                      </WjgButton>
-                      <WjgButton size="sm" variant="cyan" leftIcon={<FileDown size={13} />} onClick={() => handleDownloadPdf(item)} style={{ flex: 1 }}>
-                        PDF
-                      </WjgButton>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </>

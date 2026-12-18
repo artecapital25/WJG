@@ -1,3 +1,4 @@
+import type { OrdenTrabajo } from '../types';
 import type {
   EstadoEntregaPOS,
   EstadoPagoExpress,
@@ -245,6 +246,9 @@ export function calcularStockEsperadoPorProductoPOS(
 ): Map<string, number> {
   const map = new Map<string, number>();
   if (!venta) return map;
+  if (venta.estado_pago === 'Cancelada' || Boolean(venta.cancelada_at)) {
+    return map;
+  }
 
   if (Array.isArray(venta.items) && venta.items.length > 0) {
     const saldo = Math.max(0, Number(venta.saldo_pendiente ?? 0) || 0);
@@ -400,4 +404,111 @@ export function buildResumenEntregaTexto(venta: Partial<VentaExpress>): string {
       return `${prefix}*${it.nombre_producto}*${temaTxt} x${it.cantidad} (${precioTxt}) — _${estadoTxt}_`;
     })
     .join('\n');
+}
+
+function otMatchesVentaStrict(ot: OrdenTrabajo, venta: Partial<VentaExpress>): boolean {
+  if (ot.pos_venta_id && (ot.pos_venta_id === venta.id || (venta.numero_venta && ot.pos_venta_id === venta.numero_venta))) return true;
+  if (Array.isArray(venta.ot_ids) && venta.ot_ids.includes(ot.id)) return true;
+  if (Array.isArray(venta.ot_numeros) && venta.ot_numeros.includes(ot.numero_ot)) return true;
+  if (venta.ot_id && (venta.ot_id === ot.id || venta.ot_id === ot.numero_ot)) return true;
+  if (venta.ot_numero && (venta.ot_numero === ot.numero_ot || venta.ot_numero === ot.id)) return true;
+  if (venta.numero_venta && ot.cotizacion_numero && ot.cotizacion_numero === venta.numero_venta) return true;
+  return false;
+}
+
+/**
+ * Sincroniza los ítems y el estado global de entrega de una venta POS cuando sus OTs vinculadas
+ * en Taller pasan a "Entregado" (soporta múltiples OTs por ítem y ventas legadas de 1 OT).
+ */
+export function syncVentaDeliveryFromDeliveredOTs(
+  venta: VentaExpress,
+  ordenes: OrdenTrabajo[]
+): { updatedVenta: VentaExpress; changed: boolean } {
+  const linkedOTs = ordenes.filter(ot => otMatchesVentaStrict(ot, venta));
+  if (linkedOTs.length === 0) {
+    return { updatedVenta: venta, changed: false };
+  }
+
+  const itemsNorm = normalizeVentaItems(venta);
+  const allLinkedDelivered = linkedOTs.every(ot => ot.estado === 'Entregado');
+  const pendingItemsCount = itemsNorm.filter(it => it.cantidad_pendiente_produccion > 0 || it.estado_entrega !== 'entregado').length;
+
+  let changed = false;
+  const nextItems = itemsNorm.map(it => {
+    const matchedOT = linkedOTs.find(
+      ot =>
+        (it.ot_id && ot.id === it.ot_id) ||
+        (it.ot_numero && ot.numero_ot === it.ot_numero) ||
+        (ot.pos_item_id && ot.pos_item_id === it.id)
+    );
+
+    const shouldMarkDelivered =
+      (matchedOT && matchedOT.estado === 'Entregado') ||
+      (!matchedOT && allLinkedDelivered && (pendingItemsCount <= 1 || linkedOTs.length >= pendingItemsCount));
+
+    if (shouldMarkDelivered && (it.estado_entrega !== 'entregado' || it.cantidad_entregada !== it.cantidad || it.requiere_ot)) {
+      changed = true;
+      return normalizePosItem({
+        ...it,
+        estado_entrega: 'entregado',
+        cantidad_entregada: it.cantidad,
+        cantidad_pendiente_produccion: 0,
+        requiere_ot: false,
+        ot_id: it.ot_id || matchedOT?.id,
+        ot_numero: it.ot_numero || matchedOT?.numero_ot,
+      });
+    }
+    return it;
+  });
+
+  const summary = summarizeVentaItems(nextItems);
+  const globalChanged =
+    venta.estado_entrega !== summary.estadoEntregaGlobal ||
+    venta.cantidad_entregada_total !== summary.cantidadEntregadaTotal ||
+    venta.cantidad_pendiente_total !== summary.cantidadPendienteTotal ||
+    Boolean(venta.requiere_ot) !== summary.requiereOT;
+
+  if (!changed && !globalChanged) {
+    return { updatedVenta: venta, changed: false };
+  }
+
+  return {
+    changed: true,
+    updatedVenta: {
+      ...venta,
+      items: nextItems,
+      estado_entrega: summary.estadoEntregaGlobal,
+      cantidad_entregada_total: summary.cantidadEntregadaTotal,
+      cantidad_pendiente_total: summary.cantidadPendienteTotal,
+      requiere_ot: summary.requiereOT,
+      ultima_actividad_at: new Date().toISOString(),
+    },
+  };
+}
+
+/**
+ * Marca el 100% de los ítems de una venta POS como entregados (botón rápido "Marcar Entregado"),
+ * conservando los enlaces a OTs previas para trazabilidad.
+ */
+export function markVentaFullyDelivered(venta: VentaExpress): VentaExpress {
+  const itemsNorm = normalizeVentaItems(venta).map(it =>
+    normalizePosItem({
+      ...it,
+      estado_entrega: 'entregado',
+      cantidad_entregada: it.cantidad,
+      cantidad_pendiente_produccion: 0,
+      requiere_ot: false,
+    })
+  );
+  const summary = summarizeVentaItems(itemsNorm);
+
+  return {
+    ...venta,
+    items: itemsNorm,
+    estado_entrega: 'entregado',
+    cantidad_entregada_total: summary.cantidadTotal,
+    cantidad_pendiente_total: 0,
+    requiere_ot: false,
+    ultima_actividad_at: new Date().toISOString(),
+  };
 }

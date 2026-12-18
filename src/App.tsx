@@ -19,6 +19,7 @@ const STLAnalyzer = React.lazy(() => import('./components/stl/STLAnalyzer').then
 const ProductosStockView = React.lazy(() => import('./components/stock/ProductosStockView').then(m => ({ default: m.ProductosStockView })));
 const CustomerTrackingView = React.lazy(() => import('./components/tracking/CustomerTrackingView').then(m => ({ default: m.CustomerTrackingView })));
 const FinancialReportView = React.lazy(() => import('./components/reports/FinancialReportView').then(m => ({ default: m.FinancialReportView })));
+import type { FinanceSubTab } from './components/reports/FinancialReportView';
 const AnalyticsHubView = React.lazy(() => import('./features/dashboard/components/AnalyticsHubView').then(m => ({ default: m.AnalyticsHubView })));
 const POSExpressView = React.lazy(() => import('./components/pos/POSExpressView').then(m => ({ default: m.POSExpressView })));
 const TeamTasksView = React.lazy(() => import('./components/team/TeamTasksView').then(m => ({ default: m.TeamTasksView })));
@@ -76,7 +77,8 @@ import {
   CalendarEvent,
   GoogleCalendarStatus,
   PlantillaMensaje,
-  CuponDescuento
+  CuponDescuento,
+  CancelacionCotizacionOptions
 } from './types';
 import {
   DEFAULT_MESSAGE_TEMPLATES,
@@ -120,7 +122,7 @@ import {
   normalizarNitCc,
   normalizarCorreo
 } from './utils/customerClassification';
-import { isOrdenTrabajoClosed } from './utils/orderClosureHelper';
+import { isCotizacionClosed, isOrdenTrabajoClosed, isVentaExpressClosed } from './utils/orderClosureHelper';
 import {
   DEFAULT_WORKSHOP_OPERATOR,
   normalizeOwnerName,
@@ -133,7 +135,9 @@ import {
   resolveEstadoPagoPOS,
   calcularStockEsperadoPorProductoPOS,
   calcularAjustesStockMultiItemPOS,
-  distribuirPagoEntreItemsOT
+  distribuirPagoEntreItemsOT,
+  markVentaFullyDelivered,
+  syncVentaDeliveryFromDeliveredOTs
 } from './utils/posItemsHelper';
 import {
   isEstadoPagoFiado,
@@ -308,7 +312,13 @@ export const App: React.FC = () => {
   const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
   const [showGoogleCalendarModal, setShowGoogleCalendarModal] = useState(false);
   const [showModalProduccionInterna, setShowModalProduccionInterna] = useState(false);
+  const [financeInitialSubTab, setFinanceInitialSubTab] = useState<FinanceSubTab | null>(null);
   const [whatsappHealthStatus, setWhatsappHealthStatus] = useState<'operativo' | 'alerta_critica' | 'desconocido'>('operativo');
+
+  const handleOpenClosedOrdersArchive = () => {
+    setFinanceInitialSubTab('cerrados');
+    setActiveTab('finanzas');
+  };
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
   const syncCloudDataRef = React.useRef<(() => Promise<void>) | null>(null);
   const rescuedLocalCotsRef = React.useRef<Set<string>>(new Set());
@@ -2803,6 +2813,65 @@ export const App: React.FC = () => {
             if (nuevoEstado === 'Entregado') {
               toast.success(`🎉 Orden ${updatedTargetOT.numero_ot} entregada y archivada en el historial.`);
               runAlertAutoCloseReconciliation({ ordenes: updated });
+
+              // Sincronizar entrega en Venta POS Express vinculada (si existe)
+              const posMatch = ventasExpress.find(
+                v =>
+                  (updatedTargetOT.pos_venta_id && v.id === updatedTargetOT.pos_venta_id) ||
+                  (Array.isArray(v.ot_ids) && v.ot_ids.includes(updatedTargetOT.id)) ||
+                  (v.ot_id && v.ot_id === updatedTargetOT.id) ||
+                  (updatedTargetOT.cotizacion_numero && v.numero_venta === updatedTargetOT.cotizacion_numero)
+              );
+              if (posMatch) {
+                const { updatedVenta, changed } = syncVentaDeliveryFromDeliveredOTs(posMatch, updated);
+                if (changed) {
+                  const ajustesStockSync = calcularAjusteStockEdicionPOS(posMatch, updatedVenta);
+                  if (ajustesStockSync.length > 0) {
+                    const ajMap = new Map<string, number>();
+                    ajustesStockSync.forEach(a => ajMap.set(a.productoId, (ajMap.get(a.productoId) || 0) + a.deltaStock));
+                    const nowIsoSync = new Date().toISOString();
+                    const nextStock = productosStock.map(p => {
+                      const d = ajMap.get(p.id);
+                      return d ? { ...p, stock_actual: Math.max(0, (p.stock_actual || 0) + d), fecha_actualizacion: nowIsoSync } : p;
+                    });
+                    setProductosStock(nextStock);
+                    StorageService.saveProductosStock(nextStock);
+                    ajMap.forEach((_, pid) => {
+                      const prodUpd = nextStock.find(p => p.id === pid);
+                      if (prodUpd) CloudSyncService.saveProductoStock(prodUpd);
+                    });
+                  }
+
+                  const nextVentas = ventasExpress.map(v => (v.id === updatedVenta.id ? updatedVenta : v));
+                  setVentasExpress(nextVentas);
+                  StorageService.saveVentasExpress(nextVentas);
+                  StorageService.markEntityMutated('venta', updatedVenta.id, updatedVenta);
+                  CloudSyncService.saveVentaExpress(updatedVenta).then(saveRes => {
+                    if (saveRes?.success) {
+                      StorageService.clearEntityMutation('venta', updatedVenta.id);
+                      StorageService.clearEntityMutation('venta', updatedVenta.numero_venta);
+                    }
+                  });
+
+                  if (isVentaExpressClosed(updatedVenta, updated)) {
+                    toast.success(`📦 Venta ${updatedVenta.numero_venta} pagada y entregada al 100% — movida a Entregados y Cancelados.`);
+                  } else {
+                    toast.info(`📦 Entrega actualizada en ${updatedVenta.numero_venta} (permanece en POS por saldo pendiente).`);
+                  }
+                }
+              }
+
+              // Notificar si una Cotización vinculada quedó 100% entregada y pagada
+              if (updatedTargetOT.cotizacion_id || updatedTargetOT.cotizacion_numero) {
+                const cotMatch = cotizaciones.find(
+                  c =>
+                    (updatedTargetOT.cotizacion_id && c.id === updatedTargetOT.cotizacion_id) ||
+                    (updatedTargetOT.cotizacion_numero && c.numero_cot === updatedTargetOT.cotizacion_numero)
+                );
+                if (cotMatch && isCotizacionClosed(cotMatch, updated)) {
+                  toast.success(`📦 Cotización ${cotMatch.numero_cot} completada 100% — movida a Entregados y Cancelados.`);
+                }
+              }
             }
           } else if (res.isBusinessError) {
             setOrdenes(prevOrdenes);
@@ -4198,15 +4267,244 @@ export const App: React.FC = () => {
     requestScrollToPageTop('smooth');
   };
 
+  const revertirMaterialesDeOTs = (otsTarget: OrdenTrabajo[]) => {
+    if (!otsTarget || otsTarget.length === 0) return;
+    const resinasDelta = new Map<string, number>();
+    const filamentosDelta = new Map<string, number>();
+    const insumosDelta = new Map<string, number>();
+
+    const nextConsumos = consumosReales.map(c => {
+      if (!c.descontado_de_inventario) return c;
+      const otMatch = otsTarget.find(o => o.id === c.orden_trabajo_id);
+      if (!otMatch) return c;
+
+      const gramos = Math.max(0, Number(c.material_real_g) || 0);
+      if (gramos > 0 && c.material_id) {
+        if (c.tecnologia === 'FDM_FILAMENTO') {
+          filamentosDelta.set(c.material_id, (filamentosDelta.get(c.material_id) || 0) + gramos);
+        } else {
+          resinasDelta.set(c.material_id, (resinasDelta.get(c.material_id) || 0) + gramos);
+        }
+      }
+      (c.insumos_consumidos || []).forEach(ic => {
+        const key = ic.insumo_id || ic.nombre.trim().toLowerCase();
+        const qty = Math.max(0, Number(ic.cantidad) || 0);
+        if (key && qty > 0) {
+          insumosDelta.set(key, (insumosDelta.get(key) || 0) + qty);
+        }
+      });
+      return { ...c, descontado_de_inventario: false };
+    });
+
+    otsTarget.forEach(ot => {
+      const tieneConsumoRealDesc = consumosReales.some(
+        c => c.orden_trabajo_id === ot.id && c.descontado_de_inventario
+      );
+      if (!ot.inventario_descontado || tieneConsumoRealDesc) return;
+
+      const cant = ot.cantidad || 1;
+      const gramos = (ot.peso_estimado_g || 40) * cant;
+      const esFDM =
+        ot.tecnologia === 'FDM_FILAMENTO' ||
+        Boolean(ot.filamento_id) ||
+        Boolean(ot.maquina_nombre && ot.maquina_nombre.toLowerCase().includes('bambu'));
+
+      if (esFDM) {
+        const matchFil = filamentos.find(
+          f =>
+            f.id === ot.filamento_id ||
+            ot.filamento_nombre?.toLowerCase().includes(f.color.toLowerCase()) ||
+            `${f.marca} ${f.tipo} ${f.color}`.toLowerCase().includes((ot.filamento_nombre || ot.resina_nombre || '').toLowerCase())
+        );
+        if (matchFil) {
+          filamentosDelta.set(matchFil.id, (filamentosDelta.get(matchFil.id) || 0) + gramos);
+        }
+      } else {
+        const matchRes = resinas.find(
+          r =>
+            r.id === ot.resina_id ||
+            r.resumen === ot.resina_nombre ||
+            `${r.marca} ${r.tipo} ${r.color}`.toLowerCase().includes((ot.resina_nombre || '').toLowerCase())
+        );
+        if (matchRes) {
+          resinasDelta.set(matchRes.id, (resinasDelta.get(matchRes.id) || 0) + gramos);
+        }
+      }
+
+      insumos.forEach(ins => {
+        const nom = ins.nombre.toLowerCase();
+        if (!esFDM && (nom.includes('alcohol') || nom.includes('isoprop'))) {
+          insumosDelta.set(ins.id, (insumosDelta.get(ins.id) || 0) + 30 * cant);
+        }
+        (ot.lista_accesorios || []).forEach(a => {
+          if ((a.insumo_id && a.insumo_id === ins.id) || a.nombre.trim().toLowerCase() === nom.trim()) {
+            insumosDelta.set(ins.id, (insumosDelta.get(ins.id) || 0) + (Number(a.cantidad) || 0) * cant);
+          }
+        });
+        (ot.lista_empaques || []).forEach(e => {
+          if ((e.insumo_id && e.insumo_id === ins.id) || e.nombre.trim().toLowerCase() === nom.trim()) {
+            insumosDelta.set(ins.id, (insumosDelta.get(ins.id) || 0) + (Number(e.cantidad) || 0) * cant);
+          }
+        });
+        (ot.lista_pinturas || []).forEach(p => {
+          if ((p.insumo_id && p.insumo_id === ins.id) || p.nombre.trim().toLowerCase() === nom.trim()) {
+            insumosDelta.set(ins.id, (insumosDelta.get(ins.id) || 0) + (Number(p.cantidad_ml) || 0) * cant);
+          }
+        });
+      });
+    });
+
+    if (resinasDelta.size > 0) {
+      const updRes = resinas.map(r => {
+        const d = resinasDelta.get(r.id);
+        return d ? { ...r, peso_g: Math.round((r.peso_g + d) * 10) / 10 } : r;
+      });
+      setResinas(updRes);
+      StorageService.saveResinas(updRes);
+      updRes.filter(r => resinasDelta.has(r.id)).forEach(r => CloudSyncService.saveResina(r));
+    }
+    if (filamentosDelta.size > 0) {
+      const updFil = filamentos.map(f => {
+        const d = filamentosDelta.get(f.id);
+        return d ? { ...f, stock_actual_g: Math.round(((f.stock_actual_g || 0) + d) * 10) / 10 } : f;
+      });
+      setFilamentos(updFil);
+      StorageService.saveFilamentos(updFil);
+      updFil.filter(f => filamentosDelta.has(f.id)).forEach(f => CloudSyncService.saveFilamento(f));
+    }
+    if (insumosDelta.size > 0) {
+      const updIns = insumos.map(ins => {
+        const d = insumosDelta.get(ins.id) ?? insumosDelta.get(ins.nombre.trim().toLowerCase());
+        if (!d) return ins;
+        const base = ins.stock_actual !== undefined ? ins.stock_actual : ins.presentacion;
+        const nextVal = Math.round((base + d) * 100) / 100;
+        return { ...ins, stock_actual: nextVal, presentacion: nextVal };
+      });
+      setInsumos(updIns);
+      StorageService.saveInsumos(updIns);
+      updIns.forEach(ins => {
+        if (insumosDelta.has(ins.id) || insumosDelta.has(ins.nombre.trim().toLowerCase())) {
+          CloudSyncService.saveInsumo(ins);
+        }
+      });
+    }
+    if (nextConsumos.some((c, i) => c !== consumosReales[i])) {
+      setConsumosReales(nextConsumos);
+      StorageService.saveConsumosReales(nextConsumos);
+    }
+  };
+
+  const handleMarcarPOSEntregada = async (venta: VentaExpress) => {
+    markLocalMutation('venta_express');
+    const nowIso = new Date().toISOString();
+    const modoStock = resolveModoDescuentoStockPOS(venta);
+    let ventaEntregada: VentaExpress = {
+      ...markVentaFullyDelivered(venta),
+      modo_descuento_stock: modoStock,
+      descontar_stock: modoStock !== 'ninguno' || (venta.items || []).some(it => Boolean(it.producto_stock_id)),
+    };
+    const stockDescontadoAhora = debeDescontarStockDefinitivo({ ...ventaEntregada, modo_descuento_stock: modoStock });
+    ventaEntregada = {
+      ...ventaEntregada,
+      stock_descontado_definitivo:
+        Boolean(venta.stock_descontado_definitivo) ||
+        stockDescontadoAhora ||
+        (ventaEntregada.items || []).some(it => Boolean(it.producto_stock_id) && it.cantidad_entregada > 0),
+    };
+
+    // Ajustar inventario físico (sin doble descuento)
+    const ajustesStock = calcularAjusteStockEdicionPOS(venta, ventaEntregada);
+    if (ajustesStock.length > 0) {
+      const ajMap = new Map<string, number>();
+      ajustesStock.forEach(a => ajMap.set(a.productoId, (ajMap.get(a.productoId) || 0) + a.deltaStock));
+      const nextStock = productosStock.map(p => {
+        const d = ajMap.get(p.id);
+        return d ? { ...p, stock_actual: Math.max(0, (p.stock_actual || 0) + d), fecha_actualizacion: nowIso } : p;
+      });
+      setProductosStock(nextStock);
+      StorageService.saveProductosStock(nextStock);
+      ajMap.forEach((_, pid) => {
+        const prodUpd = nextStock.find(p => p.id === pid);
+        if (prodUpd) CloudSyncService.saveProductoStock(prodUpd);
+      });
+    }
+
+    // Sincronizar OTs vinculadas si están saldadas o fiadas
+    let nextOrdenes = ordenes;
+    const otsLinked = ordenes.filter(
+      o =>
+        (o.pos_venta_id && o.pos_venta_id === venta.id) ||
+        (Array.isArray(venta.ot_ids) && venta.ot_ids.includes(o.id)) ||
+        (venta.ot_id && o.id === venta.ot_id) ||
+        (venta.ot_numero && o.numero_ot === venta.ot_numero)
+    );
+    const puedeCerrarOTs =
+      ventaEntregada.saldo_pendiente <= 0 ||
+      Boolean(ventaEntregada.es_fiado) ||
+      ventaEntregada.estado_pago === 'Fiado / Crédito';
+
+    if (otsLinked.length > 0 && puedeCerrarOTs) {
+      const otsToSync: OrdenTrabajo[] = [];
+      nextOrdenes = ordenes.map(o => {
+        if (otsLinked.some(l => l.id === o.id) && o.estado !== 'Entregado') {
+          const updOt: OrdenTrabajo = {
+            ...o,
+            estado: 'Entregado',
+            fecha_finalizacion: nowIso,
+            ultima_actividad_at: nowIso,
+          };
+          otsToSync.push(updOt);
+          return updOt;
+        }
+        return o;
+      });
+      if (otsToSync.length > 0) {
+        setOrdenes(nextOrdenes);
+        StorageService.saveOrdenes(nextOrdenes);
+        otsToSync.forEach(otItem => {
+          StorageService.markEntityMutated('orden', otItem.numero_ot, otItem);
+          void CloudSyncService.saveOrdenTrabajoDetailed(otItem);
+        });
+      }
+    }
+
+    const updatedVentas = ventasExpress.map(v => (v.id === ventaEntregada.id ? ventaEntregada : v));
+    setVentasExpress(updatedVentas);
+    StorageService.saveVentasExpress(updatedVentas);
+    StorageService.markEntityMutated('venta', ventaEntregada.id, ventaEntregada);
+
+    setSavingCloudLabel(`Marcando ${ventaEntregada.numero_venta} como entregada...`);
+    try {
+      const res = await CloudSyncService.saveVentaExpress(ventaEntregada);
+      markLocalMutation('venta_express');
+      if (res?.success) {
+        StorageService.clearEntityMutation('venta', ventaEntregada.id);
+        StorageService.clearEntityMutation('venta', ventaEntregada.numero_venta);
+      }
+      if (isVentaExpressClosed(ventaEntregada, nextOrdenes)) {
+        toast.success(`📦 ${ventaEntregada.numero_venta} entregada y pagada al 100% — movida a Entregados y Cancelados.`);
+      } else {
+        toast.info(`📦 ${ventaEntregada.numero_venta} marcada como entregada (permanece activa en POS por saldo pendiente).`);
+      }
+      runAlertAutoCloseReconciliation({ ventasExpress: updatedVentas, ordenes: nextOrdenes });
+    } finally {
+      setSavingCloudLabel(null);
+      setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
+    }
+  };
+
   const handleEliminarVentaExpress = (ventaId: string, opciones?: CancelacionPOSOptions) => {
     markLocalMutation();
     const ventaAEliminar = ventasExpress.find(v => v.id === ventaId);
     const opts: CancelacionPOSOptions = opciones || {
+      modo: 'eliminar',
       devolverStock: true,
       cancelarOTs: true,
+      devolverMaterialesOT: false,
       tratamientoAbono: (ventaAEliminar?.abono || 0) > 0 ? 'retener_abono' : 'purgar_prueba',
       motivo: 'Cancelación / eliminación desde POS'
     };
+    const modoCancel = opts.modo || 'eliminar';
 
     // 1. Reponer stock físico entregado si aplica (soporta multi-producto y entrega parcial)
     if (opts.devolverStock && ventaAEliminar) {
@@ -4241,6 +4539,9 @@ export const App: React.FC = () => {
     const otNumeros = otsVinculadas.map(o => o.numero_ot);
 
     if (opts.cancelarOTs && otsVinculadas.length > 0) {
+      if (opts.devolverMaterialesOT) {
+        revertirMaterialesDeOTs(otsVinculadas);
+      }
       const otIdSet = new Set(otIds);
       const updatedOTs = ordenes.filter(o => !otIdSet.has(o.id));
       setOrdenes(updatedOTs);
@@ -4275,7 +4576,55 @@ export const App: React.FC = () => {
       });
     }
 
-    // 4. Eliminar de la lista local de ventas y sincronizar rollback en Supabase
+    if (modoCancel === 'archivar' && ventaAEliminar) {
+      const nowIso = new Date().toISOString();
+      const abonoArchivado = opts.tratamientoAbono === 'retener_abono' ? montoAbonado : 0;
+      const ventaCancelada: VentaExpress = {
+        ...ventaAEliminar,
+        estado_pago: 'Cancelada',
+        abono: abonoArchivado,
+        saldo_pendiente: 0,
+        es_fiado: false,
+        fecha_prometida_pago: undefined,
+        requiere_ot: false,
+        cancelada_motivo: opts.motivo,
+        cancelada_at: nowIso,
+        cancelada_por: activeOperator,
+        tratamiento_abono_cancelacion: opts.tratamientoAbono,
+        ultima_actividad_at: nowIso
+      };
+
+      const updated = ventasExpress.map(v => (v.id === ventaId ? ventaCancelada : v));
+      setVentasExpress(updated);
+      StorageService.saveVentasExpress(updated);
+      StorageService.markEntityMutated('venta', ventaCancelada.id, ventaCancelada);
+      runAlertAutoCloseReconciliation({ ventasExpress: updated });
+
+      void (async () => {
+        await CloudSyncService.reconciliarCancelacionVentaPOS({
+          id: ventaId,
+          numero_venta: ventaCancelada.numero_venta,
+          ot_id: ventaCancelada.ot_id,
+          ot_numero: ventaCancelada.ot_numero,
+          cancelarOTs: opts.cancelarOTs,
+          tratamientoAbono: opts.tratamientoAbono,
+          otIds,
+          otNumeros
+        });
+        const saveRes = await CloudSyncService.saveVentaExpress(ventaCancelada);
+        if (saveRes?.success) {
+          StorageService.clearEntityMutation('venta', ventaCancelada.id);
+          StorageService.clearEntityMutation('venta', ventaCancelada.numero_venta);
+          toast.success(`🚫 Venta ${ventaCancelada.numero_venta} cancelada y archivada en Entregados y Cancelados.`);
+        } else {
+          toast.warning(`Venta ${ventaCancelada.numero_venta} archivada localmente. Pendiente en nube.`);
+        }
+        window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
+      })();
+      return;
+    }
+
+    // 4. Modo Eliminar Definitivamente: remover de lista local y purgar en Supabase
     const updated = ventasExpress.filter(v => v.id !== ventaId);
     setVentasExpress(updated);
     StorageService.saveVentasExpress(updated);
@@ -4295,10 +4644,107 @@ export const App: React.FC = () => {
       if (res && !res.success && res.error) {
         toast.warning(`Venta eliminada localmente. Pendiente en nube: ${res.error}`);
       } else {
-        toast.success(`Venta ${ventaAEliminar?.numero_venta || ''} cancelada y rollback aplicado.`);
+        toast.success(`Venta ${ventaAEliminar?.numero_venta || ''} eliminada definitivamente.`);
       }
       window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
     });
+  };
+
+  const handleCancelarCotizacion = async (cotId: string, opciones: CancelacionCotizacionOptions) => {
+    markLocalMutation('cotizacion');
+    const targetCot = cotizaciones.find(c => c.id === cotId);
+    if (!targetCot) return;
+
+    const nowIso = new Date().toISOString();
+    const otsVinculadas = ordenes.filter(
+      o =>
+        o.cotizacion_id === cotId ||
+        (targetCot.numero_cot && o.cotizacion_numero === targetCot.numero_cot)
+    );
+
+    if (opciones.cancelarOTs && otsVinculadas.length > 0) {
+      if (opciones.devolverMaterialesOT) {
+        revertirMaterialesDeOTs(otsVinculadas);
+      }
+      const otIdSet = new Set(otsVinculadas.map(o => o.id));
+      const updatedOTs = ordenes.filter(o => !otIdSet.has(o.id));
+      setOrdenes(updatedOTs);
+      StorageService.saveOrdenes(updatedOTs);
+
+      const updatedCCs = cuentas.filter(
+        c =>
+          c.cotizacion_id !== cotId &&
+          (!targetCot.numero_cot || c.cotizacion_numero !== targetCot.numero_cot) &&
+          !otIdSet.has(c.id)
+      );
+      if (updatedCCs.length !== cuentas.length) {
+        setCuentas(updatedCCs);
+        StorageService.saveCuentas(updatedCCs);
+      }
+    }
+
+    const montoAbonado = Number(targetCot.abono || 0);
+    if (opciones.tratamientoAbono === 'devolver_abono' && montoAbonado > 0) {
+      void CloudSyncService.saveEgreso({
+        id:
+          typeof crypto !== 'undefined' && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `egr_dev_cot_${Date.now()}`,
+        fecha: new Date().toISOString().slice(0, 10),
+        categoria: 'DEVOLUCION_CLIENTE',
+        concepto: `Devolución abono por cancelación Cot. ${targetCot.numero_cot} (${targetCot.cliente?.nombre || 'Cliente'})`,
+        monto: Math.round(montoAbonado),
+        metodo_pago: targetCot.metodo_pago || 'Efectivo',
+        proveedor_o_beneficiario: targetCot.cliente?.nombre,
+        registrado_por: activeOperator,
+        notas: opciones.motivo
+      });
+    }
+
+    const abonoArchivado = opciones.tratamientoAbono === 'retener_abono' ? montoAbonado : 0;
+    const cotArchivada: Cotizacion = {
+      ...targetCot,
+      estado: opciones.estadoDestino,
+      abono: abonoArchivado,
+      saldo_pendiente: 0,
+      estado_pago: abonoArchivado > 0 ? targetCot.estado_pago : 'Pendiente',
+      cancelada_motivo: opciones.motivo,
+      cancelada_at: nowIso,
+      cancelada_por: activeOperator,
+      ultima_actividad_at: nowIso
+    };
+
+    const updatedCots = cotizaciones.map(c => (c.id === cotId ? cotArchivada : c));
+    setCotizaciones(updatedCots);
+    StorageService.saveCotizaciones(updatedCots);
+    StorageService.markEntityMutated('cotizacion', cotArchivada.numero_cot, cotArchivada);
+    runAlertAutoCloseReconciliation({ cotizaciones: updatedCots });
+
+    setSavingCloudLabel(`Archivando ${cotArchivada.numero_cot}...`);
+    try {
+      await CloudSyncService.reconciliarCancelacionCotizacion({
+        id: cotArchivada.id,
+        numero_cot: cotArchivada.numero_cot,
+        cancelarOTs: opciones.cancelarOTs,
+        tratamientoAbono: opciones.tratamientoAbono
+      });
+      const ok = await CloudSyncService.saveCotizacion(cotArchivada);
+      markLocalMutation('cotizacion');
+      if (ok) {
+        StorageService.clearEntityMutation('cotizacion', cotArchivada.numero_cot);
+        toast.success(
+          opciones.estadoDestino === 'Rechazada'
+            ? `❌ Cotización ${cotArchivada.numero_cot} marcada como No Aceptada y movida a Entregados y Cancelados.`
+            : `🚫 Cotización ${cotArchivada.numero_cot} cancelada y movida a Entregados y Cancelados.`
+        );
+      } else {
+        toast.warning(`Cotización ${cotArchivada.numero_cot} archivada localmente; pendiente en nube.`);
+      }
+      window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
+    } finally {
+      setSavingCloudLabel(null);
+      setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
+    }
   };
 
   const handleEliminarCotizacion = (cotId: string, numeroCot?: string) => {
@@ -5810,6 +6256,7 @@ export const App: React.FC = () => {
                   config={config}
                   ordenes={ordenes}
                   ventas={ventasExpress}
+                  consumosReales={consumosReales}
                   pendingSyncCount={pendingCotSyncCount}
                   onForceSyncLocal={handleForceSyncLocalCotizaciones}
                   onUpdateEstado={(id, st) => {
@@ -5817,7 +6264,7 @@ export const App: React.FC = () => {
                     let cotActualizada: Cotizacion | undefined;
                     const u = cotizaciones.map(c => {
                       if (c.id === id) {
-                        cotActualizada = { ...c, estado: st };
+                        cotActualizada = { ...c, estado: st, cancelada_at: undefined, cancelada_motivo: undefined, cancelada_por: undefined };
                         return cotActualizada;
                       }
                       return c;
@@ -5832,12 +6279,14 @@ export const App: React.FC = () => {
                   onEditarCotizacion={handleEditarCotizacion}
                   onAprobarCotizacion={handleAprobarCotizacion}
                   onActualizarPagoCotizacion={handleActualizarPagoCotizacion}
+                  onCancelarCotizacion={handleCancelarCotizacion}
                   onEliminarCotizacion={handleEliminarCotizacion}
                   onToggleModoMargenCotizacion={handleToggleModoMargenCotizacion}
                   onActualizarRevisionCotizacion={handleActualizarRevisionCotizacion}
                   onReasignarResponsable={handleReasignarResponsableCotizacion}
                   onNuevaCotizacion={handleNuevaCotizacion}
                   onNavigateTab={setActiveTab}
+                  onOpenClosedArchive={handleOpenClosedOrdersArchive}
                   usuarios={usuariosTaller}
                   calendarEvents={calendarEvents}
                   googleCalendarConnected={Boolean(googleCalendarStatus?.connected)}
@@ -5866,12 +6315,15 @@ export const App: React.FC = () => {
                   tarifasTamanos={tarifasTamanos}
                   tarifarioCategorias={tarifarioCategorias}
                   insumos={insumos}
+                  consumosReales={consumosReales}
                   onGuardarVenta={handleGuardarVentaExpress}
                   onActualizarVenta={handleActualizarVentaExpress}
+                  onMarcarEntregada={handleMarcarPOSEntregada}
                   onReasignarResponsable={handleReasignarResponsablePOS}
                   onEliminarVenta={handleEliminarVentaExpress}
                   onCrearCliente={handleAddCliente}
                   onNavigateTab={setActiveTab}
+                  onOpenClosedArchive={handleOpenClosedOrdersArchive}
                   usuarios={usuariosTaller}
                   calendarEvents={calendarEvents}
                   googleCalendarConnected={Boolean(googleCalendarStatus?.connected)}
@@ -6095,6 +6547,8 @@ export const App: React.FC = () => {
                   onActualizarPrecioVitrina={handleActualizarPrecioVitrina}
                   canManagePayments={canManagePayments}
                   canReversePayments={canReversePayments}
+                  initialSubTab={financeInitialSubTab}
+                  onConsumeInitialSubTab={() => setFinanceInitialSubTab(null)}
                 />
               )}
 

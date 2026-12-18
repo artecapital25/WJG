@@ -11,6 +11,7 @@ import type {
 import type { VentaExpress } from '../types/pos';
 import { calcularAlertaCobro } from '../services/posService';
 import { CatalogoClientesStats } from './customerClassification';
+import { isVentaExpressCanceled } from './orderClosureHelper';
 import { normalizeVentaItems } from './posItemsHelper';
 import {
   STALE_DAYS_THRESHOLD,
@@ -149,6 +150,7 @@ export function buildTrueCarteraAuditItems(params: {
   const list: CarteraAuditItem[] = [];
 
   ventasExpress.forEach(v => {
+    if (isVentaExpressCanceled(v)) return;
     const sal = Math.max(0, Number(v.saldo_pendiente) || 0);
     if (sal <= 0) return;
     const alerta = calcularAlertaCobro(v.fecha_prometida_pago, sal);
@@ -610,6 +612,7 @@ export function buildBiChartDataset(params: {
     // 3. Ventas POS Express 2.0 (multi-producto)
     if (canalFilter === 'todos' || canalFilter === 'pos') {
       ventasExpress.forEach(v => {
+        if (isVentaExpressCanceled(v)) return;
         if (!matchPeriod(v.fecha_venta)) return;
         if (!matchResp(v.creado_por)) return;
 

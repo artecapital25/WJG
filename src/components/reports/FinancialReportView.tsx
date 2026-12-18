@@ -46,7 +46,7 @@ import {
 import type { UsuarioTaller } from '../../types/usuarios.types';
 import { VentaExpress } from '../../types/pos';
 import { StorageService } from '../../services/storageService';
-import { buildClosedOrdersArchive } from '../../utils/orderClosureHelper';
+import { buildClosedOrdersArchive, isVentaExpressCanceled } from '../../utils/orderClosureHelper';
 import { OwnerBadgeSelector } from '../common/OwnerBadgeSelector';
 import {
   getAssignableOwners,
@@ -115,6 +115,8 @@ interface FinancialReportViewProps {
   whatsappStatus?: 'operativo' | 'alerta_critica' | 'desconocido';
   canManagePayments?: boolean;
   canReversePayments?: boolean;
+  initialSubTab?: FinanceSubTab | null;
+  onConsumeInitialSubTab?: () => void;
 }
 
 export interface ItemPedidoUnificado {
@@ -139,7 +141,7 @@ export interface ItemPedidoUnificado {
   responsable: string;
 }
 
-type FinanceSubTab =
+export type FinanceSubTab =
   | 'resumen'
   | 'abonos'
   | 'egresos'
@@ -165,9 +167,18 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
   onDeleteCupon,
   whatsappStatus = 'operativo',
   canManagePayments = true,
-  canReversePayments = true
+  canReversePayments = true,
+  initialSubTab = null,
+  onConsumeInitialSubTab
 }) => {
-  const [activeSubTab, setActiveSubTab] = useState<FinanceSubTab>('resumen');
+  const [activeSubTab, setActiveSubTab] = useState<FinanceSubTab>(initialSubTab || 'resumen');
+
+  useEffect(() => {
+    if (initialSubTab) {
+      setActiveSubTab(initialSubTab);
+      onConsumeInitialSubTab?.();
+    }
+  }, [initialSubTab, onConsumeInitialSubTab]);
   const resolvedConfig = useMemo(() => config || StorageService.getConfig(), [config]);
   const [balanceTaller, setBalanceTaller] = useState<BalanceTaller | null>(null);
   const [abonosDetallado, setAbonosDetallado] = useState<PaymentRecord[]>([]);
@@ -291,6 +302,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
     });
 
     ventasExpress.forEach(v => {
+      if (isVentaExpressCanceled(v)) return;
       const otAsoc = ordenes.find(
         o =>
           (v.ot_id && (o.id === v.ot_id || o.numero_ot === v.ot_id)) ||
@@ -684,7 +696,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
     },
     {
       id: 'cerrados',
-      label: 'Pedidos Cerrados (100%)',
+      label: 'Entregados y Cancelados',
       icon: <Archive size={15} />,
       badge: cerradosCount || undefined,
     },
