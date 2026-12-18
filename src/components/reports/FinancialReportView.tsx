@@ -67,6 +67,7 @@ import {
   WjgButton,
   WjgCard,
   WjgProgressBar,
+  WjgSearchInput,
   WjgSelect,
   WjgTabs,
   getAlertSurfaceClassName,
@@ -86,6 +87,12 @@ import {
   type CarteraAuditItem
 } from '../../utils/financeAnalyticsHelper';
 import { normalizeVentaItems } from '../../utils/posItemsHelper';
+import {
+  buildLastPaymentDateMap,
+  computeLedgerCashflowForFilters,
+  detectPosLedgerDiscrepancies,
+  extractBogotaMonthKey
+} from '../../utils/financeReconciliationHelper';
 
 interface FinancialReportViewProps {
   cotizaciones: Cotizacion[];
@@ -125,6 +132,7 @@ export interface ItemPedidoUnificado {
   numeroDoc: string;
   otAsociada?: string;
   fecha: string;
+  fechaUltimoPago?: string;
   clienteNombre: string;
   clienteTelefono: string;
   descripcion: string;
@@ -187,13 +195,15 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
   const [showCarteraAudit, setShowCarteraAudit] = useState<boolean>(false);
   const [showPipelineMes, setShowPipelineMes] = useState<boolean>(true);
   const [auditModalItem, setAuditModalItem] = useState<CarteraAuditItem | null>(null);
+  const [searchOperaciones, setSearchOperaciones] = useState<string>('');
+  const [reconcilingPos, setReconcilingPos] = useState<boolean>(false);
 
   const refreshAccountingData = useCallback(async () => {
     setCargandoBalance(true);
     try {
       const [bal, abonosList, egresosList] = await Promise.all([
         CloudSyncService.fetchBalanceTaller(),
-        CloudSyncService.fetchAbonosDetallado(300),
+        CloudSyncService.fetchAbonosDetallado(1000),
         CloudSyncService.fetchEgresos(),
       ]);
       if (bal) setBalanceTaller(bal);
@@ -223,6 +233,11 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
   const [filterCanal, setFilterCanal] = useState<'todos' | 'cotizaciones' | 'pos'>('todos');
   const [filterEstado, setFilterEstado] = useState<string>('todas');
   const [filterResponsable, setFilterResponsable] = useState<string>('todos');
+
+  const lastPaymentDates = useMemo(
+    () => buildLastPaymentDateMap(abonosDetallado),
+    [abonosDetallado]
+  );
 
   // 1. Unificar todos los pedidos (Cotizaciones + Ventas Express / POS + OTs sueltas)
   const todosLosPedidos = useMemo<ItemPedidoUnificado[]>(() => {
@@ -268,6 +283,9 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
         (s, it) => s + (Number(it.peso_estimado_g) || 0) * (Number(it.cantidad) || 1),
         0
       );
+      const fechaUltimoPago =
+        lastPaymentDates.byCotId.get(c.id) ||
+        (otAsoc ? lastPaymentDates.byOtId.get(otAsoc.id) : undefined);
 
       items.push({
         id: `cot-${c.id}`,
@@ -275,6 +293,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
         numeroDoc: c.numero_cot || 'COT-S/N',
         otAsociada: otAsoc?.numero_ot,
         fecha: c.fecha ? c.fecha.slice(0, 10) : new Date().toISOString().slice(0, 10),
+        fechaUltimoPago,
         clienteNombre: c.cliente?.nombre || 'Cliente General',
         clienteTelefono: c.cliente?.telefono || '',
         descripcion:
@@ -318,12 +337,18 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
           : Math.max(0, total - abono);
       const costoEstimado = Math.round(total * 0.45);
 
+      const fechaUltimoPago =
+        lastPaymentDates.byPosId.get(v.id) ||
+        lastPaymentDates.byPosId.get(v.numero_venta) ||
+        (otAsoc ? lastPaymentDates.byOtId.get(otAsoc.id) : undefined);
+
       items.push({
         id: `pos-${v.id}`,
         origen: 'POS',
         numeroDoc: v.numero_venta || 'POS-S/N',
         otAsociada: v.ot_numero || otAsoc?.numero_ot,
         fecha: v.fecha_venta ? v.fecha_venta.slice(0, 10) : new Date().toISOString().slice(0, 10),
+        fechaUltimoPago,
         clienteNombre: v.cliente_nombre || 'Cliente Mostrador',
         clienteTelefono: v.cliente_telefono || '',
         descripcion: `${v.nombre_producto}${v.cantidad_vendida && v.cantidad_vendida > 1 ? ` (x${v.cantidad_vendida})` : ''}`,
@@ -379,6 +404,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
         fecha: o.fecha_creacion
           ? o.fecha_creacion.slice(0, 10)
           : new Date().toISOString().slice(0, 10),
+        fechaUltimoPago: lastPaymentDates.byOtId.get(o.id),
         clienteNombre: o.cliente_nombre || 'Cliente Taller',
         clienteTelefono: o.cliente_telefono || '',
         descripcion: o.item_nombre || 'Orden Directa de Taller',
@@ -397,20 +423,35 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
       });
     });
 
-    return items.sort((a, b) => b.fecha.localeCompare(a.fecha));
-  }, [cotizaciones, ventasExpress, cuentas, ordenes]);
+    return items.sort((a, b) => {
+      const refA = a.fechaUltimoPago && a.fechaUltimoPago > a.fecha ? a.fechaUltimoPago : a.fecha;
+      const refB = b.fechaUltimoPago && b.fechaUltimoPago > b.fecha ? b.fechaUltimoPago : b.fecha;
+      return refB.localeCompare(refA);
+    });
+  }, [cotizaciones, ventasExpress, cuentas, ordenes, lastPaymentDates]);
 
   const mesesDisponibles = useMemo(() => {
     const setMeses = new Set<string>();
     todosLosPedidos.forEach(p => {
       if (p.fecha && p.fecha.length >= 7) setMeses.add(p.fecha.slice(0, 7));
+      if (p.fechaUltimoPago && p.fechaUltimoPago.length >= 7) {
+        setMeses.add(p.fechaUltimoPago.slice(0, 7));
+      }
+    });
+    abonosDetallado.forEach(ab => {
+      const m = extractBogotaMonthKey(ab.fecha_pago || ab.created_at);
+      if (m) setMeses.add(m);
     });
     return Array.from(setMeses).sort().reverse();
-  }, [todosLosPedidos]);
+  }, [todosLosPedidos, abonosDetallado]);
 
   const pedidosFiltrados = useMemo(() => {
+    const q = searchOperaciones.trim().toLowerCase();
     return todosLosPedidos.filter(p => {
-      const matchMes = selectedMonth === 'todos' || p.fecha.startsWith(selectedMonth);
+      const matchMes =
+        selectedMonth === 'todos' ||
+        p.fecha.startsWith(selectedMonth) ||
+        Boolean(p.fechaUltimoPago && p.fechaUltimoPago.startsWith(selectedMonth));
       const matchCanal =
         filterCanal === 'todos' ||
         (filterCanal === 'cotizaciones' && p.origen === 'COTIZACION') ||
@@ -434,9 +475,25 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
           activeOperator
         );
 
-      return matchMes && matchCanal && matchEstado && matchResponsable;
+      const matchSearch =
+        !q ||
+        p.numeroDoc.toLowerCase().includes(q) ||
+        (p.otAsociada || '').toLowerCase().includes(q) ||
+        p.clienteNombre.toLowerCase().includes(q) ||
+        p.descripcion.toLowerCase().includes(q) ||
+        p.responsable.toLowerCase().includes(q);
+
+      return matchMes && matchCanal && matchEstado && matchResponsable && matchSearch;
     });
-  }, [todosLosPedidos, selectedMonth, filterCanal, filterEstado, filterResponsable, activeOperator]);
+  }, [
+    todosLosPedidos,
+    selectedMonth,
+    filterCanal,
+    filterEstado,
+    filterResponsable,
+    activeOperator,
+    searchOperaciones,
+  ]);
 
   const resumenPorResponsable = useMemo(() => {
     const base = todosLosPedidos.filter(p => {
@@ -521,12 +578,93 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
       .reduce((sum, p) => sum + p.gramosResina, 0);
   }, [pedidosFiltrados]);
 
-  const usarVistaCanon = selectedMonth === 'todos' && filterCanal === 'todos' && filterResponsable === 'todos';
+  const usarVistaCanon =
+    selectedMonth === 'todos' &&
+    filterCanal === 'todos' &&
+    filterResponsable === 'todos' &&
+    filterEstado === 'todas' &&
+    searchOperaciones.trim() === '';
+
+  const ledgerPeriodCashflow = useMemo(
+    () =>
+      computeLedgerCashflowForFilters({
+        abonos: abonosDetallado,
+        ventasExpress,
+        cotizaciones,
+        ordenes,
+        selectedMonth,
+        filterCanal,
+        filterResponsable,
+        activeOperator,
+      }),
+    [
+      abonosDetallado,
+      ventasExpress,
+      cotizaciones,
+      ordenes,
+      selectedMonth,
+      filterCanal,
+      filterResponsable,
+      activeOperator,
+    ]
+  );
+
+  const usarLedgerDirecto =
+    !usarVistaCanon &&
+    abonosDetallado.length > 0 &&
+    filterEstado === 'todas' &&
+    searchOperaciones.trim() === '';
 
   const totalAbonado =
     balanceTaller && usarVistaCanon
       ? balanceTaller.total_ingresos_recaudados
+      : usarLedgerDirecto
+      ? ledgerPeriodCashflow.totalIngresos
       : pedidosFiltrados.reduce((sum, p) => sum + p.abono, 0);
+
+  const posLedgerAudit = useMemo(
+    () =>
+      detectPosLedgerDiscrepancies({
+        ventasExpress,
+        abonos: abonosDetallado,
+        ordenes,
+      }),
+    [ventasExpress, abonosDetallado, ordenes]
+  );
+
+  const handleReconciliarDiscrepanciasPOS = async () => {
+    if (posLedgerAudit.discrepancies.length === 0 || reconcilingPos) return;
+    setReconcilingPos(true);
+    try {
+      let okCount = 0;
+      for (const item of posLedgerAudit.discrepancies) {
+        const res = await CloudSyncService.reconciliarPagoEnLedger({
+          pos_venta_id: item.venta.id,
+          numero_venta: item.venta.numero_venta,
+          orden_trabajo_id: item.venta.ot_id || item.venta.ot_numero,
+          numero_ot: item.venta.ot_numero,
+          nuevoAbonoTotal: item.posAbono,
+          metodo_pago: item.venta.metodo_pago || 'Bre-B',
+          referencia_pago: item.venta.referencia_pago,
+          comprobante_url: item.venta.comprobante_url ?? null,
+          es_fiado: item.venta.es_fiado,
+          cliente_id: item.venta.cliente_id,
+          cliente_nombre: item.venta.cliente_nombre,
+          origen_modulo: 'pos',
+          nota: `Conciliación automática POS ${item.venta.numero_venta} ($${item.posAbono.toLocaleString('es-CO')})`,
+        });
+        if (res.success) okCount += 1;
+      }
+      await refreshAccountingData();
+      if (okCount > 0) {
+        toast.success(`✅ ${okCount} venta(s) POS reconciliada(s) en Libro de Recaudos.`);
+      } else {
+        toast.warning('No se pudieron reconciliar todas las diferencias POS.');
+      }
+    } finally {
+      setReconcilingPos(false);
+    }
+  };
 
   const carteraAuditItems = useMemo(
     () => buildTrueCarteraAuditItems({ ventasExpress, cotizaciones, cuentas }),
@@ -609,18 +747,24 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
     const recBreB =
       balanceTaller && usarVistaCanon
         ? balanceTaller.recaudado_bre_b
+        : usarLedgerDirecto
+        ? ledgerPeriodCashflow.recaudadoBreB
         : pedidosFiltrados
             .filter(p => (p.metodoPago || '').toLowerCase().includes('bre'))
             .reduce((s, p) => s + p.abono, 0);
     const recNequi =
       balanceTaller && usarVistaCanon
         ? balanceTaller.recaudado_nequi
+        : usarLedgerDirecto
+        ? ledgerPeriodCashflow.recaudadoNequi
         : pedidosFiltrados
             .filter(p => (p.metodoPago || '').toLowerCase().includes('nequi'))
             .reduce((s, p) => s + p.abono, 0);
     const recEfectivo =
       balanceTaller && usarVistaCanon
         ? balanceTaller.recaudado_efectivo
+        : usarLedgerDirecto
+        ? ledgerPeriodCashflow.recaudadoEfectivo
         : pedidosFiltrados
             .filter(p => (p.metodoPago || '').toLowerCase().includes('efect'))
             .reduce((s, p) => s + p.abono, 0);
@@ -632,7 +776,15 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
       recaudadoTotal: totalAbonado,
       egresos: egresosFiltradosMes,
     });
-  }, [balanceTaller, usarVistaCanon, pedidosFiltrados, totalAbonado, egresosFiltradosMes]);
+  }, [
+    balanceTaller,
+    usarVistaCanon,
+    usarLedgerDirecto,
+    ledgerPeriodCashflow,
+    pedidosFiltrados,
+    totalAbonado,
+    egresosFiltradosMes,
+  ]);
 
   const facturadoCotizaciones = useMemo(
     () =>
@@ -651,16 +803,21 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
     [pedidosFiltrados]
   );
 
-  const recaudoCotizaciones = useMemo(
-    () =>
-      pedidosFiltrados.filter(p => p.origen === 'COTIZACION').reduce((sum, p) => sum + p.abono, 0),
-    [pedidosFiltrados]
-  );
+  const recaudoCotizaciones = useMemo(() => {
+    if ((usarVistaCanon || usarLedgerDirecto) && abonosDetallado.length > 0) {
+      return ledgerPeriodCashflow.recaudoCotizaciones;
+    }
+    return pedidosFiltrados
+      .filter(p => p.origen === 'COTIZACION')
+      .reduce((sum, p) => sum + p.abono, 0);
+  }, [usarVistaCanon, usarLedgerDirecto, abonosDetallado.length, ledgerPeriodCashflow.recaudoCotizaciones, pedidosFiltrados]);
 
-  const recaudoPOS = useMemo(
-    () => pedidosFiltrados.filter(p => p.origen === 'POS').reduce((sum, p) => sum + p.abono, 0),
-    [pedidosFiltrados]
-  );
+  const recaudoPOS = useMemo(() => {
+    if ((usarVistaCanon || usarLedgerDirecto) && abonosDetallado.length > 0) {
+      return ledgerPeriodCashflow.recaudoPOS;
+    }
+    return pedidosFiltrados.filter(p => p.origen === 'POS').reduce((sum, p) => sum + p.abono, 0);
+  }, [usarVistaCanon, usarLedgerDirecto, abonosDetallado.length, ledgerPeriodCashflow.recaudoPOS, pedidosFiltrados]);
 
   const tasaRecaudoPct =
     totalAbonado + totalSaldoPendiente > 0
@@ -1312,6 +1469,42 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
             </div>
           </div>
 
+          {/* Alerta Inteligente de Conciliación POS ↔ Libro de Recaudos */}
+          {!cargandoBalance && abonosDetallado.length > 0 && posLedgerAudit.discrepancies.length > 0 && (
+            <WjgCard
+              alertTone="warning"
+              style={{ marginBottom: '20px', width: '100%', boxSizing: 'border-box' }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#fde68a', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <AlertTriangle size={17} color="#fbbf24" />
+                    <span>Conciliación POS ↔ Libro de Recaudos ({posLedgerAudit.discrepancies.length} diferencia(s))</span>
+                    <WjgBadge variant="warning">
+                      Diferencia: ${posLedgerAudit.totalDeltaCOP.toLocaleString('es-CO')} COP
+                    </WjgBadge>
+                  </h3>
+                  <p style={{ margin: '4px 0 0', fontSize: '0.76rem', color: '#cbd5e1' }}>
+                    Detectamos ventas POS cuyo abono aún no cuadra con la suma en <code style={{ color: '#fde68a' }}>abonos_pagos</code>:{' '}
+                    {posLedgerAudit.discrepancies
+                      .slice(0, 4)
+                      .map(d => `${d.venta.numero_venta} (${d.venta.cliente_nombre}: POS $${d.posAbono.toLocaleString('es-CO')} vs Libro $${d.ledgerSum.toLocaleString('es-CO')})`)
+                      .join(' · ')}
+                  </p>
+                </div>
+                <WjgButton
+                  size="sm"
+                  variant="warning"
+                  leftIcon={<RefreshCw size={13} className={reconcilingPos ? 'spin' : ''} />}
+                  onClick={handleReconciliarDiscrepanciasPOS}
+                  disabled={reconcilingPos}
+                >
+                  {reconcilingPos ? 'Reconciliando...' : 'Reconciliar ahora'}
+                </WjgButton>
+              </div>
+            </WjgCard>
+          )}
+
           {/* Asistente de Auditoría & Conciliación de Cartera Real */}
           {showCarteraAudit && (
             <WjgCard
@@ -1696,12 +1889,22 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                   <span>Detalle Consolidado de Pedidos, Cotizaciones y Ventas POS</span>
                 </h3>
                 <p style={{ margin: '2px 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  Trazabilidad transparente de todas las órdenes del periodo
+                  Trazabilidad transparente por fecha de venta y fecha real de cobro
                 </p>
               </div>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                {pedidosFiltrados.length} operaciones listadas
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', flex: '1 1 280px', justifyContent: 'flex-end' }}>
+                <div style={{ minWidth: '210px', flex: '0 1 260px' }}>
+                  <WjgSearchInput
+                    compact
+                    value={searchOperaciones}
+                    onChange={setSearchOperaciones}
+                    placeholder="Buscar cliente, POS-021, OT..."
+                  />
+                </div>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                  {pedidosFiltrados.length} operaciones listadas
+                </span>
+              </div>
             </div>
 
             <div className="wjg-desktop-table-only">
@@ -1775,7 +1978,12 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                           )}
                         </td>
                         <td style={{ padding: '10px 14px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                          {p.fecha}
+                          <div>{p.fecha}</div>
+                          {p.fechaUltimoPago && p.fechaUltimoPago !== p.fecha && (
+                            <div style={{ fontSize: '0.68rem', color: '#34d399', fontWeight: 700, marginTop: '2px' }}>
+                              Cobrado: {p.fechaUltimoPago}
+                            </div>
+                          )}
                         </td>
                         <td style={{ padding: '10px 14px', whiteSpace: 'nowrap' }}>
                           <OwnerBadgeSelector
@@ -1866,7 +2074,13 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                       </div>
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', flexWrap: 'wrap', gap: '6px' }}>
-                        <span style={{ color: 'var(--text-muted)' }}>📅 {p.fecha} · {p.responsable}</span>
+                        <span style={{ color: 'var(--text-muted)' }}>
+                          📅 {p.fecha}
+                          {p.fechaUltimoPago && p.fechaUltimoPago !== p.fecha ? (
+                            <span style={{ color: '#34d399', fontWeight: 700 }}> · 💳 Cobrado: {p.fechaUltimoPago}</span>
+                          ) : null}{' '}
+                          · {p.responsable}
+                        </span>
                         <div className="tabular-nums" style={{ fontWeight: 800 }}>
                           <span style={{ color: '#fff' }}>${p.total.toLocaleString('es-CO')}</span>
                           <span style={{ color: '#34d399', marginLeft: '6px' }}>Ab: ${p.abono.toLocaleString('es-CO')}</span>

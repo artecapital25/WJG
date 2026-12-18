@@ -72,7 +72,7 @@ export const AnalyticsHubView: React.FC<AnalyticsHubViewProps> = ({
     setLoading(true);
     try {
       const [abonosList, egresosList] = await Promise.all([
-        CloudSyncService.fetchAbonosDetallado(300),
+        CloudSyncService.fetchAbonosDetallado(1000),
         CloudSyncService.fetchEgresos(),
       ]);
       setAbonos(abonosList);
@@ -87,6 +87,14 @@ export const AnalyticsHubView: React.FC<AnalyticsHubViewProps> = ({
   useEffect(() => {
     refreshData();
   }, [cotizaciones, ventasExpress, ordenes, cuentas, refreshData]);
+
+  useEffect(() => {
+    const handleLedgerUpdate = () => {
+      refreshData();
+    };
+    window.addEventListener('wjg:ledger-updated', handleLedgerUpdate);
+    return () => window.removeEventListener('wjg:ledger-updated', handleLedgerUpdate);
+  }, [refreshData]);
 
   const mesesDisponibles = useMemo(() => {
     const setMeses = new Set<string>();

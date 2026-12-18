@@ -3304,6 +3304,9 @@ export const App: React.FC = () => {
           .then(async ledgerRes => {
             const ccOk = await CloudSyncService.saveCuentaCobro(targetCC);
             markLocalMutation();
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
+            }
             if (!ledgerRes.success || !ccOk) {
               toast.warning(`Pago en ${targetCC.numero_cc} guardado localmente. Sincronización pendiente (usa "Reintentar").`);
             }
@@ -3885,6 +3888,9 @@ export const App: React.FC = () => {
         StorageService.clearEntityMutation('venta', ventaFinal.numero_venta);
         toast.success(`Venta ${ventaFinal.numero_venta} registrada y sincronizada en la nube.`);
       }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
+      }
     } finally {
       setSavingCloudLabel(null);
       setPendingOutboxCount(CloudSyncService.getOutboxQueue().length);
@@ -4258,6 +4264,9 @@ export const App: React.FC = () => {
         StorageService.clearEntityMutation('venta', ventaFinal.id);
         StorageService.clearEntityMutation('venta', ventaFinal.numero_venta);
         toast.success(`Venta ${ventaFinal.numero_venta} actualizada y sincronizada.`);
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
       }
       runAlertAutoCloseReconciliation({ ventasExpress: updated });
     } finally {
@@ -5053,6 +5062,7 @@ export const App: React.FC = () => {
           es_fiado: esFiadoConsolidado,
           cliente_id: targetVenta?.cliente_id || targetOT?.cliente_id || targetCuenta?.cliente?.id,
           cliente_nombre: item.cliente_nombre,
+          origen_modulo: targetVenta ? 'pos' : targetCuenta ? 'cuenta_cobro' : (targetOT?.cotizacion_id ? 'cotizacion' : 'taller'),
           nota: `Pago actualizado a $${abonoFinal.toLocaleString('es-CO')} en Cobranzas para ${item.codigo} (${datos.metodo_pago || 'Bre-B'})`
         });
         if (!ledgerRes.success) {
@@ -5194,6 +5204,9 @@ export const App: React.FC = () => {
       }
 
       markLocalMutation();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
+      }
       runAlertAutoCloseReconciliation();
       if (ledgerRes.isBusinessError) {
         toast.error(`⛔ Pago rechazado por regla de negocio: ${ledgerRes.error}`);
@@ -5500,6 +5513,7 @@ export const App: React.FC = () => {
         (otActualizada.comprobante_url || '') !== (prevOT?.comprobante_url || '');
       let ledgerOk = true;
       if (Math.round(nuevoAbonoOT) !== Math.round(prevAbonoOT) || soporteCambioOT) {
+        const nuevoAbonoLedger = ventaMatchActualizada ? (Number(ventaMatchActualizada.abono) || 0) : nuevoAbonoOT;
         const ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
           cotizacion_id: otActualizada.cotizacion_id,
           numero_cot: otActualizada.cotizacion_numero,
@@ -5507,14 +5521,17 @@ export const App: React.FC = () => {
           numero_ot: otActualizada.numero_ot,
           pos_venta_id: otActualizada.pos_venta_id,
           numero_venta: ventaMatchActualizada?.numero_venta,
-          nuevoAbonoTotal: nuevoAbonoOT,
+          nuevoAbonoTotal: nuevoAbonoLedger,
           metodo_pago: otActualizada.metodo_pago || 'Bre-B',
           referencia_pago: otActualizada.referencia_pago,
           comprobante_url: otActualizada.comprobante_url ?? null,
           actualizar_soporte: soporteCambioOT,
           cliente_id: otActualizada.cliente_id,
           cliente_nombre: otActualizada.cliente_nombre,
-          nota: `Pago actualizado a $${nuevoAbonoOT.toLocaleString('es-CO')} desde Taller OT ${otActualizada.numero_ot}`
+          origen_modulo: ventaMatchActualizada ? 'pos' : (otActualizada.cotizacion_id ? 'cotizacion' : 'taller'),
+          nota: ventaMatchActualizada
+            ? `Pago actualizado a $${nuevoAbonoLedger.toLocaleString('es-CO')} desde Taller OT ${otActualizada.numero_ot} (${ventaMatchActualizada.numero_venta})`
+            : `Pago actualizado a $${nuevoAbonoOT.toLocaleString('es-CO')} desde Taller OT ${otActualizada.numero_ot}`
         });
         ledgerOk = ledgerRes.success;
       }
@@ -5526,6 +5543,9 @@ export const App: React.FC = () => {
         ventaOk = Boolean(vRes?.success);
       }
       markLocalMutation('orden');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
+      }
       if (!ledgerOk || !otRes.success || !ventaOk) {
         toast.warning(`Cambios en ${otActualizada.numero_ot} guardados localmente. Pendiente en nube (usa "Reintentar").`);
       }

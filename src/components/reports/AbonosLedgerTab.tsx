@@ -25,6 +25,7 @@ import { ComprobantePagoUploader } from '../payments/ComprobantePagoUploader';
 import { ComprobanteLightboxModal } from '../payments/ComprobanteLightboxModal';
 import { requestScrollToPageTop } from '../../utils/scrollHelper';
 import { detectarDuplicadosAbonos } from '../../services/inventoryDeductionHelper';
+import { matchesMetodoPagoFilter } from '../../utils/financeReconciliationHelper';
 import { getBogotaDateString } from '../../utils/processRadarHelper';
 import {
   WjgBadge,
@@ -248,13 +249,11 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
       ) {
         return false;
       }
-      if (filtroMetodo !== 'TODOS') {
-        const m = (ab.metodo_pago || '').toLowerCase();
-        if (filtroMetodo === 'Transferencia') {
-          if (m.includes('bre') || m.includes('nequi') || m.includes('efect')) return false;
-        } else if (!m.includes(filtroMetodo.toLowerCase())) {
-          return false;
-        }
+      if (
+        filtroMetodo !== 'TODOS' &&
+        !matchesMetodoPagoFilter(ab.metodo_pago, filtroMetodo)
+      ) {
+        return false;
       }
       const fechaKey = (ab.fecha_pago || ab.created_at || '').slice(0, 10);
       if (fechaDesde && (!fechaKey || fechaKey < fechaDesde)) return false;
@@ -264,6 +263,7 @@ export const AbonosLedgerTab: React.FC<AbonosLedgerTabProps> = ({
       return (
         (ab.cliente_nombre || '').toLowerCase().includes(q) ||
         (ab.referencia_pago || '').toLowerCase().includes(q) ||
+        (ab.pos_venta_id || '').toLowerCase().includes(q) ||
         (ab.nota || '').toLowerCase().includes(q) ||
         (ab.registrado_por || '').toLowerCase().includes(q) ||
         (ab.metodo_pago || '').toLowerCase().includes(q)

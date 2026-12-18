@@ -1166,6 +1166,7 @@ export const CloudSyncService = {
         item_descripcion: descConMeta,
         cantidad: Number(ot.cantidad) || 1,
         total_ot: totalOtCalc,
+        abono: totalAbonadoCalc,
         total_abonado: totalAbonadoCalc,
         estado_actual: estadoDb,
         estado_pago: otMeta.estado_pago,
@@ -1804,6 +1805,9 @@ export const CloudSyncService = {
         return { success: false, error: error.message };
       }
       this.broadcastChange('venta_express', 'upsert');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('wjg:ledger-updated', { detail: { source: 'venta_express' } }));
+      }
       return { success: true };
     } catch (e: any) {
       console.warn('Exception in saveVentaExpress:', e);

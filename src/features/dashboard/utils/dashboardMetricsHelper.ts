@@ -20,6 +20,7 @@ import {
   obtenerHistorialCliente,
 } from '../../../utils/customerClassification';
 import { isConfirmedSaleEstado } from '../../../utils/financeAnalyticsHelper';
+import { isVentaExpressCanceled } from '../../../utils/orderClosureHelper';
 import { normalizeVentaItems } from '../../../utils/posItemsHelper';
 import { getBogotaDateString } from '../../../utils/processRadarHelper';
 
@@ -278,7 +279,7 @@ export function buildExecutiveDashboardMetrics(input: BuildDashboardMetricsInput
 
   // 1. Procesar Ventas POS Express
   for (const v of input.ventasExpress) {
-    if (isCanceledText(v.estado_pago) || isCanceledText(v.notas)) continue;
+    if (isVentaExpressCanceled(v)) continue;
     const total = Math.max(0, Number(v.total) || 0);
     const fecha = (v.fecha_venta || todayStr).slice(0, 10);
     const saldo = Math.max(0, Number(v.saldo_pendiente) || 0);
