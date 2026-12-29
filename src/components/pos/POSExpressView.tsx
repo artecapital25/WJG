@@ -77,6 +77,7 @@ import { POSItemsCartEditor } from './POSItemsCartEditor';
 import { ModalCancelarVentaPOS } from './ModalCancelarVentaPOS';
 import { UsuarioTaller } from '../../types/usuarios.types';
 import { ModuleAlertBar } from '../alerts/ModuleAlertBar';
+import { otMatchesVenta } from '../cuentasCobro/cuentasCobroUtils';
 import { evaluateVentasPosAlerts } from '../../services/operationalAlertsService';
 import {
   calcularAlertaCobro,
@@ -527,7 +528,7 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
 
     const nuevaVenta: VentaExpress = {
       id: `pos-${Date.now()}`,
-      numero_venta: generarConsecutivoPOS(ventas),
+      numero_venta: generarConsecutivoPOS(ventas, ordenes),
       foto_url: summary.primeraFoto,
       nombre_producto: summary.nombreResumen,
       tematica_ocasion: tematicaOcasion.trim() || undefined,
@@ -746,13 +747,8 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
     });
     const itemsNorm = normalizeVentaItems(venta);
     const itemSummary = summarizeVentaItems(itemsNorm);
-    const otsVinculadas = ordenes.filter(
-      o =>
-        o.pos_venta_id === venta.id ||
-        (Array.isArray(venta.ot_ids) && venta.ot_ids.includes(o.id)) ||
-        (venta.ot_id && o.id === venta.ot_id) ||
-        (venta.ot_numero && o.numero_ot === venta.ot_numero)
-    );
+    const otsVinculadas = ordenes.filter(o => otMatchesVenta(o, venta));
+    const otsPendientesTaller = otsVinculadas.filter(o => o.estado !== 'Entregado').length;
     const esFiadoVenta = !esCancelada && (Boolean(venta.es_fiado) || venta.estado_pago === 'Fiado / Crédito') && venta.saldo_pendiente > 0;
     const esRevisionAprobada = venta.estado_revision === 'aprobada';
 
@@ -929,7 +925,9 @@ export const POSExpressView: React.FC<POSExpressViewProps> = ({
                         ? (esPagado ? '✅ Entregado · Pagado 100%' : '📦 Entregado · Saldo pendiente')
                         : itemSummary.estadoEntregaGlobal === 'parcial'
                           ? `📦 Entrega Parcial (${itemSummary.cantidadEntregadaTotal}/${itemSummary.cantidadTotal})`
-                          : `🛠️ En Producción (${itemSummary.cantidadPendienteTotal} pend.)`}
+                          : itemSummary.cantidadPendienteTotal > 0
+                            ? `🛠️ En Producción (${itemSummary.cantidadPendienteTotal} pend.)`
+                            : `🛠️ En Taller (${otsPendientesTaller} OT pend.)`}
                     </WjgBadge>
                   )}
                   {esFiadoVenta && (

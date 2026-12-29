@@ -36,6 +36,7 @@ export interface DeudorConsolidado {
 // Helper para vincular de forma estricta una OT a una Cuenta de Cobro y no duplicarla
 export const otMatchesCuenta = (o: OrdenTrabajo, c: CuentaCobro): boolean => {
   if (c.id === o.id) return true;
+  if (o.pos_venta_id && c.pos_venta_id && o.pos_venta_id !== c.pos_venta_id) return false;
   const numOTFromCC = c.numero_cc?.replace(/^CC-/, 'OT-');
   if (numOTFromCC && o.numero_ot && numOTFromCC === o.numero_ot) return true;
   if (c.numero_cc === o.numero_ot) return true;
@@ -55,7 +56,15 @@ export const otMatchesCuenta = (o: OrdenTrabajo, c: CuentaCobro): boolean => {
 
 // Helper para vincular una OT a una Venta Express (POS)
 export const otMatchesVenta = (o: OrdenTrabajo, v: VentaExpress): boolean => {
-  if (o.pos_venta_id && (o.pos_venta_id === v.id || o.pos_venta_id === v.numero_venta)) return true;
+  // Si la OT tiene un pos_venta_id explícito, es autoritativo (evita colisiones por reciclaje de POS-XXX).
+  if (o.pos_venta_id) {
+    return (
+      o.pos_venta_id === v.id ||
+      (Boolean(v.numero_venta) && o.pos_venta_id === v.numero_venta)
+    );
+  }
+  if (Array.isArray(v.ot_ids) && v.ot_ids.includes(o.id)) return true;
+  if (Array.isArray(v.ot_numeros) && v.ot_numeros.includes(o.numero_ot)) return true;
   if (v.ot_id && (v.ot_id === o.id || v.ot_id === o.numero_ot)) return true;
   if (v.ot_numero && (v.ot_numero === o.numero_ot || v.ot_numero === o.id)) return true;
   if (o.cotizacion_numero && (o.cotizacion_numero === v.numero_venta || o.cotizacion_id === v.id)) return true;
@@ -76,7 +85,16 @@ export const otMatchesVenta = (o: OrdenTrabajo, v: VentaExpress): boolean => {
 
 // Helper para vincular una Venta Express (POS) a una Cuenta de Cobro
 export const ventaMatchesCuenta = (v: VentaExpress, c: CuentaCobro): boolean => {
+  // Si la Cuenta de Cobro tiene pos_venta_id explícito, es autoritativo contra colisiones de POS-XXX.
+  if (c.pos_venta_id) {
+    return (
+      c.pos_venta_id === v.id ||
+      (Boolean(v.numero_venta) && c.pos_venta_id === v.numero_venta)
+    );
+  }
   const numOTFromCC = c.numero_cc?.replace(/^CC-/, 'OT-');
+  if (Array.isArray(v.ot_ids) && v.ot_ids.includes(c.id)) return true;
+  if (Array.isArray(v.ot_numeros) && numOTFromCC && v.ot_numeros.includes(numOTFromCC)) return true;
   if (v.ot_numero && numOTFromCC && v.ot_numero === numOTFromCC) return true;
   if (v.ot_id && (v.ot_id === c.id || (numOTFromCC && v.ot_id.includes(numOTFromCC)))) return true;
   if (c.cotizacion_id && (c.cotizacion_id === v.id || c.cotizacion_id === v.numero_venta)) return true;

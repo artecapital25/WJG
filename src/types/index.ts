@@ -654,6 +654,7 @@ export interface CuentaCobro {
   numero_cc: string; // ej: CC-0051
   cotizacion_id: string;
   cotizacion_numero: string;
+  pos_venta_id?: string;
   cliente: Cliente;
   fecha_emision: string;
   items_resumen: string;

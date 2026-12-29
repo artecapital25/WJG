@@ -11,12 +11,7 @@ function isCanceledText(raw?: string | null): boolean {
 }
 
 function getLinkedOTsForVenta(venta: VentaExpress, ordenes: OrdenTrabajo[] = []): OrdenTrabajo[] {
-  return ordenes.filter(
-    ot =>
-      otMatchesVenta(ot, venta) ||
-      (Array.isArray(venta.ot_ids) && venta.ot_ids.includes(ot.id)) ||
-      (Array.isArray(venta.ot_numeros) && venta.ot_numeros.includes(ot.numero_ot))
-  );
+  return ordenes.filter(ot => otMatchesVenta(ot, venta));
 }
 
 export function isVentaExpressCanceled(venta?: VentaExpress | null): boolean {

@@ -84,13 +84,22 @@ export function calcularAlertaCobro(
   };
 }
 
-export function generarConsecutivoPOS(ventasExistentes: VentaExpress[]): string {
-  if (ventasExistentes.length === 0) return 'POS-001';
+export function generarConsecutivoPOS(
+  ventasExistentes: VentaExpress[],
+  ordenesExistentes: Array<{ cotizacion_numero?: string | null }> = []
+): string {
+  const numeros = [
+    ...ventasExistentes.map(v => {
+      const match = v.numero_venta?.match(/POS-(\d+)/i);
+      return match ? parseInt(match[1], 10) : 0;
+    }),
+    ...ordenesExistentes.map(o => {
+      const match = o.cotizacion_numero?.match(/POS-(\d+)/i);
+      return match ? parseInt(match[1], 10) : 0;
+    })
+  ];
 
-  const numeros = ventasExistentes.map(v => {
-    const match = v.numero_venta.match(/POS-(\d+)/i);
-    return match ? parseInt(match[1], 10) : 0;
-  });
+  if (numeros.length === 0) return 'POS-001';
 
   const max = Math.max(0, ...numeros);
   const siguiente = max + 1;

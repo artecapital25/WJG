@@ -47,6 +47,7 @@ import {
   isEstadoPagoFiado,
   resolveFiadoFechaPrometida
 } from '../../../services/operationalRulesService';
+import { otMatchesVenta } from '../../../components/cuentasCobro/cuentasCobroUtils';
 
 export function useTallerOrders({
   ordenes,
@@ -88,13 +89,7 @@ export function useTallerOrders({
   const [fechaPrometidaFiado, setFechaPrometidaFiado] = useState<string>('');
 
   const findVentaVinculadaOT = (ot: OrdenTrabajo) =>
-    ventasExpress.find(
-      v =>
-        (ot.pos_venta_id && v.id === ot.pos_venta_id) ||
-        (Array.isArray(v.ot_ids) && v.ot_ids.includes(ot.id)) ||
-        (v.ot_id && v.ot_id === ot.id) ||
-        (ot.cotizacion_numero && v.numero_venta === ot.cotizacion_numero)
-    ) || null;
+    ventasExpress.find(v => otMatchesVenta(ot, v)) || null;
 
   // Modal Proyecto Rápido (Tarifario Express)
   const [showModalRapido, setShowModalRapido] = useState(false);
@@ -147,9 +142,7 @@ export function useTallerOrders({
   const handleConfirmarPagoOT = (datos: DatosPagoRegistro) => {
     if (!otParaPago || !onActualizarOT) return;
     const isTotalmentePagado = datos.saldo_pendiente <= 0;
-    const nuevoEstado = (isTotalmentePagado && (otParaPago.estado === 'Control de Calidad' || otParaPago.estado === 'Pintura y Armado' || otParaPago.estado === 'Listo para Entrega'))
-      ? 'Listo para Entrega'
-      : otParaPago.estado;
+    const nuevoEstado = otParaPago.estado;
 
     const updatedOT: OrdenTrabajo = {
       ...otParaPago,

@@ -16,6 +16,7 @@ import { ModalEditarEnlacesOT } from './components/ModalEditarEnlacesOT';
 import { ModalConsumoRealOT } from './components/ModalConsumoRealOT';
 import { ModalRegistrarPago } from '../../components/common/ModalRegistrarPago';
 import { ModalEliminarOT } from '../../components/common/ModalEliminarOT';
+import { otMatchesVenta } from '../../components/cuentasCobro/cuentasCobroUtils';
 import { WjgAlertBanner, WjgButton, WjgModal, WjgTextInput } from '../../components/ui';
 
 export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => {
@@ -236,13 +237,7 @@ export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => 
         ot={taller.otParaTransicion}
         ventaVinculada={
           taller.otParaTransicion
-            ? (props.ventasExpress || []).find(
-                v =>
-                  (taller.otParaTransicion?.pos_venta_id && v.id === taller.otParaTransicion.pos_venta_id) ||
-                  (Array.isArray(v.ot_ids) && v.ot_ids.includes(taller.otParaTransicion!.id)) ||
-                  (v.ot_id && v.ot_id === taller.otParaTransicion!.id) ||
-                  (taller.otParaTransicion?.cotizacion_numero && v.numero_venta === taller.otParaTransicion.cotizacion_numero)
-              ) || null
+            ? (props.ventasExpress || []).find(v => otMatchesVenta(taller.otParaTransicion!, v)) || null
             : null
         }
         config={props.config}

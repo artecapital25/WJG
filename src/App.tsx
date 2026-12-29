@@ -91,6 +91,7 @@ import {
   otMatchesCuenta,
   ventaMatchesCuenta
 } from './components/cuentasCobro/cuentasCobroUtils';
+import { generarConsecutivoPOS } from './services/posService';
 import { StorageService } from './services/storageService';
 import { CloudSyncService } from './services/cloudSyncService';
 import { WhatsAppGatewayService } from './services/whatsappGatewayService';
@@ -123,6 +124,10 @@ import {
   normalizarCorreo
 } from './utils/customerClassification';
 import { isCotizacionClosed, isOrdenTrabajoClosed, isVentaExpressClosed } from './utils/orderClosureHelper';
+import {
+  distributeParentPaymentToOTs,
+  reconcileParentPaymentFromOT
+} from './utils/paymentSyncHelper';
 import {
   DEFAULT_WORKSHOP_OPERATOR,
   normalizeOwnerName,
@@ -2193,34 +2198,27 @@ export const App: React.FC = () => {
       }
     });
 
-    // También actualizar OTs existentes asociadas con los datos de pago actualizados
+    // También actualizar OTs existentes asociadas con los datos de pago actualizados (sin saltar etapas de Taller)
     const existingMatching = currentOrders.filter(o => o.cotizacion_id === cot.id || o.cotizacion_numero === cot.numero_cot);
-    const numExisting = existingMatching.length;
+    const distributedApproveMap = distributeParentPaymentToOTs({
+      parentTotal: cot.total,
+      parentAbono: abonoFinal,
+      parentSaldo: saldoFinal,
+      parentEstadoPago: estadoPagoFinal,
+      esFiado: isEstadoPagoFiado(estadoPagoFinal),
+      metodoPago: metodoPagoFinal,
+      referenciaPago: referenciaFinal,
+      comprobanteUrl: datosPago?.comprobante_url === null ? null : comprobanteUrlFinal,
+      comprobantePago: comprobanteFinal,
+      linkedOTs: existingMatching,
+      nowIso
+    });
 
     let updatedOTs = currentOrders.map(o => {
-      if (o.cotizacion_id === cot.id || o.cotizacion_numero === cot.numero_cot) {
-        const itemPrecio = o.precio_cobrado || (numExisting === 1 ? cot.total : 0);
-        let itemAbono = 0;
-        if (numExisting <= 1) {
-          itemAbono = abonoFinal;
-        } else if (cot.total > 0) {
-          itemAbono = Math.min(itemPrecio, Math.round(abonoFinal * (itemPrecio / cot.total)));
-        }
-        const itemSaldo = Math.max(0, itemPrecio - itemAbono);
-        const itemEstadoPago: EstadoPago = itemSaldo <= 0 && itemPrecio > 0
-          ? 'Pagado Total'
-          : (isEstadoPagoFiado(estadoPagoFinal) ? 'Fiado / Crédito' : (itemAbono > 0 ? 'Abono Parcial' : 'Pendiente'));
-
+      const dist = distributedApproveMap.get(o.id);
+      if (dist) {
         return {
-          ...o,
-          precio_cobrado: itemPrecio,
-          estado_pago: itemEstadoPago,
-          abono: itemAbono,
-          saldo_pendiente: itemSaldo,
-          metodo_pago: metodoPagoFinal || o.metodo_pago,
-          referencia_pago: referenciaFinal !== undefined ? referenciaFinal : o.referencia_pago,
-          comprobante_url: datosPago?.comprobante_url === null ? undefined : (comprobanteUrlFinal || o.comprobante_url),
-          comprobante_pago: comprobanteFinal || o.comprobante_pago,
+          ...dist,
           operador_asignado: DEFAULT_WORKSHOP_OPERATOR,
           vendedor_responsable: vendedorCanonico || o.vendedor_responsable,
           vendedor_responsable_id: vendedorId || o.vendedor_responsable_id,
@@ -2396,29 +2394,27 @@ export const App: React.FC = () => {
     StorageService.saveCotizaciones(updatedCots);
     StorageService.markEntityMutated('cotizacion', cotActualizada.numero_cot, cotActualizada);
 
-    // Actualizar OTs asociadas y sincronizar en nube
+    // Actualizar OTs asociadas de forma armónica (sin saltar etapas de Taller) y sincronizar en nube
+    const matchingCotOTs = ordenes.filter(
+      o => !o.pos_venta_id && (o.cotizacion_id === targetCot.id || o.cotizacion_numero === targetCot.numero_cot)
+    );
+    const distributedCotMap = distributeParentPaymentToOTs({
+      parentTotal: targetCot.total,
+      parentAbono: datosPago.abono,
+      parentSaldo: datosPago.saldo_pendiente,
+      parentEstadoPago: datosPago.estado_pago,
+      esFiado: isEstadoPagoFiado(datosPago.estado_pago),
+      metodoPago: datosPago.metodo_pago,
+      referenciaPago: referenciaFinal,
+      comprobanteUrl: datosPago.comprobante_url === null ? null : comprobanteUrlFinal,
+      comprobantePago: comprobanteFinal,
+      linkedOTs: matchingCotOTs,
+      nowIso
+    });
     const otsModificadas: OrdenTrabajo[] = [];
     const updatedOTs = ordenes.map(o => {
-      if (o.cotizacion_id === targetCot.id || o.cotizacion_numero === targetCot.numero_cot) {
-        const itemPrecio = o.precio_cobrado || targetCot.total;
-        const prop = targetCot.total > 0 ? (itemPrecio / targetCot.total) : 1;
-        const itemAbono = Math.round(datosPago.abono * prop);
-        const itemSaldo = Math.max(0, itemPrecio - itemAbono);
-        const itemEstado: EstadoPago = itemSaldo <= 0 && itemPrecio > 0
-          ? 'Pagado Total'
-          : (isEstadoPagoFiado(datosPago.estado_pago) ? 'Fiado / Crédito' : (itemAbono > 0 ? 'Abono Parcial' : 'Pendiente'));
-
-        const otUpd = {
-          ...o,
-          precio_cobrado: itemPrecio,
-          estado_pago: itemEstado,
-          abono: itemAbono,
-          saldo_pendiente: itemSaldo,
-          metodo_pago: datosPago.metodo_pago || o.metodo_pago,
-          referencia_pago: referenciaFinal !== undefined ? referenciaFinal : o.referencia_pago,
-          comprobante_url: datosPago.comprobante_url === null ? undefined : (comprobanteUrlFinal || o.comprobante_url),
-          comprobante_pago: comprobanteFinal || o.comprobante_pago
-        };
+      const otUpd = distributedCotMap.get(o.id);
+      if (otUpd) {
         otsModificadas.push(otUpd);
         return otUpd;
       }
@@ -2506,6 +2502,7 @@ export const App: React.FC = () => {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
       }
+      runAlertAutoCloseReconciliation({ cotizaciones: updatedCots, ordenes: updatedOTs });
       if (!ledgerRes.success || !cotOk || otFailed) {
         toast.warning(`Pago de ${targetCot.numero_cot} guardado localmente. Sincronización pendiente (usa "Reintentar").`);
       } else {
@@ -2773,13 +2770,7 @@ export const App: React.FC = () => {
           CloudSyncService.saveCuentaCobro(ccUpd);
         }
 
-        const posMatch = ventasExpress.find(
-          v =>
-            (updatedTargetOT.pos_venta_id && v.id === updatedTargetOT.pos_venta_id) ||
-            (Array.isArray(v.ot_ids) && v.ot_ids.includes(updatedTargetOT.id)) ||
-            (v.ot_id && v.ot_id === updatedTargetOT.id) ||
-            (updatedTargetOT.cotizacion_numero && v.numero_venta === updatedTargetOT.cotizacion_numero)
-        );
+        const posMatch = ventasExpress.find(v => otMatchesVenta(updatedTargetOT, v));
         if (posMatch && posMatch.estado_pago !== 'Pagado Total' && (!isEstadoPagoFiado(posMatch.estado_pago, posMatch.es_fiado) || !posMatch.fecha_prometida_pago)) {
           const fechaFiado = resolveFiadoFechaPrometida(
             options?.fechaPrometidaFiado || posMatch.fecha_prometida_pago
@@ -2815,13 +2806,7 @@ export const App: React.FC = () => {
               runAlertAutoCloseReconciliation({ ordenes: updated });
 
               // Sincronizar entrega en Venta POS Express vinculada (si existe)
-              const posMatch = ventasExpress.find(
-                v =>
-                  (updatedTargetOT.pos_venta_id && v.id === updatedTargetOT.pos_venta_id) ||
-                  (Array.isArray(v.ot_ids) && v.ot_ids.includes(updatedTargetOT.id)) ||
-                  (v.ot_id && v.ot_id === updatedTargetOT.id) ||
-                  (updatedTargetOT.cotizacion_numero && v.numero_venta === updatedTargetOT.cotizacion_numero)
-              );
+              const posMatch = ventasExpress.find(v => otMatchesVenta(updatedTargetOT, v));
               if (posMatch) {
                 const { updatedVenta, changed } = syncVentaDeliveryFromDeliveredOTs(posMatch, updated);
                 if (changed) {
@@ -2855,8 +2840,17 @@ export const App: React.FC = () => {
 
                   if (isVentaExpressClosed(updatedVenta, updated)) {
                     toast.success(`📦 Venta ${updatedVenta.numero_venta} pagada y entregada al 100% — movida a Entregados y Cancelados.`);
+                  } else if ((updatedVenta.saldo_pendiente || 0) > 0) {
+                    toast.info(`📦 Entrega actualizada en ${updatedVenta.numero_venta} (permanece en POS por saldo pendiente de $${Number(updatedVenta.saldo_pendiente).toLocaleString('es-CO')} COP).`);
                   } else {
-                    toast.info(`📦 Entrega actualizada en ${updatedVenta.numero_venta} (permanece en POS por saldo pendiente).`);
+                    const otsPend = updated
+                      .filter(o => otMatchesVenta(o, updatedVenta) && o.estado !== 'Entregado')
+                      .map(o => `${o.numero_ot} (${o.estado})`);
+                    toast.info(
+                      otsPend.length > 0
+                        ? `📦 Entrega actualizada en ${updatedVenta.numero_venta} (pagada 100%, permanece activa mientras finalizan en Taller: ${otsPend.join(', ')}).`
+                        : `📦 Entrega actualizada en ${updatedVenta.numero_venta}.`
+                    );
                   }
                 }
               }
@@ -3240,54 +3234,109 @@ export const App: React.FC = () => {
         }
       }
 
-      // Sincronizar OTs vinculadas
+      // Sincronizar Venta Express POS vinculada (si existe)
+      const matchingVentaCC = ventasExpress.find(v => ventaMatchesCuenta(v, targetCC));
       const matchingOTs = ordenes.filter(o =>
-        (targetCC.cotizacion_id && o.cotizacion_id === targetCC.cotizacion_id) ||
-        (targetCC.cotizacion_numero && o.cotizacion_numero === targetCC.cotizacion_numero) ||
-        targetCC.id === o.id ||
-        targetCC.numero_cc === o.numero_ot ||
-        (targetCC.items_resumen && targetCC.items_resumen.includes(o.numero_ot))
+        otMatchesCuenta(o, targetCC) || (matchingVentaCC ? otMatchesVenta(o, matchingVentaCC) : false)
       );
 
-      if (matchingOTs.length > 0) {
-        const updatedOTs = ordenes.map(o => {
-          const isMatch = matchingOTs.some(m => m.id === o.id);
-          if (!isMatch) return o;
+      let updatedVentaFromCC: VentaExpress | undefined;
+      if (matchingVentaCC) {
+        const esPagoPadrePOS = matchingOTs.length <= 1 || targetCC.total >= matchingVentaCC.total;
+        if (esPagoPadrePOS) {
+          const esFiadoVentaCC = saldo > 0 && Boolean(matchingVentaCC.es_fiado || eraFiadoCC);
+          updatedVentaFromCC = {
+            ...matchingVentaCC,
+            abono: nuevoAbono,
+            saldo_pendiente: saldo,
+            es_fiado: esFiadoVentaCC,
+            estado_pago: resolveEstadoPagoPOS({ total: matchingVentaCC.total, abono: nuevoAbono, esFiado: esFiadoVentaCC }),
+            metodo_pago: targetCC.metodo_pago || matchingVentaCC.metodo_pago
+          };
+        } else {
+          const otBaseCC = ordenes.find(o => o.id === targetCC.id);
+          if (otBaseCC) {
+            const otUpdCC: OrdenTrabajo = {
+              ...otBaseCC,
+              abono: nuevoAbono,
+              saldo_pendiente: Math.max(0, (otBaseCC.precio_cobrado || targetCC.total) - nuevoAbono),
+              estado_pago: estadoPago
+            };
+            const recVenta = reconcileParentPaymentFromOT({
+              updatedOT: otUpdCC,
+              prevOT: otBaseCC,
+              siblingOTs: matchingOTs,
+              parentTotal: matchingVentaCC.total,
+              parentPrevAbono: matchingVentaCC.abono || 0,
+              parentEsFiado: matchingVentaCC.es_fiado,
+              parentEstadoPago: matchingVentaCC.estado_pago
+            });
+            updatedVentaFromCC = {
+              ...matchingVentaCC,
+              abono: recVenta.abono,
+              saldo_pendiente: recVenta.saldo_pendiente,
+              es_fiado: recVenta.es_fiado,
+              estado_pago: recVenta.estado_pago,
+              metodo_pago: targetCC.metodo_pago || matchingVentaCC.metodo_pago
+            };
+          }
+        }
+        if (updatedVentaFromCC) {
+          const nextVentasCC = ventasExpress.map(v => v.id === updatedVentaFromCC!.id ? updatedVentaFromCC! : v);
+          setVentasExpress(nextVentasCC);
+          StorageService.saveVentasExpress(nextVentasCC);
+          StorageService.markEntityMutated('venta', updatedVentaFromCC.id, updatedVentaFromCC);
+          CloudSyncService.saveVentaExpress(updatedVentaFromCC);
+        }
+      }
 
-          if (matchingOTs.length === 1) {
+      if (matchingOTs.length > 0) {
+        const esPagoNivelPadreCC = matchingOTs.length === 1 || !matchingVentaCC || targetCC.total >= matchingVentaCC.total;
+        let updatedOTs: OrdenTrabajo[];
+        const otsToPersist: OrdenTrabajo[] = [];
+        if (esPagoNivelPadreCC) {
+          const distMapCC = distributeParentPaymentToOTs({
+            parentTotal: updatedVentaFromCC?.total ?? targetCC.total,
+            parentAbono: updatedVentaFromCC?.abono ?? nuevoAbono,
+            parentSaldo: updatedVentaFromCC?.saldo_pendiente ?? saldo,
+            parentEstadoPago: updatedVentaFromCC?.estado_pago ?? estadoPago,
+            esFiado: eraFiadoCC || Boolean(updatedVentaFromCC?.es_fiado),
+            metodoPago: targetCC.metodo_pago,
+            linkedOTs: matchingOTs
+          });
+          updatedOTs = ordenes.map(o => {
+            const u = distMapCC.get(o.id);
+            if (u) {
+              otsToPersist.push(u);
+              return u;
+            }
+            return o;
+          });
+        } else {
+          updatedOTs = ordenes.map(o => {
+            if (o.id !== targetCC.id) return o;
             const otSaldo = Math.max(0, (o.precio_cobrado || targetCC.total) - nuevoAbono);
-            return {
+            const u: OrdenTrabajo = {
               ...o,
               abono: nuevoAbono,
               saldo_pendiente: otSaldo,
-              estado_pago: otSaldo <= 0 ? ('Pagado Total' as const) : (eraFiadoCC || isEstadoPagoFiado(o.estado_pago) ? ('Fiado / Crédito' as const) : (nuevoAbono > 0 ? ('Abono Parcial' as const) : ('Pendiente' as const))),
+              estado_pago: otSaldo <= 0 ? 'Pagado Total' : (eraFiadoCC || isEstadoPagoFiado(o.estado_pago) ? 'Fiado / Crédito' : (nuevoAbono > 0 ? 'Abono Parcial' : 'Pendiente')),
               metodo_pago: targetCC.metodo_pago || o.metodo_pago
             };
-          } else {
-            const ratio = (o.precio_cobrado || 1) / (targetCC.total || 1);
-            const otAbono = Math.round(nuevoAbono * ratio);
-            const otSaldo = Math.max(0, (o.precio_cobrado || 0) - otAbono);
-            return {
-              ...o,
-              abono: otAbono,
-              saldo_pendiente: otSaldo,
-              estado_pago: otSaldo <= 0 ? ('Pagado Total' as const) : (eraFiadoCC || isEstadoPagoFiado(o.estado_pago) ? ('Fiado / Crédito' as const) : (otAbono > 0 ? ('Abono Parcial' as const) : ('Pendiente' as const))),
-              metodo_pago: targetCC.metodo_pago || o.metodo_pago
-            };
-          }
-        });
+            otsToPersist.push(u);
+            return u;
+          });
+        }
         setOrdenes(updatedOTs);
         StorageService.saveOrdenes(updatedOTs);
-        matchingOTs.forEach(m => {
-          const u = updatedOTs.find(o => o.id === m.id);
-          if (u) {
-            StorageService.markEntityMutated('orden', u.numero_ot, u);
-            CloudSyncService.saveOrdenTrabajo(u);
-          }
+        otsToPersist.forEach(u => {
+          StorageService.markEntityMutated('orden', u.numero_ot, u);
+          CloudSyncService.saveOrdenTrabajo(u);
         });
       }
 
       // Reconciliar en Ledger Central tanto si el abono subió como si bajó o pasó a 0
+      const abonoLedgerCC = updatedVentaFromCC ? updatedVentaFromCC.abono : nuevoAbono;
       setSavingCloudLabel(`Guardando pago ${targetCC.numero_cc}...`);
       if (Math.round(nuevoAbono) !== Math.round(cuentaPrevia.abono || 0)) {
         CloudSyncService.reconciliarPagoEnLedger({
@@ -3296,10 +3345,12 @@ export const App: React.FC = () => {
           cuenta_cobro_id: targetCC.id,
           orden_trabajo_id: matchingOTs[0]?.id,
           numero_ot: matchingOTs[0]?.numero_ot,
-          nuevoAbonoTotal: nuevoAbono,
+          pos_venta_id: updatedVentaFromCC?.id,
+          numero_venta: updatedVentaFromCC?.numero_venta,
+          nuevoAbonoTotal: abonoLedgerCC,
           metodo_pago: targetCC.metodo_pago || 'Bre-B',
           comprobante_url: targetCC.comprobante_url,
-          nota: `Pago actualizado a $${nuevoAbono.toLocaleString('es-CO')} en Cuenta de Cobro ${targetCC.numero_cc}`
+          nota: `Pago actualizado a $${abonoLedgerCC.toLocaleString('es-CO')} en Cuenta de Cobro ${targetCC.numero_cc}`
         })
           .then(async ledgerRes => {
             const ccOk = await CloudSyncService.saveCuentaCobro(targetCC);
@@ -4043,15 +4094,10 @@ export const App: React.FC = () => {
       });
     }
 
-    // Sincronizar / generar OTs enlazadas por cada ítem pendiente del POS
+    // Sincronizar / generar OTs enlazadas por cada ítem pendiente del POS (incluye armonía de pagos con OTs ya entregadas)
     const itemsFinalNorm = normalizeVentaItems(ventaFinal);
     const itemsPendientes = itemsFinalNorm.filter(it => it.requiere_ot && Math.max(0, it.cantidad - it.cantidad_entregada) > 0);
-    const existingSiblingOTs = ordenes.filter(o =>
-      (o.pos_venta_id && o.pos_venta_id === ventaFinal.id) ||
-      (ventaFinal.ot_id && o.id === ventaFinal.ot_id) ||
-      (ventaFinal.ot_numero && o.numero_ot === ventaFinal.ot_numero) ||
-      (ventaFinal.ot_ids && ventaFinal.ot_ids.includes(o.id))
-    );
+    const existingSiblingOTs = ordenes.filter(o => otMatchesVenta(o, ventaFinal));
 
     if (itemsPendientes.length > 0 || existingSiblingOTs.length > 0) {
       const runningOrders = [...StorageService.getOrdenes()];
@@ -4128,53 +4174,67 @@ export const App: React.FC = () => {
         }
       });
 
-      const updatedExistingOTs = ordenes.map(o => {
-        const esDelPedido = existingSiblingOTs.some(ex => ex.id === o.id);
-        if (!esDelPedido) return o;
-        const itemIdx = itemsPendientes.findIndex(it =>
-          (it.ot_id && it.ot_id === o.id) ||
-          (o.pos_item_id && o.pos_item_id === it.id) ||
-          (existingSiblingOTs.length === 1 && itemsPendientes.length === 1)
-        );
-        const itemMatch = itemIdx !== -1 ? itemsPendientes[itemIdx] : undefined;
-        const alloc = itemIdx !== -1 ? pagoAllocs[itemIdx] : undefined;
-        const estadoPagoOT: EstadoPago = alloc
-          ? (ventaFinal.es_fiado && alloc.saldoOT > 0 ? 'Fiado / Crédito' : alloc.estadoPagoOT)
-          : ((ventaFinal.estado_pago as EstadoPago) || o.estado_pago || 'Pendiente');
+      // Preparar TODAS las OTs del pedido (existentes + nuevas) y distribuir el pago de forma armónica
+      const allPosSiblingsBase: OrdenTrabajo[] = [
+        ...existingSiblingOTs.map(o => {
+          const itemIdx = itemsPendientes.findIndex(it =>
+            (it.ot_id && it.ot_id === o.id) ||
+            (o.pos_item_id && o.pos_item_id === it.id) ||
+            (existingSiblingOTs.length === 1 && itemsPendientes.length === 1)
+          );
+          const itemMatch = itemIdx !== -1 ? itemsPendientes[itemIdx] : undefined;
+          const alloc = itemIdx !== -1 ? pagoAllocs[itemIdx] : undefined;
+          return {
+            ...o,
+            precio_cobrado: alloc ? alloc.precioOT : (existingSiblingOTs.length === 1 ? ventaFinal.total : o.precio_cobrado),
+            pos_venta_id: ventaFinal.id,
+            pos_item_id: o.pos_item_id || itemMatch?.id,
+            grupo_vinculado_id: o.grupo_vinculado_id || ventaFinal.id,
+            grupo_vinculado_indice: itemIdx !== -1 ? itemIdx + 1 : o.grupo_vinculado_indice,
+            grupo_vinculado_total: grupoTotal,
+            cliente_nombre: ventaFinal.cliente_nombre,
+            cliente_telefono: ventaFinal.cliente_telefono,
+            item_nombre: itemMatch ? itemMatch.nombre_producto : (existingSiblingOTs.length === 1 ? ventaFinal.nombre_producto : o.item_nombre),
+            cantidad: itemMatch ? Math.max(1, itemMatch.cantidad - itemMatch.cantidad_entregada) : o.cantidad,
+            imagen_url: itemMatch?.foto_url || ventaFinal.foto_url || o.imagen_url,
+            stl_estado: (itemMatch?.estado_diseno || ventaFinal.estado_diseno) === 'requiere_nuevo' ? 'Modelado Pendiente' : 'Diseñado por Germán',
+            stl_url: itemMatch?.enlace_diseno || ventaFinal.enlace_diseno || o.stl_url,
+            stl_notas: itemMatch?.notas_diseno || ventaFinal.notas_diseno || o.stl_notas,
+            operador_asignado: DEFAULT_WORKSHOP_OPERATOR,
+            vendedor_responsable: normalizeOwnerName(ventaFinal.creado_por) || o.vendedor_responsable,
+            vendedor_responsable_id: ventaFinal.creado_por_id || o.vendedor_responsable_id,
+            ultima_actividad_at: nowIso
+          } as OrdenTrabajo;
+        }),
+        ...newlyCreatedOTs
+      ];
 
-        const modif: OrdenTrabajo = {
-          ...o,
-          pos_venta_id: ventaFinal.id,
-          pos_item_id: o.pos_item_id || itemMatch?.id,
-          grupo_vinculado_id: o.grupo_vinculado_id || ventaFinal.id,
-          grupo_vinculado_indice: itemIdx !== -1 ? itemIdx + 1 : o.grupo_vinculado_indice,
-          grupo_vinculado_total: grupoTotal,
-          cliente_nombre: ventaFinal.cliente_nombre,
-          cliente_telefono: ventaFinal.cliente_telefono,
-          item_nombre: itemMatch ? itemMatch.nombre_producto : (existingSiblingOTs.length === 1 ? ventaFinal.nombre_producto : o.item_nombre),
-          cantidad: itemMatch ? Math.max(1, itemMatch.cantidad - itemMatch.cantidad_entregada) : o.cantidad,
-          precio_cobrado: alloc ? alloc.precioOT : (existingSiblingOTs.length === 1 ? ventaFinal.total : o.precio_cobrado),
-          estado_pago: estadoPagoOT,
-          abono: alloc ? alloc.abonoOT : (existingSiblingOTs.length === 1 ? ventaFinal.abono : o.abono),
-          saldo_pendiente: alloc ? alloc.saldoOT : (existingSiblingOTs.length === 1 ? ventaFinal.saldo_pendiente : o.saldo_pendiente),
-          metodo_pago: ventaFinal.metodo_pago || o.metodo_pago,
-          referencia_pago: ventaFinal.referencia_pago !== undefined ? ventaFinal.referencia_pago : o.referencia_pago,
-          comprobante_url: ventaFinal.comprobante_url !== undefined ? ventaFinal.comprobante_url : o.comprobante_url,
-          comprobante_pago: ventaFinal.referencia_pago || ventaFinal.comprobante_url || o.comprobante_pago,
-          imagen_url: itemMatch?.foto_url || ventaFinal.foto_url || o.imagen_url,
-          stl_estado: (itemMatch?.estado_diseno || ventaFinal.estado_diseno) === 'requiere_nuevo' ? 'Modelado Pendiente' : 'Diseñado por Germán',
-          stl_url: itemMatch?.enlace_diseno || ventaFinal.enlace_diseno || o.stl_url,
-          stl_notas: itemMatch?.notas_diseno || ventaFinal.notas_diseno || o.stl_notas,
-          operador_asignado: DEFAULT_WORKSHOP_OPERATOR,
-          vendedor_responsable: normalizeOwnerName(ventaFinal.creado_por) || o.vendedor_responsable,
-          vendedor_responsable_id: ventaFinal.creado_por_id || o.vendedor_responsable_id,
-          ultima_actividad_at: nowIso
-        };
+      const distributedPosMap = distributeParentPaymentToOTs({
+        parentTotal: ventaFinal.total,
+        parentAbono: ventaFinal.abono,
+        parentSaldo: ventaFinal.saldo_pendiente,
+        parentEstadoPago: ventaFinal.estado_pago,
+        esFiado: ventaFinal.es_fiado,
+        metodoPago: ventaFinal.metodo_pago,
+        referenciaPago: ventaFinal.referencia_pago,
+        comprobanteUrl: ventaFinal.comprobante_url,
+        comprobantePago: ventaFinal.referencia_pago || ventaFinal.comprobante_url,
+        linkedOTs: allPosSiblingsBase,
+        nowIso
+      });
+
+      const updatedNewOTs = newlyCreatedOTs.map(ot => distributedPosMap.get(ot.id) || ot);
+      otsParaGuardarEnNube.length = 0;
+      updatedNewOTs.forEach(ot => otsParaGuardarEnNube.push(ot));
+
+      const updatedExistingOTs = ordenes.map(o => {
+        const modif = distributedPosMap.get(o.id);
+        if (!modif) return o;
         otsParaGuardarEnNube.push(modif);
         return modif;
       });
 
-      const allFinalOTs = [...newlyCreatedOTs, ...updatedExistingOTs];
+      const allFinalOTs = [...updatedNewOTs, ...updatedExistingOTs];
       const allSiblingIds = allFinalOTs
         .filter(o => o.pos_venta_id === ventaFinal.id)
         .map(o => ({ id: o.id, numero: o.numero_ot }));
@@ -4194,23 +4254,37 @@ export const App: React.FC = () => {
       otsParaGuardarEnNube.forEach(otItem => StorageService.markEntityMutated('orden', otItem.numero_ot, otItem));
     }
 
-    // Sincronizar también CuentaCobro si está vinculada
-    const matchingCC = cuentas.find(c => ventaMatchesCuenta(ventaFinal, c));
-    if (matchingCC) {
-      const ccActualizada: CuentaCobro = {
-        ...matchingCC,
-        total: ventaFinal.total,
-        abono: ventaFinal.abono,
-        saldo_pendiente: ventaFinal.saldo_pendiente,
-        estado_pago: ventaFinal.estado_pago as EstadoPago,
-        metodo_pago: ventaFinal.metodo_pago || matchingCC.metodo_pago,
-        referencia_pago: ventaFinal.referencia_pago !== undefined ? ventaFinal.referencia_pago : matchingCC.referencia_pago,
-        comprobante_url: ventaFinal.comprobante_url !== undefined ? ventaFinal.comprobante_url : matchingCC.comprobante_url
-      };
-      const updatedCCs = cuentas.map(c => c.id === matchingCC.id ? ccActualizada : c);
+    // Sincronizar también TODAS las Cuentas de Cobro vinculadas a la venta o a sus OTs
+    const otsDelPedidoActual = otsParaGuardarEnNube.length > 0 ? otsParaGuardarEnNube : existingSiblingOTs;
+    const matchingCCs = cuentas.filter(
+      c => ventaMatchesCuenta(ventaFinal, c) || otsDelPedidoActual.some(o => otMatchesCuenta(o, c))
+    );
+    const matchingCC = matchingCCs[0];
+    if (matchingCCs.length > 0) {
+      const updatedCCs = cuentas.map(c => {
+        if (!matchingCCs.some(m => m.id === c.id)) return c;
+        const matchedOt = otsDelPedidoActual.find(o => o.id === c.id || otMatchesCuenta(o, c));
+        const totalCC = matchedOt && otsDelPedidoActual.length > 1 ? (matchedOt.precio_cobrado || c.total) : ventaFinal.total;
+        const abonoCC = matchedOt && otsDelPedidoActual.length > 1 ? (matchedOt.abono ?? 0) : ventaFinal.abono;
+        const saldoCC = matchedOt && otsDelPedidoActual.length > 1 ? (matchedOt.saldo_pendiente ?? Math.max(0, totalCC - abonoCC)) : ventaFinal.saldo_pendiente;
+        const estadoCC: EstadoPago = matchedOt && otsDelPedidoActual.length > 1
+          ? (matchedOt.estado_pago || (saldoCC <= 0 && totalCC > 0 ? 'Pagado Total' : abonoCC > 0 ? 'Abono Parcial' : 'Pendiente'))
+          : (ventaFinal.estado_pago as EstadoPago);
+        const ccActualizada: CuentaCobro = {
+          ...c,
+          total: totalCC,
+          abono: abonoCC,
+          saldo_pendiente: saldoCC,
+          estado_pago: estadoCC,
+          metodo_pago: ventaFinal.metodo_pago || c.metodo_pago,
+          referencia_pago: ventaFinal.referencia_pago !== undefined ? ventaFinal.referencia_pago : c.referencia_pago,
+          comprobante_url: ventaFinal.comprobante_url !== undefined ? ventaFinal.comprobante_url : c.comprobante_url
+        };
+        StorageService.markEntityMutated('cuenta', ccActualizada.id, ccActualizada);
+        return ccActualizada;
+      });
       setCuentas(updatedCCs);
       StorageService.saveCuentas(updatedCCs);
-      StorageService.markEntityMutated('cuenta', ccActualizada.id, ccActualizada);
     }
 
     const updated = ventasExpress.map(v => v.id === ventaFinal.id ? ventaFinal : v);
@@ -4492,8 +4566,17 @@ export const App: React.FC = () => {
       }
       if (isVentaExpressClosed(ventaEntregada, nextOrdenes)) {
         toast.success(`📦 ${ventaEntregada.numero_venta} entregada y pagada al 100% — movida a Entregados y Cancelados.`);
+      } else if ((ventaEntregada.saldo_pendiente || 0) > 0) {
+        toast.info(`📦 ${ventaEntregada.numero_venta} marcada como entregada (permanece activa en POS por saldo pendiente de $${Number(ventaEntregada.saldo_pendiente).toLocaleString('es-CO')} COP).`);
       } else {
-        toast.info(`📦 ${ventaEntregada.numero_venta} marcada como entregada (permanece activa en POS por saldo pendiente).`);
+        const otsAbiertas = nextOrdenes
+          .filter(o => otMatchesVenta(o, ventaEntregada) && o.estado !== 'Entregado')
+          .map(o => `${o.numero_ot} (${o.estado})`);
+        toast.info(
+          otsAbiertas.length > 0
+            ? `📦 ${ventaEntregada.numero_venta} ya está pagada al 100%, pero permanece activa por OT(s) pendiente(s) en Taller: ${otsAbiertas.join(', ')}.`
+            : `📦 ${ventaEntregada.numero_venta} marcada como entregada.`
+        );
       }
       runAlertAutoCloseReconciliation({ ventasExpress: updatedVentas, ordenes: nextOrdenes });
     } finally {
@@ -4948,7 +5031,7 @@ export const App: React.FC = () => {
     if (crearCobroPOS) {
       const precioEstimado = otFinal.altura_cm_tarifario ? (otFinal.altura_cm_tarifario * 10000) : (otFinal.precio_cobrado || 80000);
       const ventaId = `pos-${Date.now()}`;
-      const numVenta = `POS-${(ventasExpress.length + 1).toString().padStart(3, '0')}`;
+      const numVenta = generarConsecutivoPOS(ventasExpress, ordenes);
 
       nuevaVenta = {
         id: ventaId,
@@ -5039,79 +5122,63 @@ export const App: React.FC = () => {
     const debeReconciliarCons =
       Math.round(abonoFinal) !== Math.round(prevAbonoItem) || Boolean(datos.soporte_modificado);
 
+    // Determinar si el pago se registró a nivel padre (POS / Cotización / única OT)
+    // o sobre una OT individual dentro de un lote multi-OT.
+    const siblingPosOTs = targetVenta
+      ? ordenes.filter(o => otMatchesVenta(o, targetVenta))
+      : [];
+    const targetCotId = (!targetVenta && targetOT && !targetOT.pos_venta_id ? targetOT.cotizacion_id : undefined) || targetCuenta?.cotizacion_id;
+    const targetCotNum = (!targetVenta && targetOT && !targetOT.pos_venta_id ? targetOT.cotizacion_numero : undefined) || targetCuenta?.cotizacion_numero;
+    const targetCot = (targetCotId || targetCotNum)
+      ? cotizaciones.find(c => (targetCotId && c.id === targetCotId) || (targetCotNum && c.numero_cot === targetCotNum))
+      : undefined;
+    const siblingCotOTs = targetCot
+      ? ordenes.filter(o => !o.pos_venta_id && (o.cotizacion_id === targetCot.id || (targetCot.numero_cot && o.cotizacion_numero === targetCot.numero_cot)))
+      : [];
+    const siblingOTs = targetVenta ? siblingPosOTs : siblingCotOTs;
+    const parentTotalRef = targetVenta?.total ?? targetCot?.total ?? item.total;
+    const esPagoNivelPadre =
+      item.tipo === 'pos' ||
+      siblingOTs.length <= 1 ||
+      (item.tipo === 'cuenta' && item.total >= parentTotalRef) ||
+      item.total >= parentTotalRef;
+
+    let abonoPadreFinal = abonoFinal;
+    let saldoPadreFinal = saldoPendienteFinal;
+    let estadoPagoPadreFinal: EstadoPago = estadoPagoFinal;
+    let esFiadoPadreFinal = esFiadoConsolidado;
+
     setSavingCloudLabel(`Guardando pago ${item.codigo}...`);
     try {
       let cloudSyncWarning: string | null = null;
       let ledgerRes: { success: boolean; error?: string; isBusinessError?: boolean } = { success: true };
 
-      // 1. Reconciliar Ledger Central (abonos_pagos) ante incrementos, correcciones, reversos o cambio de soporte
-      if (debeReconciliarCons) {
-        ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
-          cotizacion_id: targetOT?.cotizacion_id || targetCuenta?.cotizacion_id,
-          numero_cot: targetOT?.cotizacion_numero || targetCuenta?.cotizacion_numero,
-          cuenta_cobro_id: targetCuenta?.id,
-          orden_trabajo_id: targetOT?.id || targetOT?.numero_ot,
-          numero_ot: targetOT?.numero_ot,
-          pos_venta_id: targetVenta?.id,
-          numero_venta: targetVenta?.numero_venta,
-          nuevoAbonoTotal: abonoFinal,
-          metodo_pago: datos.metodo_pago || 'Bre-B',
-          referencia_pago: refFinalCons,
-          comprobante_url: datos.comprobante_url === null ? null : (compUrlFinalCons ?? null),
-          actualizar_soporte: Boolean(datos.soporte_modificado),
-          es_fiado: esFiadoConsolidado,
-          cliente_id: targetVenta?.cliente_id || targetOT?.cliente_id || targetCuenta?.cliente?.id,
-          cliente_nombre: item.cliente_nombre,
-          origen_modulo: targetVenta ? 'pos' : targetCuenta ? 'cuenta_cobro' : (targetOT?.cotizacion_id ? 'cotizacion' : 'taller'),
-          nota: `Pago actualizado a $${abonoFinal.toLocaleString('es-CO')} en Cobranzas para ${item.codigo} (${datos.metodo_pago || 'Bre-B'})`
-        });
-        if (!ledgerRes.success) {
-          cloudSyncWarning = ledgerRes.error || 'No se pudo confirmar abono en Supabase';
-        }
-      }
+      // 1. Sincronizar en las Órdenes de Trabajo de taller (SIN saltar etapas de Taller)
+      let otsSyncGuardar: OrdenTrabajo[] = [];
+      let nextOrdenesState = ordenes;
 
-      // 2. Sincronizar en las Órdenes de Trabajo de taller (soporta lotes POS con OTs hermanas)
-      const siblingPosOTs = targetVenta
-        ? ordenes.filter(o => o.pos_venta_id === targetVenta.id || (targetVenta.ot_ids && targetVenta.ot_ids.includes(o.id)))
-        : [];
-      if (targetVenta && siblingPosOTs.length > 1) {
-        const itemsPend = normalizeVentaItems(targetVenta).filter(it => it.requiere_ot && Math.max(0, it.cantidad - it.cantidad_entregada) > 0);
-        const allocs = distribuirPagoEntreItemsOT(itemsPend, targetVenta.total, abonoFinal);
-        const siblingIds = new Set(siblingPosOTs.map(s => s.id));
-        const otsSyncGuardar: OrdenTrabajo[] = [];
-        const updatedOTs = ordenes.map(o => {
-          if (!siblingIds.has(o.id)) return o;
-          const pIdx = itemsPend.findIndex(it => (it.ot_id && it.ot_id === o.id) || (o.pos_item_id && o.pos_item_id === it.id));
-          const alloc = pIdx !== -1 ? allocs[pIdx] : undefined;
-          const nuevoEstadoOT = (isTotalmentePagado && (o.estado === 'Control de Calidad' || o.estado === 'Pintura y Armado' || o.estado === 'Listo para Entrega'))
-            ? 'Listo para Entrega'
-            : o.estado;
-          const otUpd: OrdenTrabajo = {
-            ...o,
-            estado_pago: alloc ? (esFiadoConsolidado && alloc.saldoOT > 0 ? 'Fiado / Crédito' : alloc.estadoPagoOT) : estadoPagoFinal,
-            abono: alloc ? alloc.abonoOT : o.abono,
-            saldo_pendiente: alloc ? alloc.saldoOT : o.saldo_pendiente,
-            metodo_pago: datos.metodo_pago || o.metodo_pago,
-            referencia_pago: refFinalCons !== undefined ? refFinalCons : o.referencia_pago,
-            comprobante_url: datos.comprobante_url === null ? undefined : (compUrlFinalCons || o.comprobante_url),
-            comprobante_pago: compLegacyCons || o.comprobante_pago,
-            estado: nuevoEstadoOT
-          };
-          otsSyncGuardar.push(otUpd);
-          return otUpd;
+      if (esPagoNivelPadre && siblingOTs.length > 0) {
+        const distMap = distributeParentPaymentToOTs({
+          parentTotal: parentTotalRef,
+          parentAbono: abonoFinal,
+          parentSaldo: saldoPendienteFinal,
+          parentEstadoPago: estadoPagoFinal,
+          esFiado: esFiadoConsolidado,
+          metodoPago: datos.metodo_pago || targetVenta?.metodo_pago || targetCot?.metodo_pago,
+          referenciaPago: refFinalCons,
+          comprobanteUrl: datos.comprobante_url === null ? null : compUrlFinalCons,
+          comprobantePago: compLegacyCons,
+          linkedOTs: siblingOTs
         });
-        setOrdenes(updatedOTs);
-        StorageService.saveOrdenes(updatedOTs);
-        for (const otUpd of otsSyncGuardar) {
-          StorageService.markEntityMutated('orden', otUpd.numero_ot, otUpd);
-          const otRes = await CloudSyncService.saveOrdenTrabajoDetailed(otUpd);
-          if (!otRes.success) cloudSyncWarning = cloudSyncWarning || otRes.error || `Pendiente OT ${otUpd.numero_ot}`;
-        }
+        nextOrdenesState = ordenes.map(o => {
+          const upd = distMap.get(o.id);
+          if (upd) {
+            otsSyncGuardar.push(upd);
+            return upd;
+          }
+          return o;
+        });
       } else if (targetOT) {
-        const nuevoEstadoOT = (isTotalmentePagado && (targetOT.estado === 'Control de Calidad' || targetOT.estado === 'Pintura y Armado' || targetOT.estado === 'Listo para Entrega'))
-          ? 'Listo para Entrega'
-          : targetOT.estado;
-
         const updatedOT: OrdenTrabajo = {
           ...targetOT,
           estado_pago: estadoPagoFinal,
@@ -5121,23 +5188,86 @@ export const App: React.FC = () => {
           referencia_pago: refFinalCons !== undefined ? refFinalCons : targetOT.referencia_pago,
           comprobante_url: datos.comprobante_url === null ? undefined : (compUrlFinalCons || targetOT.comprobante_url),
           comprobante_pago: compLegacyCons || targetOT.comprobante_pago,
-          estado: nuevoEstadoOT
+          // Preservar siempre la etapa actual en Taller
+          estado: targetOT.estado
         };
-        const updatedOTs = ordenes.map(o => o.id === updatedOT.id ? updatedOT : o);
-        setOrdenes(updatedOTs);
-        StorageService.saveOrdenes(updatedOTs);
-        StorageService.markEntityMutated('orden', updatedOT.numero_ot, updatedOT);
-        const otRes = await CloudSyncService.saveOrdenTrabajoDetailed(updatedOT);
-        if (!otRes.success) cloudSyncWarning = cloudSyncWarning || otRes.error || `Pendiente OT ${updatedOT.numero_ot}`;
+        otsSyncGuardar = [updatedOT];
+        nextOrdenesState = ordenes.map(o => (o.id === updatedOT.id ? updatedOT : o));
+
+        if (targetVenta) {
+          const rec = reconcileParentPaymentFromOT({
+            updatedOT,
+            prevOT: targetOT,
+            siblingOTs,
+            parentTotal: targetVenta.total,
+            parentPrevAbono: targetVenta.abono || 0,
+            parentEsFiado: targetVenta.es_fiado,
+            parentEstadoPago: targetVenta.estado_pago
+          });
+          abonoPadreFinal = rec.abono;
+          saldoPadreFinal = rec.saldo_pendiente;
+          estadoPagoPadreFinal = rec.estado_pago;
+          esFiadoPadreFinal = rec.es_fiado;
+        } else if (targetCot) {
+          const rec = reconcileParentPaymentFromOT({
+            updatedOT,
+            prevOT: targetOT,
+            siblingOTs,
+            parentTotal: targetCot.total,
+            parentPrevAbono: targetCot.abono || 0,
+            parentEsFiado: isEstadoPagoFiado(targetCot.estado_pago),
+            parentEstadoPago: targetCot.estado_pago
+          });
+          abonoPadreFinal = rec.abono;
+          saldoPadreFinal = rec.saldo_pendiente;
+          estadoPagoPadreFinal = rec.estado_pago;
+          esFiadoPadreFinal = rec.es_fiado;
+        }
       }
 
-      // 3. Sincronizar en la Cuenta de Cobro formal (si existe o coincide)
+      // 2. Reconciliar Ledger Central (abonos_pagos) con el total consolidado del padre
+      if (debeReconciliarCons) {
+        ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
+          cotizacion_id: targetCot?.id || targetCuenta?.cotizacion_id,
+          numero_cot: targetCot?.numero_cot || targetCuenta?.cotizacion_numero,
+          cuenta_cobro_id: targetCuenta?.id,
+          orden_trabajo_id: targetOT?.id || targetOT?.numero_ot,
+          numero_ot: targetOT?.numero_ot,
+          pos_venta_id: targetVenta?.id,
+          numero_venta: targetVenta?.numero_venta,
+          nuevoAbonoTotal: abonoPadreFinal,
+          metodo_pago: datos.metodo_pago || 'Bre-B',
+          referencia_pago: refFinalCons,
+          comprobante_url: datos.comprobante_url === null ? null : (compUrlFinalCons ?? null),
+          actualizar_soporte: Boolean(datos.soporte_modificado),
+          es_fiado: esFiadoPadreFinal,
+          cliente_id: targetVenta?.cliente_id || targetOT?.cliente_id || targetCuenta?.cliente?.id,
+          cliente_nombre: item.cliente_nombre,
+          origen_modulo: targetVenta ? 'pos' : targetCuenta ? 'cuenta_cobro' : (targetCot ? 'cotizacion' : 'taller'),
+          nota: `Pago actualizado a $${abonoPadreFinal.toLocaleString('es-CO')} en Cobranzas para ${item.codigo} (${datos.metodo_pago || 'Bre-B'})`
+        });
+        if (!ledgerRes.success) {
+          cloudSyncWarning = ledgerRes.error || 'No se pudo confirmar abono en Supabase';
+        }
+      }
+
+      if (otsSyncGuardar.length > 0) {
+        setOrdenes(nextOrdenesState);
+        StorageService.saveOrdenes(nextOrdenesState);
+        for (const otUpd of otsSyncGuardar) {
+          StorageService.markEntityMutated('orden', otUpd.numero_ot, otUpd);
+          const otRes = await CloudSyncService.saveOrdenTrabajoDetailed(otUpd);
+          if (!otRes.success) cloudSyncWarning = cloudSyncWarning || otRes.error || `Pendiente OT ${otUpd.numero_ot}`;
+        }
+      }
+
+      // 3. Sincronizar en las Cuentas de Cobro vinculadas
       if (targetCuenta) {
         const updatedCC: CuentaCobro = {
           ...targetCuenta,
-          estado_pago: estadoPagoFinal,
-          abono: abonoFinal,
-          saldo_pendiente: saldoPendienteFinal,
+          estado_pago: esPagoNivelPadre ? estadoPagoPadreFinal : estadoPagoFinal,
+          abono: esPagoNivelPadre ? abonoPadreFinal : abonoFinal,
+          saldo_pendiente: esPagoNivelPadre ? saldoPadreFinal : saldoPendienteFinal,
           metodo_pago: datos.metodo_pago || targetCuenta.metodo_pago,
           referencia_pago: refFinalCons !== undefined ? refFinalCons : targetCuenta.referencia_pago,
           comprobante_url: datos.comprobante_url === null ? undefined : (compUrlFinalCons || targetCuenta.comprobante_url)
@@ -5154,13 +5284,13 @@ export const App: React.FC = () => {
       if (targetVenta) {
         const updatedVenta: VentaExpress = {
           ...targetVenta,
-          estado_pago: estadoPagoFinal as any,
-          es_fiado: esFiadoConsolidado,
-          fecha_prometida_pago: esFiadoConsolidado
+          estado_pago: estadoPagoPadreFinal as any,
+          es_fiado: esFiadoPadreFinal,
+          fecha_prometida_pago: esFiadoPadreFinal
             ? resolveFiadoFechaPrometida(datos.fecha_prometida_pago || targetVenta.fecha_prometida_pago)
-            : (saldoPendienteFinal > 0 ? (datos.fecha_prometida_pago || targetVenta.fecha_prometida_pago) : undefined),
-          abono: abonoFinal,
-          saldo_pendiente: saldoPendienteFinal,
+            : (saldoPadreFinal > 0 ? (datos.fecha_prometida_pago || targetVenta.fecha_prometida_pago) : undefined),
+          abono: abonoPadreFinal,
+          saldo_pendiente: saldoPadreFinal,
           metodo_pago: datos.metodo_pago || targetVenta.metodo_pago,
           referencia_pago: refFinalCons !== undefined ? refFinalCons : targetVenta.referencia_pago,
           comprobante_url: datos.comprobante_url === null ? undefined : (compUrlFinalCons || targetVenta.comprobante_url)
@@ -5174,17 +5304,15 @@ export const App: React.FC = () => {
       }
 
       // 5. Sincronizar en Cotización vinculada si existe
-      const cotId = targetOT?.cotizacion_id || targetCuenta?.cotizacion_id;
-      const cotNum = targetOT?.cotizacion_numero || targetCuenta?.cotizacion_numero;
-      if (cotId || cotNum) {
+      if (targetCot) {
         const updatedCots = cotizaciones.map(c => {
-          if ((cotId && c.id === cotId) || (cotNum && c.numero_cot === cotNum)) {
+          if (c.id === targetCot.id) {
             return {
               ...c,
-              estado: resolveCotizacionEstadoTrasPago(c.estado, c.total, saldoPendienteFinal, false),
-              abono: abonoFinal,
-              saldo_pendiente: saldoPendienteFinal,
-              estado_pago: estadoPagoFinal,
+              estado: resolveCotizacionEstadoTrasPago(c.estado, c.total, saldoPadreFinal, false),
+              abono: abonoPadreFinal,
+              saldo_pendiente: saldoPadreFinal,
+              estado_pago: estadoPagoPadreFinal,
               metodo_pago: datos.metodo_pago || c.metodo_pago,
               referencia_pago: refFinalCons !== undefined ? refFinalCons : c.referencia_pago,
               comprobante_url: datos.comprobante_url === null ? undefined : (compUrlFinalCons || c.comprobante_url),
@@ -5195,7 +5323,7 @@ export const App: React.FC = () => {
         });
         setCotizaciones(updatedCots);
         StorageService.saveCotizaciones(updatedCots);
-        const cotAfectada = updatedCots.find(c => (cotId && c.id === cotId) || (cotNum && c.numero_cot === cotNum));
+        const cotAfectada = updatedCots.find(c => c.id === targetCot.id);
         if (cotAfectada) {
           StorageService.markEntityMutated('cotizacion', cotAfectada.numero_cot, cotAfectada);
           const cotOk = await CloudSyncService.saveCotizacion(cotAfectada);
@@ -5363,39 +5491,40 @@ export const App: React.FC = () => {
       ultima_actividad_at: new Date().toISOString()
     };
 
-    // 1. Si la OT actualizó estado_pago, replicarlo también en las demás OTs de la misma cotización
-    const updated = ordenes.map(o => {
-      if (o.id === otActualizada.id) return otActualizada;
-      if (otActualizada.estado_pago &&
-        ((otActualizada.cotizacion_id && o.cotizacion_id === otActualizada.cotizacion_id) ||
-          (otActualizada.cotizacion_numero && o.cotizacion_numero === otActualizada.cotizacion_numero))) {
-        return {
-          ...o,
-          estado_pago: otActualizada.estado_pago,
-          abono: otActualizada.abono,
-          saldo_pendiente: otActualizada.saldo_pendiente,
-          metodo_pago: otActualizada.metodo_pago || o.metodo_pago,
-          referencia_pago: otActualizada.referencia_pago !== undefined ? otActualizada.referencia_pago : o.referencia_pago,
-          comprobante_url: otActualizada.comprobante_url !== undefined ? otActualizada.comprobante_url : o.comprobante_url,
-          comprobante_pago: otActualizada.comprobante_pago || o.comprobante_pago
-        };
-      }
-      return o;
-    });
+    // 1. Actualizar únicamente esta OT (en lotes multi-OT cada OT conserva su propio abono;
+    //    el consolidado total se propaga automáticamente a su Cotización o POS padre).
+    const updated = ordenes.map(o => (o.id === otActualizada.id ? otActualizada : o));
     setOrdenes(updated);
     StorageService.saveOrdenes(updated);
     StorageService.markEntityMutated('orden', otActualizada.numero_ot, otActualizada);
 
-    // 2. Sincronizar en la cotización padre (enlaces_compra y estado_pago)
-    if (otActualizada.cotizacion_numero || otActualizada.cotizacion_id) {
-      const updatedCots = cotizaciones.map(c => {
-        const matchesCot = (otActualizada.cotizacion_id && c.id === otActualizada.cotizacion_id) ||
-          (otActualizada.cotizacion_numero && c.numero_cot === otActualizada.cotizacion_numero);
-        if (!matchesCot) return c;
+    // 2. Sincronizar en la cotización padre (SOLO si la OT NO pertenece a un POS Express)
+    let cotMatchActualizada: Cotizacion | null = null;
+    if (!otActualizada.pos_venta_id && (otActualizada.cotizacion_numero || otActualizada.cotizacion_id)) {
+      const cotMatch = cotizaciones.find(
+        c =>
+          (otActualizada.cotizacion_id && c.id === otActualizada.cotizacion_id) ||
+          (otActualizada.cotizacion_numero && c.numero_cot === otActualizada.cotizacion_numero)
+      );
+      if (cotMatch) {
+        const siblingCotOTs = updated.filter(
+          o => !o.pos_venta_id && (o.cotizacion_id === cotMatch.id || (cotMatch.numero_cot && o.cotizacion_numero === cotMatch.numero_cot))
+        );
+        const recCot = otActualizada.estado_pago
+          ? reconcileParentPaymentFromOT({
+              updatedOT: otActualizada,
+              prevOT,
+              siblingOTs: siblingCotOTs,
+              parentTotal: cotMatch.total,
+              parentPrevAbono: cotMatch.abono || 0,
+              parentEsFiado: isEstadoPagoFiado(cotMatch.estado_pago),
+              parentEstadoPago: cotMatch.estado_pago
+            })
+          : null;
 
-        let updatedItems = c.items;
+        let updatedItems = cotMatch.items;
         if (otActualizada.enlaces_compra) {
-          updatedItems = c.items.map(it => {
+          updatedItems = cotMatch.items.map(it => {
             if (it.nombre_item?.toLowerCase().trim() === otActualizada.item_nombre?.toLowerCase().trim()) {
               return { ...it, enlaces_compra: otActualizada.enlaces_compra };
             }
@@ -5403,59 +5532,49 @@ export const App: React.FC = () => {
           });
         }
 
-        const saldoCotUpd = otActualizada.saldo_pendiente !== undefined ? otActualizada.saldo_pendiente : c.saldo_pendiente ?? 0;
-        return {
-          ...c,
+        const cotUpd: Cotizacion = {
+          ...cotMatch,
           items: updatedItems,
-          estado: otActualizada.estado_pago
-            ? resolveCotizacionEstadoTrasPago(c.estado, c.total, saldoCotUpd, false)
-            : c.estado,
-          estado_pago: otActualizada.estado_pago || c.estado_pago,
-          abono: otActualizada.abono !== undefined ? otActualizada.abono : c.abono,
-          saldo_pendiente: saldoCotUpd,
-          metodo_pago: otActualizada.metodo_pago || c.metodo_pago,
-          referencia_pago: otActualizada.referencia_pago !== undefined ? otActualizada.referencia_pago : c.referencia_pago,
-          comprobante_url: otActualizada.comprobante_url !== undefined ? otActualizada.comprobante_url : c.comprobante_url,
-          comprobante_pago: otActualizada.comprobante_pago || c.comprobante_pago
+          estado: recCot
+            ? resolveCotizacionEstadoTrasPago(cotMatch.estado, cotMatch.total, recCot.saldo_pendiente, false)
+            : cotMatch.estado,
+          estado_pago: recCot ? recCot.estado_pago : cotMatch.estado_pago,
+          abono: recCot ? recCot.abono : cotMatch.abono,
+          saldo_pendiente: recCot ? recCot.saldo_pendiente : cotMatch.saldo_pendiente,
+          metodo_pago: otActualizada.metodo_pago || cotMatch.metodo_pago,
+          referencia_pago: otActualizada.referencia_pago !== undefined ? otActualizada.referencia_pago : cotMatch.referencia_pago,
+          comprobante_url: otActualizada.comprobante_url !== undefined ? otActualizada.comprobante_url : cotMatch.comprobante_url,
+          comprobante_pago: otActualizada.comprobante_pago || cotMatch.comprobante_pago
         };
-      });
-      setCotizaciones(updatedCots);
-      StorageService.saveCotizaciones(updatedCots);
+        cotMatchActualizada = cotUpd;
+        const updatedCots = cotizaciones.map(c => (c.id === cotMatch.id ? cotUpd : c));
+        setCotizaciones(updatedCots);
+        StorageService.saveCotizaciones(updatedCots);
+        StorageService.markEntityMutated('cotizacion', cotUpd.numero_cot, cotUpd);
+        CloudSyncService.saveCotizacion(cotUpd);
 
-      const cotAfectada = updatedCots.find(c =>
-        (otActualizada.cotizacion_id && c.id === otActualizada.cotizacion_id) ||
-        (otActualizada.cotizacion_numero && c.numero_cot === otActualizada.cotizacion_numero)
-      );
-      if (cotAfectada) {
-        StorageService.markEntityMutated('cotizacion', cotAfectada.numero_cot, cotAfectada);
-        CloudSyncService.saveCotizacion(cotAfectada);
-      }
-
-      // 3. Sincronizar también en la Cuenta de Cobro
-      if (otActualizada.estado_pago) {
-        const ccMatch = cuentas.find(cc =>
-          (otActualizada.cotizacion_id && cc.cotizacion_id === otActualizada.cotizacion_id) ||
-          (otActualizada.cotizacion_numero && cc.cotizacion_numero === otActualizada.cotizacion_numero)
-        );
-        if (ccMatch) {
-          const updatedCCs = cuentas.map(cc => {
-            if (cc.id === ccMatch.id) {
-              return {
-                ...cc,
-                abono: otActualizada.abono !== undefined ? otActualizada.abono : cc.abono,
-                saldo_pendiente: otActualizada.saldo_pendiente !== undefined ? otActualizada.saldo_pendiente : cc.saldo_pendiente,
-                estado_pago: otActualizada.estado_pago || cc.estado_pago,
-                metodo_pago: otActualizada.metodo_pago || cc.metodo_pago,
-                referencia_pago: otActualizada.referencia_pago !== undefined ? otActualizada.referencia_pago : cc.referencia_pago,
-                comprobante_url: otActualizada.comprobante_url !== undefined ? otActualizada.comprobante_url : cc.comprobante_url
-              };
-            }
-            return cc;
-          });
-          setCuentas(updatedCCs);
-          StorageService.saveCuentas(updatedCCs);
-          const ccActualizada = updatedCCs.find(cc => cc.id === ccMatch.id);
-          if (ccActualizada) {
+        // 3. Sincronizar Cuenta de Cobro de la cotización
+        if (recCot) {
+          const ccMatch = cuentas.find(
+            cc =>
+              cc.id === otActualizada.id ||
+              (cotMatch.id && cc.cotizacion_id === cotMatch.id) ||
+              (cotMatch.numero_cot && cc.cotizacion_numero === cotMatch.numero_cot)
+          );
+          if (ccMatch) {
+            const esCCIndividual = ccMatch.id === otActualizada.id && siblingCotOTs.length > 1;
+            const ccActualizada: CuentaCobro = {
+              ...ccMatch,
+              abono: esCCIndividual ? (otActualizada.abono ?? ccMatch.abono) : recCot.abono,
+              saldo_pendiente: esCCIndividual ? (otActualizada.saldo_pendiente ?? ccMatch.saldo_pendiente) : recCot.saldo_pendiente,
+              estado_pago: esCCIndividual ? (otActualizada.estado_pago || ccMatch.estado_pago) : recCot.estado_pago,
+              metodo_pago: otActualizada.metodo_pago || ccMatch.metodo_pago,
+              referencia_pago: otActualizada.referencia_pago !== undefined ? otActualizada.referencia_pago : ccMatch.referencia_pago,
+              comprobante_url: otActualizada.comprobante_url !== undefined ? otActualizada.comprobante_url : ccMatch.comprobante_url
+            };
+            const updatedCCs = cuentas.map(cc => (cc.id === ccMatch.id ? ccActualizada : cc));
+            setCuentas(updatedCCs);
+            StorageService.saveCuentas(updatedCCs);
             StorageService.markEntityMutated('cuenta', ccActualizada.id, ccActualizada);
             CloudSyncService.saveCuentaCobro(ccActualizada);
           }
@@ -5466,37 +5585,34 @@ export const App: React.FC = () => {
     // 4. Sincronizar en la Venta Express de POS vinculada (si la OT proviene de POS)
     let ventaMatchActualizada: VentaExpress | null = null;
     if (otActualizada.pos_venta_id || otActualizada.numero_ot) {
-      const ventaMatch = ventasExpress.find(v =>
-        (otActualizada.pos_venta_id && v.id === otActualizada.pos_venta_id) ||
-        (v.ot_id && v.ot_id === otActualizada.id) ||
-        (v.ot_numero && v.ot_numero === otActualizada.numero_ot)
-      );
+      const ventaMatch = ventasExpress.find(v => otMatchesVenta(otActualizada, v));
 
       if (ventaMatch && otActualizada.estado_pago) {
-        const otsHermanas = ordenes.filter(o => o.pos_venta_id === ventaMatch.id);
-        const esLoteMultiple = otsHermanas.length > 1;
-        const abonoConsolidado = esLoteMultiple
-          ? otsHermanas.reduce((acc, o) => acc + Number(o.id === otActualizada.id ? (otActualizada.abono ?? o.abono ?? 0) : (o.abono ?? 0)), 0)
-          : (otActualizada.abono !== undefined ? otActualizada.abono : ventaMatch.abono);
-        const saldoConsolidado = esLoteMultiple
-          ? Math.max(0, ventaMatch.total - abonoConsolidado)
-          : (otActualizada.saldo_pendiente !== undefined ? otActualizada.saldo_pendiente : ventaMatch.saldo_pendiente);
-        const esFiadoMatch = saldoConsolidado > 0 && Boolean(ventaMatch.es_fiado || isEstadoPagoFiado(ventaMatch.estado_pago) || isEstadoPagoFiado(otActualizada.estado_pago));
+        const siblingPosOTs = updated.filter(o => otMatchesVenta(o, ventaMatch));
+        const recPos = reconcileParentPaymentFromOT({
+          updatedOT: otActualizada,
+          prevOT,
+          siblingOTs: siblingPosOTs,
+          parentTotal: ventaMatch.total,
+          parentPrevAbono: ventaMatch.abono || 0,
+          parentEsFiado: ventaMatch.es_fiado,
+          parentEstadoPago: ventaMatch.estado_pago
+        });
         const vUpd: VentaExpress = {
           ...ventaMatch,
-          abono: abonoConsolidado,
-          saldo_pendiente: saldoConsolidado,
-          es_fiado: esFiadoMatch,
-          estado_pago: resolveEstadoPagoPOS({ total: ventaMatch.total, abono: abonoConsolidado, esFiado: esFiadoMatch }),
-          fecha_prometida_pago: esFiadoMatch
+          abono: recPos.abono,
+          saldo_pendiente: recPos.saldo_pendiente,
+          es_fiado: recPos.es_fiado,
+          estado_pago: recPos.estado_pago,
+          fecha_prometida_pago: recPos.es_fiado
             ? resolveFiadoFechaPrometida(ventaMatch.fecha_prometida_pago)
-            : (saldoConsolidado > 0 ? ventaMatch.fecha_prometida_pago : undefined),
+            : (recPos.saldo_pendiente > 0 ? ventaMatch.fecha_prometida_pago : undefined),
           metodo_pago: otActualizada.metodo_pago || ventaMatch.metodo_pago,
           referencia_pago: otActualizada.referencia_pago !== undefined ? otActualizada.referencia_pago : ventaMatch.referencia_pago,
           comprobante_url: otActualizada.comprobante_url !== undefined ? otActualizada.comprobante_url : ventaMatch.comprobante_url
         };
         ventaMatchActualizada = vUpd;
-        const updatedVentas = ventasExpress.map(v => v.id === ventaMatch.id ? vUpd : v);
+        const updatedVentas = ventasExpress.map(v => (v.id === ventaMatch.id ? vUpd : v));
         setVentasExpress(updatedVentas);
         StorageService.saveVentasExpress(updatedVentas);
         StorageService.markEntityMutated('venta', vUpd.id, vUpd);
@@ -5513,13 +5629,17 @@ export const App: React.FC = () => {
         (otActualizada.comprobante_url || '') !== (prevOT?.comprobante_url || '');
       let ledgerOk = true;
       if (Math.round(nuevoAbonoOT) !== Math.round(prevAbonoOT) || soporteCambioOT) {
-        const nuevoAbonoLedger = ventaMatchActualizada ? (Number(ventaMatchActualizada.abono) || 0) : nuevoAbonoOT;
+        const nuevoAbonoLedger = ventaMatchActualizada
+          ? (Number(ventaMatchActualizada.abono) || 0)
+          : cotMatchActualizada
+            ? (Number(cotMatchActualizada.abono) || 0)
+            : nuevoAbonoOT;
         const ledgerRes = await CloudSyncService.reconciliarPagoEnLedger({
-          cotizacion_id: otActualizada.cotizacion_id,
-          numero_cot: otActualizada.cotizacion_numero,
+          cotizacion_id: cotMatchActualizada?.id || otActualizada.cotizacion_id,
+          numero_cot: cotMatchActualizada?.numero_cot || otActualizada.cotizacion_numero,
           orden_trabajo_id: otActualizada.id,
           numero_ot: otActualizada.numero_ot,
-          pos_venta_id: otActualizada.pos_venta_id,
+          pos_venta_id: ventaMatchActualizada?.id || otActualizada.pos_venta_id,
           numero_venta: ventaMatchActualizada?.numero_venta,
           nuevoAbonoTotal: nuevoAbonoLedger,
           metodo_pago: otActualizada.metodo_pago || 'Bre-B',
@@ -5528,10 +5648,12 @@ export const App: React.FC = () => {
           actualizar_soporte: soporteCambioOT,
           cliente_id: otActualizada.cliente_id,
           cliente_nombre: otActualizada.cliente_nombre,
-          origen_modulo: ventaMatchActualizada ? 'pos' : (otActualizada.cotizacion_id ? 'cotizacion' : 'taller'),
+          origen_modulo: ventaMatchActualizada ? 'pos' : (cotMatchActualizada ? 'cotizacion' : 'taller'),
           nota: ventaMatchActualizada
             ? `Pago actualizado a $${nuevoAbonoLedger.toLocaleString('es-CO')} desde Taller OT ${otActualizada.numero_ot} (${ventaMatchActualizada.numero_venta})`
-            : `Pago actualizado a $${nuevoAbonoOT.toLocaleString('es-CO')} desde Taller OT ${otActualizada.numero_ot}`
+            : cotMatchActualizada
+              ? `Pago actualizado a $${nuevoAbonoLedger.toLocaleString('es-CO')} desde Taller OT ${otActualizada.numero_ot} (Cot. ${cotMatchActualizada.numero_cot})`
+              : `Pago actualizado a $${nuevoAbonoOT.toLocaleString('es-CO')} desde Taller OT ${otActualizada.numero_ot}`
         });
         ledgerOk = ledgerRes.success;
       }
@@ -5546,6 +5668,11 @@ export const App: React.FC = () => {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('wjg:ledger-updated'));
       }
+      runAlertAutoCloseReconciliation({
+        ordenes: updated,
+        ...(ventaMatchActualizada ? { ventasExpress: ventasExpress.map(v => (v.id === ventaMatchActualizada!.id ? ventaMatchActualizada! : v)) } : {}),
+        ...(cotMatchActualizada ? { cotizaciones: cotizaciones.map(c => (c.id === cotMatchActualizada!.id ? cotMatchActualizada! : c)) } : {})
+      });
       if (!ledgerOk || !otRes.success || !ventaOk) {
         toast.warning(`Cambios en ${otActualizada.numero_ot} guardados localmente. Pendiente en nube (usa "Reintentar").`);
       }

@@ -868,6 +868,7 @@ export const CloudSyncService = {
         numero_cc: numCC,
         cotizacion_id: ot.cotizacion_id || '',
         cotizacion_numero: ot.cotizacion_numero || '',
+        pos_venta_id: ot.pos_venta_id || undefined,
         cliente: {
           id: ot.cliente_id || `cli-${ot.id}`,
           codigo: 1,

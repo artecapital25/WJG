@@ -389,11 +389,6 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
     } else {
       // Fallback seguro: registrar en la entidad primaria para evitar inserciones duplicadas
       if (item.rawOT && onActualizarOT) {
-        const isTotalmentePagado = datos.saldo_pendiente <= 0;
-        const nuevoEstado = (isTotalmentePagado && (item.rawOT.estado === 'Control de Calidad' || item.rawOT.estado === 'Pintura y Armado' || item.rawOT.estado === 'Listo para Entrega'))
-          ? 'Listo para Entrega'
-          : item.rawOT.estado;
-
         onActualizarOT({
           ...item.rawOT,
           estado_pago: datos.estado_pago,
@@ -403,7 +398,7 @@ export const CuentasCobroList: React.FC<CuentasCobroListProps> = ({
           comprobante_pago: (datos.comprobante_url || datos.comprobante_pago) || undefined,
           referencia_pago: datos.referencia_pago,
           comprobante_url: datos.comprobante_url || undefined,
-          estado: nuevoEstado
+          estado: item.rawOT.estado
         });
       } else if (item.rawCuenta) {
         onUpdatePago(item.rawCuenta.id, datos.abono);

@@ -407,7 +407,12 @@ export function buildResumenEntregaTexto(venta: Partial<VentaExpress>): string {
 }
 
 function otMatchesVentaStrict(ot: OrdenTrabajo, venta: Partial<VentaExpress>): boolean {
-  if (ot.pos_venta_id && (ot.pos_venta_id === venta.id || (venta.numero_venta && ot.pos_venta_id === venta.numero_venta))) return true;
+  if (ot.pos_venta_id) {
+    return (
+      ot.pos_venta_id === venta.id ||
+      Boolean(venta.numero_venta && ot.pos_venta_id === venta.numero_venta)
+    );
+  }
   if (Array.isArray(venta.ot_ids) && venta.ot_ids.includes(ot.id)) return true;
   if (Array.isArray(venta.ot_numeros) && venta.ot_numeros.includes(ot.numero_ot)) return true;
   if (venta.ot_id && (venta.ot_id === ot.id || venta.ot_id === ot.numero_ot)) return true;
