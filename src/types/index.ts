@@ -1,6 +1,9 @@
 export type TabType = 
+  | 'inicio'
   | 'cotizador' 
   | 'pos' 
+  | 'radar_comercial'
+  | 'envios'
   | 'workflow' 
   | 'cotizaciones' 
   | 'cuentas' 
@@ -206,6 +209,9 @@ export interface Maquina {
   precio_compra?: number;
   vida_util_horas?: number;
   mantenimiento_mensual?: number;
+  horas_acumuladas?: number;
+  ultimo_mantenimiento_at?: string;
+  notas_mantenimiento?: string;
 }
 
 export interface Personal {
@@ -608,6 +614,7 @@ export interface OrdenTrabajo {
   filamento_id?: string;
   filamento_nombre?: string;
   inventario_descontado?: boolean;
+  horometro_registrado?: boolean;
   costo_real_acumulado?: number;
   
   // Trazabilidad de Modelos 3D y STL (Germán ➔ Juan)

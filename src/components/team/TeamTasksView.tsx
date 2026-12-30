@@ -605,24 +605,19 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button
+          <WjgButton
             type="button"
-            className="btn btn-sm"
+            variant="danger"
+            size="sm"
+            leftIcon={<Flame size={16} />}
             onClick={handleOpenCrearSOS}
             style={{
-              background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.25), rgba(245, 158, 11, 0.2))',
-              border: '1px solid #ef4444',
-              color: '#f87171',
               fontWeight: 800,
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
               padding: '8px 14px'
             }}
           >
-            <Flame size={16} color="#ef4444" />
-            <span>🚨 S.O.S Insumos (Pedir Material)</span>
-          </button>
+            🚨 S.O.S Insumos (Pedir Material)
+          </WjgButton>
         </div>
       </div>
 
@@ -681,13 +676,13 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
           style={{
             margin: '0 0 18px 0',
             padding: '14px 16px',
-            border: '1px solid rgba(56, 189, 248, 0.28)',
-            background: 'rgba(15, 23, 42, 0.55)'
+            border: '1px solid var(--wjg-tone-cyan-border)',
+            background: 'var(--bg-elevated)'
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#fff' }}>
+              <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-main)' }}>
                 📡 Radar de Procesos Estancados (&gt;{STALE_DAYS_THRESHOLD} días) &amp; Cola de Taller
               </h3>
               <p style={{ margin: '2px 0 0 0', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
@@ -727,12 +722,12 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                    <strong style={{ color: '#fff', fontSize: '0.86rem' }}>👤 {nombre}</strong>
-                    <span style={{ fontSize: '0.7rem', fontWeight: 800, color: huerfanos > 0 ? '#f87171' : '#34d399' }}>
+                    <strong style={{ color: 'var(--text-main)', fontSize: '0.86rem' }}>👤 {nombre}</strong>
+                    <span style={{ fontSize: '0.7rem', fontWeight: 800, color: huerfanos > 0 ? 'var(--wjg-tone-danger-text)' : 'var(--wjg-tone-success-text)' }}>
                       {huerfanos > 0 ? `🔴 ${huerfanos} >3d` : '🟢 Al día'}
                     </span>
                   </div>
-                  <div style={{ fontSize: '0.73rem', color: '#cbd5e1', lineHeight: 1.45 }}>
+                  <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
                     • Cotizaciones: <strong>{sum.cotizacionesTotal}</strong> ({sum.cotizacionesEstancadas} &gt;3d)<br />
                     • POS activas: <strong>{sum.posTotal}</strong> ({sum.posEstancadas} &gt;3d)<br />
                     • OTs asignadas: <strong>{sum.otsTotal}</strong> ({sum.otsEstancadas} &gt;3d)
@@ -749,38 +744,41 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
         {INTEGRANTES.filter(i => i !== 'Todos').map(integ => {
           const count = tareas.filter(t => t.asignado_a === integ && !t.completada).length;
           return (
-            <button
+            <WjgButton
               key={integ}
               type="button"
-              className={`btn btn-sm ${activeTab === integ ? 'btn-primary' : 'btn-secondary'}`}
+              variant={activeTab === integ ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => setActiveTab(integ)}
               style={{ fontWeight: 800, whiteSpace: 'nowrap' }}
             >
               <span>👤 {integ}</span>
               {count > 0 && <span className="nav-badge-pill" style={{ position: 'static' }}>{count}</span>}
-            </button>
+            </WjgButton>
           );
         })}
 
-        <button
+        <WjgButton
           type="button"
-          className={`btn btn-sm ${activeTab === 'periodicas' ? 'btn-primary' : 'btn-secondary'}`}
+          variant={activeTab === 'periodicas' ? 'primary' : 'secondary'}
+          size="sm"
+          leftIcon={<RotateCw size={14} />}
           onClick={() => setActiveTab('periodicas')}
           style={{ fontWeight: 800, whiteSpace: 'nowrap' }}
         >
-          <RotateCw size={14} />
-          <span>Rutinas Periódicas</span>
-        </button>
+          Rutinas Periódicas
+        </WjgButton>
 
-        <button
+        <WjgButton
           type="button"
-          className={`btn btn-sm ${activeTab === 'sos' ? 'btn-primary' : 'btn-secondary'}`}
+          variant={activeTab === 'sos' ? 'primary' : 'secondary'}
+          size="sm"
+          leftIcon={<ShoppingCart size={14} />}
           onClick={() => setActiveTab('sos')}
-          style={{ fontWeight: 800, color: solicitudesAbiertas.length > 0 ? '#f87171' : 'inherit', whiteSpace: 'nowrap' }}
+          style={{ fontWeight: 800, color: solicitudesAbiertas.length > 0 && activeTab !== 'sos' ? 'var(--wjg-tone-danger-text)' : undefined, whiteSpace: 'nowrap' }}
         >
-          <ShoppingCart size={14} />
-          <span>Órdenes de Insumos ({solicitudesAbiertas.length})</span>
-        </button>
+          Órdenes de Insumos ({solicitudesAbiertas.length})
+        </WjgButton>
       </div>
 
       {/* CONTENIDO PRINCIPAL SEGÚN PESTAÑA */}
@@ -789,7 +787,7 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
         <div>
           <div className="glass-card" style={{ padding: '14px 16px', marginBottom: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                 📦 Gestión & Rastreo de Órdenes de Insumos ({solicitudesFiltradas.length})
               </h3>
 
@@ -804,36 +802,38 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
 
             {/* Filtros por Estado Logístico */}
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-              <button
+              <WjgButton
                 type="button"
-                className={`btn btn-sm ${filtroEstadoOrden === 'todas' ? 'btn-cyan' : 'btn-secondary'}`}
+                variant={filtroEstadoOrden === 'todas' ? 'cyan' : 'secondary'}
+                size="sm"
                 onClick={() => setFiltroEstadoOrden('todas')}
                 style={{ fontSize: '0.73rem', padding: '5px 10px', minHeight: 'auto' }}
               >
                 Todas ({solicitudesInsumos.length})
-              </button>
+              </WjgButton>
               {(['pendiente', 'en_gestion', 'orden_enviada', 'comprado', 'en_camino', 'recibido', 'cancelado'] as EstadoSolicitudInsumo[]).map(st => {
                 const conf = ESTADOS_ORDEN_CONFIG[st];
                 const cnt = solicitudesInsumos.filter(s => s.estado === st).length;
                 const active = filtroEstadoOrden === st;
                 return (
-                  <button
+                  <WjgButton
                     key={st}
                     type="button"
-                    className="btn btn-sm"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => setFiltroEstadoOrden(st)}
                     style={{
                       fontSize: '0.72rem',
                       padding: '5px 10px',
                       minHeight: 'auto',
-                      backgroundColor: active ? conf.bg : 'rgba(255,255,255,0.04)',
-                      border: `1px solid ${active ? conf.border : 'rgba(255,255,255,0.08)'}`,
-                      color: active ? conf.color : '#cbd5e1',
+                      backgroundColor: active ? conf.bg : 'var(--bg-elevated)',
+                      border: `1px solid ${active ? conf.border : 'var(--border-subtle)'}`,
+                      color: active ? conf.color : 'var(--text-muted)',
                       fontWeight: active ? 800 : 600
                     }}
                   >
                     {conf.label} ({cnt})
-                  </button>
+                  </WjgButton>
                 );
               })}
             </div>
@@ -843,14 +843,15 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
             <div className="glass-card" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
               <CheckCircle2 size={36} color="#34d399" style={{ marginBottom: '10px', opacity: 0.8 }} />
               <p>No hay órdenes de insumos en este filtro.</p>
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
+                variant="secondary"
+                size="sm"
                 onClick={handleOpenCrearSOS}
                 style={{ marginTop: '12px' }}
               >
                 + Crear nueva orden de insumo
-              </button>
+              </WjgButton>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -909,8 +910,8 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
                               fontWeight: 700,
                               padding: '2px 7px',
                               borderRadius: '6px',
-                              background: 'rgba(255,255,255,0.06)',
-                              color: '#cbd5e1',
+                              background: 'var(--bg-elevated)',
+                              color: 'var(--text-muted)',
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '4px'
@@ -957,12 +958,12 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
                           </span>
                         </div>
 
-                        <h4 style={{ fontSize: '1.08rem', fontWeight: 800, color: '#fff', margin: '4px 0' }}>
+                        <h4 style={{ fontSize: '1.08rem', fontWeight: 800, color: 'var(--text-main)', margin: '4px 0' }}>
                           {sol.insumo_nombre} (x{sol.cantidad} {sol.unidad})
                         </h4>
 
                         <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                          Solicita: <strong style={{ color: '#fff' }}>{sol.solicitado_por}</strong> ➔ Encargado/a: <strong style={{ color: 'var(--brand-cyan)' }}>{sol.encargado_compra}</strong>
+                          Solicita: <strong style={{ color: 'var(--text-main)' }}>{sol.solicitado_por}</strong> ➔ Encargado/a: <strong style={{ color: 'var(--brand-cyan)' }}>{sol.encargado_compra}</strong>
                         </div>
 
                         {/* Detalles de Gestión y Rastreo Online */}
@@ -972,13 +973,13 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
                               marginTop: '8px',
                               padding: '8px 10px',
                               borderRadius: '8px',
-                              background: 'rgba(15, 23, 42, 0.55)',
-                              border: '1px solid rgba(255, 255, 255, 0.08)',
+                              background: 'var(--bg-elevated)',
+                              border: '1px solid var(--border-subtle)',
                               display: 'flex',
                               flexWrap: 'wrap',
                               gap: '10px',
                               fontSize: '0.75rem',
-                              color: '#cbd5e1'
+                              color: 'var(--text-muted)'
                             }}
                           >
                             {sol.plataforma_tienda && <span>🏪 <strong>{sol.plataforma_tienda}</strong></span>}
@@ -1040,31 +1041,34 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
                           </a>
                         )}
 
-                        <button
+                        <WjgButton
                           type="button"
-                          className="btn btn-secondary btn-sm"
+                          variant="secondary"
+                          size="sm"
+                          leftIcon={<Settings2 size={13} />}
                           onClick={() => handleOpenEditarSOS(sol)}
-                          style={{ fontSize: '0.74rem', borderColor: 'rgba(56, 189, 248, 0.35)', color: '#38bdf8' }}
+                          style={{ fontSize: '0.74rem', borderColor: 'var(--wjg-tone-cyan-border)', color: 'var(--wjg-tone-cyan-text)' }}
                           title="Editar estado, guía de rastreo y costos"
                         >
-                          <Settings2 size={13} />
-                          <span>Gestionar</span>
-                        </button>
+                          Gestionar
+                        </WjgButton>
 
-                        <button
+                        <WjgButton
                           type="button"
-                          className="btn btn-whatsapp btn-sm"
+                          variant="whatsapp"
+                          size="sm"
+                          leftIcon={<Send size={13} />}
                           onClick={() => setSosParaNotificar(sol)}
                           style={{ fontSize: '0.74rem' }}
                           title="Notificar por WhatsApp y Correo"
-                        >
-                          <Send size={13} />
-                        </button>
+                        />
 
                         {sol.estado !== 'recibido' && (
-                          <button
+                          <WjgButton
                             type="button"
-                            className="btn btn-primary btn-sm"
+                            variant="primary"
+                            size="sm"
+                            leftIcon={<PackageCheck size={13} />}
                             onClick={() => {
                               const puedeAutoSumar = Boolean((sol.catalogo_item_id || sol.catalogo_tipo) && !sol.stock_reabastecido);
                               onActualizarSolicitudInsumo(
@@ -1079,21 +1083,20 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
                             style={{ fontSize: '0.74rem' }}
                             title="Marcar recibido en bodega"
                           >
-                            <PackageCheck size={13} />
-                            <span>Recibido</span>
-                          </button>
+                            Recibido
+                          </WjgButton>
                         )}
 
                         {onEliminarSolicitudInsumo && (
-                          <button
+                          <WjgButton
                             type="button"
-                            className="btn btn-danger btn-sm"
+                            variant="danger"
+                            size="sm"
+                            leftIcon={<Trash2 size={13} />}
                             onClick={() => handleConfirmEliminarOrden(sol)}
                             style={{ padding: '6px 9px' }}
                             title="Eliminar orden de insumo"
-                          >
-                            <Trash2 size={13} />
-                          </button>
+                          />
                         )}
                       </div>
                     </div>
@@ -1108,7 +1111,7 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 420px) 1fr', gap: '24px', alignItems: 'start' }} className="pos-layout-grid">
           {/* PANEL IZQUIERDO: BUZÓN RÁPIDO DE TAREAS & WHATSAPP */}
           <div className="glass-card" style={{ margin: 0, padding: '20px' }}>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <MessageSquare size={18} color="var(--brand-cyan)" />
               {activeTab === 'periodicas' ? 'Nueva Rutina Periódica' : `Nueva Tarea para ${activeTab}`}
             </h3>
@@ -1175,9 +1178,9 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
               </div>
 
               {/* Tipo de tarea (Puntual vs Periódica) */}
-              <div style={{ marginBottom: '14px', background: 'rgba(0,0,0,0.2)', padding: '10px', borderRadius: '8px' }}>
+              <div style={{ marginBottom: '14px', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', padding: '10px', borderRadius: '8px' }}>
                 <div style={{ display: 'flex', gap: '12px', marginBottom: '8px' }}>
-                  <label style={{ fontSize: '0.78rem', color: '#fff', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                  <label style={{ fontSize: '0.78rem', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
                     <input
                       type="radio"
                       name="tipoTarea"
@@ -1187,7 +1190,7 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
                     Puntual (1 sola vez)
                   </label>
 
-                  <label style={{ fontSize: '0.78rem', color: '#fff', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                  <label style={{ fontSize: '0.78rem', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
                     <input
                       type="radio"
                       name="tipoTarea"
@@ -1263,21 +1266,22 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
                 })()}
               </div>
 
-              <button
+              <WjgButton
                 type="submit"
-                className="btn btn-primary"
-                style={{ width: '100%', fontWeight: 800, padding: '10px' }}
+                variant="primary"
+                fullWidth
+                leftIcon={<Plus size={16} />}
+                style={{ fontWeight: 800, padding: '10px' }}
               >
-                <Plus size={16} />
-                <span>Agregar a la Lista</span>
-              </button>
+                Agregar a la Lista
+              </WjgButton>
             </form>
           </div>
 
           {/* PANEL DERECHO: LISTA DE TAREAS Y RUTINAS */}
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                 {activeTab === 'periodicas' ? '🔄 Rutinas de Taller & Mantenimiento' : `Tareas Asignadas a ${activeTab}`} ({tareasFiltradas.length})
               </h3>
             </div>
@@ -1500,8 +1504,8 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
                 style={{
                   padding: '12px',
                   borderRadius: '10px',
-                  background: 'rgba(15, 23, 42, 0.6)',
-                  border: '1px solid rgba(56, 189, 248, 0.22)',
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--wjg-tone-cyan-border)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '10px'
@@ -1702,13 +1706,12 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
               )}
 
               <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '4px' }}>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowModalSOS(false)}>
+                <WjgButton type="button" variant="secondary" size="sm" onClick={() => setShowModalSOS(false)}>
                   Cancelar
-                </button>
-                <button type="submit" className="btn btn-primary btn-sm" style={{ fontWeight: 800 }}>
-                  {editingSolicitud ? <Check size={14} /> : <Send size={14} />}
-                  <span>{editingSolicitud ? 'Guardar Gestión' : 'Crear Orden y Notificar'}</span>
-                </button>
+                </WjgButton>
+                <WjgButton type="submit" variant="primary" size="sm" leftIcon={editingSolicitud ? <Check size={14} /> : <Send size={14} />} style={{ fontWeight: 800 }}>
+                  {editingSolicitud ? 'Guardar Gestión' : 'Crear Orden y Notificar'}
+                </WjgButton>
               </div>
             </form>
           </div>

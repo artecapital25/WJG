@@ -59,7 +59,7 @@ export const OTKanbanColumn: React.FC<OTKanbanColumnProps> = React.memo(({
     <div 
       className="kanban-column"
       style={{
-        background: 'rgba(15, 23, 42, 0.4)',
+        background: 'var(--bg-elevated)',
         border: `1px solid ${colorBorder}`,
         borderRadius: '12px',
         padding: '12px',
@@ -78,12 +78,12 @@ export const OTKanbanColumn: React.FC<OTKanbanColumnProps> = React.memo(({
         paddingBottom: '8px',
         borderBottom: `1px solid ${colorBorder}`
       }}>
-        <span style={{ fontWeight: 700, fontSize: '0.88rem', color: '#fff' }}>
+        <span style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)' }}>
           {titulo}
         </span>
         <span style={{
           background: badgeBg,
-          color: '#fff',
+          color: 'var(--text-main)',
           fontSize: '0.72rem',
           fontWeight: 800,
           padding: '2px 8px',

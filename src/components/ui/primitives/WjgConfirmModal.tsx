@@ -43,9 +43,12 @@ export const WjgConfirmModal: React.FC<WjgConfirmModalProps> = ({
       title={title}
       icon={
         variant === 'danger' ? (
-          <Trash2 size={18} color="#f87171" />
+          <Trash2 size={18} color="var(--wjg-tone-danger-accent)" />
         ) : (
-          <AlertTriangle size={18} color={variant === 'warning' ? '#fbbf24' : '#38bdf8'} />
+          <AlertTriangle
+            size={18}
+            color={variant === 'warning' ? 'var(--wjg-tone-warning-accent)' : 'var(--brand-cyan)'}
+          />
         )
       }
       footer={
@@ -67,7 +70,7 @@ export const WjgConfirmModal: React.FC<WjgConfirmModalProps> = ({
         </>
       }
     >
-      <div style={{ fontSize: '0.88rem', lineHeight: 1.55, color: '#cbd5e1', whiteSpace: 'pre-line' }}>
+      <div style={{ fontSize: '0.88rem', lineHeight: 1.55, color: 'var(--text-muted)', whiteSpace: 'pre-line' }}>
         {message}
       </div>
     </WjgModal>

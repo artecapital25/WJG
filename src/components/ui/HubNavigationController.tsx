@@ -8,10 +8,13 @@ interface SubTabConfig {
 }
 
 const HUB_SUBTABS: Record<HubType, SubTabConfig[]> = {
+  inicio: [],
   ventas: [
     { id: 'cotizador', label: 'Cotizador 3D' },
     { id: 'cotizaciones', label: 'Cotizaciones' },
     { id: 'pos', label: 'POS Express' },
+    { id: 'radar_comercial', label: '🎯 Seguimiento Comercial' },
+    { id: 'envios', label: '📦 Envíos Nacionales' },
   ],
   taller: [
     { id: 'workflow', label: 'Kanban OTs' },
@@ -56,6 +59,10 @@ export const HubNavigationController: React.FC<HubNavigationControllerProps> = (
 }) => {
   const subtabs = HUB_SUBTABS[activeHub] || [];
 
+  if (activeHub === 'inicio' || subtabs.length === 0) {
+    return null;
+  }
+
   return (
     <div className="hub-subtabs-bar" role="tablist" aria-label="Subpestañas de sección">
       {subtabs.map((tab) => {
@@ -65,29 +72,10 @@ export const HubNavigationController: React.FC<HubNavigationControllerProps> = (
           <button
             key={tab.id}
             type="button"
+            role="tab"
+            aria-selected={isActive}
+            className={`wjg-hub-subtab${isActive ? ' is-active' : ''}`}
             onClick={() => onSelectTab(tab.id)}
-            style={{
-              minHeight: '42px',
-              padding: '8px 16px',
-              borderRadius: '9999px',
-              fontSize: '0.84rem',
-              fontWeight: isActive ? 800 : 600,
-              fontFamily: isActive ? 'var(--font-display)' : 'var(--font-body)',
-              border: isActive
-                ? '1px solid rgba(56, 189, 248, 0.65)'
-                : '1px solid rgba(255, 255, 255, 0.1)',
-              background: isActive
-                ? 'linear-gradient(135deg, rgba(27, 98, 177, 0.95) 0%, rgba(37, 119, 208, 0.85) 100%)'
-                : 'rgba(41, 42, 47, 0.65)',
-              color: isActive ? '#ffffff' : 'rgba(248, 250, 252, 0.78)',
-              boxShadow: isActive ? '0 4px 14px rgba(27, 98, 177, 0.45)' : 'none',
-              cursor: 'pointer',
-              transition: 'all 0.18s cubic-bezier(0.4, 0, 0.2, 1)',
-              flexShrink: 0,
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
           >
             {tab.label}
           </button>

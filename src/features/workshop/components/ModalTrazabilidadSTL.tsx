@@ -2,7 +2,7 @@ import React from 'react';
 import { FileCode, CreditCard } from 'lucide-react';
 import { OrdenTrabajo, EstadoSTL } from '../../../types';
 import { ESTADOS_STL } from '../utils/workshopUtils';
-import { WjgSelect } from '../../../components/ui/WjgSelect';
+import { WjgButton, WjgSelect } from '../../../components/ui';
 
 interface ModalTrazabilidadSTLProps {
   ot: OrdenTrabajo | null;
@@ -35,7 +35,7 @@ export const ModalTrazabilidadSTL: React.FC<ModalTrazabilidadSTLProps> = ({
     <div 
       style={{
         position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-        background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
+        background: 'rgba(0,0,0,0.68)', backdropFilter: 'blur(8px)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999, padding: '16px'
       }}
       onClick={onClose}
@@ -46,7 +46,7 @@ export const ModalTrazabilidadSTL: React.FC<ModalTrazabilidadSTLProps> = ({
         onClick={e => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-          <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <FileCode size={18} color="var(--brand-cyan)" />
             Trazabilidad STL • {ot.numero_ot}
           </h3>
@@ -60,7 +60,7 @@ export const ModalTrazabilidadSTL: React.FC<ModalTrazabilidadSTLProps> = ({
         </div>
 
         <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '14px' }}>
-          Figura: <strong style={{ color: '#fff' }}>{ot.item_nombre}</strong><br />
+          Figura: <strong style={{ color: 'var(--text-main)' }}>{ot.item_nombre}</strong><br />
           Responsable de Modelado: <strong>Germán</strong> ➔ Impresión: <strong>Juan</strong>
         </div>
 
@@ -95,15 +95,16 @@ export const ModalTrazabilidadSTL: React.FC<ModalTrazabilidadSTLProps> = ({
                 {(!ot.estado_pago || ot.estado_pago === 'Pendiente') && '🔴 Sin Pago / Pendiente'}
               </div>
             </div>
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-secondary btn-sm"
-              style={{ fontSize: '0.75rem', padding: '4px 10px', display: 'flex', alignItems: 'center', gap: '4px' }}
+              variant="secondary"
+              size="sm"
+              style={{ fontSize: '0.75rem', padding: '4px 10px' }}
+              leftIcon={<CreditCard size={13} color="var(--brand-cyan)" />}
               onClick={() => onSwitchToPago(ot)}
             >
-              <CreditCard size={13} color="var(--brand-cyan)" />
-              <span>Registrar Pago</span>
-            </button>
+              Registrar Pago
+            </WjgButton>
           </div>
 
           <div style={{ marginBottom: '14px' }}>
@@ -133,12 +134,12 @@ export const ModalTrazabilidadSTL: React.FC<ModalTrazabilidadSTLProps> = ({
           </div>
 
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+            <WjgButton type="button" variant="secondary" size="sm" onClick={onClose}>
               Cancelar
-            </button>
-            <button type="submit" className="btn btn-primary btn-sm" style={{ fontWeight: 800 }}>
+            </WjgButton>
+            <WjgButton type="submit" variant="primary" size="sm" style={{ fontWeight: 800 }}>
               Guardar Trazabilidad
-            </button>
+            </WjgButton>
           </div>
         </form>
       </div>

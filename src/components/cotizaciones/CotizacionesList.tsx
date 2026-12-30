@@ -664,7 +664,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
-              <div style={{ fontSize: '1rem', fontWeight: 700, color: '#fff' }}>
+              <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>
                 👤 {cot.cliente.nombre}
               </div>
               {clientesStats.esClienteNuevo(cot.cliente) ? (
@@ -720,7 +720,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
           </div>
 
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.35rem', color: '#fff' }}>
+            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.35rem', color: 'var(--text-main)' }}>
               ${cot.total.toLocaleString('es-CO')}
             </div>
             <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
@@ -1130,13 +1130,13 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
               : 'No se encontraron cotizaciones activas con los filtros aplicados.'}
           </p>
           {hayFiltrosActivos ? (
-            <button className="btn btn-secondary btn-sm" style={{ marginTop: '14px' }} onClick={limpiarFiltros}>
+            <WjgButton variant="secondary" size="sm" style={{ marginTop: '14px' }} onClick={limpiarFiltros}>
               Restablecer Filtros
-            </button>
+            </WjgButton>
           ) : (
-            <button className="btn btn-primary btn-sm" style={{ marginTop: '14px' }} onClick={onNuevaCotizacion}>
+            <WjgButton variant="primary" size="sm" style={{ marginTop: '14px' }} onClick={onNuevaCotizacion}>
               Crear Primera Cotización
-            </button>
+            </WjgButton>
           )}
         </div>
       ) : (
@@ -1183,7 +1183,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
         >
           <div 
             style={{
-              background: 'var(--bg-card, #0f172a)',
+              background: 'var(--bg-surface)',
               border: '1px solid var(--border-subtle)',
               borderRadius: '14px',
               padding: '16px',
@@ -1192,26 +1192,26 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
               display: 'flex',
               flexDirection: 'column',
               gap: '12px',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.6)'
+              boxShadow: 'var(--shadow-popover)'
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <ImageIcon size={16} color="var(--brand-cyan)" />
                 <span>{previewModalImg.title} — Vista de Referencia</span>
               </div>
-              <button 
-                type="button" 
-                className="btn btn-secondary btn-sm"
+              <WjgButton
+                variant="secondary"
+                size="sm"
                 onClick={() => setPreviewModalImg(null)}
                 style={{ padding: '4px 8px' }}
               >
                 <X size={16} />
-              </button>
+              </WjgButton>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', overflow: 'hidden', borderRadius: '10px', background: '#090d15', minHeight: '200px' }}>
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', overflow: 'hidden', borderRadius: '10px', background: 'var(--bg-main)', minHeight: '200px' }}>
               <img 
                 src={previewModalImg.url} 
                 alt={previewModalImg.title} 
@@ -1220,13 +1220,13 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button 
-                type="button" 
-                className="btn btn-secondary btn-sm"
+              <WjgButton
+                variant="secondary"
+                size="sm"
                 onClick={() => setPreviewModalImg(null)}
               >
                 Cerrar
-              </button>
+              </WjgButton>
             </div>
           </div>
         </div>
@@ -1348,7 +1348,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
             </div>
             
             <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', lineHeight: '1.5', margin: '0 0 16px' }}>
-              Se removerá la cotización de <strong style={{ color: '#fff' }}>{cotParaEliminar.cliente.nombre}</strong> con valor total de <strong style={{ color: '#fff' }}>${cotParaEliminar.total.toLocaleString('es-CO')} COP</strong>.
+              Se removerá la cotización de <strong style={{ color: 'var(--text-main)' }}>{cotParaEliminar.cliente.nombre}</strong> con valor total de <strong style={{ color: 'var(--text-main)' }}>${cotParaEliminar.total.toLocaleString('es-CO')} COP</strong>.
             </p>
 
             {Number(cotParaEliminar.abono) > 0 && (
@@ -1366,17 +1366,16 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
             )}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
+              <WjgButton
+                variant="secondary"
+                size="sm"
                 onClick={() => setCotParaEliminar(null)}
               >
                 Cancelar
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                style={{ background: '#ef4444', color: '#fff', borderColor: '#ef4444', fontWeight: 700 }}
+              </WjgButton>
+              <WjgButton
+                variant="danger"
+                size="sm"
                 onClick={() => {
                   if (onEliminarCotizacion) {
                     onEliminarCotizacion(cotParaEliminar.id, cotParaEliminar.numero_cot);
@@ -1385,7 +1384,7 @@ export const CotizacionesList: React.FC<CotizacionesListProps> = ({
                 }}
               >
                 Sí, Eliminar Definitivamente
-              </button>
+              </WjgButton>
             </div>
           </div>
         </div>

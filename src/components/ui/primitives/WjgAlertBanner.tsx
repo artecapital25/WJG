@@ -1,5 +1,5 @@
 import React from 'react';
-import { ALERT_TONE_TOKENS, getAlertSurfaceClassName, type WjgAlertTone } from '../alertSystem';
+import { getAlertSurfaceClassName, type WjgAlertTone } from '../alertSystem';
 
 export interface WjgAlertBannerProps {
   tone: WjgAlertTone;
@@ -22,7 +22,8 @@ export const WjgAlertBanner: React.FC<WjgAlertBannerProps> = ({
   style,
   className = '',
 }) => {
-  const tokens = ALERT_TONE_TOKENS[tone];
+  const accentVar = `var(--wjg-tone-${tone}-accent)`;
+  const textVar = `var(--wjg-tone-${tone}-text)`;
 
   return (
     <div
@@ -43,22 +44,22 @@ export const WjgAlertBanner: React.FC<WjgAlertBannerProps> = ({
     >
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', flex: '1 1 220px', minWidth: 0 }}>
         {icon && (
-          <span style={{ color: tokens.accentColor, flexShrink: 0, display: 'inline-flex', marginTop: '1px' }}>
+          <span style={{ color: accentVar, flexShrink: 0, display: 'inline-flex', marginTop: '1px' }}>
             {icon}
           </span>
         )}
         <div style={{ minWidth: 0, flex: 1 }}>
           {title && (
-            <div style={{ fontSize: '0.84rem', fontWeight: 800, color: tokens.textColor, marginBottom: '2px' }}>
+            <div style={{ fontSize: '0.84rem', fontWeight: 800, color: textVar, marginBottom: '2px' }}>
               {title}
             </div>
           )}
-          <div style={{ fontSize: '0.82rem', fontWeight: 600, color: title ? 'var(--text-main)' : tokens.textColor, lineHeight: 1.4 }}>
+          <div style={{ fontSize: '0.82rem', fontWeight: 600, color: title ? 'var(--text-main)' : textVar, lineHeight: 1.4 }}>
             {children}
           </div>
         </div>
       </div>
-      {action && <div style={{ flexShrink: 0 }}>{action}</div>}
+      {action && <div style={{ flex: '0 1 auto', maxWidth: '100%', minWidth: 0 }}>{action}</div>}
     </div>
   );
 };

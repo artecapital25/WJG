@@ -85,7 +85,7 @@ export const WorkshopProcessRadarView: React.FC<WorkshopProcessRadarViewProps> =
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <Radar size={18} color="var(--brand-cyan)" />
-            <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#fff' }}>
+            <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-main)' }}>
               Radar de Procesos & Cola de Impresión
             </span>
             <WjgBadge variant="danger">🔴 &gt;{STALE_DAYS_THRESHOLD}d Sin Movimiento</WjgBadge>
@@ -114,15 +114,16 @@ export const WorkshopProcessRadarView: React.FC<WorkshopProcessRadarViewProps> =
           {RESPONSABLE_PILLS.map(pill => {
             const active = filtroPersona === pill.key;
             return (
-              <button
+              <WjgButton
                 key={pill.key}
                 type="button"
+                variant={active ? 'cyan' : 'secondary'}
+                size="sm"
                 onClick={() => setFiltroPersona(pill.key)}
-                className={`btn btn-sm ${active ? 'btn-cyan' : 'btn-secondary'}`}
                 style={{ fontSize: '0.74rem', padding: '4px 10px' }}
               >
                 {pill.label}
-              </button>
+              </WjgButton>
             );
           })}
         </div>
@@ -130,12 +131,12 @@ export const WorkshopProcessRadarView: React.FC<WorkshopProcessRadarViewProps> =
 
       {/* 4 KPIs de Control Rápido */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: '12px' }}>
-        <div className="glass-card" style={{ margin: 0, padding: '14px', borderColor: 'rgba(56, 189, 248, 0.35)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#38bdf8', fontSize: '0.76rem', fontWeight: 800 }}>
+        <div className="glass-card" style={{ margin: 0, padding: '14px', borderColor: 'var(--wjg-tone-cyan-border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--wjg-tone-cyan-text)', fontSize: '0.76rem', fontWeight: 800 }}>
             <Printer size={15} />
             <span>COLA DE IMPRESIÓN (JUAN)</span>
           </div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#fff', marginTop: '4px' }}>
+          <div style={{ fontSize: '1.6rem', fontWeight: 900, color: 'var(--text-main)', marginTop: '4px' }}>
             {colaFiltrada.length}
           </div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
@@ -143,12 +144,12 @@ export const WorkshopProcessRadarView: React.FC<WorkshopProcessRadarViewProps> =
           </div>
         </div>
 
-        <div className="glass-card" style={{ margin: 0, padding: '14px', borderColor: 'rgba(245, 158, 11, 0.35)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#fbbf24', fontSize: '0.76rem', fontWeight: 800 }}>
+        <div className="glass-card" style={{ margin: 0, padding: '14px', borderColor: 'var(--wjg-tone-warning-border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--wjg-tone-warning-text)', fontSize: '0.76rem', fontWeight: 800 }}>
             <Sparkles size={15} />
             <span>MODELADO 3D (GERMÁN)</span>
           </div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#fff', marginTop: '4px' }}>
+          <div style={{ fontSize: '1.6rem', fontWeight: 900, color: 'var(--text-main)', marginTop: '4px' }}>
             {modeladoFiltrado.length}
           </div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
@@ -156,12 +157,12 @@ export const WorkshopProcessRadarView: React.FC<WorkshopProcessRadarViewProps> =
           </div>
         </div>
 
-        <div className="glass-card" style={{ margin: 0, padding: '14px', borderColor: snapshot.ordenesEstancadas.length > 0 ? 'rgba(239, 68, 68, 0.45)' : 'rgba(16, 185, 129, 0.3)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: snapshot.ordenesEstancadas.length > 0 ? '#f87171' : '#34d399', fontSize: '0.76rem', fontWeight: 800 }}>
+        <div className="glass-card" style={{ margin: 0, padding: '14px', borderColor: snapshot.ordenesEstancadas.length > 0 ? 'var(--wjg-tone-danger-border)' : 'var(--wjg-tone-success-border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: snapshot.ordenesEstancadas.length > 0 ? 'var(--wjg-tone-danger-text)' : 'var(--wjg-tone-success-text)', fontSize: '0.76rem', fontWeight: 800 }}>
             <AlertTriangle size={15} />
             <span>OTs DETENIDAS &gt;{STALE_DAYS_THRESHOLD}D</span>
           </div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#fff', marginTop: '4px' }}>
+          <div style={{ fontSize: '1.6rem', fontWeight: 900, color: 'var(--text-main)', marginTop: '4px' }}>
             {snapshot.ordenesEstancadas.length}
           </div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
@@ -169,12 +170,12 @@ export const WorkshopProcessRadarView: React.FC<WorkshopProcessRadarViewProps> =
           </div>
         </div>
 
-        <div className="glass-card" style={{ margin: 0, padding: '14px', borderColor: snapshot.cotizacionesEstancadas.length + snapshot.posEstancadas.length > 0 ? 'rgba(239, 68, 68, 0.45)' : 'rgba(16, 185, 129, 0.3)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: snapshot.cotizacionesEstancadas.length + snapshot.posEstancadas.length > 0 ? '#f87171' : '#34d399', fontSize: '0.76rem', fontWeight: 800 }}>
+        <div className="glass-card" style={{ margin: 0, padding: '14px', borderColor: snapshot.cotizacionesEstancadas.length + snapshot.posEstancadas.length > 0 ? 'var(--wjg-tone-danger-border)' : 'var(--wjg-tone-success-border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: snapshot.cotizacionesEstancadas.length + snapshot.posEstancadas.length > 0 ? 'var(--wjg-tone-danger-text)' : 'var(--wjg-tone-success-text)', fontSize: '0.76rem', fontWeight: 800 }}>
             <Clock size={15} />
             <span>HUÉRFANOS COT / POS &gt;{STALE_DAYS_THRESHOLD}D</span>
           </div>
-          <div style={{ fontSize: '1.6rem', fontWeight: 900, color: '#fff', marginTop: '4px' }}>
+          <div style={{ fontSize: '1.6rem', fontWeight: 900, color: 'var(--text-main)', marginTop: '4px' }}>
             {snapshot.cotizacionesEstancadas.length + snapshot.posEstancadas.length}
           </div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
@@ -217,15 +218,15 @@ export const WorkshopProcessRadarView: React.FC<WorkshopProcessRadarViewProps> =
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 800, fontSize: '0.78rem', color: '#fff' }}>{item.numero_ot}</span>
+                    <span style={{ fontWeight: 800, fontSize: '0.78rem', color: 'var(--text-main)' }}>{item.numero_ot}</span>
                     <span style={{ fontSize: '0.68rem', fontWeight: 800, color: item.semaforo.color }}>
                       {item.semaforo.emoji} {item.semaforo.label}
                     </span>
                   </div>
-                  <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#f8fafc' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.82rem', color: 'var(--text-main)' }}>
                     {item.item_nombre} (x{item.cantidad})
                   </div>
-                  <div style={{ fontSize: '0.71rem', color: '#cbd5e1', marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                     {item.cliente_nombre} • {item.estado} • Venta: {item.vendedorResponsable}
                   </div>
                   {onHandoffPorRol && (
@@ -236,9 +237,9 @@ export const WorkshopProcessRadarView: React.FC<WorkshopProcessRadarViewProps> =
                         marginTop: '6px',
                         fontSize: '0.7rem',
                         fontWeight: 700,
-                        color: '#38bdf8',
-                        background: 'rgba(15, 23, 42, 0.55)',
-                        border: '1px solid rgba(56, 189, 248, 0.3)',
+                        color: 'var(--wjg-tone-cyan-text)',
+                        background: 'var(--bg-surface)',
+                        border: '1px solid var(--wjg-tone-cyan-border)',
                         borderRadius: '6px',
                         padding: '3px 8px',
                         cursor: 'pointer',
@@ -283,15 +284,15 @@ export const WorkshopProcessRadarView: React.FC<WorkshopProcessRadarViewProps> =
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 800, fontSize: '0.78rem', color: '#fff' }}>{item.numero_ot}</span>
+                    <span style={{ fontWeight: 800, fontSize: '0.78rem', color: 'var(--text-main)' }}>{item.numero_ot}</span>
                     <span style={{ fontSize: '0.68rem', fontWeight: 800, color: item.semaforo.color }}>
                       {item.semaforo.emoji} {item.semaforo.label}
                     </span>
                   </div>
-                  <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#f8fafc' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.82rem', color: 'var(--text-main)' }}>
                     {item.item_nombre} (x{item.cantidad})
                   </div>
-                  <div style={{ fontSize: '0.71rem', color: '#cbd5e1', marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                     {item.cliente_nombre} • Venta: {item.vendedorResponsable}
                   </div>
                   {onOpenModalSTL && (
@@ -302,9 +303,9 @@ export const WorkshopProcessRadarView: React.FC<WorkshopProcessRadarViewProps> =
                         marginTop: '6px',
                         fontSize: '0.7rem',
                         fontWeight: 700,
-                        color: '#fbbf24',
-                        background: 'rgba(15, 23, 42, 0.55)',
-                        border: '1px solid rgba(245, 158, 11, 0.35)',
+                        color: 'var(--wjg-tone-warning-text)',
+                        background: 'var(--bg-surface)',
+                        border: '1px solid var(--wjg-tone-warning-border)',
                         borderRadius: '6px',
                         padding: '3px 8px',
                         cursor: 'pointer'
@@ -345,15 +346,15 @@ export const WorkshopProcessRadarView: React.FC<WorkshopProcessRadarViewProps> =
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 800, fontSize: '0.78rem', color: '#fff' }}>{item.numero_cot}</span>
+                    <span style={{ fontWeight: 800, fontSize: '0.78rem', color: 'var(--text-main)' }}>{item.numero_cot}</span>
                     <span style={{ fontSize: '0.68rem', fontWeight: 800, color: item.semaforo.color }}>
                       {item.semaforo.emoji} {item.semaforo.label}
                     </span>
                   </div>
-                  <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#f8fafc' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.82rem', color: 'var(--text-main)' }}>
                     {item.cliente_nombre}
                   </div>
-                  <div style={{ fontSize: '0.71rem', color: '#cbd5e1', marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                     {item.estado} • ${item.total.toLocaleString('es-CO')} • Resp: {item.responsable}
                   </div>
                   {onNavigateTab && (
@@ -364,9 +365,9 @@ export const WorkshopProcessRadarView: React.FC<WorkshopProcessRadarViewProps> =
                         marginTop: '6px',
                         fontSize: '0.7rem',
                         fontWeight: 700,
-                        color: '#d8b4fe',
-                        background: 'rgba(15, 23, 42, 0.55)',
-                        border: '1px solid rgba(168, 85, 247, 0.35)',
+                        color: 'var(--wjg-tone-purple-text)',
+                        background: 'var(--bg-surface)',
+                        border: '1px solid var(--wjg-tone-purple-border)',
                         borderRadius: '6px',
                         padding: '3px 8px',
                         cursor: 'pointer'
@@ -407,25 +408,25 @@ export const WorkshopProcessRadarView: React.FC<WorkshopProcessRadarViewProps> =
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 800, fontSize: '0.78rem', color: '#fff' }}>{item.numero_venta}</span>
+                    <span style={{ fontWeight: 800, fontSize: '0.78rem', color: 'var(--text-main)' }}>{item.numero_venta}</span>
                     <span style={{ fontSize: '0.68rem', fontWeight: 800, color: item.semaforo.color }}>
                       {item.semaforo.emoji} {item.semaforo.label}
                     </span>
                   </div>
-                  <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#f8fafc' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.82rem', color: 'var(--text-main)' }}>
                     {item.nombre_producto}
                   </div>
-                  <div style={{ fontSize: '0.71rem', color: '#cbd5e1', marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.71rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                     {item.cliente_nombre} • Resp: {item.responsable}
                   </div>
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '4px', fontSize: '0.69rem' }}>
                     {item.pendientes_taller > 0 && (
-                      <span style={{ color: '#fcd34d', fontWeight: 700 }}>
+                      <span style={{ color: 'var(--wjg-tone-warning-text)', fontWeight: 700 }}>
                         📦 Entr {item.entregadas}/{item.total_unidades} ({item.pendientes_taller} taller)
                       </span>
                     )}
                     {item.saldo_pendiente > 0 && (
-                      <span style={{ color: item.es_fiado ? '#d8b4fe' : '#f87171', fontWeight: 700 }}>
+                      <span style={{ color: item.es_fiado ? 'var(--wjg-tone-purple-text)' : 'var(--wjg-tone-danger-text)', fontWeight: 700 }}>
                         {item.es_fiado ? '🤝 Fiado' : '💰 Debe'}: ${item.saldo_pendiente.toLocaleString('es-CO')}
                         {item.fecha_prometida_pago ? ` (${item.fecha_prometida_pago})` : ''}
                       </span>
@@ -439,9 +440,9 @@ export const WorkshopProcessRadarView: React.FC<WorkshopProcessRadarViewProps> =
                         marginTop: '6px',
                         fontSize: '0.7rem',
                         fontWeight: 700,
-                        color: '#34d399',
-                        background: 'rgba(15, 23, 42, 0.55)',
-                        border: '1px solid rgba(16, 185, 129, 0.35)',
+                        color: 'var(--wjg-tone-success-text)',
+                        background: 'var(--bg-surface)',
+                        border: '1px solid var(--wjg-tone-success-border)',
                         borderRadius: '6px',
                         padding: '3px 8px',
                         cursor: 'pointer'

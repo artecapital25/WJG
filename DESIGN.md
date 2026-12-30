@@ -5,21 +5,26 @@ Sistema de diseño oficial del taller y plataforma de gestión **WJGEEKS 3D PRO*
 ---
 
 ## 1. Visual Theme & Atmosphere
-- **Personalidad:** *Cyber-Tech Industrial Dark Mode* de precisión técnica. Diseñado para uso diario en taller 3D (cotización SLA/FDM/Láser/CNC, visor STL WebGL, POS Express y control financiero en tiempo real), priorizando alta legibilidad, fatiga visual mínima y visibilidad inmediata de alertas de pago y producción.
-- **Principio 90/10:** 90% superficies pizarra oscuras con profundidad por capas y transparencia sutil; 10% acentos de marca azul/cyan y semántica financiera de alto contraste.
+- **Personalidad:** **Estilo 2 — Carbon Graphite Craft** (hereda el grafito `#292a2f`, el azul cobalto `#1b62b1` y la insignia blanca `#ffffff` de `public/wjg_logo_vector.svg`). Diseñado para uso diario en taller 3D (cotización SLA/FDM/Láser/CNC, visor STL WebGL, POS Express y control financiero en tiempo real), priorizando mínima contaminación visual, fatiga visual mínima y visibilidad inmediata de alertas de pago y producción.
+- **Principio 90/10:** 90% superficies carbón/grafito puro (`#0a0b0e` / `#121419` / `#1a1d24`) en Tema Oscuro o blanco limpio (`#f7f8fa` / `#ffffff` / `#eceff4`) en Tema Claro; 10% acento quirúrgico azul/cyan únicamente en acciones primarias, foco y estados semánticos.
 
 ---
 
 ## 2. Color Palette & Surface Elevation
 
-### Superficies y Elevación (`src/index.css`)
-| Rol | Token / Valor | Uso Principal |
-| :--- | :--- | :--- |
-| Fondo Principal (Nivel 0) | `#070a10` (`--bg-main`) | Canvas global de la aplicación |
-| Superficie Elevada (Nivel 1) | `#0d131f` | Contenedores, tablas, barras laterales |
-| Superficie Tarjeta Glass (Nivel 2) | `#131c2e` | Tarjetas `.glass-card` y modales |
-| Superficie Activa / Hover (Nivel 3) | `#19253d` | Filas activas, selectores e inputs en foco |
-| Borde Glass Sutil | `rgba(255, 255, 255, 0.08)` | Delimitación limpia sin ruido visual |
+### Superficies y Elevación (`src/index.css` — Carbon Graphite Craft)
+| Rol | Oscuro | Claro (`data-theme="light"`) | Uso Principal |
+| :--- | :--- | :--- | :--- |
+| Fondo Principal (`--bg-main`) | `#0a0b0e` | `#f7f8fa` | Canvas global de la aplicación |
+| Superficie Elevada (`--bg-surface`) | `#121419` | `#ffffff` | Contenedores, tablas, modales, barras |
+| Superficie Nivel 2 (`--bg-elevated`) | `#1a1d24` | `#eceff4` | Subpestañas, inputs de búsqueda, hover |
+| Popover / Menú (`--bg-popover`) | `#14171f` | `#ffffff` | `WjgSelect`, `WjgActionMenu`, menú operador |
+| Tarjeta Glass (`--bg-card`) | `rgba(20, 23, 30, 0.94)` | `#ffffff` | Tarjetas `.glass-card` y `.wjg-home-tile` |
+| Borde Glass Sutil (`--border-subtle`) | `rgba(255, 255, 255, 0.08)` | `rgba(15, 23, 42, 0.10)` | Delimitación limpia sin ruido visual |
+
+### Tonos Semánticos Dual-Tema (`--wjg-tone-*`) & Motion Tokens
+- Todas las primitivas centralizadas (`WjgModal`, `WjgConfirmModal`, `WjgBadge`, `WjgActionMenu`, `WjgAlertBanner`, `WjgCard`, `WjgSelect`, `HubNavigationController`) consumen variables CSS `--wjg-tone-{neutral|info|cyan|success|success-soft|warning|danger|purple|muted}-{text|bg|border|accent}`, garantizando contraste WCAG AA/AAA automático tanto en Tema Oscuro como en Tema Claro.
+- **Motion tokens (`Emil Motion Craft`):** `--wjg-ease-out: cubic-bezier(0.22, 1, 0.36, 1)`, `--wjg-dur-fast: 150ms`, `--wjg-dur-base: 190ms`, `--wjg-dur-modal: 220ms`, con `@media (hover: hover)` y soporte estricto a `prefers-reduced-motion: reduce`.
 
 ### Marca y Acentos
 | Rol | Valor Hex | Uso |
@@ -120,6 +125,14 @@ Sistema de diseño oficial del taller y plataforma de gestión **WJGEEKS 3D PRO*
 
 - **Modal de Histórico de Modificaciones Contables (`ModalHistorialAbonos` + `abonos_pagos_historial`):** Botón `"Histórico de cambios"` en **Libro de Recaudos** (`AbonosLedgerTab`) y **Cobranzas** (`CuentasCobroList`) que abre un `WjgModal` consultando `CloudSyncService.fetchAbonosHistorial()`, con filtro por acción (`REVERSO`, `REEMPLAZO`, `AJUSTE`), comparativa `$anterior → $nuevo COP`, responsable, nota y snapshot expandible.
 - **Regla Anti-Desborde Móvil en Grids (`WjgSelect` y `WjgNumberInput`):** Todo contenedor Grid con columnas `fr` que aloje `WjgSelect` o `WjgNumberInput` debe declarar `minmax(0, ...)` y `minWidth: 0` en los hijos; `.wjg-select-trigger-text` trunca con `width: 0; flex: 1 1 0%; text-overflow: ellipsis;` y `.dimensions-grid` usa `repeat(3, minmax(0, 1fr))` con badge unitario compacto (`mm`/`cm`).
+- **Página Inicial Bento Hub (`src/features/homeHub/` + `TabType = 'inicio'`):**
+  - Entrada por defecto al abrir o iniciar sesión (sin afectar deep-links `?tab=`, `?ot=`, `?cot=`, `?portal=cliente`, `?draft_review=`), con retorno desde el logo `WJGEEKS` (`HeaderMinimal`) y el botón `Inicio` (`BottomNavBar`).
+  - **Estándar *Precision 3D Studio* (Taste Skill + Impeccable + Emil Motion + Scroll Craft seguro):** Hero compacto con 4 micro-métricas vivas clicables y buscador `WjgSearchInput`, barra sticky de filtro por Hub (`>= 42px`), bloque superior de **6 Accesos Rápidos** (`repeat(3, minmax(0, 1fr))` desktop / `2 cols` móvil) y **5 Hubs completos** con acceso en 1 toque a las **23 pestañas** (incluyendo **Seguimiento Comercial** `radar_comercial` y **Envíos Nacionales** `envios`).
+  - **RBAC visible:** Las cajas sin permiso permanecen visibles en estado sereno (`.is-locked`, borde punteado, ícono `Lock`, `aria-disabled="true"`).
+  - **Motion & Paridad Dual Tema:** Transiciones GPU-only (`160–240ms cubic-bezier(0.22, 1, 0.36, 1)`), hover protegido en `@media (hover: hover)`, revelado suave por sección con `IntersectionObserver`, soporte estricto a `prefers-reduced-motion` y contraste completo en `:root[data-theme="light"]` (incluyendo `BottomNavBar`).
+- **Avance Olas Visuales Carbon Graphite Craft:**
+  - **Ola 0–1:** Tokens duales + primitivas `src/components/ui` + Núcleo Comercial (`Inicio`, `Cotizador 3D`, `Cotizaciones`, `POS Express`).
+  - **Ola 2 (2026-12-30):** Sincronización de `Inicio` a **23 pestañas** + migración de **Taller & Kanban** (`src/features/workshop/*`, `OTCard.tsx`, `.ot-badge`), **Bodega & Materiales** (`ProductosStockView.tsx`, `MaterialesCatalogoTab.tsx`, `MaterialModals.tsx`), **Calendario** (`src/components/calendar/*`), **Equipo & S.O.S** (`src/components/team/*`) y **Alertas** (`ModuleAlertBar.tsx` + envoltura responsiva móvil `390px` en `WjgAlertBanner.tsx`).
 
 ---
 

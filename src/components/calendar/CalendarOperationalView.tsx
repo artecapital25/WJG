@@ -182,6 +182,13 @@ export const CalendarOperationalView: React.FC<CalendarOperationalViewProps> = (
   const [syncingGoogle, setSyncingGoogle] = useState(false);
   const [deleteTargetEvent, setDeleteTargetEvent] = useState<CalendarEvent | null>(null);
   const [deletingEvent, setDeletingEvent] = useState(false);
+  const [confirmClearAlertsOpen, setConfirmClearAlertsOpen] = useState(false);
+  const [clearingAlerts, setClearingAlerts] = useState(false);
+
+  const alertEvents = useMemo(
+    () => (eventosCalendario || []).filter(ev => Boolean(ev.alert_key)),
+    [eventosCalendario]
+  );
 
   // 1. Eventos Unificados: persistidos en Supabase/Google + compromisos operativos derivados (sin duplicar)
   const eventosTotales = useMemo<CalendarEvent[]>(() => {
@@ -488,6 +495,16 @@ export const CalendarOperationalView: React.FC<CalendarOperationalViewProps> = (
                 Sincronizar
               </WjgButton>
             )}
+            {alertEvents.length > 0 && onDeleteCalendarEvent && (
+              <WjgButton
+                variant="danger"
+                size="sm"
+                leftIcon={<Trash2 size={14} />}
+                onClick={() => setConfirmClearAlertsOpen(true)}
+              >
+                {isMobile ? `Limpiar (${alertEvents.length})` : `Limpiar alertas (${alertEvents.length})`}
+              </WjgButton>
+            )}
             <WjgButton
               variant="cyan"
               size="sm"
@@ -564,7 +581,7 @@ export const CalendarOperationalView: React.FC<CalendarOperationalViewProps> = (
               leftIcon={<ChevronRight size={16} />}
             />
 
-            <span style={{ fontSize: isMobile ? '0.95rem' : '1.05rem', fontWeight: 800, color: '#fff', marginLeft: '4px', textTransform: 'capitalize' }}>
+            <span style={{ fontSize: isMobile ? '0.95rem' : '1.05rem', fontWeight: 800, color: 'var(--text-main)', marginLeft: '4px', textTransform: 'capitalize' }}>
               {monthYearLabel}
             </span>
 
@@ -618,9 +635,9 @@ export const CalendarOperationalView: React.FC<CalendarOperationalViewProps> = (
                     fontWeight: 700,
                     whiteSpace: 'nowrap',
                     cursor: 'pointer',
-                    border: active ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.1)',
-                    background: active ? 'rgba(56, 189, 248, 0.18)' : 'rgba(255,255,255,0.03)',
-                    color: active ? '#e0f2fe' : '#94a3b8',
+                    border: active ? '1px solid var(--wjg-tone-cyan-border)' : '1px solid var(--border-subtle)',
+                    background: active ? 'var(--wjg-tone-cyan-bg)' : 'var(--bg-elevated)',
+                    color: active ? 'var(--wjg-tone-cyan-text)' : 'var(--text-muted)',
                   }}
                 >
                   {tab.label}
@@ -737,8 +754,8 @@ export const CalendarOperationalView: React.FC<CalendarOperationalViewProps> = (
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px', padding: '0 4px' }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 900, color: '#ffffff' }}>{selectedDayLabel}</h3>
-              <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 900, color: 'var(--text-main)' }}>{selectedDayLabel}</h3>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                 {eventosDelDiaSeleccionado.length} compromiso(s) en esta fecha
               </span>
             </div>
@@ -821,14 +838,14 @@ export const CalendarOperationalView: React.FC<CalendarOperationalViewProps> = (
                     minHeight: isMobile ? '56px' : '118px',
                     background: dia.isCurrentMonth
                       ? esHoy
-                        ? 'rgba(56, 189, 248, 0.09)'
-                        : 'rgba(255, 255, 255, 0.02)'
-                      : 'rgba(0, 0, 0, 0.25)',
+                        ? 'var(--wjg-tone-cyan-bg)'
+                        : 'var(--bg-surface)'
+                      : 'var(--bg-elevated)',
                     border: esHoy
                       ? '1.5px solid var(--brand-cyan)'
                       : esSeleccionado
-                        ? '1px solid rgba(56, 189, 248, 0.45)'
-                        : '1px solid rgba(255, 255, 255, 0.06)',
+                        ? '1px solid var(--wjg-tone-cyan-border)'
+                        : '1px solid var(--border-subtle)',
                     borderRadius: isMobile ? '8px' : '10px',
                     padding: isMobile ? '4px 2px' : '7px',
                     display: 'flex',
@@ -843,7 +860,7 @@ export const CalendarOperationalView: React.FC<CalendarOperationalViewProps> = (
                       style={{
                         fontSize: isMobile ? '0.75rem' : '0.82rem',
                         fontWeight: esHoy ? 900 : 700,
-                        color: esHoy ? 'var(--brand-cyan)' : dia.isCurrentMonth ? '#fff' : 'var(--text-muted)',
+                        color: esHoy ? 'var(--brand-cyan)' : dia.isCurrentMonth ? 'var(--text-main)' : 'var(--text-muted)',
                       }}
                     >
                       {dia.dayNumber}
@@ -1023,7 +1040,7 @@ export const CalendarOperationalView: React.FC<CalendarOperationalViewProps> = (
 
                     <div style={{ minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <span style={{ fontWeight: 800, color: '#fff', fontSize: '0.96rem' }}>{ev.titulo}</span>
+                        <span style={{ fontWeight: 800, color: 'var(--text-main)', fontSize: '0.96rem' }}>{ev.titulo}</span>
                         <span
                           style={{
                             fontSize: '0.7rem',
@@ -1054,7 +1071,7 @@ export const CalendarOperationalView: React.FC<CalendarOperationalViewProps> = (
                     )}
 
                     <div style={{ textAlign: 'right', marginRight: '4px' }}>
-                      <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#fff' }}>
+                      <div style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-main)' }}>
                         📅 {ev.fecha_inicio.slice(0, 10)} {ev.hora && !ev.todo_el_dia ? `• ${ev.hora}` : ''}
                       </div>
                       <span style={{ fontSize: '0.68rem', color: cfg.text, textTransform: 'uppercase', fontWeight: 800 }}>
@@ -1134,20 +1151,20 @@ export const CalendarOperationalView: React.FC<CalendarOperationalViewProps> = (
               width: '100%',
               maxWidth: '480px',
               height: '100%',
-              background: 'var(--bg-card, #0f172a)',
+              background: 'var(--bg-popover)',
               borderLeft: '1px solid var(--border-subtle)',
               padding: '24px',
               overflowY: 'auto',
               display: 'flex',
               flexDirection: 'column',
               gap: '16px',
-              boxShadow: '-10px 0 30px rgba(0,0,0,0.5)',
+              boxShadow: 'var(--shadow-popover)',
             }}
             onClick={e => e.stopPropagation()}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '14px' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 900, color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 900, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <CalendarIcon size={20} color="var(--brand-cyan)" />
                   Agenda del Día
                 </h3>
@@ -1215,8 +1232,8 @@ export const CalendarOperationalView: React.FC<CalendarOperationalViewProps> = (
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '6px' }}>
-                        <span style={{ fontSize: '0.88rem', fontWeight: 800, color: '#fff' }}>{ev.titulo}</span>
-                        <span style={{ fontSize: '0.68rem', fontWeight: 800, color: cfg.text, background: 'rgba(255,255,255,0.06)', padding: '2px 6px', borderRadius: '4px', whiteSpace: 'nowrap' }}>
+                        <span style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-main)' }}>{ev.titulo}</span>
+                        <span style={{ fontSize: '0.68rem', fontWeight: 800, color: cfg.text, background: 'var(--bg-elevated)', padding: '2px 6px', borderRadius: '4px', whiteSpace: 'nowrap' }}>
                           {cfg.label}
                         </span>
                       </div>
@@ -1227,7 +1244,7 @@ export const CalendarOperationalView: React.FC<CalendarOperationalViewProps> = (
                       )}
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                        <span style={{ fontSize: '0.72rem', color: '#cbd5e1' }}>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                           👤 {ev.responsable} • {ev.hora || 'Todo el día'}
                         </span>
 
@@ -1379,6 +1396,31 @@ export const CalendarOperationalView: React.FC<CalendarOperationalViewProps> = (
             setDeleteTargetEvent(null);
           } finally {
             setDeletingEvent(false);
+          }
+        }}
+      />
+
+      {/* 14. CONFIRMACIÓN LIMPIEZA MASIVA DE ALERTAS OPERATIVAS */}
+      <WjgConfirmModal
+        isOpen={confirmClearAlertsOpen}
+        onClose={() => setConfirmClearAlertsOpen(false)}
+        loading={clearingAlerts}
+        variant="danger"
+        title="Limpiar alertas acumuladas del calendario"
+        confirmText={`Borrar ${alertEvents.length} alerta(s)`}
+        cancelText="Cancelar"
+        message={`¿Eliminar las ${alertEvents.length} alerta(s) operativa(s) acumulada(s) en calendar_events (las reuniones manuales y eventos de Google Meet NO se borran)?`}
+        onConfirm={async () => {
+          if (!onDeleteCalendarEvent) return;
+          setClearingAlerts(true);
+          try {
+            for (const ev of alertEvents) {
+              await onDeleteCalendarEvent(ev);
+            }
+            setConfirmClearAlertsOpen(false);
+            toast.success(`${alertEvents.length} alerta(s) eliminada(s) del calendario.`);
+          } finally {
+            setClearingAlerts(false);
           }
         }}
       />

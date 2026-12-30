@@ -6,7 +6,7 @@ salud: saludable
 friccion: baja
 rutas_principales:
   - "Tab Taller (src/features/workshop/)"
-actualizado: 2026-12-23
+actualizado: 2026-12-29
 tags:
   - atlas/flujo
 ---
@@ -40,4 +40,4 @@ flowchart TD
 | 4 | Cierre y despacho | `src/utils/orderClosureHelper.ts` | `messagingHubService.ts` | `ordenes_trabajo` |
 
 ## Riesgos y hallazgos vinculados
-- [[AGES-001-Sin-Monitoreo-Errores-Frontend-Tipo-Sentry]] — Sin alerta automática si falla una transición en taller desde el navegador.
+- [[AGES-001-Sin-Monitoreo-Errores-Frontend-Tipo-Sentry]] — *(Resuelto 2026-12-29)* Monitoreo frontend centralizado sin PII en `public.frontend_error_logs` conectado a `ErrorBoundary`, errores globales y cola `outbox`.

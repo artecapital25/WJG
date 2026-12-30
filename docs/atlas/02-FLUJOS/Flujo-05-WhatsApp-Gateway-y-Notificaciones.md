@@ -6,8 +6,9 @@ salud: atencion
 friccion: alta
 rutas_principales:
   - "https://wjg.onrender.com/health"
-  - "supabase/functions/dispatch-whatsapp*"
-actualizado: 2026-12-23
+  - "supabase/functions/daily-briefing-dispatch"
+  - "supabase/functions/whatsapp-proxy"
+actualizado: 2026-12-29
 tags:
   - atlas/flujo
 ---
@@ -23,7 +24,7 @@ Orquesta las notificaciones comerciales y operativas (plantillas con variables `
 flowchart TD
     A["Evento en App / Cron 7:00 AM"] --> B["messagingHubService.ts"]
     B --> C{"Canal"}
-    C -->|"WhatsApp"| D["whatsappGatewayService.ts / Edge Function dispatch-whatsapp"]
+    C -->|"WhatsApp"| D["whatsappGatewayService.ts / Edge Function whatsapp-proxy"]
     D --> E["Render: scripts/whatsapp_gateway_server.cjs (Baileys)"]
     E --> F["Sesión persistida en whatsapp_baileys_sessions (Supabase)"]
     C -->|"Email"| G["Edge Function send-transactional-email"]
@@ -37,8 +38,8 @@ flowchart TD
 | 1 | Vinculación QR en UI | `src/components/whatsapp/WhatsAppConnectModal.tsx` | `whatsappGatewayService.ts` | `whatsapp_baileys_sessions` |
 | 2 | Hub y plantillas | `src/services/messaging/messagingHubService.ts` | `messageTemplates.ts` | `plantillas_mensajes` |
 | 3 | Gateway Baileys | `scripts/whatsapp_gateway_server.cjs` | Render (`render.yaml`, `plan: free`) | `whatsapp_baileys_sessions` |
-| 4 | Automatizaciones Edge | `supabase/functions/dispatch-whatsapp*` | Supabase Edge Functions | `ordenes_trabajo`, `cotizaciones` |
+| 4 | Automatizaciones Edge | `supabase/functions/daily-briefing-dispatch` / `whatsapp-proxy` | Supabase Edge Functions | `ordenes_trabajo`, `cotizaciones` |
 
 ## Riesgos y hallazgos vinculados
 - [[ERR-001-WhatsApp-Gateway-En-Render-Plan-Free]] — `plan: free` en Render puede dormir el gateway y afectar envíos desatendidos.
-- [[ATEC-003-Edge-Functions-Duplicadas-en-Supabase]] — Existen parejas de Edge Functions con nombres duplicados para WhatsApp y briefing diario.
+- [[ATEC-003-Edge-Functions-Duplicadas-en-Supabase]] — *(Resuelto 2026-12-29)* Eliminadas las 3 funciones obsoletas no desplegadas; quedan canónicas `daily-briefing-dispatch` y `whatsapp-proxy`.

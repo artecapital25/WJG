@@ -28,14 +28,6 @@ export interface WjgActionMenuProps {
   align?: 'right' | 'left';
 }
 
-const TONE_COLOR: Record<WjgActionMenuTone, string> = {
-  default: '#e2e8f0',
-  cyan: '#38bdf8',
-  success: '#34d399',
-  warning: '#fbbf24',
-  danger: '#f87171',
-};
-
 interface MenuPosition {
   top: number;
   left: number;
@@ -139,73 +131,31 @@ export const WjgActionMenu: React.FC<WjgActionMenuProps> = ({
       ? createPortal(
           <div
             ref={menuRef}
-            className="wjg-select-popover"
+            className="wjg-action-menu-popover"
             role="menu"
             aria-label={ariaLabel}
             style={{
-              position: 'fixed',
               top: `${pos.top}px`,
               left: `${pos.left}px`,
               width: `${pos.width}px`,
               maxHeight: `${pos.maxHeight}px`,
-              zIndex: 100000,
-              padding: '6px',
-              overflowY: 'auto',
-              background: '#0b1329',
-              border: '1px solid rgba(56, 189, 248, 0.45)',
-              borderRadius: '12px',
-              boxShadow: '0 14px 32px rgba(0, 0, 0, 0.72)',
             }}
           >
             {visibleItems.map((item, idx) => {
-              const color = item.disabled
-                ? 'rgba(148, 163, 184, 0.45)'
-                : TONE_COLOR[item.tone || 'default'];
+              const toneClass = item.tone && item.tone !== 'default' ? ` tone-${item.tone}` : '';
               return (
                 <React.Fragment key={item.id}>
-                  {item.dividerBefore && idx > 0 && (
-                    <div
-                      style={{
-                        height: '1px',
-                        background: 'rgba(255, 255, 255, 0.08)',
-                        margin: '4px 6px',
-                      }}
-                    />
-                  )}
+                  {item.dividerBefore && idx > 0 && <div className="wjg-action-menu-divider" />}
                   <button
                     type="button"
                     role="menuitem"
                     disabled={item.disabled}
                     title={item.title}
+                    className={`wjg-action-menu-item${toneClass}`}
                     onClick={() => {
                       if (item.disabled) return;
                       setIsOpen(false);
                       item.onClick();
-                    }}
-                    style={{
-                      width: '100%',
-                      minHeight: '42px',
-                      padding: '8px 10px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      background: 'transparent',
-                      color,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '10px',
-                      textAlign: 'left',
-                      cursor: item.disabled ? 'not-allowed' : 'pointer',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      transition: 'background 0.15s ease',
-                    }}
-                    onMouseEnter={(e) => {
-                      if (!item.disabled) {
-                        e.currentTarget.style.background = 'rgba(56, 189, 248, 0.14)';
-                      }
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = 'transparent';
                     }}
                   >
                     {item.icon && (
@@ -218,19 +168,7 @@ export const WjgActionMenu: React.FC<WjgActionMenuProps> = ({
                         {item.label}
                       </span>
                       {item.subtitle && (
-                        <span
-                          style={{
-                            fontSize: '0.68rem',
-                            fontWeight: 500,
-                            color: '#94a3b8',
-                            marginTop: '1px',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {item.subtitle}
-                        </span>
+                        <span className="wjg-action-menu-subtitle">{item.subtitle}</span>
                       )}
                     </span>
                   </button>

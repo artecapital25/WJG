@@ -3,6 +3,7 @@ import { FileText, MessageCircle, Box, ShoppingCart, ExternalLink } from 'lucide
 import { Cotizacion } from '../../../types';
 import { formatWhatsAppPhone, openWhatsApp } from '../../../services/whatsappService';
 import { detect3DPlatform, formatExternalUrl } from '../../../services/platformUtils';
+import { WjgButton } from '../../../components/ui';
 
 interface ModalDetalleCotizacionOTProps {
   cotizacion: Cotizacion | null;
@@ -21,7 +22,7 @@ export const ModalDetalleCotizacionOT: React.FC<ModalDetalleCotizacionOTProps> =
     <div 
       style={{
         position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-        background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
+        background: 'rgba(0,0,0,0.68)', backdropFilter: 'blur(8px)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999, padding: '16px'
       }}
       onClick={onClose}
@@ -35,7 +36,7 @@ export const ModalDetalleCotizacionOT: React.FC<ModalDetalleCotizacionOTProps> =
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <FileText size={20} color="var(--brand-cyan)" />
                 Cotización #{cotizacion.numero_cot}
               </h3>
@@ -59,7 +60,8 @@ export const ModalDetalleCotizacionOT: React.FC<ModalDetalleCotizacionOTProps> =
 
         {/* Datos del Cliente */}
         <div style={{ 
-          background: 'rgba(255, 255, 255, 0.03)', 
+          background: 'var(--bg-elevated)', 
+          border: '1px solid var(--border-subtle)',
           borderRadius: '8px', 
           padding: '12px 14px', 
           marginBottom: '16px',
@@ -73,7 +75,7 @@ export const ModalDetalleCotizacionOT: React.FC<ModalDetalleCotizacionOTProps> =
             <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
               Cliente
             </div>
-            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#fff' }}>
+            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-main)' }}>
               {cotizacion.cliente?.nombre || 'Cliente General'}
             </div>
             {cotizacion.cliente?.telefono && (
@@ -84,15 +86,16 @@ export const ModalDetalleCotizacionOT: React.FC<ModalDetalleCotizacionOTProps> =
           </div>
 
           {cotizacion.cliente?.telefono && (
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-whatsapp btn-sm"
+              variant="whatsapp"
+              size="sm"
+              leftIcon={<MessageCircle size={14} />}
               onClick={() => openWhatsApp(`https://wa.me/${formatWhatsAppPhone(cotizacion.cliente.telefono)}`)}
               style={{ fontSize: '0.75rem', padding: '5px 10px' }}
             >
-              <MessageCircle size={14} />
-              <span>WhatsApp</span>
-            </button>
+              WhatsApp
+            </WjgButton>
           )}
         </div>
 
@@ -108,7 +111,7 @@ export const ModalDetalleCotizacionOT: React.FC<ModalDetalleCotizacionOTProps> =
               <div 
                 key={item.id || idx}
                 style={{
-                  background: 'rgba(0, 0, 0, 0.35)',
+                  background: 'var(--bg-elevated)',
                   border: '1px solid var(--border-subtle)',
                   borderRadius: '8px',
                   padding: '12px'
@@ -123,12 +126,12 @@ export const ModalDetalleCotizacionOT: React.FC<ModalDetalleCotizacionOTProps> =
                         style={{ width: '45px', height: '45px', borderRadius: '6px', objectFit: 'cover', border: '1px solid var(--border-subtle)' }}
                       />
                     ) : (
-                      <div style={{ width: '45px', height: '45px', borderRadius: '6px', background: 'rgba(255,255,255,0.05)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <div style={{ width: '45px', height: '45px', borderRadius: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                         <Box size={20} color="var(--text-muted)" />
                       </div>
                     )}
                     <div>
-                      <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#fff' }}>
+                      <div style={{ fontWeight: 800, fontSize: '0.92rem', color: 'var(--text-main)' }}>
                         {item.nombre_item} <span style={{ color: 'var(--brand-cyan)' }}>(x{item.cantidad})</span>
                       </div>
                       <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
@@ -168,12 +171,12 @@ export const ModalDetalleCotizacionOT: React.FC<ModalDetalleCotizacionOTProps> =
                       {item.enlaces_compra.map((enl, elIdx) => {
                         const plat = detect3DPlatform(enl.url);
                         return (
-                          <div key={elIdx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(0,0,0,0.25)', padding: '5px 8px', borderRadius: '6px' }}>
+                          <div key={elIdx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', padding: '5px 8px', borderRadius: '6px' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: 1 }}>
                               <span style={{ fontSize: '0.68rem', fontWeight: 800, color: plat.color, background: plat.bg, padding: '1px 5px', borderRadius: '3px' }}>
                                 {plat.icon} {plat.name}
                               </span>
-                              <span style={{ fontSize: '0.73rem', color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              <span style={{ fontSize: '0.73rem', color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                 {enl.titulo || plat.name}
                               </span>
                             </div>
@@ -181,14 +184,13 @@ export const ModalDetalleCotizacionOT: React.FC<ModalDetalleCotizacionOTProps> =
                               href={formatExternalUrl(enl.url)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="btn btn-sm"
                               style={{
                                 background: 'linear-gradient(135deg, #ec4899, #db2777)',
                                 color: '#fff',
                                 fontSize: '0.68rem',
-                                padding: '2px 8px',
+                                padding: '3px 8px',
                                 textDecoration: 'none',
-                                borderRadius: '4px',
+                                borderRadius: '5px',
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '3px',
@@ -248,7 +250,7 @@ export const ModalDetalleCotizacionOT: React.FC<ModalDetalleCotizacionOTProps> =
           {cotizacion.tiempo_entrega_estimado && (
             <div style={{ textAlign: 'right' }}>
               <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Entrega prometida:</span>
-              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fff' }}>
+              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-main)' }}>
                 ⏱️ {cotizacion.tiempo_entrega_estimado}
               </div>
             </div>
@@ -256,30 +258,31 @@ export const ModalDetalleCotizacionOT: React.FC<ModalDetalleCotizacionOTProps> =
         </div>
 
         {/* Botones de Pie de Modal */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
           {onNavigateToCotizaciones && (
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
+              leftIcon={<ExternalLink size={13} />}
               onClick={() => {
                 const cotId = cotizacion.id;
                 onClose();
                 onNavigateToCotizaciones(cotId);
               }}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
             >
-              <ExternalLink size={13} />
-              <span>Ver en Pestaña Cotizaciones</span>
-            </button>
+              Ver en Pestaña Cotizaciones
+            </WjgButton>
           )}
-          <button 
-            type="button" 
-            className="btn btn-primary btn-sm" 
+          <WjgButton
+            type="button"
+            variant="primary"
+            size="sm"
             onClick={onClose}
             style={{ fontWeight: 700 }}
           >
             Cerrar
-          </button>
+          </WjgButton>
         </div>
       </div>
     </div>

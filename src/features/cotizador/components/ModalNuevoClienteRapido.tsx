@@ -1,5 +1,6 @@
 import React, { useState, useMemo, FormEvent } from 'react';
 import { User, X, Link2, AlertTriangle } from 'lucide-react';
+import { WjgButton } from '../../../components/ui';
 import { Cliente } from '../../../types';
 import {
   buscarCoincidenciasCliente,
@@ -218,16 +219,12 @@ export const ModalNuevoClienteRapido: React.FC<ModalNuevoClienteRapidoProps> = R
           )}
 
           <div style={{ display: 'flex', gap: '10px', marginTop: '20px' }}>
-            <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>
+            <WjgButton type="submit" variant="primary" style={{ flex: 1 }}>
               {coincidencia.exactMatch ? 'Vincular y Actualizar Cliente' : 'Guardar Cliente'}
-            </button>
-            <button 
-              type="button" 
-              className="btn btn-secondary" 
-              onClick={onClose}
-            >
+            </WjgButton>
+            <WjgButton variant="secondary" onClick={onClose}>
               Cancelar
-            </button>
+            </WjgButton>
           </div>
         </form>
       </div>

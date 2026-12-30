@@ -1,9 +1,12 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
+import { captureFrontendError } from '../../services/errorMonitoringService';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
   fallbackTitle?: string;
+  moduleName?: string;
+  userRole?: string;
   onReset?: () => void;
 }
 
@@ -26,6 +29,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('[ErrorBoundary] Error capturado en subárbol de React:', error, errorInfo);
+    void captureFrontendError({
+      source: 'error_boundary',
+      severity: 'fatal',
+      module: this.props.moduleName,
+      role: this.props.userRole,
+      error,
+      componentStack: errorInfo.componentStack || undefined
+    });
     this.setState({ error, errorInfo });
   }
 

@@ -11,13 +11,41 @@ export interface WjgBadgeProps {
 }
 
 const BADGE_PALETTE: Record<WjgBadgeVariant, { color: string; bg: string; border: string }> = {
-  neutral: { color: '#cbd5e1', bg: 'rgba(255, 255, 255, 0.06)', border: 'rgba(255, 255, 255, 0.12)' },
-  info: { color: '#60a5fa', bg: 'rgba(37, 119, 208, 0.16)', border: 'rgba(37, 119, 208, 0.35)' },
-  cyan: { color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.15)', border: 'rgba(56, 189, 248, 0.35)' },
-  success: { color: '#34d399', bg: 'rgba(16, 185, 129, 0.16)', border: 'rgba(16, 185, 129, 0.35)' },
-  warning: { color: '#fbbf24', bg: 'rgba(245, 158, 11, 0.16)', border: 'rgba(245, 158, 11, 0.35)' },
-  danger: { color: '#fca5a5', bg: 'rgba(239, 68, 68, 0.16)', border: 'rgba(239, 68, 68, 0.35)' },
-  purple: { color: '#c084fc', bg: 'rgba(168, 85, 247, 0.16)', border: 'rgba(168, 85, 247, 0.35)' },
+  neutral: {
+    color: 'var(--wjg-tone-neutral-text)',
+    bg: 'var(--wjg-tone-neutral-bg)',
+    border: 'var(--wjg-tone-neutral-border)',
+  },
+  info: {
+    color: 'var(--wjg-tone-info-text)',
+    bg: 'var(--wjg-tone-info-bg)',
+    border: 'var(--wjg-tone-info-border)',
+  },
+  cyan: {
+    color: 'var(--wjg-tone-cyan-text)',
+    bg: 'var(--wjg-tone-cyan-bg)',
+    border: 'var(--wjg-tone-cyan-border)',
+  },
+  success: {
+    color: 'var(--wjg-tone-success-text)',
+    bg: 'var(--wjg-tone-success-bg)',
+    border: 'var(--wjg-tone-success-border)',
+  },
+  warning: {
+    color: 'var(--wjg-tone-warning-text)',
+    bg: 'var(--wjg-tone-warning-bg)',
+    border: 'var(--wjg-tone-warning-border)',
+  },
+  danger: {
+    color: 'var(--wjg-tone-danger-text)',
+    bg: 'var(--wjg-tone-danger-bg)',
+    border: 'var(--wjg-tone-danger-border)',
+  },
+  purple: {
+    color: 'var(--wjg-tone-purple-text)',
+    bg: 'var(--wjg-tone-purple-bg)',
+    border: 'var(--wjg-tone-purple-border)',
+  },
 };
 
 export const WjgBadge: React.FC<WjgBadgeProps> = ({

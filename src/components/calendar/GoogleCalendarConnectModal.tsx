@@ -289,7 +289,7 @@ export const GoogleCalendarConnectModal: React.FC<GoogleCalendarConnectModalProp
           {/* Configuración Modo Gratuito Google Apps Script */}
           <WjgCard style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-              <span style={{ fontSize: '0.86rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Zap size={16} color="#38bdf8" />
                 Puente Google Apps Script (wjgeeks3d@gmail.com)
               </span>
@@ -338,12 +338,12 @@ export const GoogleCalendarConnectModal: React.FC<GoogleCalendarConnectModalProp
             {(needsScriptUpdateHint || !status?.connected) && (
               <div
                 style={{
-                  background: 'rgba(15, 23, 42, 0.72)',
-                  border: '1px solid rgba(56, 189, 248, 0.25)',
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--wjg-tone-cyan-border)',
                   borderRadius: '10px',
                   padding: '10px 12px',
                   fontSize: '0.76rem',
-                  color: '#cbd5e1',
+                  color: 'var(--text-muted)',
                   lineHeight: 1.55,
                 }}
               >
@@ -363,7 +363,7 @@ export const GoogleCalendarConnectModal: React.FC<GoogleCalendarConnectModalProp
             <>
               <WjgCard style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                  <span style={{ fontSize: '0.84rem', fontWeight: 800, color: '#fff' }}>
+                  <span style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--text-main)' }}>
                     Calendario Maestro Activo
                   </span>
                   <WjgButton
@@ -403,7 +403,7 @@ export const GoogleCalendarConnectModal: React.FC<GoogleCalendarConnectModalProp
 
               <WjgCard style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-                  <span style={{ fontSize: '0.84rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span style={{ fontSize: '0.84rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <ShieldCheck size={16} color="#10b981" />
                     Aceptación Automática del Equipo (ACL)
                   </span>

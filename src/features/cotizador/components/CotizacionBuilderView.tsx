@@ -11,6 +11,7 @@ import { ModalLightboxImagen } from './ModalLightboxImagen';
 import { ModalConfirmacionWhatsApp } from '../../../components/common/ModalConfirmacionWhatsApp';
 import { ModalVisualizadorDocumento } from '../../../components/common/ModalVisualizadorDocumento';
 import { generateCotizacionWhatsAppText, openWhatsApp } from '../../../services/whatsappService';
+import { WjgButton } from '../../../components/ui';
 import { WjgSelect } from '../../../components/ui/WjgSelect';
 import {
   buildContextFromCotizacion,
@@ -71,23 +72,22 @@ export const CotizacionBuilderView: React.FC<CotizacionBuilderProps> = (props) =
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <WjgButton
+              variant="secondary"
+              size="sm"
               onClick={b.handleRecalcularTarifasVigentes}
+              leftIcon={<RotateCw size={14} />}
               title="Recalcular todas las piezas de esta cotización con los precios actuales de resina, filamento, maquinaria e insumos del taller"
-              style={{ borderColor: 'rgba(56, 189, 248, 0.45)', color: 'var(--brand-cyan)', background: 'rgba(56, 189, 248, 0.08)', display: 'flex', alignItems: 'center', gap: '5px' }}
+              style={{ borderColor: 'var(--wjg-tone-info-border)', color: 'var(--wjg-tone-cyan-text)', background: 'var(--wjg-tone-info-bg)' }}
             >
-              <RotateCw size={14} />
-              <span>Actualizar a Tarifas Vigentes</span>
-            </button>
+              Actualizar a Tarifas Vigentes
+            </WjgButton>
 
             {props.onCancelarEdicion && (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={props.onCancelarEdicion} style={{ borderColor: 'rgba(239, 68, 68, 0.5)', color: '#f87171' }}>
-                <X size={14} />
-                <span>Cerrar</span>
-              </button>
+              <WjgButton variant="danger" size="sm" leftIcon={<X size={14} />} onClick={props.onCancelarEdicion}>
+                Cerrar
+              </WjgButton>
             )}
           </div>
         </div>
@@ -106,21 +106,20 @@ export const CotizacionBuilderView: React.FC<CotizacionBuilderProps> = (props) =
         </div>
 
         {!b.esEdicion && props.items.length > 0 && (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
+          <WjgButton
+            variant="danger"
+            size="sm"
             onClick={b.handleLimpiarConstructor}
+            leftIcon={<Trash2 size={14} />}
             title="Vaciar todas las piezas actuales e iniciar una cotización totalmente en blanco"
-            style={{ borderColor: 'rgba(239, 68, 68, 0.45)', color: '#f87171', background: 'rgba(239, 68, 68, 0.08)', display: 'flex', alignItems: 'center', gap: '6px' }}
           >
-            <Trash2 size={14} />
-            <span>Limpiar / Nueva en Blanco</span>
-          </button>
+            Limpiar / Nueva en Blanco
+          </WjgButton>
         )}
       </div>
 
       {/* Selector de Cliente con Buscador y Actualización Rápida */}
-      <div className="form-group" style={{ background: 'rgba(0, 0, 0, 0.25)', padding: '14px', borderRadius: '12px' }}>
+      <div className="form-group" style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', padding: '14px', borderRadius: '12px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
           <label className="form-label" style={{ margin: 0 }}>
             <User size={14} style={{ display: 'inline', marginRight: '4px' }} />
@@ -135,10 +134,9 @@ export const CotizacionBuilderView: React.FC<CotizacionBuilderProps> = (props) =
               onChange={e => b.setClienteSearchQuery(e.target.value)}
               style={{ maxWidth: '230px', padding: '4px 10px', minHeight: '32px', fontSize: '0.78rem' }}
             />
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => b.setShowNewClientModal(true)}>
-              <Plus size={14} />
-              <span>Nuevo / Buscar</span>
-            </button>
+            <WjgButton variant="secondary" size="sm" leftIcon={<Plus size={14} />} onClick={() => b.setShowNewClientModal(true)}>
+              Nuevo / Buscar
+            </WjgButton>
           </div>
         </div>
         <WjgSelect
@@ -203,9 +201,9 @@ export const CotizacionBuilderView: React.FC<CotizacionBuilderProps> = (props) =
                   <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block', marginBottom: '3px' }}>Correo</label>
                   <input type="email" className="form-input" value={b.editCliCorreo} onChange={e => b.setEditCliCorreo(e.target.value)} style={{ padding: '4px 8px', minHeight: '32px', fontSize: '0.8rem' }} />
                 </div>
-                <button type="button" className="btn btn-primary btn-sm" onClick={b.handleActualizarClienteSeleccionado}>
+                <WjgButton variant="primary" size="sm" onClick={b.handleActualizarClienteSeleccionado}>
                   Guardar Datos Cliente
-                </button>
+                </WjgButton>
               </div>
             )}
           </div>

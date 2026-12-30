@@ -40,7 +40,6 @@ import {
   TARIFAS_TAMANOS_INICIALES,
   PRODUCTOS_STOCK_INICIALES
 } from '../data/initialData';
-import { COTIZACIONES_INICIALES } from '../data/initialCotizaciones';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 
 const PROVEEDORES_INICIALES: Proveedor[] = [
@@ -554,7 +553,7 @@ export const StorageService = {
   getConfig: (): ConfiguracionTaller => loadItem(STORAGE_KEYS.CONFIG, CONFIGURACION_INICIAL),
   saveConfig: (config: ConfiguracionTaller) => saveItem(STORAGE_KEYS.CONFIG, config),
 
-  getCotizaciones: (): Cotizacion[] => loadItem(STORAGE_KEYS.COTIZACIONES, isSupabaseConfigured ? [] : COTIZACIONES_INICIALES),
+  getCotizaciones: (): Cotizacion[] => loadItem<Cotizacion[]>(STORAGE_KEYS.COTIZACIONES, []),
   saveCotizaciones: (items: Cotizacion[]) => saveItem(STORAGE_KEYS.COTIZACIONES, sanitizeCotizacionesForCache(items)),
 
   getOrdenes: (): OrdenTrabajo[] => loadItem(STORAGE_KEYS.ORDENES, []),

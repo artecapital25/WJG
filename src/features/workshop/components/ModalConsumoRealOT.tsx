@@ -22,7 +22,7 @@ import {
   Resina,
   TecnologiaFabricacion
 } from '../../../types';
-import { WjgConfirmModal, WjgNumberInput, WjgSelect, toast } from '../../../components/ui';
+import { WjgButton, WjgConfirmModal, WjgNumberInput, WjgSelect, toast } from '../../../components/ui';
 
 interface ModalConsumoRealOTProps {
   isOpen: boolean;
@@ -381,17 +381,17 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', marginBottom: '14px' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Activity size={18} color="#38bdf8" />
+            <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Activity size={18} color="var(--brand-cyan)" />
               <span>Registro de Consumo Real • {ot.numero_ot}</span>
             </h3>
-            <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '2px' }}>
-              {ot.item_nombre} ({cantidadPiezas} und.) • Ref: <strong style={{ color: '#38bdf8' }}>{ot.cotizacion_numero || ot.numero_ot}</strong>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+              {ot.item_nombre} ({cantidadPiezas} und.) • Ref: <strong style={{ color: 'var(--brand-cyan)' }}>{ot.cotizacion_numero || ot.numero_ot}</strong>
             </div>
           </div>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onClose} style={{ padding: '4px 8px' }}>
+          <WjgButton type="button" variant="secondary" size="sm" onClick={onClose} style={{ padding: '4px 8px' }}>
             <X size={15} />
-          </button>
+          </WjgButton>
         </div>
 
         {/* Switch de Área: Taller / Impresión vs Pintura / Acabados */}
@@ -418,7 +418,7 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {etapa === 'TALLER_IMPRESION' && (
-            <div style={{ background: 'rgba(15, 23, 42, 0.7)', borderRadius: '10px', padding: '12px', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
+            <div style={{ background: 'var(--bg-elevated)', borderRadius: '10px', padding: '12px', border: '1px solid var(--wjg-tone-cyan-border)' }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
                 <div className="form-group" style={{ margin: 0, gridColumn: '1 / -1' }}>
                   <label className="form-label" style={{ fontSize: '0.74rem' }}>
@@ -473,7 +473,7 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
           )}
 
           {/* Mano de Obra y Fallos */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', background: 'rgba(15, 23, 42, 0.7)', borderRadius: '10px', padding: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', background: 'var(--bg-elevated)', borderRadius: '10px', padding: '12px', border: '1px solid var(--border-subtle)' }}>
             <div className="form-group" style={{ margin: 0 }}>
               <WjgNumberInput
                 label={
@@ -492,7 +492,7 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
             </div>
 
             <div className="form-group" style={{ margin: 0 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '0.76rem', fontWeight: 700, color: huboFallo ? '#f87171' : '#e2e8f0', marginBottom: '6px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '0.76rem', fontWeight: 700, color: huboFallo ? 'var(--wjg-tone-danger-text)' : 'var(--text-main)', marginBottom: '6px' }}>
                 <input
                   type="checkbox"
                   checked={huboFallo}
@@ -517,14 +517,14 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
           </div>
 
           {/* Insumos Reales (Guantes, Alcohol, Filtros, Pinturas no contempladas) */}
-          <div style={{ background: 'rgba(15, 23, 42, 0.7)', borderRadius: '10px', padding: '12px', border: '1px solid rgba(168, 85, 247, 0.28)' }}>
+          <div style={{ background: 'var(--bg-elevated)', borderRadius: '10px', padding: '12px', border: '1px solid var(--wjg-tone-purple-border)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#fff' }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-main)' }}>
                 Insumos Consumidos (Pinturas, Guantes, IPA, Extras)
               </span>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={handleAddFilaVacia} style={{ fontSize: '0.72rem' }}>
-                <Plus size={12} /> Agregar Manual
-              </button>
+              <WjgButton type="button" variant="secondary" size="sm" leftIcon={<Plus size={12} />} onClick={handleAddFilaVacia} style={{ fontSize: '0.72rem' }}>
+                Agregar Manual
+              </WjgButton>
             </div>
 
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
@@ -550,7 +550,7 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
             </div>
 
             {insumosConsumidos.length === 0 ? (
-              <div style={{ fontSize: '0.73rem', color: '#94a3b8' }}>
+              <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
                 Toca un botón rápido arriba o "Agregar Manual" para registrar guantes, alcohol IPA, filtros o pinturas realmente gastadas.
               </div>
             ) : (
@@ -559,7 +559,8 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
                   <div
                     key={row.tempId}
                     style={{
-                      background: 'rgba(0,0,0,0.28)',
+                      background: 'var(--bg-surface)',
+                      border: '1px solid var(--border-subtle)',
                       padding: '8px',
                       borderRadius: '8px',
                       display: 'flex',
@@ -612,11 +613,11 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
                         unit={`$/${row.unidad}`}
                         style={{ width: '105px' }}
                       />
-                      <button type="button" className="btn btn-danger btn-sm" onClick={() => handleRemoveFila(row.tempId)}>
+                      <WjgButton type="button" variant="danger" size="sm" onClick={() => handleRemoveFila(row.tempId)}>
                         <Trash2 size={13} />
-                      </button>
+                      </WjgButton>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.7rem', color: '#94a3b8' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
                       <label style={{ display: 'flex', alignItems: 'center', gap: '5px', cursor: 'pointer' }}>
                         <input
                           type="checkbox"
@@ -624,11 +625,11 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
                           onChange={e => handleUpdateFila(row.tempId, { estabaCotizado: !e.target.checked })}
                           style={{ accentColor: '#fbbf24' }}
                         />
-                        <span style={{ color: !row.estabaCotizado ? '#fcd34d' : '#94a3b8' }}>
+                        <span style={{ color: !row.estabaCotizado ? 'var(--wjg-tone-warning-text)' : 'var(--text-muted)' }}>
                           Gasto NO contemplado en cotización (retroalimenta futuros cálculos)
                         </span>
                       </label>
-                      <strong className="tabular-nums" style={{ color: '#4ade80' }}>
+                      <strong className="tabular-nums" style={{ color: 'var(--wjg-tone-success-text)' }}>
                         ${Math.round(row.cantidad * row.costoUnitario).toLocaleString('es-CO')}
                       </strong>
                     </div>
@@ -639,29 +640,29 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
           </div>
 
           {/* Resumen Comparativo Estimado vs Real */}
-          <div style={{ background: 'rgba(13, 19, 31, 0.9)', border: '1px solid rgba(16, 185, 129, 0.35)', borderRadius: '10px', padding: '12px' }}>
+          <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--wjg-tone-success-border)', borderRadius: '10px', padding: '12px' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: '8px' }}>
               <div>
-                <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Material Real</div>
-                <div className="tabular-nums" style={{ fontWeight: 700, color: '#38bdf8' }}>${calculoReal.costoMaterialReal.toLocaleString('es-CO')}</div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Material Real</div>
+                <div className="tabular-nums" style={{ fontWeight: 700, color: 'var(--wjg-tone-cyan-text)' }}>${calculoReal.costoMaterialReal.toLocaleString('es-CO')}</div>
               </div>
               <div>
-                <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Insumos / Pinturas</div>
-                <div className="tabular-nums" style={{ fontWeight: 700, color: '#d8b4fe' }}>${calculoReal.costoInsumosReales.toLocaleString('es-CO')}</div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Insumos / Pinturas</div>
+                <div className="tabular-nums" style={{ fontWeight: 700, color: 'var(--wjg-tone-purple-text)' }}>${calculoReal.costoInsumosReales.toLocaleString('es-CO')}</div>
               </div>
               <div>
-                <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Mano de Obra</div>
-                <div className="tabular-nums" style={{ fontWeight: 700, color: '#f8fafc' }}>${calculoReal.costoManoObraReal.toLocaleString('es-CO')}</div>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Mano de Obra</div>
+                <div className="tabular-nums" style={{ fontWeight: 700, color: 'var(--text-main)' }}>${calculoReal.costoManoObraReal.toLocaleString('es-CO')}</div>
               </div>
               <div>
-                <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Total Este Registro</div>
-                <div className="tabular-nums" style={{ fontWeight: 800, color: '#34d399', fontSize: '0.98rem' }}>
+                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Total Este Registro</div>
+                <div className="tabular-nums" style={{ fontWeight: 800, color: 'var(--wjg-tone-success-text)', fontSize: '0.98rem' }}>
                   ${calculoReal.costoTotalReal.toLocaleString('es-CO')}
                 </div>
               </div>
             </div>
             {calculoReal.costoEstimadoRef > 0 && (
-              <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.08)', fontSize: '0.73rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
+              <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)', fontSize: '0.73rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' }}>
                 <span>Costo Base Cotizado Lote: <strong>${calculoReal.costoEstimadoRef.toLocaleString('es-CO')}</strong></span>
                 <span style={{ color: calculoReal.desviacionCop > 0 ? '#f87171' : '#34d399', fontWeight: 700 }}>
                   Desviación acumulada OT: {calculoReal.desviacionCop >= 0 ? '+' : ''}${calculoReal.desviacionCop.toLocaleString('es-CO')} ({calculoReal.desviacionPct >= 0 ? '+' : ''}{calculoReal.desviacionPct}%)
@@ -692,17 +693,16 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
             />
           </div>
 
-          <button type="submit" className="btn btn-primary" style={{ minHeight: '44px', fontWeight: 800 }}>
-            <CheckCircle2 size={16} />
-            <span>Guardar Consumo Real</span>
-          </button>
+          <WjgButton type="submit" variant="primary" leftIcon={<CheckCircle2 size={16} />} style={{ minHeight: '44px', fontWeight: 800 }}>
+            Guardar Consumo Real
+          </WjgButton>
         </form>
 
         {/* Historial de registros existentes en esta OT (con eliminar obligatorio) */}
         {consumosExistentes.length > 0 && (
-          <div style={{ marginTop: '16px', paddingTop: '12px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <ClipboardCheck size={14} color="#38bdf8" />
+          <div style={{ marginTop: '16px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)' }}>
+            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <ClipboardCheck size={14} color="var(--brand-cyan)" />
               <span>Registros Realizados en esta OT ({consumosExistentes.length})</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -710,8 +710,8 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
                 <div
                   key={reg.id}
                   style={{
-                    background: 'rgba(15, 23, 42, 0.65)',
-                    border: '1px solid rgba(255,255,255,0.08)',
+                    background: 'var(--bg-elevated)',
+                    border: '1px solid var(--border-subtle)',
                     borderRadius: '8px',
                     padding: '8px 10px',
                     display: 'flex',
@@ -722,25 +722,26 @@ export const ModalConsumoRealOT: React.FC<ModalConsumoRealOTProps> = ({
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 700, color: '#fff' }}>
+                    <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>
                       {reg.etapa === 'PINTURA_ACABADOS' ? '🎨 Pintura' : '🖨️ Impresión'} • {reg.registrado_por_nombre}
-                      {reg.hubo_fallo && <span style={{ color: '#f87171', marginLeft: '6px' }}>(Con fallo: {reg.piezas_fallidas || 1})</span>}
+                      {reg.hubo_fallo && <span style={{ color: 'var(--wjg-tone-danger-text)', marginLeft: '6px' }}>(Con fallo: {reg.piezas_fallidas || 1})</span>}
                     </div>
-                    <div style={{ color: '#94a3b8', fontSize: '0.7rem' }}>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>
                       {reg.material_real_g ? `${reg.material_real_g}g • ` : ''}
                       {reg.tiempo_real_mano_obra_min ? `${reg.tiempo_real_mano_obra_min} min MO • ` : ''}
-                      {reg.insumos_consumidos?.length || 0} insumo(s) • Total: <strong style={{ color: '#34d399' }}>${reg.costo_total_real.toLocaleString('es-CO')}</strong>
+                      {reg.insumos_consumidos?.length || 0} insumo(s) • Total: <strong style={{ color: 'var(--wjg-tone-success-text)' }}>${reg.costo_total_real.toLocaleString('es-CO')}</strong>
                     </div>
                   </div>
                   {onDeleteConsumo && (
-                    <button
+                    <WjgButton
                       type="button"
-                      className="btn btn-danger btn-sm"
+                      variant="danger"
+                      size="sm"
                       onClick={() => setDeleteConsumoId(reg.id)}
                       title="Eliminar registro de consumo real"
                     >
                       <Trash2 size={13} />
-                    </button>
+                    </WjgButton>
                   )}
                 </div>
               ))}

@@ -129,7 +129,7 @@ export const MobileEventCard: React.FC<MobileEventCardProps> = ({
 
       {/* 2. Título y Descripción */}
       <div>
-        <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, color: '#ffffff', lineHeight: 1.3, letterSpacing: '-0.01em' }}>
+        <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, color: 'var(--text-main)', lineHeight: 1.3, letterSpacing: '-0.01em' }}>
           {event.titulo}
         </h4>
         {event.descripcion && (
@@ -137,7 +137,7 @@ export const MobileEventCard: React.FC<MobileEventCardProps> = ({
             style={{
               margin: '3px 0 0',
               fontSize: '0.8rem',
-              color: '#94a3b8',
+              color: 'var(--text-muted)',
               lineHeight: 1.4,
               display: '-webkit-box',
               WebkitLineClamp: 2,
@@ -174,7 +174,7 @@ export const MobileEventCard: React.FC<MobileEventCardProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           paddingTop: '6px',
-          borderTop: '1px solid rgba(255, 255, 255, 0.05)',
+          borderTop: '1px solid var(--border-subtle)',
           marginTop: '2px',
           flexWrap: 'wrap',
           gap: '6px',

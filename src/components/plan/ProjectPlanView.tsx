@@ -27,6 +27,7 @@ import {
 import { ItemBacklogEmpresa, EstadoBacklogEmpresa, PrioridadBacklogEmpresa } from '../../types';
 import { StorageService } from '../../services/storageService';
 import { CloudSyncService } from '../../services/cloudSyncService';
+import { FrontendErrorMonitorPanel } from '../observability/FrontendErrorMonitorPanel';
 
 interface FasePlan {
   id: number;
@@ -782,6 +783,8 @@ export const ProjectPlanView: React.FC = () => {
               </table>
             </div>
           </div>
+
+          <FrontendErrorMonitorPanel />
         </div>
       )}
 

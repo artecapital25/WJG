@@ -1,371 +1,43 @@
 {
-  "nodes": [
-    {
-      "id": "cd2da2116b22ab77",
-      "type": "group",
-      "x": 0,
-      "y": 0,
-      "width": 410,
-      "height": 730,
-      "label": "Flujos de Negocio (ERP/MES 3D)",
-      "color": "5"
-    },
-    {
-      "id": "d1bc6152c3fa0ee4",
-      "type": "group",
-      "x": 480,
-      "y": 0,
-      "width": 430,
-      "height": 730,
-      "label": "Módulos Internos y Servicios",
-      "color": "4"
-    },
-    {
-      "id": "bb76986a7753f834",
-      "type": "group",
-      "x": 0,
-      "y": 780,
-      "width": 910,
-      "height": 180,
-      "label": "Producción, Backups y Tablero",
-      "color": "3"
-    },
-    {
-      "id": "6aa53a97f2248b02",
-      "type": "group",
-      "x": 990,
-      "y": 0,
-      "width": 430,
-      "height": 960,
-      "label": "Errores y Atascos Activos (8 hallazgos)",
-      "color": "1"
-    },
-    {
-      "id": "2233f1aaf4a89df8",
-      "type": "file",
-      "x": 30,
-      "y": 45,
-      "width": 350,
-      "height": 115,
-      "color": "4",
-      "file": "02-FLUJOS/Flujo-01-Cotizador-3D-y-Aprobacion.md"
-    },
-    {
-      "id": "08e1d82feef09cac",
-      "type": "file",
-      "x": 30,
-      "y": 180,
-      "width": 350,
-      "height": 115,
-      "color": "4",
-      "file": "02-FLUJOS/Flujo-02-Taller-Produccion-7-Fases.md"
-    },
-    {
-      "id": "d761a921fbb6c576",
-      "type": "file",
-      "x": 30,
-      "y": 315,
-      "width": 350,
-      "height": 115,
-      "color": "2",
-      "file": "02-FLUJOS/Flujo-03-POS-Express-y-Stock.md"
-    },
-    {
-      "id": "a7530f67ae19db1c",
-      "type": "file",
-      "x": 30,
-      "y": 450,
-      "width": 350,
-      "height": 115,
-      "color": "2",
-      "file": "02-FLUJOS/Flujo-04-Finanzas-Cartera-y-Abonos.md"
-    },
-    {
-      "id": "df60c0b9a9eb59a4",
-      "type": "file",
-      "x": 30,
-      "y": 585,
-      "width": 350,
-      "height": 115,
-      "color": "2",
-      "file": "02-FLUJOS/Flujo-05-WhatsApp-Gateway-y-Notificaciones.md"
-    },
-    {
-      "id": "4270a83deef5f070",
-      "type": "file",
-      "x": 510,
-      "y": 45,
-      "width": 370,
-      "height": 115,
-      "color": "1",
-      "file": "03-ARQUITECTURA/Modulo-Core-App-y-Navegacion.md"
-    },
-    {
-      "id": "f6c7d25995dec6fc",
-      "type": "file",
-      "x": 510,
-      "y": 180,
-      "width": 370,
-      "height": 115,
-      "color": "4",
-      "file": "03-ARQUITECTURA/Modulo-Cotizador-3D-y-STL.md"
-    },
-    {
-      "id": "2bb1e950d6a968d2",
-      "type": "file",
-      "x": 510,
-      "y": 315,
-      "width": 370,
-      "height": 115,
-      "color": "1",
-      "file": "03-ARQUITECTURA/Modulo-POS-Stock-y-Catalogos.md"
-    },
-    {
-      "id": "c7dab3029d9a6f8c",
-      "type": "file",
-      "x": 510,
-      "y": 450,
-      "width": 370,
-      "height": 115,
-      "color": "3",
-      "file": "03-ARQUITECTURA/Modulo-Finanzas-Taller-y-Equipo.md"
-    },
-    {
-      "id": "80b60f2ae1f01df7",
-      "type": "file",
-      "x": 510,
-      "y": 585,
-      "width": 370,
-      "height": 115,
-      "color": "1",
-      "file": "03-ARQUITECTURA/Modulo-Supabase-EdgeFunctions-y-WhatsApp.md"
-    },
-    {
-      "id": "1ebb0788232e1ab6",
-      "type": "file",
-      "x": 30,
-      "y": 825,
-      "width": 410,
-      "height": 105,
-      "color": "3",
-      "file": "05-PRODUCCION/00-Observabilidad-y-Telemetria.md"
-    },
-    {
-      "id": "c2d0ecfbc0349d25",
-      "type": "file",
-      "x": 470,
-      "y": 825,
-      "width": 410,
-      "height": 105,
-      "color": "3",
-      "file": "06-BASES/Tablero-Atascos-y-Errores.base"
-    },
-    {
-      "id": "dd8b6a84ed76a202",
-      "type": "file",
-      "x": 1020,
-      "y": 45,
-      "width": 370,
-      "height": 110,
-      "color": "1",
-      "file": "04-DIAGNOSTICO/ATEC-001-Mega-Monolitos-App-CloudSync-y-Catalogos.md"
-    },
-    {
-      "id": "6da0f8f0671fcfc8",
-      "type": "file",
-      "x": 1020,
-      "y": 175,
-      "width": 370,
-      "height": 110,
-      "color": "1",
-      "file": "04-DIAGNOSTICO/ERR-001-WhatsApp-Gateway-En-Render-Plan-Free.md"
-    },
-    {
-      "id": "5bb4981f5d14c6e1",
-      "type": "file",
-      "x": 1020,
-      "y": 305,
-      "width": 370,
-      "height": 110,
-      "color": "2",
-      "file": "04-DIAGNOSTICO/ERR-002-Descuentos-Inventario-POS-Desactivados-En-Validacion.md"
-    },
-    {
-      "id": "2b229e6c28364634",
-      "type": "file",
-      "x": 1020,
-      "y": 435,
-      "width": 370,
-      "height": 110,
-      "color": "2",
-      "file": "04-DIAGNOSTICO/ATEC-002-Seed-Gigante-initialCotizaciones-6129-Lineas.md"
-    },
-    {
-      "id": "6c1c5d81b467ae9b",
-      "type": "file",
-      "x": 1020,
-      "y": 565,
-      "width": 370,
-      "height": 110,
-      "color": "3",
-      "file": "04-DIAGNOSTICO/ATEC-003-Edge-Functions-Duplicadas-en-Supabase.md"
-    },
-    {
-      "id": "7133c695465c3362",
-      "type": "file",
-      "x": 1020,
-      "y": 695,
-      "width": 370,
-      "height": 110,
-      "color": "2",
-      "file": "04-DIAGNOSTICO/AUX-001-Cobro-Sin-Pasarela-Automatica-Ni-Guias-Envio.md"
-    },
-    {
-      "id": "b66d07d95cb5cc1d",
-      "type": "file",
-      "x": 1020,
-      "y": 825,
-      "width": 370,
-      "height": 110,
-      "color": "6",
-      "file": "04-DIAGNOSTICO/AGES-001-Sin-Monitoreo-Errores-Frontend-Tipo-Sentry.md"
-    }
-  ],
-  "edges": [
-    {
-      "id": "c3d6010ae40d83fb",
-      "fromNode": "2233f1aaf4a89df8",
-      "fromSide": "bottom",
-      "toNode": "08e1d82feef09cac",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "color": "5",
-      "label": "anticipo 50%"
-    },
-    {
-      "id": "9e00b55ee2e67038",
-      "fromNode": "d761a921fbb6c576",
-      "fromSide": "bottom",
-      "toNode": "a7530f67ae19db1c",
-      "toSide": "top",
-      "toEnd": "arrow",
-      "color": "5",
-      "label": "abonos/fiado"
-    },
-    {
-      "id": "c6d4affad3c0e218",
-      "fromNode": "2233f1aaf4a89df8",
-      "fromSide": "right",
-      "toNode": "f6c7d25995dec6fc",
-      "toSide": "left",
-      "toEnd": "arrow",
-      "label": "STL / motor"
-    },
-    {
-      "id": "a8c0cd63179157ee",
-      "fromNode": "08e1d82feef09cac",
-      "fromSide": "right",
-      "toNode": "c7dab3029d9a6f8c",
-      "toSide": "left",
-      "toEnd": "arrow",
-      "label": "Kanban"
-    },
-    {
-      "id": "59d382f70298d473",
-      "fromNode": "d761a921fbb6c576",
-      "fromSide": "right",
-      "toNode": "2bb1e950d6a968d2",
-      "toSide": "left",
-      "toEnd": "arrow",
-      "label": "POS / stock"
-    },
-    {
-      "id": "c3e02342581979b7",
-      "fromNode": "a7530f67ae19db1c",
-      "fromSide": "right",
-      "toNode": "c7dab3029d9a6f8c",
-      "toSide": "left",
-      "toEnd": "arrow",
-      "label": "cartera BI"
-    },
-    {
-      "id": "c3da12bb26c6fd1a",
-      "fromNode": "df60c0b9a9eb59a4",
-      "fromSide": "right",
-      "toNode": "80b60f2ae1f01df7",
-      "toSide": "left",
-      "toEnd": "arrow",
-      "label": "Baileys / Edge"
-    },
-    {
-      "id": "cbe83655f5bb92c0",
-      "fromNode": "4270a83deef5f070",
-      "fromSide": "right",
-      "toNode": "dd8b6a84ed76a202",
-      "toSide": "left",
-      "toEnd": "arrow",
-      "color": "1",
-      "label": "6,364L"
-    },
-    {
-      "id": "ce8fe2a405bc1e4b",
-      "fromNode": "80b60f2ae1f01df7",
-      "fromSide": "right",
-      "toNode": "6da0f8f0671fcfc8",
-      "toSide": "left",
-      "toEnd": "arrow",
-      "color": "1",
-      "label": "plan free"
-    },
-    {
-      "id": "231c727333d99293",
-      "fromNode": "2bb1e950d6a968d2",
-      "fromSide": "right",
-      "toNode": "5bb4981f5d14c6e1",
-      "toSide": "left",
-      "toEnd": "arrow",
-      "color": "2",
-      "label": "pausado"
-    },
-    {
-      "id": "ca8b500905e8ed8e",
-      "fromNode": "4270a83deef5f070",
-      "fromSide": "right",
-      "toNode": "2b229e6c28364634",
-      "toSide": "left",
-      "toEnd": "arrow",
-      "color": "2",
-      "label": "6,129L seed"
-    },
-    {
-      "id": "0028d48dff89561d",
-      "fromNode": "80b60f2ae1f01df7",
-      "fromSide": "right",
-      "toNode": "6c1c5d81b467ae9b",
-      "toSide": "left",
-      "toEnd": "arrow",
-      "color": "3",
-      "label": "duplicadas"
-    },
-    {
-      "id": "c25e970952bc4228",
-      "fromNode": "c7dab3029d9a6f8c",
-      "fromSide": "right",
-      "toNode": "7133c695465c3362",
-      "toSide": "left",
-      "toEnd": "arrow",
-      "color": "2",
-      "label": "manual"
-    },
-    {
-      "id": "0fe8d3e6c02584a3",
-      "fromNode": "1ebb0788232e1ab6",
-      "fromSide": "right",
-      "toNode": "b66d07d95cb5cc1d",
-      "toSide": "left",
-      "toEnd": "arrow",
-      "color": "6",
-      "label": "sin Sentry"
-    }
-  ]
+	"nodes":[
+		{"id":"cd2da2116b22ab77","type":"group","x":0,"y":0,"width":410,"height":730,"label":"Flujos de Negocio (ERP/MES 3D)","color":"5"},
+		{"id":"d1bc6152c3fa0ee4","type":"group","x":480,"y":0,"width":430,"height":730,"label":"Módulos Internos y Servicios","color":"4"},
+		{"id":"bb76986a7753f834","type":"group","x":0,"y":780,"width":910,"height":180,"label":"Producción, Backups y Tablero","color":"3"},
+		{"id":"6aa53a97f2248b02","type":"group","x":990,"y":0,"width":430,"height":960,"label":"Errores y Atascos Activos (8 hallazgos)","color":"1"},
+		{"id":"2233f1aaf4a89df8","type":"file","x":30,"y":45,"width":350,"height":115,"color":"4","file":"02-FLUJOS/Flujo-01-Cotizador-3D-y-Aprobacion.md"},
+		{"id":"08e1d82feef09cac","type":"file","x":30,"y":180,"width":350,"height":115,"color":"4","file":"02-FLUJOS/Flujo-02-Taller-Produccion-7-Fases.md"},
+		{"id":"d761a921fbb6c576","type":"file","x":30,"y":315,"width":350,"height":115,"color":"2","file":"02-FLUJOS/Flujo-03-POS-Express-y-Stock.md"},
+		{"id":"a7530f67ae19db1c","type":"file","x":30,"y":450,"width":350,"height":115,"color":"2","file":"02-FLUJOS/Flujo-04-Finanzas-Cartera-y-Abonos.md"},
+		{"id":"df60c0b9a9eb59a4","type":"file","x":30,"y":585,"width":350,"height":115,"color":"2","file":"02-FLUJOS/Flujo-05-WhatsApp-Gateway-y-Notificaciones.md"},
+		{"id":"4270a83deef5f070","type":"file","x":510,"y":45,"width":370,"height":115,"color":"1","file":"03-ARQUITECTURA/Modulo-Core-App-y-Navegacion.md"},
+		{"id":"f6c7d25995dec6fc","type":"file","x":510,"y":180,"width":370,"height":115,"color":"4","file":"03-ARQUITECTURA/Modulo-Cotizador-3D-y-STL.md"},
+		{"id":"2bb1e950d6a968d2","type":"file","x":510,"y":315,"width":370,"height":115,"color":"1","file":"03-ARQUITECTURA/Modulo-POS-Stock-y-Catalogos.md"},
+		{"id":"c7dab3029d9a6f8c","type":"file","x":510,"y":450,"width":370,"height":115,"color":"3","file":"03-ARQUITECTURA/Modulo-Finanzas-Taller-y-Equipo.md"},
+		{"id":"80b60f2ae1f01df7","type":"file","x":510,"y":585,"width":370,"height":115,"color":"1","file":"03-ARQUITECTURA/Modulo-Supabase-EdgeFunctions-y-WhatsApp.md"},
+		{"id":"1ebb0788232e1ab6","type":"file","x":30,"y":825,"width":410,"height":105,"color":"3","file":"05-PRODUCCION/00-Observabilidad-y-Telemetria.md"},
+		{"id":"c2d0ecfbc0349d25","type":"file","x":470,"y":825,"width":410,"height":105,"color":"3","file":"06-BASES/Tablero-Atascos-y-Errores.base"},
+		{"id":"dd8b6a84ed76a202","type":"file","x":1020,"y":45,"width":370,"height":110,"color":"1","file":"04-DIAGNOSTICO/ATEC-001-Mega-Monolitos-App-CloudSync-y-Catalogos.md"},
+		{"id":"6da0f8f0671fcfc8","type":"file","x":1020,"y":175,"width":370,"height":110,"color":"1","file":"04-DIAGNOSTICO/ERR-001-WhatsApp-Gateway-En-Render-Plan-Free.md"},
+		{"id":"5bb4981f5d14c6e1","type":"file","x":1020,"y":305,"width":370,"height":110,"color":"2","file":"04-DIAGNOSTICO/ERR-002-Descuentos-Inventario-POS-Desactivados-En-Validacion.md"},
+		{"id":"2b229e6c28364634","type":"file","x":1020,"y":435,"width":370,"height":110,"color":"2","file":"04-DIAGNOSTICO/ATEC-002-Seed-Gigante-initialCotizaciones-6129-Lineas.md"},
+		{"id":"6c1c5d81b467ae9b","type":"file","x":1020,"y":565,"width":370,"height":110,"color":"3","file":"04-DIAGNOSTICO/ATEC-003-Edge-Functions-Duplicadas-en-Supabase.md"},
+		{"id":"7133c695465c3362","type":"file","x":1020,"y":695,"width":370,"height":110,"color":"2","file":"04-DIAGNOSTICO/AUX-001-Cobro-Sin-Pasarela-Automatica-Ni-Guias-Envio.md"},
+		{"id":"b66d07d95cb5cc1d","type":"file","x":1020,"y":825,"width":370,"height":110,"color":"6","file":"04-DIAGNOSTICO/AGES-001-Sin-Monitoreo-Errores-Frontend-Tipo-Sentry.md"}
+	],
+	"edges":[
+		{"id":"c3d6010ae40d83fb","fromNode":"2233f1aaf4a89df8","fromSide":"bottom","toNode":"08e1d82feef09cac","toSide":"top","toEnd":"arrow","color":"5","label":"anticipo 50%"},
+		{"id":"9e00b55ee2e67038","fromNode":"d761a921fbb6c576","fromSide":"bottom","toNode":"a7530f67ae19db1c","toSide":"top","toEnd":"arrow","color":"5","label":"abonos/fiado"},
+		{"id":"c6d4affad3c0e218","fromNode":"2233f1aaf4a89df8","fromSide":"right","toNode":"f6c7d25995dec6fc","toSide":"left","toEnd":"arrow","label":"STL / motor"},
+		{"id":"a8c0cd63179157ee","fromNode":"08e1d82feef09cac","fromSide":"right","toNode":"c7dab3029d9a6f8c","toSide":"left","toEnd":"arrow","label":"Kanban"},
+		{"id":"59d382f70298d473","fromNode":"d761a921fbb6c576","fromSide":"right","toNode":"2bb1e950d6a968d2","toSide":"left","toEnd":"arrow","label":"POS / stock"},
+		{"id":"c3e02342581979b7","fromNode":"a7530f67ae19db1c","fromSide":"right","toNode":"c7dab3029d9a6f8c","toSide":"left","toEnd":"arrow","label":"cartera BI"},
+		{"id":"c3da12bb26c6fd1a","fromNode":"df60c0b9a9eb59a4","fromSide":"right","toNode":"80b60f2ae1f01df7","toSide":"left","toEnd":"arrow","label":"Baileys / Edge"},
+		{"id":"cbe83655f5bb92c0","fromNode":"4270a83deef5f070","fromSide":"right","toNode":"dd8b6a84ed76a202","toSide":"left","toEnd":"arrow","color":"1","label":"6,364L"},
+		{"id":"ce8fe2a405bc1e4b","fromNode":"80b60f2ae1f01df7","fromSide":"right","toNode":"6da0f8f0671fcfc8","toSide":"left","toEnd":"arrow","color":"1","label":"plan free"},
+		{"id":"231c727333d99293","fromNode":"2bb1e950d6a968d2","fromSide":"right","toNode":"5bb4981f5d14c6e1","toSide":"left","toEnd":"arrow","color":"2","label":"pausado"},
+		{"id":"ca8b500905e8ed8e","fromNode":"4270a83deef5f070","fromSide":"right","toNode":"2b229e6c28364634","toSide":"left","toEnd":"arrow","color":"2","label":"6,129L seed"},
+		{"id":"0028d48dff89561d","fromNode":"80b60f2ae1f01df7","fromSide":"right","toNode":"6c1c5d81b467ae9b","toSide":"left","toEnd":"arrow","color":"3","label":"duplicadas"},
+		{"id":"c25e970952bc4228","fromNode":"c7dab3029d9a6f8c","fromSide":"right","toNode":"7133c695465c3362","toSide":"left","toEnd":"arrow","color":"2","label":"manual"},
+		{"id":"0fe8d3e6c02584a3","fromNode":"1ebb0788232e1ab6","fromSide":"right","toNode":"b66d07d95cb5cc1d","toSide":"left","toEnd":"arrow","color":"6","label":"sin Sentry"}
+	]
 }

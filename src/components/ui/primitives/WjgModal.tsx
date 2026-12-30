@@ -37,11 +37,16 @@ export const WjgModal: React.FC<WjgModalProps> = ({
       setIsExpanded(false);
       return;
     }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleEsc);
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
@@ -50,82 +55,25 @@ export const WjgModal: React.FC<WjgModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
+      className="wjg-modal-backdrop"
       onClick={onClose}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(2, 6, 23, 0.86)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        zIndex,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '16px',
-      }}
+      style={{ zIndex }}
     >
       <div
+        className="wjg-modal-panel"
         onClick={e => e.stopPropagation()}
         style={{
-          width: '100%',
           maxWidth: expandable && isExpanded ? expandedMaxWidth : maxWidth,
-          transition: 'max-width 0.2s ease',
-          maxHeight: '92vh',
-          overflowY: 'auto',
-          background: 'linear-gradient(180deg, rgba(19, 28, 46, 0.98) 0%, rgba(13, 19, 31, 0.99) 100%)',
-          border: `1px solid ${borderColor}`,
-          borderRadius: '20px',
-          padding: '22px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.82)',
-          color: 'var(--text-main)',
+          borderColor,
         }}
       >
         {(title || subtitle) && (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'flex-start',
-              gap: '12px',
-              marginBottom: '16px',
-              paddingBottom: '12px',
-              borderBottom: '1px solid var(--border-subtle)',
-            }}
-          >
+          <div className="wjg-modal-header">
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', minWidth: 0 }}>
-              {icon && (
-                <div
-                  style={{
-                    padding: '8px',
-                    borderRadius: '10px',
-                    background: 'rgba(56, 189, 248, 0.14)',
-                    color: 'var(--brand-cyan)',
-                    flexShrink: 0,
-                    display: 'inline-flex',
-                  }}
-                >
-                  {icon}
-                </div>
-              )}
+              {icon && <div className="wjg-modal-icon-chip">{icon}</div>}
               <div style={{ minWidth: 0 }}>
-                {title && (
-                  <h3
-                    style={{
-                      margin: 0,
-                      fontSize: '1.12rem',
-                      fontWeight: 800,
-                      fontFamily: 'var(--font-display)',
-                      color: '#ffffff',
-                    }}
-                  >
-                    {title}
-                  </h3>
-                )}
-                {subtitle && (
-                  <p style={{ margin: '3px 0 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                    {subtitle}
-                  </p>
-                )}
+                {title && <h3 className="wjg-modal-title">{title}</h3>}
+                {subtitle && <p className="wjg-modal-subtitle">{subtitle}</p>}
               </div>
             </div>
 
@@ -133,46 +81,23 @@ export const WjgModal: React.FC<WjgModalProps> = ({
               {expandable && (
                 <button
                   type="button"
+                  className={`wjg-modal-icon-btn${isExpanded ? ' is-active' : ''}`}
                   onClick={() => setIsExpanded(prev => !prev)}
                   aria-label={isExpanded ? 'Restaurar tamaño' : 'Expandir formulario'}
                   title={isExpanded ? 'Restaurar tamaño' : 'Expandir formulario'}
-                  style={{
-                    background: isExpanded ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255, 255, 255, 0.06)',
-                    border: isExpanded ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(255, 255, 255, 0.1)',
-                    borderRadius: '10px',
-                    color: isExpanded ? '#38bdf8' : 'var(--text-muted)',
-                    width: '34px',
-                    height: '34px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    flexShrink: 0,
-                  }}
                 >
-                  {isExpanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                  {isExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
                 </button>
               )}
 
               <button
                 type="button"
+                className="wjg-modal-icon-btn"
                 onClick={onClose}
                 aria-label="Cerrar modal"
-                style={{
-                  background: 'rgba(255, 255, 255, 0.06)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  borderRadius: '10px',
-                  color: 'var(--text-muted)',
-                  width: '34px',
-                  height: '34px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                  flexShrink: 0,
-                }}
+                title="Cerrar modal"
               >
-                <X size={16} />
+                <X size={18} />
               </button>
             </div>
           </div>
@@ -180,21 +105,7 @@ export const WjgModal: React.FC<WjgModalProps> = ({
 
         <div>{children}</div>
 
-        {footer && (
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: '10px',
-              marginTop: '18px',
-              paddingTop: '14px',
-              borderTop: '1px solid var(--border-subtle)',
-              flexWrap: 'wrap',
-            }}
-          >
-            {footer}
-          </div>
-        )}
+        {footer && <div className="wjg-modal-footer">{footer}</div>}
       </div>
     </div>
   );

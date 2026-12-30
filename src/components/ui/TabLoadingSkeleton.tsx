@@ -14,7 +14,7 @@ export const TabLoadingSkeleton: React.FC = () => {
           width: '240px',
           height: '32px',
           borderRadius: '8px',
-          background: 'linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(56,189,248,0.12) 50%, rgba(255,255,255,0.04) 75%)',
+          background: 'linear-gradient(90deg, var(--bg-elevated) 25%, var(--wjg-tone-info-bg) 50%, var(--bg-elevated) 75%)',
           backgroundSize: '200% 100%',
           animation: 'skeleton-shimmer 1.5s infinite'
         }} />
@@ -22,7 +22,8 @@ export const TabLoadingSkeleton: React.FC = () => {
           width: '120px',
           height: '36px',
           borderRadius: '8px',
-          background: 'rgba(255, 255, 255, 0.05)'
+          background: 'var(--bg-elevated)',
+          border: '1px solid var(--border-subtle)'
         }} />
       </div>
 
@@ -38,9 +39,9 @@ export const TabLoadingSkeleton: React.FC = () => {
             key={idx}
             style={{
               height: '140px',
-              borderRadius: '12px',
-              background: 'rgba(15, 23, 42, 0.65)',
-              border: '1px solid rgba(255, 255, 255, 0.06)',
+              borderRadius: '14px',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-subtle)',
               padding: '16px',
               display: 'flex',
               flexDirection: 'column',
@@ -51,19 +52,20 @@ export const TabLoadingSkeleton: React.FC = () => {
               width: '60%',
               height: '20px',
               borderRadius: '6px',
-              background: 'rgba(255, 255, 255, 0.05)'
+              background: 'var(--bg-elevated)'
             }} />
             <div style={{
               width: '90%',
               height: '14px',
               borderRadius: '4px',
-              background: 'rgba(255, 255, 255, 0.03)'
+              background: 'var(--bg-elevated)',
+              opacity: 0.72
             }} />
             <div style={{
               width: '40%',
               height: '24px',
               borderRadius: '6px',
-              background: 'rgba(56, 189, 248, 0.1)'
+              background: 'var(--wjg-tone-info-bg)'
             }} />
           </div>
         ))}
@@ -72,9 +74,9 @@ export const TabLoadingSkeleton: React.FC = () => {
       {/* Contenedor principal skeleton */}
       <div style={{
         height: '340px',
-        borderRadius: '12px',
-        background: 'rgba(15, 23, 42, 0.5)',
-        border: '1px solid rgba(255, 255, 255, 0.05)',
+        borderRadius: '14px',
+        background: 'var(--bg-surface)',
+        border: '1px solid var(--border-subtle)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -84,8 +86,8 @@ export const TabLoadingSkeleton: React.FC = () => {
         <div style={{
           width: '36px',
           height: '36px',
-          border: '3px solid rgba(56, 189, 248, 0.2)',
-          borderTopColor: '#38bdf8',
+          border: '3px solid var(--wjg-tone-info-border)',
+          borderTopColor: 'var(--brand-cyan)',
           borderRadius: '50%',
           animation: 'spin 0.8s linear infinite'
         }} />

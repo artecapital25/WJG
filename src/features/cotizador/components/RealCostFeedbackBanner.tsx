@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Activity, Sparkles, AlertTriangle } from 'lucide-react';
+import { WjgButton } from '../../../components/ui';
 import { ConsumoRealProduccion, PromedioConsumoReal, TecnologiaFabricacion } from '../../../types';
 
 interface RealCostFeedbackBannerProps {
@@ -122,21 +123,21 @@ export const RealCostFeedbackBanner: React.FC<RealCostFeedbackBannerProps> = ({
         </div>
       </div>
 
-      <button
-        type="button"
-        className="btn btn-sm"
+      <WjgButton
+        size="sm"
+        variant="secondary"
         onClick={() => onAplicarPromedios(resumen)}
+        leftIcon={<Sparkles size={14} />}
         style={{
-          background: 'rgba(16, 185, 129, 0.2)',
-          borderColor: 'rgba(16, 185, 129, 0.5)',
-          color: '#6ee7b7',
+          background: 'var(--wjg-tone-success-bg)',
+          borderColor: 'var(--wjg-tone-success-border)',
+          color: 'var(--wjg-tone-success-text)',
           fontWeight: 700,
           whiteSpace: 'nowrap'
         }}
       >
-        <Sparkles size={14} />
-        <span>Aplicar promedios reales</span>
-      </button>
+        Aplicar promedios reales
+      </WjgButton>
     </div>
   );
 };

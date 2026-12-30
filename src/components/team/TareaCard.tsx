@@ -10,7 +10,7 @@ import {
   Edit3
 } from 'lucide-react';
 import { TareaEquipo } from '../../types/tasks';
-import { WjgProgressBar, getAlertSurfaceClassName, resolveTaskAlert } from '../ui';
+import { WjgButton, WjgProgressBar, getAlertSurfaceClassName, resolveTaskAlert } from '../ui';
 
 interface TareaCardProps {
   tarea: TareaEquipo;
@@ -84,7 +84,7 @@ export const TareaCard: React.FC<TareaCardProps> = ({
             <span style={{ 
               fontSize: '0.94rem', 
               fontWeight: 700, 
-              color: tarea.completada ? 'var(--text-muted)' : '#fff',
+              color: tarea.completada ? 'var(--text-muted)' : 'var(--text-main)',
               textDecoration: tarea.completada ? 'line-through' : 'none' 
             }}>
               {tarea.titulo}
@@ -168,7 +168,7 @@ export const TareaCard: React.FC<TareaCardProps> = ({
             flexWrap: 'wrap',
             alignItems: 'center' 
           }}>
-            <span>Asignado: <strong style={{ color: '#fff' }}>{tarea.asignado_a}</strong></span>
+            <span>Asignado: <strong style={{ color: 'var(--text-main)' }}>{tarea.asignado_a}</strong></span>
             <span>Creado: {tarea.fecha_creacion}</span>
             {tarea.fecha_completada && (
               <span style={{ color: '#34d399', fontWeight: 600 }}>
@@ -180,31 +180,26 @@ export const TareaCard: React.FC<TareaCardProps> = ({
 
         {/* Acciones de la derecha: Notificar (WA+Correo) + Editar + Eliminar */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-          <button
+          <WjgButton
             type="button"
+            variant="whatsapp"
+            size="sm"
+            leftIcon={<Send size={12} />}
             onClick={() => onOpenWhatsApp(tarea)}
-            className="btn btn-whatsapp btn-sm"
-            style={{
-              fontSize: '0.72rem',
-              padding: '4px 8px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px'
-            }}
+            style={{ fontSize: '0.72rem', padding: '4px 8px' }}
             title="Notificar tarea por WhatsApp y Correo"
           >
-            <Send size={12} />
             <span className="hidden-mobile">Notificar</span>
-          </button>
+          </WjgButton>
 
           {onEditarTarea && (
             <button
               type="button"
               onClick={() => onEditarTarea(tarea)}
               style={{
-                background: 'rgba(56, 189, 248, 0.08)',
-                border: '1px solid rgba(56, 189, 248, 0.22)',
-                color: '#38bdf8',
+                background: 'var(--wjg-tone-cyan-bg)',
+                border: '1px solid var(--wjg-tone-cyan-border)',
+                color: 'var(--wjg-tone-cyan-text)',
                 cursor: 'pointer',
                 padding: '6px',
                 borderRadius: '6px',
@@ -224,7 +219,7 @@ export const TareaCard: React.FC<TareaCardProps> = ({
             style={{ 
               background: 'transparent', 
               border: 'none', 
-              color: 'rgba(255,255,255,0.25)', 
+              color: 'var(--text-subtle)', 
               cursor: 'pointer', 
               padding: '6px',
               borderRadius: '6px'

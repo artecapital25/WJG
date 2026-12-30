@@ -19,6 +19,8 @@ interface HeaderMinimalProps {
   googleCalendarConnected?: boolean;
   onOpenChangePin?: () => void;
   onLogout?: () => void;
+  onGoHome?: () => void;
+  isHomeActive?: boolean;
   dailyAlertsCount?: number;
 }
 
@@ -38,12 +40,20 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
   googleCalendarConnected = false,
   onOpenChangePin,
   onLogout,
+  onGoHome,
+  isHomeActive = false,
   dailyAlertsCount = 0,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [waConnected, setWaConnected] = useState<boolean | null>(null);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
+      if (import.meta.env.DEV && typeof window !== 'undefined') {
+        const paramTheme = new URLSearchParams(window.location.search).get('theme');
+        if (paramTheme === 'light' || paramTheme === 'dark') {
+          return paramTheme;
+        }
+      }
       const saved = localStorage.getItem('wjg_theme');
       return saved === 'light' ? 'light' : 'dark';
     } catch {
@@ -55,7 +65,13 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
   useEffect(() => {
     try {
       document.documentElement.setAttribute('data-theme', theme);
-      localStorage.setItem('wjg_theme', theme);
+      const isQaParam =
+        import.meta.env.DEV &&
+        typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('qa_preview') === '1';
+      if (!isQaParam) {
+        localStorage.setItem('wjg_theme', theme);
+      }
     } catch {
       // ignore storage errors
     }
@@ -66,6 +82,14 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
   };
 
   useEffect(() => {
+    const isQaPreview =
+      import.meta.env.DEV &&
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('qa_preview') === '1';
+    if (isQaPreview) {
+      setWaConnected(false);
+      return;
+    }
     let mounted = true;
     const pollWa = async () => {
       try {
@@ -176,18 +200,35 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
     <header className="header-minimal">
       {/* Identidad de Marca Limpia */}
       <div className="header-brand">
-        <img 
-          src="/wjg_logo_vector.svg" 
-          alt="WJGEEKS Logo" 
-          className="header-brand-logo"
-        />
+        {onGoHome ? (
+          <button
+            type="button"
+            className={`header-brand-home-btn ${isHomeActive ? 'is-active' : ''}`}
+            onClick={onGoHome}
+            title="Ir a la Página Inicial (Panel de Módulos)"
+            aria-label="Ir a la Página Inicial"
+            aria-current={isHomeActive ? 'page' : undefined}
+          >
+            <img
+              src="/wjg_logo_vector.svg"
+              alt="WJGEEKS Logo"
+              className="header-brand-logo"
+            />
+            <span className="header-brand-title">WJGEEKS</span>
+            <span className="header-brand-badge">3D PRO</span>
+          </button>
+        ) : (
+          <>
+            <img
+              src="/wjg_logo_vector.svg"
+              alt="WJGEEKS Logo"
+              className="header-brand-logo"
+            />
+            <span className="header-brand-title">WJGEEKS</span>
+            <span className="header-brand-badge">3D PRO</span>
+          </>
+        )}
         <div style={{ lineHeight: 1.1, display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-          <span className="header-brand-title">
-            WJGEEKS
-          </span>
-          <span className="header-brand-badge">
-            3D PRO
-          </span>
           <button
             type="button"
             className="header-status-pill"
@@ -307,10 +348,10 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
                 style={{ color: liveBadge.color }}
               />
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1px', minWidth: 0 }}>
-                <span style={{ color: '#f8fafc', fontWeight: 700, fontSize: '0.78rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span style={{ color: 'var(--text-main)', fontWeight: 700, fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {displayName}
                 </span>
-                <span style={{ color: liveBadge.color === '#34d399' ? '#94a3b8' : liveBadge.color, fontSize: '0.68rem', fontWeight: 600 }}>
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem', fontWeight: 600 }}>
                   {liveBadge.fullText}
                   {lastSyncAt ? ` • ${lastSyncAt}` : ''}
                 </span>
@@ -370,10 +411,13 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
                     marginLeft: 'auto',
                     fontSize: '0.66rem',
                     fontWeight: 800,
-                    padding: '2px 6px',
+                    padding: '2px 7px',
                     borderRadius: '9999px',
-                    backgroundColor: waConnected ? 'rgba(34, 197, 94, 0.15)' : 'rgba(245, 158, 11, 0.2)',
-                    color: waConnected ? '#4ade80' : '#fbbf24'
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                    backgroundColor: waConnected ? 'var(--wjg-tone-success-bg)' : 'var(--wjg-tone-warning-bg)',
+                    border: waConnected ? '1px solid var(--wjg-tone-success-border)' : '1px solid var(--wjg-tone-warning-border)',
+                    color: waConnected ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-warning-text)',
                   }}>
                     {waConnected ? 'QR OK' : 'Vincular QR'}
                   </span>
@@ -394,10 +438,13 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
                   marginLeft: 'auto',
                   fontSize: '0.66rem',
                   fontWeight: 800,
-                  padding: '2px 6px',
+                  padding: '2px 7px',
                   borderRadius: '9999px',
-                  backgroundColor: googleCalendarConnected ? 'rgba(34, 197, 94, 0.15)' : 'rgba(245, 158, 11, 0.2)',
-                  color: googleCalendarConnected ? '#4ade80' : '#fbbf24'
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  backgroundColor: googleCalendarConnected ? 'var(--wjg-tone-success-bg)' : 'var(--wjg-tone-warning-bg)',
+                  border: googleCalendarConnected ? '1px solid var(--wjg-tone-success-border)' : '1px solid var(--wjg-tone-warning-border)',
+                  color: googleCalendarConnected ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-warning-text)',
                 }}>
                   {googleCalendarConnected ? 'Conectado' : 'Vincular'}
                 </span>

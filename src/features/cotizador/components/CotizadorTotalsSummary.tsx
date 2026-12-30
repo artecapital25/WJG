@@ -2,7 +2,7 @@ import React from 'react';
 import { Save, Send, FileDown, X, Clock, Calendar, Check, Plus, Lock, AlertTriangle } from 'lucide-react';
 import { CotizadorTotalsSummaryProps } from '../types/cotizador.types';
 import { NOTAS_RAPIDAS_SUGERIDAS, toggleNotaRapida } from '../../../utils/businessDays';
-import { WjgNumberInput, WjgSelect } from '../../../components/ui';
+import { WjgButton, WjgNumberInput, WjgSelect } from '../../../components/ui';
 import { CouponInputBar } from '../../coupons/components/CouponInputBar';
 import { getAssignableOwners, normalizeOwnerName } from '../../../utils/salesOwnership';
 
@@ -431,34 +431,34 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: '8px' }}>
-          <div style={{ background: 'rgba(15, 23, 42, 0.7)', borderRadius: '8px', padding: '8px 10px' }}>
-            <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Costo Taller Total</div>
-            <div className="tabular-nums" style={{ fontSize: '0.95rem', fontWeight: 800, color: '#f8fafc' }}>
+          <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '8px 10px' }}>
+            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Costo Taller Total</div>
+            <div className="tabular-nums" style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-main)' }}>
               ${costoTotalTaller.toLocaleString('es-CO')}
             </div>
           </div>
-          <div style={{ background: 'rgba(15, 23, 42, 0.7)', borderRadius: '8px', padding: '8px 10px' }}>
-            <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Venta Neta (sin IVA)</div>
-            <div className="tabular-nums" style={{ fontSize: '0.95rem', fontWeight: 800, color: '#38bdf8' }}>
+          <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '8px 10px' }}>
+            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Venta Neta (sin IVA)</div>
+            <div className="tabular-nums" style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--wjg-tone-cyan-text)' }}>
               ${subtotalConDescuento.toLocaleString('es-CO')}
             </div>
           </div>
-          <div style={{ background: utilidadNetaEstimada >= 0 ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.15)', borderRadius: '8px', padding: '8px 10px' }}>
-            <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Utilidad Neta Real</div>
-            <div className="tabular-nums" style={{ fontSize: '0.95rem', fontWeight: 800, color: utilidadNetaEstimada >= 0 ? '#34d399' : '#f87171' }}>
+          <div style={{ background: utilidadNetaEstimada >= 0 ? 'var(--wjg-tone-success-bg)' : 'var(--wjg-tone-danger-bg)', border: `1px solid ${utilidadNetaEstimada >= 0 ? 'var(--wjg-tone-success-border)' : 'var(--wjg-tone-danger-border)'}`, borderRadius: '8px', padding: '8px 10px' }}>
+            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Utilidad Neta Real</div>
+            <div className="tabular-nums" style={{ fontSize: '0.95rem', fontWeight: 800, color: utilidadNetaEstimada >= 0 ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-danger-text)' }}>
               {utilidadNetaEstimada >= 0 ? '+' : ''}${utilidadNetaEstimada.toLocaleString('es-CO')}
             </div>
           </div>
-          <div style={{ background: margenRealCotizacionPct < pisoMargenAlertaPct ? 'rgba(239, 68, 68, 0.15)' : 'rgba(16, 185, 129, 0.12)', borderRadius: '8px', padding: '8px 10px' }}>
-            <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Margen Real Venta</div>
-            <div className="tabular-nums" style={{ fontSize: '0.95rem', fontWeight: 800, color: margenRealCotizacionPct < pisoMargenAlertaPct ? '#f87171' : '#34d399' }}>
+          <div style={{ background: margenRealCotizacionPct < pisoMargenAlertaPct ? 'var(--wjg-tone-danger-bg)' : 'var(--wjg-tone-success-bg)', border: `1px solid ${margenRealCotizacionPct < pisoMargenAlertaPct ? 'var(--wjg-tone-danger-border)' : 'var(--wjg-tone-success-border)'}`, borderRadius: '8px', padding: '8px 10px' }}>
+            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Margen Real Venta</div>
+            <div className="tabular-nums" style={{ fontSize: '0.95rem', fontWeight: 800, color: margenRealCotizacionPct < pisoMargenAlertaPct ? 'var(--wjg-tone-danger-text)' : 'var(--wjg-tone-success-text)' }}>
               {margenRealCotizacionPct.toFixed(1)}%
             </div>
           </div>
         </div>
 
         {margenRealCotizacionPct < pisoMargenAlertaPct && (
-          <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', color: '#fca5a5', fontWeight: 700 }}>
+          <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', color: 'var(--wjg-tone-danger-text)', fontWeight: 700 }}>
             <AlertTriangle size={14} />
             <span>
               Alerta: El descuento o tarifas dejan el margen real ({margenRealCotizacionPct.toFixed(1)}%) por debajo del piso mínimo del taller ({pisoMargenAlertaPct}%).
@@ -469,8 +469,8 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
 
       {/* Desglose de Totales Financieros */}
       <div style={{ 
-        background: 'rgba(0, 0, 0, 0.45)', 
-        border: '1px solid rgba(56, 189, 248, 0.2)', 
+        background: 'var(--bg-elevated)', 
+        border: '1px solid var(--wjg-tone-info-border)', 
         padding: '16px 18px', 
         borderRadius: '12px', 
         margin: '16px 0' 
@@ -545,66 +545,58 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
 
       {/* Botones de Acción */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
-        <button 
-          type="button" 
-          className="btn btn-primary"
-          style={esEdicion ? { background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)', borderColor: '#f59e0b', color: '#000', fontWeight: 700 } : {}}
+        <WjgButton
+          variant={esEdicion ? 'warning' : 'primary'}
+          leftIcon={<Save size={16} />}
           onClick={onSave}
         >
-          <Save size={16} />
-          <span>{esEdicion ? `Guardar Cambios N° ${numeroCotFinal}` : 'Guardar Cotización Oficial'}</span>
-        </button>
+          {esEdicion ? `Guardar Cambios N° ${numeroCotFinal}` : 'Guardar Cotización Oficial'}
+        </WjgButton>
 
-        <button 
-          type="button" 
-          className="btn btn-whatsapp" 
+        <WjgButton
+          variant="whatsapp"
+          leftIcon={<Send size={16} />}
           onClick={onSendWhatsApp}
         >
-          <Send size={16} />
-          <span>Enviar Texto WhatsApp</span>
-        </button>
+          Enviar Texto WhatsApp
+        </WjgButton>
 
-        <button 
-          type="button" 
-          className="btn btn-cyan" 
+        <WjgButton
+          variant="cyan"
+          leftIcon={<FileDown size={16} />}
           onClick={onSharePDFWhatsApp}
         >
-          <FileDown size={16} />
-          <span>Enviar PDF por WhatsApp</span>
-        </button>
+          Enviar PDF por WhatsApp
+        </WjgButton>
 
         {onVisualizarDocumento && (
-          <button 
-            type="button" 
-            className="btn btn-secondary" 
+          <WjgButton
+            variant="secondary"
+            leftIcon={<FileDown size={16} />}
             onClick={onVisualizarDocumento}
-            style={{ borderColor: 'rgba(56, 189, 248, 0.4)', color: 'var(--brand-cyan)', fontWeight: 600 }}
+            style={{ borderColor: 'var(--wjg-tone-info-border)', color: 'var(--wjg-tone-cyan-text)' }}
             title="Ver PDF en pantalla y copiar texto formateado para WhatsApp"
           >
-            <FileDown size={16} />
-            <span>Ver Documento PDF / Texto</span>
-          </button>
+            Ver Documento PDF / Texto
+          </WjgButton>
         )}
 
-        <button 
-          type="button" 
-          className="btn btn-secondary" 
+        <WjgButton
+          variant="secondary"
+          leftIcon={<FileDown size={16} />}
           onClick={onDownloadPDF}
         >
-          <FileDown size={16} />
-          <span>Descargar PDF</span>
-        </button>
+          Descargar PDF
+        </WjgButton>
 
         {esEdicion && onCancelarEdicion && (
-          <button 
-            type="button" 
-            className="btn btn-secondary" 
+          <WjgButton
+            variant="danger"
+            leftIcon={<X size={16} />}
             onClick={onCancelarEdicion}
-            style={{ borderColor: 'rgba(239, 68, 68, 0.4)', color: '#f87171' }}
           >
-            <X size={16} />
-            <span>Cancelar Edición</span>
-          </button>
+            Cancelar Edición
+          </WjgButton>
         )}
       </div>
     </>

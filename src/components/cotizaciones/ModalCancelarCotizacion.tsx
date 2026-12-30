@@ -171,14 +171,14 @@ export const ModalCancelarCotizacion: React.FC<ModalCancelarCotizacionProps> = (
               padding: '10px 12px',
               borderRadius: '10px',
               cursor: 'pointer',
-              background: estadoDestino === 'Rechazada' ? 'rgba(245, 158, 11, 0.14)' : 'rgba(15, 23, 42, 0.45)',
-              border: `1px solid ${estadoDestino === 'Rechazada' ? 'rgba(245, 158, 11, 0.55)' : 'rgba(255,255,255,0.1)'}`,
+              background: estadoDestino === 'Rechazada' ? 'var(--wjg-tone-warning-bg)' : 'var(--bg-elevated)',
+              border: `1px solid ${estadoDestino === 'Rechazada' ? 'var(--wjg-tone-warning-border)' : 'var(--border-subtle)'}`,
             }}
           >
-            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: estadoDestino === 'Rechazada' ? '#fbbf24' : '#e2e8f0' }}>
+            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: estadoDestino === 'Rechazada' ? 'var(--wjg-tone-warning-text)' : 'var(--text-main)' }}>
               ❌ No Aceptada
             </div>
-            <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '2px' }}>
+            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '2px' }}>
               El cliente no aprobó el presupuesto; conserva historial.
             </div>
           </button>
@@ -191,14 +191,14 @@ export const ModalCancelarCotizacion: React.FC<ModalCancelarCotizacionProps> = (
               padding: '10px 12px',
               borderRadius: '10px',
               cursor: 'pointer',
-              background: estadoDestino === 'Cancelada' ? 'rgba(239, 68, 68, 0.14)' : 'rgba(15, 23, 42, 0.45)',
-              border: `1px solid ${estadoDestino === 'Cancelada' ? 'rgba(239, 68, 68, 0.55)' : 'rgba(255,255,255,0.1)'}`,
+              background: estadoDestino === 'Cancelada' ? 'var(--wjg-tone-danger-bg)' : 'var(--bg-elevated)',
+              border: `1px solid ${estadoDestino === 'Cancelada' ? 'var(--wjg-tone-danger-border)' : 'var(--border-subtle)'}`,
             }}
           >
-            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: estadoDestino === 'Cancelada' ? '#f87171' : '#e2e8f0' }}>
+            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: estadoDestino === 'Cancelada' ? 'var(--wjg-tone-danger-text)' : 'var(--text-main)' }}>
               🚫 Cancelada
             </div>
-            <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '2px' }}>
+            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '2px' }}>
               Se detuvo el pedido ya iniciado; se mueve a Entregados y Cancelados.
             </div>
           </button>
@@ -214,7 +214,7 @@ export const ModalCancelarCotizacion: React.FC<ModalCancelarCotizacionProps> = (
               </div>
               <WjgSwitch checked={cancelarOTs} onChange={setCancelarOTs} label="Cancelar OTs" />
             </div>
-            <div style={{ fontSize: '0.73rem', color: '#cbd5e1' }}>
+            <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
               {otsVinculadas.map(o => (
                 <div key={o.id}>• {o.numero_ot}: {o.item_nombre} ({o.estado})</div>
               ))}
@@ -223,7 +223,7 @@ export const ModalCancelarCotizacion: React.FC<ModalCancelarCotizacionProps> = (
             {cancelarOTs && tieneMaterialesDescontados && (
               <div style={{ paddingTop: '8px', borderTop: '1px solid rgba(56, 189, 248, 0.2)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-                  <span style={{ fontSize: '0.77rem', fontWeight: 700, color: '#e2e8f0' }}>
+                  <span style={{ fontSize: '0.77rem', fontWeight: 700, color: 'var(--text-main)' }}>
                     🧪 Devolver resina / filamento / insumos descontados a bodega
                   </span>
                   <WjgSwitch
@@ -264,8 +264,8 @@ export const ModalCancelarCotizacion: React.FC<ModalCancelarCotizacionProps> = (
                     textAlign: 'left',
                     padding: '10px 12px',
                     borderRadius: '10px',
-                    background: active ? opt.bg : 'rgba(15, 23, 42, 0.45)',
-                    border: `1px solid ${active ? opt.border : 'rgba(255,255,255,0.1)'}`,
+                    background: active ? opt.bg : 'var(--bg-elevated)',
+                    border: `1px solid ${active ? opt.border : 'var(--border-subtle)'}`,
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'flex-start',
@@ -274,10 +274,10 @@ export const ModalCancelarCotizacion: React.FC<ModalCancelarCotizacionProps> = (
                 >
                   <div style={{ marginTop: '2px' }}>{opt.icon}</div>
                   <div>
-                    <div style={{ fontSize: '0.8rem', fontWeight: 800, color: active ? opt.color : '#fff' }}>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 800, color: active ? opt.color : 'var(--text-main)' }}>
                       {opt.title}
                     </div>
-                    <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '2px' }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                       {opt.desc}
                     </div>
                   </div>

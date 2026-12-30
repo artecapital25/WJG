@@ -1,7 +1,7 @@
 import React from 'react';
-import { ShoppingBag, Box, TrendingUp, Settings, Wrench } from 'lucide-react';
+import { LayoutGrid, ShoppingBag, Box, TrendingUp, Settings, Wrench } from 'lucide-react';
 
-export type HubType = 'ventas' | 'taller' | 'finanzas' | 'gestion' | 'herramientas';
+export type HubType = 'inicio' | 'ventas' | 'taller' | 'finanzas' | 'gestion' | 'herramientas';
 
 interface BottomNavBarProps {
   activeHub: HubType;
@@ -27,6 +27,11 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
     badge?: number;
   }[] = [
     {
+      id: 'inicio',
+      label: 'Inicio',
+      icon: LayoutGrid,
+    },
+    {
       id: 'ventas',
       label: 'Ventas',
       icon: ShoppingBag,
@@ -51,17 +56,18 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
     },
     {
       id: 'herramientas',
-      label: 'Herramientas',
+      label: 'Herram.',
       icon: Wrench,
     },
   ];
 
   const hubs = allowedHubs && allowedHubs.length > 0 
-    ? allHubs.filter(h => allowedHubs.includes(h.id))
+    ? allHubs.filter(h => h.id === 'inicio' || allowedHubs.includes(h.id))
     : allHubs;
 
   return (
     <nav
+      className="wjg-bottom-nav"
       aria-label="Navegación principal"
       style={{
         position: 'fixed',
@@ -69,18 +75,14 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
         left: 0,
         right: 0,
         height: '66px',
-        backgroundColor: 'rgba(7, 10, 16, 0.96)',
-        backdropFilter: 'blur(18px)',
-        borderTop: '1px solid rgba(255, 255, 255, 0.09)',
-        boxShadow: '0 -8px 24px rgba(0, 0, 0, 0.55)',
-        padding: '0 6px env(safe-area-inset-bottom, 0px)',
+        padding: '0 4px env(safe-area-inset-bottom, 0px)',
         zIndex: 100,
       }}
     >
       <div
         style={{
           width: '100%',
-          maxWidth: '760px',
+          maxWidth: '820px',
           height: '100%',
           margin: '0 auto',
           display: 'grid',
@@ -96,6 +98,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
             <button
               key={hub.id}
               type="button"
+              className={`wjg-bottom-nav-item ${isActive ? 'is-active' : ''}`}
+              aria-current={isActive ? 'page' : undefined}
               onClick={() => onSelectHub(hub.id)}
               style={{
                 width: '100%',
@@ -107,19 +111,14 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                 gap: '3px',
                 height: '100%',
                 minHeight: '48px',
-                background: isActive
-                  ? 'radial-gradient(circle at 50% 0%, rgba(27, 98, 177, 0.28) 0%, transparent 72%)'
-                  : 'none',
                 border: 'none',
-                color: isActive ? '#38bdf8' : 'rgba(248, 250, 252, 0.55)',
                 cursor: 'pointer',
-                transition: 'color 0.15s ease, transform 0.1s ease, background 0.2s ease',
                 padding: '6px 2px',
                 position: 'relative',
               }}
             >
               <div style={{ position: 'relative' }}>
-                <Icon size={20} color={isActive ? '#38bdf8' : 'currentColor'} />
+                <Icon size={20} color="currentColor" />
                 {hub.badge !== undefined && hub.badge > 0 && (
                   <span
                     style={{
@@ -140,7 +139,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                       alignItems: 'center',
                       justifyContent: 'center',
                       padding: '0 4px',
-                      border: '1px solid rgba(7, 10, 16, 0.85)',
+                      border: '1px solid var(--bg-main)',
                     }}
                   >
                     {hub.badge}
@@ -148,12 +147,12 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
                 )}
               </div>
               <span
+                className="wjg-bottom-nav-label"
                 style={{
-                  fontSize: 'clamp(0.64rem, 2.5vw, 0.74rem)',
+                  fontSize: 'clamp(0.62rem, 2.3vw, 0.72rem)',
                   fontFamily: isActive ? 'var(--font-display)' : 'var(--font-body)',
                   fontWeight: isActive ? 800 : 500,
                   letterSpacing: '-0.01em',
-                  color: isActive ? '#ffffff' : 'rgba(248, 250, 252, 0.62)',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',

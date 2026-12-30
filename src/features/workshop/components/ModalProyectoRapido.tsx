@@ -1,5 +1,6 @@
 import React from 'react';
 import { Sparkles, Camera } from 'lucide-react';
+import { WjgButton } from '../../../components/ui';
 
 interface ModalProyectoRapidoProps {
   isOpen: boolean;
@@ -48,7 +49,7 @@ export const ModalProyectoRapido: React.FC<ModalProyectoRapidoProps> = ({
     <div 
       style={{
         position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-        background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
+        background: 'rgba(0,0,0,0.68)', backdropFilter: 'blur(8px)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999, padding: '16px'
       }}
       onClick={onClose}
@@ -59,7 +60,7 @@ export const ModalProyectoRapido: React.FC<ModalProyectoRapidoProps> = ({
         onClick={e => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Sparkles size={18} color="var(--brand-cyan)" />
             Proyecto Rápido (Entrada por Tarifario)
           </h3>
@@ -96,10 +97,10 @@ export const ModalProyectoRapido: React.FC<ModalProyectoRapidoProps> = ({
             ) : (
               <div 
                 onClick={() => fileInputRef.current?.click()}
-                style={{ border: '2px dashed var(--border-subtle)', borderRadius: '10px', padding: '16px', textAlign: 'center', cursor: 'pointer', background: 'rgba(255,255,255,0.02)' }}
+                style={{ border: '2px dashed var(--border-subtle)', borderRadius: '10px', padding: '16px', textAlign: 'center', cursor: 'pointer', background: 'var(--bg-elevated)' }}
               >
                 <Camera size={24} color="var(--brand-cyan)" style={{ margin: '0 auto 4px auto' }} />
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fff' }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-main)' }}>
                   {isProcessingImg ? 'Comprimiendo imagen...' : 'Toma foto o selecciona imagen'}
                 </div>
               </div>
@@ -173,15 +174,15 @@ export const ModalProyectoRapido: React.FC<ModalProyectoRapidoProps> = ({
                     padding: '6px 4px',
                     borderRadius: '8px',
                     border: `1px solid ${alturaSeleccionada === cm ? 'var(--brand-cyan)' : 'var(--border-subtle)'}`,
-                    background: alturaSeleccionada === cm ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255,255,255,0.03)',
-                    color: alturaSeleccionada === cm ? 'var(--brand-cyan)' : '#fff',
+                    background: alturaSeleccionada === cm ? 'var(--wjg-tone-cyan-bg)' : 'var(--bg-elevated)',
+                    color: alturaSeleccionada === cm ? 'var(--wjg-tone-cyan-text)' : 'var(--text-main)',
                     fontWeight: 800,
                     fontSize: '0.75rem',
                     cursor: 'pointer'
                   }}
                 >
                   <div>{cm} cm</div>
-                  <div style={{ fontSize: '0.68rem', color: alturaSeleccionada === cm ? '#fff' : 'var(--text-muted)' }}>
+                  <div style={{ fontSize: '0.68rem', color: alturaSeleccionada === cm ? 'var(--text-main)' : 'var(--text-muted)' }}>
                     ${cm * 10}k
                   </div>
                 </button>
@@ -203,12 +204,12 @@ export const ModalProyectoRapido: React.FC<ModalProyectoRapidoProps> = ({
           </div>
 
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+            <WjgButton type="button" variant="secondary" size="sm" onClick={onClose}>
               Cancelar
-            </button>
-            <button type="submit" className="btn btn-primary btn-sm" style={{ fontWeight: 800 }}>
+            </WjgButton>
+            <WjgButton type="submit" variant="primary" size="sm" style={{ fontWeight: 800 }}>
               Crear Proyecto en Taller 🚀
-            </button>
+            </WjgButton>
           </div>
         </form>
       </div>

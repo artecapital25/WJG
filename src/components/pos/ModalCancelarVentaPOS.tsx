@@ -11,6 +11,7 @@ import {
 import type { ConsumoRealProduccion, OrdenTrabajo, ProductoStock, TratamientoAbonoOT } from '../../types';
 import type { CancelacionPOSOptions, VentaExpress } from '../../types/pos';
 import { calcularStockEsperadoPorProductoPOS, normalizeVentaItems } from '../../utils/posItemsHelper';
+import { otYaInicioProduccion } from '../../services/inventoryDeductionHelper';
 import {
   WjgAlertBanner,
   WjgButton,
@@ -103,9 +104,7 @@ export const ModalCancelarVentaPOS: React.FC<ModalCancelarVentaPOSProps> = ({
       )
     : [];
 
-  const hayOTEnProduccion = otsVinculadas.some(o =>
-    ['Imprimiendo', 'Curado', 'Pintura y Armado', 'Control de Calidad', 'Listo para Entrega', 'Entregado'].includes(o.estado)
-  );
+  const hayOTEnProduccion = otsVinculadas.some(o => otYaInicioProduccion(o));
   const otIdsLinkedSet = new Set(otsVinculadas.map(o => o.id));
   const tieneMaterialesDescontados =
     otsVinculadas.some(o => Boolean(o.inventario_descontado)) ||
@@ -187,13 +186,13 @@ export const ModalCancelarVentaPOS: React.FC<ModalCancelarVentaPOSProps> = ({
               borderRadius: '10px',
               cursor: 'pointer',
               background: modo === 'archivar' ? 'rgba(245, 158, 11, 0.14)' : 'rgba(15, 23, 42, 0.45)',
-              border: `1px solid ${modo === 'archivar' ? 'rgba(245, 158, 11, 0.55)' : 'rgba(255,255,255,0.1)'}`,
+              border: `1px solid ${modo === 'archivar' ? 'var(--wjg-tone-warning-border)' : 'var(--border-subtle)'}`,
             }}
           >
-            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: modo === 'archivar' ? '#fbbf24' : '#e2e8f0' }}>
+            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: modo === 'archivar' ? 'var(--wjg-tone-warning-text)' : 'var(--text-main)' }}>
               🚫 Cancelar y Archivar
             </div>
-            <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '2px' }}>
+            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '2px' }}>
               Sale de pendientes y queda en Entregados y Cancelados.
             </div>
           </button>
@@ -205,26 +204,26 @@ export const ModalCancelarVentaPOS: React.FC<ModalCancelarVentaPOSProps> = ({
               padding: '10px 12px',
               borderRadius: '10px',
               cursor: 'pointer',
-              background: modo === 'eliminar' ? 'rgba(239, 68, 68, 0.14)' : 'rgba(15, 23, 42, 0.45)',
-              border: `1px solid ${modo === 'eliminar' ? 'rgba(239, 68, 68, 0.55)' : 'rgba(255,255,255,0.1)'}`,
+              background: modo === 'eliminar' ? 'var(--wjg-tone-danger-bg)' : 'var(--bg-elevated)',
+              border: `1px solid ${modo === 'eliminar' ? 'var(--wjg-tone-danger-border)' : 'var(--border-subtle)'}`,
             }}
           >
-            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: modo === 'eliminar' ? '#f87171' : '#e2e8f0' }}>
+            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: modo === 'eliminar' ? 'var(--wjg-tone-danger-text)' : 'var(--text-main)' }}>
               🗑️ Eliminar Registro
             </div>
-            <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '2px' }}>
+            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '2px' }}>
               Borra por completo (ideal para datos de prueba o error).
             </div>
           </button>
         </div>
 
         {/* Resumen de ítems */}
-        <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(15, 23, 42, 0.55)', border: '1px solid rgba(255,255,255,0.08)', fontSize: '0.78rem' }}>
-          <div style={{ fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
+        <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', fontSize: '0.78rem' }}>
+          <div style={{ fontWeight: 800, color: 'var(--text-main)', marginBottom: '6px' }}>
             Artículos en esta venta ({items.length}):
           </div>
           {items.map(it => (
-            <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between', color: '#cbd5e1', marginBottom: '3px' }}>
+            <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)', marginBottom: '3px' }}>
               <span>• {it.nombre_producto} (x{it.cantidad})</span>
               <span>
                 {it.cantidad_entregada > 0 ? `${it.cantidad_entregada} ent.` : ''}
@@ -245,7 +244,7 @@ export const ModalCancelarVentaPOS: React.FC<ModalCancelarVentaPOSProps> = ({
               </div>
               <WjgSwitch checked={devolverStock} onChange={setDevolverStock} label="Devolver stock" />
             </div>
-            <div style={{ marginTop: '6px', fontSize: '0.73rem', color: '#cbd5e1' }}>
+            <div style={{ marginTop: '6px', fontSize: '0.73rem', color: 'var(--text-muted)' }}>
               {stockDetalle.map(sd => (
                 <div key={sd.prodId}>• {sd.nombre}: <strong>+{sd.qty} und.</strong></div>
               ))}
@@ -263,7 +262,7 @@ export const ModalCancelarVentaPOS: React.FC<ModalCancelarVentaPOSProps> = ({
               </div>
               <WjgSwitch checked={cancelarOTs} onChange={setCancelarOTs} label="Cancelar OTs" />
             </div>
-            <div style={{ fontSize: '0.73rem', color: '#cbd5e1' }}>
+            <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
               {otsVinculadas.map(o => (
                 <div key={o.id}>• {o.numero_ot}: {o.item_nombre} ({o.estado})</div>
               ))}
@@ -272,7 +271,7 @@ export const ModalCancelarVentaPOS: React.FC<ModalCancelarVentaPOSProps> = ({
             {cancelarOTs && tieneMaterialesDescontados && (
               <div style={{ paddingTop: '8px', borderTop: '1px solid rgba(56, 189, 248, 0.2)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-                  <span style={{ fontSize: '0.77rem', fontWeight: 700, color: '#e2e8f0' }}>
+                  <span style={{ fontSize: '0.77rem', fontWeight: 700, color: 'var(--text-main)' }}>
                     🧪 Devolver resina / filamento / insumos descontados a bodega
                   </span>
                   <WjgSwitch
@@ -283,7 +282,7 @@ export const ModalCancelarVentaPOS: React.FC<ModalCancelarVentaPOSProps> = ({
                 </div>
                 {hayOTEnProduccion && (
                   <div style={{ fontSize: '0.7rem', color: '#fbbf24', marginTop: '4px' }}>
-                    ⚠️ Esta OT ya avanzó en producción: desactiva si el material ya se gastó en impresión/pintura.
+                    ⚠️ Esta OT ya entró en producción: por regla del taller los materiales se mantienen descontados (y si no se habían rebajado aún, se descontarán al cancelar, salvo purga de prueba). Desactiva solo si el material realmente NO se gastó.
                   </div>
                 )}
               </div>
@@ -313,8 +312,8 @@ export const ModalCancelarVentaPOS: React.FC<ModalCancelarVentaPOSProps> = ({
                     textAlign: 'left',
                     padding: '10px 12px',
                     borderRadius: '10px',
-                    background: active ? opt.bg : 'rgba(15, 23, 42, 0.45)',
-                    border: `1px solid ${active ? opt.border : 'rgba(255,255,255,0.1)'}`,
+                    background: active ? opt.bg : 'var(--bg-elevated)',
+                    border: `1px solid ${active ? opt.border : 'var(--border-subtle)'}`,
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'flex-start',
@@ -323,10 +322,10 @@ export const ModalCancelarVentaPOS: React.FC<ModalCancelarVentaPOSProps> = ({
                 >
                   <div style={{ marginTop: '2px' }}>{opt.icon}</div>
                   <div>
-                    <div style={{ fontSize: '0.8rem', fontWeight: 800, color: active ? opt.color : '#fff' }}>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 800, color: active ? opt.color : 'var(--text-main)' }}>
                       {opt.title}
                     </div>
-                    <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '2px' }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                       {opt.desc}
                     </div>
                   </div>

@@ -71,15 +71,15 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
       <div
         className="mobile-bottom-sheet-panel"
         style={{
-          background: 'linear-gradient(180deg, #0d131f 0%, #080d16 100%)',
-          borderTop: '1.5px solid rgba(56, 189, 248, 0.35)',
+          background: 'var(--bg-popover)',
+          borderTop: '1.5px solid var(--wjg-tone-cyan-border)',
           borderTopLeftRadius: '22px',
           borderTopRightRadius: '22px',
           maxHeight: '86vh',
           width: '100%',
           display: 'flex',
           flexDirection: 'column',
-          boxShadow: '0 -15px 40px rgba(0, 0, 0, 0.75)',
+          boxShadow: 'var(--shadow-popover)',
           overflow: 'hidden',
           paddingBottom: 'calc(env(safe-area-inset-bottom, 16px) + 16px)',
         }}
@@ -87,14 +87,14 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
       >
         {/* Drag Handle */}
         <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0 6px' }}>
-          <div style={{ width: '42px', height: '4.5px', borderRadius: '9999px', backgroundColor: 'rgba(255, 255, 255, 0.25)' }} />
+          <div style={{ width: '42px', height: '4.5px', borderRadius: '9999px', backgroundColor: 'var(--border-specular)' }} />
         </div>
 
         {/* Encabezado */}
         <div
           style={{
             padding: '8px 18px 12px',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.07)',
+            borderBottom: '1px solid var(--border-subtle)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -103,10 +103,10 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
         >
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <CalendarIcon size={16} color="#38bdf8" />
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 900, color: '#fff' }}>{dayLabel}</h3>
+              <CalendarIcon size={16} color="var(--brand-cyan)" />
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 900, color: 'var(--text-main)' }}>{dayLabel}</h3>
             </div>
-            <span style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '2px', display: 'block' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px', display: 'block' }}>
               {eventos.length} compromiso(s) registrado(s)
             </span>
           </div>
@@ -177,9 +177,9 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                 fontSize: '0.74rem',
                 fontWeight: 700,
                 whiteSpace: 'nowrap',
-                border: filtroActivo === tab.id ? '1px solid #38bdf8' : '1px solid rgba(255, 255, 255, 0.1)',
-                background: filtroActivo === tab.id ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255, 255, 255, 0.03)',
-                color: filtroActivo === tab.id ? '#38bdf8' : '#94a3b8',
+                border: filtroActivo === tab.id ? '1px solid var(--brand-cyan)' : '1px solid var(--border-subtle)',
+                background: filtroActivo === tab.id ? 'var(--wjg-tone-cyan-bg)' : 'var(--bg-elevated)',
+                color: filtroActivo === tab.id ? 'var(--wjg-tone-cyan-text)' : 'var(--text-muted)',
                 cursor: 'pointer',
               }}
             >

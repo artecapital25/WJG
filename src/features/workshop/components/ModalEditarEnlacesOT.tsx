@@ -3,7 +3,7 @@ import { ShoppingCart, Trash2, Plus } from 'lucide-react';
 import { OrdenTrabajo } from '../../../types';
 import { ModalLinkItem } from '../types/workshop.types';
 import { detect3DPlatform } from '../../../services/platformUtils';
-import { WjgNumberInput } from '../../../components/ui';
+import { WjgButton, WjgNumberInput } from '../../../components/ui';
 
 interface ModalEditarEnlacesOTProps {
   ot: OrdenTrabajo | null;
@@ -30,7 +30,7 @@ export const ModalEditarEnlacesOT: React.FC<ModalEditarEnlacesOTProps> = ({
     <div 
       style={{
         position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-        background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
+        background: 'rgba(0,0,0,0.68)', backdropFilter: 'blur(8px)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 99999, padding: '16px'
       }}
       onClick={onClose}
@@ -41,7 +41,7 @@ export const ModalEditarEnlacesOT: React.FC<ModalEditarEnlacesOTProps> = ({
         onClick={e => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-          <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <ShoppingCart size={18} color="#f472b6" />
             Enlaces Web del Modelo • {ot.numero_ot}
           </h3>
@@ -55,7 +55,7 @@ export const ModalEditarEnlacesOT: React.FC<ModalEditarEnlacesOTProps> = ({
         </div>
 
         <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '14px' }}>
-          Figura: <strong style={{ color: '#fff' }}>{ot.item_nombre}</strong><br />
+          Figura: <strong style={{ color: 'var(--text-main)' }}>{ot.item_nombre}</strong><br />
           Guarda el enlace de Cults3D, CGTrader o Thingiverse para que cualquier operador del taller pueda acceder a comprar o descargar los archivos directamente.
         </div>
 
@@ -67,7 +67,7 @@ export const ModalEditarEnlacesOT: React.FC<ModalEditarEnlacesOTProps> = ({
                 <div 
                   key={idx}
                   style={{
-                    background: 'rgba(0,0,0,0.3)',
+                    background: 'var(--bg-elevated)',
                     border: `1px solid ${link.url ? plat.borderColor : 'var(--border-subtle)'}`,
                     borderRadius: '8px',
                     padding: '10px 12px'
@@ -78,15 +78,16 @@ export const ModalEditarEnlacesOT: React.FC<ModalEditarEnlacesOTProps> = ({
                       {plat.icon} {plat.name} #{idx + 1}
                     </span>
 
-                    <button
+                    <WjgButton
                       type="button"
-                      className="btn btn-secondary btn-sm"
-                      style={{ padding: '2px 6px', color: '#f87171', fontSize: '0.7rem' }}
+                      variant="secondary"
+                      size="sm"
+                      style={{ padding: '2px 6px', color: 'var(--wjg-tone-danger-text)', fontSize: '0.7rem' }}
                       onClick={() => onRemoveModalLink(idx)}
                       title="Eliminar link"
                     >
                       <Trash2 size={12} />
-                    </button>
+                    </WjgButton>
                   </div>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -126,24 +127,24 @@ export const ModalEditarEnlacesOT: React.FC<ModalEditarEnlacesOTProps> = ({
             })}
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '14px', borderTop: '1px solid var(--border-subtle)', paddingTop: '14px' }}>
-            <button
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '14px', borderTop: '1px solid var(--border-subtle)', paddingTop: '14px', flexWrap: 'wrap', gap: '8px' }}>
+            <WjgButton
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
+              leftIcon={<Plus size={13} />}
               onClick={onAddModalLink}
-              style={{ display: 'flex', alignItems: 'center', gap: '5px' }}
             >
-              <Plus size={13} />
-              <span>+ Agregar Otro Enlace</span>
-            </button>
+              Agregar Otro Enlace
+            </WjgButton>
 
             <div style={{ display: 'flex', gap: '8px' }}>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+              <WjgButton type="button" variant="secondary" size="sm" onClick={onClose}>
                 Cancelar
-              </button>
-              <button type="submit" className="btn btn-primary btn-sm" style={{ fontWeight: 800 }}>
+              </WjgButton>
+              <WjgButton type="submit" variant="primary" size="sm" style={{ fontWeight: 800 }}>
                 Guardar Enlaces
-              </button>
+              </WjgButton>
             </div>
           </div>
         </form>

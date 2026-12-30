@@ -3,7 +3,10 @@ import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import { ToastProvider } from './components/ui/ToastProvider';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { initGlobalErrorMonitoring } from './services/errorMonitoringService';
 import './index.css';
+
+initGlobalErrorMonitoring();
 
 // Registro de Service Worker para capacidades PWA e instalación en dispositivos (Solo en Producción)
 if ('serviceWorker' in navigator) {
@@ -59,7 +62,7 @@ if ('serviceWorker' in navigator) {
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <ErrorBoundary fallbackTitle="Error crítico al iniciar WJGEEKS 3D PRO">
+    <ErrorBoundary fallbackTitle="Error crítico al iniciar WJGEEKS 3D PRO" moduleName="app-root">
       <ToastProvider>
         <App />
       </ToastProvider>

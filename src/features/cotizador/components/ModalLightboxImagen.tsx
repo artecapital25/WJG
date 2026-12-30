@@ -1,5 +1,6 @@
 import React from 'react';
 import { ImageIcon, X } from 'lucide-react';
+import { WjgButton } from '../../../components/ui';
 
 interface ModalLightboxImagenProps {
   previewImage: { url: string; title: string } | null;
@@ -13,66 +14,51 @@ export const ModalLightboxImagen: React.FC<ModalLightboxImagenProps> = React.mem
   if (!previewImage) return null;
 
   return (
-    <div 
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0, 0, 0, 0.85)',
-        backdropFilter: 'blur(6px)',
-        zIndex: 9999,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '20px'
-      }}
+    <div
+      className="wjg-modal-backdrop"
+      style={{ zIndex: 9999 }}
       onClick={onClose}
     >
-      <div 
+      <div
+        className="wjg-modal-panel"
         style={{
-          background: 'var(--bg-card, #0f172a)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: '14px',
-          padding: '16px',
           maxWidth: '90vw',
           maxHeight: '90vh',
+          padding: '16px',
           display: 'flex',
           flexDirection: 'column',
           gap: '12px',
-          boxShadow: '0 20px 40px rgba(0,0,0,0.6)'
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+          <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <ImageIcon size={16} color="var(--brand-cyan)" />
             <span>{previewImage.title} — Vista de Referencia</span>
           </div>
-          <button 
-            type="button" 
-            className="btn btn-secondary btn-sm"
+          <WjgButton
+            variant="secondary"
+            size="sm"
             onClick={onClose}
+            aria-label="Cerrar vista previa"
             style={{ padding: '4px 8px' }}
           >
             <X size={16} />
-          </button>
+          </WjgButton>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', overflow: 'hidden', borderRadius: '10px', background: '#090d15', minHeight: '200px' }}>
-          <img 
-            src={previewImage.url} 
-            alt={previewImage.title} 
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', overflow: 'hidden', borderRadius: '10px', background: 'var(--bg-main)', minHeight: '200px' }}>
+          <img
+            src={previewImage.url}
+            alt={previewImage.title}
             style={{ maxWidth: '100%', maxHeight: '70vh', objectFit: 'contain' }}
           />
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button 
-            type="button" 
-            className="btn btn-secondary btn-sm"
-            onClick={onClose}
-          >
+          <WjgButton variant="secondary" size="sm" onClick={onClose}>
             Cerrar
-          </button>
+          </WjgButton>
         </div>
       </div>
     </div>

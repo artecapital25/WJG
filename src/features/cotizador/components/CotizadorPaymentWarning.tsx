@@ -1,7 +1,7 @@
 import React from 'react';
 import { CreditCard, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { CotizadorPaymentWarningProps } from '../types/cotizador.types';
-import { WjgNumberInput } from '../../../components/ui';
+import { WjgButton, WjgNumberInput } from '../../../components/ui';
 
 export const CotizadorPaymentWarning: React.FC<CotizadorPaymentWarningProps> = React.memo(({
   total,
@@ -19,14 +19,14 @@ export const CotizadorPaymentWarning: React.FC<CotizadorPaymentWarningProps> = R
 
   return (
     <div style={{
-      background: 'rgba(0, 0, 0, 0.35)',
-      border: '1px solid rgba(56, 189, 248, 0.25)',
+      background: 'var(--bg-elevated)',
+      border: '1px solid var(--wjg-tone-info-border)',
       borderRadius: '12px',
       padding: '16px',
       margin: '16px 0'
     }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-        <div style={{ fontWeight: 700, fontSize: '0.9rem', color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '6px' }}>
+        <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <CreditCard size={16} color="var(--brand-cyan)" />
           <span>Estado de Pago / Anticipo (Política WJGEEKS)</span>
         </div>
@@ -36,82 +36,79 @@ export const CotizadorPaymentWarning: React.FC<CotizadorPaymentWarningProps> = R
       </div>
 
       {/* Selector de Estado de Pago Inicial */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginBottom: '12px' }}>
-        <button
-          type="button"
-          className={`btn btn-sm ${estadoPagoInicial === 'Pendiente' ? 'btn-danger' : 'btn-secondary'}`}
-          style={estadoPagoInicial === 'Pendiente' ? { background: 'rgba(239, 68, 68, 0.2)', borderColor: '#ef4444', color: '#fca5a5' } : {}}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '8px', marginBottom: '12px' }}>
+        <WjgButton
+          size="sm"
+          variant={estadoPagoInicial === 'Pendiente' ? 'danger' : 'secondary'}
           onClick={() => {
             setEstadoPagoInicial('Pendiente');
             setAbonoInicial(0);
           }}
         >
           🔴 Sin Pago (Pendiente)
-        </button>
+        </WjgButton>
 
-        <button
-          type="button"
-          className={`btn btn-sm ${estadoPagoInicial === 'Abono Parcial' ? 'btn-primary' : 'btn-secondary'}`}
-          style={estadoPagoInicial === 'Abono Parcial' ? { background: 'rgba(245, 158, 11, 0.2)', borderColor: '#f59e0b', color: '#fbbf24' } : {}}
+        <WjgButton
+          size="sm"
+          variant={estadoPagoInicial === 'Abono Parcial' ? 'warning' : 'secondary'}
           onClick={() => {
             setEstadoPagoInicial('Abono Parcial');
             if (abonoInicial === 0) setAbonoInicial(minimo50);
           }}
         >
           🟡 Abono (Anticipo)
-        </button>
+        </WjgButton>
 
-        <button
-          type="button"
-          className={`btn btn-sm ${estadoPagoInicial === 'Pagado Total' ? 'btn-cyan' : 'btn-secondary'}`}
-          style={estadoPagoInicial === 'Pagado Total' ? { background: 'rgba(16, 185, 129, 0.2)', borderColor: '#10b981', color: '#34d399' } : {}}
+        <WjgButton
+          size="sm"
+          variant={estadoPagoInicial === 'Pagado Total' ? 'save' : 'secondary'}
           onClick={() => {
             setEstadoPagoInicial('Pagado Total');
             setAbonoInicial(total);
           }}
         >
           🟢 Pago Total (100%)
-        </button>
+        </WjgButton>
       </div>
 
       {/* Regla del 50%: Panel de Abono con Presets */}
       {estadoPagoInicial === 'Abono Parcial' && (
         <div style={{
-          background: 'rgba(245, 158, 11, 0.08)',
-          border: `1px solid ${cumple50 ? 'rgba(34, 197, 94, 0.35)' : 'rgba(245, 158, 11, 0.4)'}`,
+          background: 'var(--wjg-tone-warning-bg)',
+          border: `1px solid ${cumple50 ? 'var(--wjg-tone-success-border)' : 'var(--wjg-tone-warning-border)'}`,
           borderRadius: '10px',
           padding: '12px',
           marginBottom: '10px'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#fbbf24' }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--wjg-tone-warning-text)' }}>
               Monto Abonado por el Cliente:
             </span>
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ padding: '2px 8px', fontSize: '0.72rem', borderColor: '#eab308', color: '#fef08a' }}
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <WjgButton
+                size="sm"
+                variant="secondary"
+                style={{ padding: '4px 9px', fontSize: '0.72rem', borderColor: 'var(--wjg-tone-warning-border)', color: 'var(--wjg-tone-warning-text)' }}
                 onClick={() => setAbonoInicial(minimo50)}
               >
                 ⭐ 50% (${minimo50.toLocaleString('es-CO')})
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ padding: '2px 8px', fontSize: '0.72rem' }}
+              </WjgButton>
+              <WjgButton
+                size="sm"
+                variant="secondary"
+                style={{ padding: '4px 9px', fontSize: '0.72rem' }}
                 onClick={() => setAbonoInicial(Math.round(total * 0.3))}
               >
                 30% (${Math.round(total * 0.3).toLocaleString('es-CO')})
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ padding: '2px 8px', fontSize: '0.72rem' }}
+              </WjgButton>
+              <WjgButton
+                size="sm"
+                variant="secondary"
+                style={{ padding: '4px 9px', fontSize: '0.72rem' }}
                 onClick={() => setAbonoInicial(Math.round(total * 0.7))}
               >
                 70% (${Math.round(total * 0.7).toLocaleString('es-CO')})
-              </button>
+              </WjgButton>
             </div>
           </div>
 

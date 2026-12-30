@@ -41,4 +41,4 @@ flowchart TD
 
 ## Riesgos y hallazgos vinculados
 - [[ERR-002-Descuentos-Inventario-POS-Desactivados-En-Validacion]] — El inventario físico/materiales puede desfasarse frente a ventas reales.
-- [[ATEC-001-Mega-Monolitos-App-CloudSync-y-Catalogos]] — `CatalogosManager.tsx` (3,882L) y `POSExpressView.tsx` (2,509L) son altamente complejos.
+- [[ATEC-001-Mega-Monolitos-App-CloudSync-y-Catalogos]] — *(Resuelto 2026-12-29)* `CatalogosManager.tsx` (4,091L → 537L) y `POSExpressView.tsx` (2,635L → 584L) modularizados.

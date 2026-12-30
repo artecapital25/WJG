@@ -311,7 +311,7 @@ export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => 
                 display: 'grid',
                 gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                 gap: '8px',
-                background: 'rgba(15, 23, 42, 0.55)',
+                background: 'var(--bg-elevated)',
                 border: '1px solid var(--border-subtle)',
                 borderRadius: '10px',
                 padding: '10px 12px',
@@ -320,7 +320,7 @@ export const WorkOrdersPipeline: React.FC<WorkOrdersPipelineProps> = (props) => 
             >
               <div>
                 <div style={{ color: 'var(--text-muted)', fontSize: '0.68rem' }}>Total OT</div>
-                <strong style={{ color: '#f8fafc' }}>
+                <strong style={{ color: 'var(--text-main)' }}>
                   ${Number(taller.otPendienteAutorizacionFiado.ot.precio_cobrado || 0).toLocaleString('es-CO')}
                 </strong>
               </div>

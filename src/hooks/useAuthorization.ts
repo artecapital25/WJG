@@ -10,10 +10,12 @@ export function canRoleManagePayments(rol?: string, activo: boolean = true): boo
   return Boolean(activo && rol && AREA_ADMIN_ROLES.includes(rol));
 }
 
-const TAB_TO_AREA: Record<TabType, HubAreaPermission> = {
+const TAB_TO_AREA: Record<Exclude<TabType, 'inicio'>, HubAreaPermission> = {
   cotizador: 'ventas',
   cotizaciones: 'ventas',
   pos: 'ventas',
+  radar_comercial: 'ventas',
+  envios: 'ventas',
   workflow: 'taller',
   stock: 'taller',
   materiales: 'taller',
@@ -82,11 +84,13 @@ export function useAuthorization(activeOperatorName: string = 'Juan', usuarios: 
   };
 
   const canAccessHub = (hub: HubType): boolean => {
+    if (hub === 'inicio') return Boolean(currentUser.activo);
     return hasPermission(hub as HubAreaPermission);
   };
 
   const canAccessTab = (tab: TabType): boolean => {
     if (!currentUser.activo) return false;
+    if (tab === 'inicio') return true;
     if (isAdmin) return true;
     if (tab === 'seguimiento') return true;
     const area = TAB_TO_AREA[tab];

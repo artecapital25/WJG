@@ -2,6 +2,7 @@ import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { DayInfo, TouchSwipeHandlers } from './useDateNavigation';
 import { CalendarEvent, TipoEventoCalendario } from '../../types';
+import { WjgButton } from '../ui';
 
 interface MobileWeekStripProps {
   weekDays: DayInfo[];
@@ -68,12 +69,12 @@ export const MobileWeekStrip: React.FC<MobileWeekStripProps> = ({
     <div 
       className="mobile-week-strip-container"
       style={{
-        background: 'linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(10, 15, 26, 0.98) 100%)',
-        border: '1px solid rgba(56, 189, 248, 0.2)',
+        background: 'var(--bg-card)',
+        border: '1px solid var(--border-subtle)',
         borderRadius: '16px',
         padding: '12px 14px',
         marginBottom: '16px',
-        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
+        boxShadow: 'var(--shadow-card)',
         touchAction: 'pan-y'
       }}
       {...touchHandlers}
@@ -90,65 +91,62 @@ export const MobileWeekStrip: React.FC<MobileWeekStripProps> = ({
           <span style={{
             fontSize: '0.98rem',
             fontWeight: 800,
-            color: '#fff',
+            color: 'var(--text-main)',
             letterSpacing: '-0.01em',
             textTransform: 'capitalize'
           }}>
             {monthYearLabel}
           </span>
-          <button
+          <WjgButton
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={onGoToToday}
-            className="btn btn-sm btn-secondary"
             style={{
               padding: '2px 8px',
               fontSize: '0.72rem',
               fontWeight: 800,
               minHeight: '26px',
               borderRadius: '9999px',
-              borderColor: 'rgba(56, 189, 248, 0.3)',
-              color: '#38bdf8'
+              borderColor: 'var(--wjg-tone-cyan-border)',
+              color: 'var(--wjg-tone-cyan-text)'
             }}
           >
             Hoy
-          </button>
+          </WjgButton>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <button
+          <WjgButton
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={onPrevWeek}
             aria-label="Semana anterior"
-            className="btn btn-sm btn-secondary"
             style={{
               width: '32px',
               height: '32px',
               padding: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
               borderRadius: '8px'
             }}
           >
             <ChevronLeft size={16} />
-          </button>
-          <button
+          </WjgButton>
+          <WjgButton
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={onNextWeek}
             aria-label="Semana siguiente"
-            className="btn btn-sm btn-secondary"
             style={{
               width: '32px',
               height: '32px',
               padding: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
               borderRadius: '8px'
             }}
           >
             <ChevronRight size={16} />
-          </button>
+          </WjgButton>
         </div>
       </div>
 
@@ -195,7 +193,7 @@ export const MobileWeekStrip: React.FC<MobileWeekStripProps> = ({
               <span style={{
                 fontSize: '0.68rem',
                 fontWeight: 700,
-                color: day.isSelected ? '#38bdf8' : day.isToday ? '#7dd3fc' : '#94a3b8',
+                color: day.isSelected ? 'var(--wjg-tone-cyan-text)' : day.isToday ? 'var(--wjg-tone-info-text)' : 'var(--text-muted)',
                 marginBottom: '2px'
               }}>
                 {day.dayOfWeekShort}
@@ -205,7 +203,7 @@ export const MobileWeekStrip: React.FC<MobileWeekStripProps> = ({
               <span style={{
                 fontSize: '1.05rem',
                 fontWeight: day.isSelected || day.isToday ? 900 : 700,
-                color: day.isSelected ? '#ffffff' : day.isToday ? '#38bdf8' : '#e2e8f0',
+                color: day.isSelected ? 'var(--text-main)' : day.isToday ? 'var(--wjg-tone-cyan-text)' : 'var(--text-main)',
                 lineHeight: 1.1
               }}>
                 {day.dayNumber}

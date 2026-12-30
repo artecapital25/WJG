@@ -1,4 +1,4 @@
-import { Cotizacion } from '../types';
+import type { Cotizacion } from '../../src/types';
 
 export const COTIZACIONES_INICIALES: Cotizacion[] = [
   {

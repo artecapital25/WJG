@@ -6,7 +6,7 @@ salud: saludable
 friccion: media
 rutas_principales:
   - "Tab Cotizador (App.tsx)"
-actualizado: 2026-12-23
+actualizado: 2026-12-28
 tags:
   - atlas/flujo
 ---
@@ -39,5 +39,5 @@ flowchart TD
 | 4 | Persistencia aprobación | `src/services/cloudSyncService.ts` | Supabase JS | `cotizaciones`, `ordenes_trabajo`, `cuentas_cobro` |
 
 ## Riesgos y hallazgos vinculados
-- [[ATEC-001-Mega-Monolitos-App-CloudSync-y-Catalogos]] — Orquestación centralizada en `App.tsx` y `cloudSyncService.ts`.
-- [[ATEC-002-Seed-Gigante-initialCotizaciones-6129-Lineas]] — `initialCotizaciones.ts` pesa 6,129 líneas dentro de `src/`.
+- [[ATEC-001-Mega-Monolitos-App-CloudSync-y-Catalogos]] — *(Resuelto 2026-12-29)* `App.tsx`, `cloudSyncService.ts`, `CatalogosManager.tsx` y `POSExpressView.tsx` modularizados en 4 olas.
+- [[ATEC-002-Seed-Gigante-initialCotizaciones-6129-Lineas]] — *(Resuelto 2026-12-28)* `initialCotizaciones.ts` fue movido a `scripts/seeds/initialCotizaciones.ts` y eliminado del bundle de producción (-140.58 kB raw).

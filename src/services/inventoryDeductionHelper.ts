@@ -1,6 +1,115 @@
-import type { EgresoTaller, PaymentRecord, VentaExpress, ModoDescuentoStockPOS } from '../types';
+import type { EgresoTaller, EstadoOT, Filamento, Insumo, OrdenTrabajo, PaymentRecord, Resina, VentaExpress, ModoDescuentoStockPOS } from '../types';
 import { calcularAjustesStockMultiItemPOS, normalizePosItem } from '../utils/posItemsHelper';
 import { isVentaExpressCanceled } from '../utils/orderClosureHelper';
+
+export const ETAPAS_OT_EN_PRODUCCION: readonly EstadoOT[] = [
+  'Imprimiendo',
+  'Curado',
+  'Pintura y Armado',
+  'Control de Calidad',
+  'Listo para Entrega',
+  'Entregado'
+];
+
+export function otYaInicioProduccion(
+  ot?: Partial<Pick<OrdenTrabajo, 'estado'>> | null
+): boolean {
+  return Boolean(ot?.estado && ETAPAS_OT_EN_PRODUCCION.includes(ot.estado));
+}
+
+export interface PoliticaCancelacionOT {
+  enProduccion: boolean;
+  yaDescontado: boolean;
+  debeDescontarAlCancelar: boolean;
+  puedeRevertirMaterialesPorDefecto: boolean;
+}
+
+export function evaluarPoliticaCancelacionOT(
+  ot: Partial<Pick<OrdenTrabajo, 'estado' | 'inventario_descontado'>>,
+  tieneConsumosRealesDescontados = false
+): PoliticaCancelacionOT {
+  const enProduccion = otYaInicioProduccion(ot);
+  const yaDescontado = Boolean(ot.inventario_descontado) || tieneConsumosRealesDescontados;
+  return {
+    enProduccion,
+    yaDescontado,
+    debeDescontarAlCancelar: enProduccion && !yaDescontado,
+    puedeRevertirMaterialesPorDefecto: !enProduccion && yaDescontado,
+  };
+}
+
+export interface DeltasMaterialesOT {
+  resinasDelta: Map<string, number>;
+  filamentosDelta: Map<string, number>;
+  insumosDelta: Map<string, number>;
+}
+
+/**
+ * Calcula los consumos de resina (g), filamento (g) e insumos (IPA + accesorios + empaques + pinturas)
+ * de una Orden de Trabajo usando una única regla de matching compartida entre descuento y reversión.
+ */
+export function calcularDeltasMaterialesOT(
+  ot: OrdenTrabajo,
+  catalogos: { resinas: Resina[]; filamentos: Filamento[]; insumos: Insumo[] }
+): DeltasMaterialesOT {
+  const resinasDelta = new Map<string, number>();
+  const filamentosDelta = new Map<string, number>();
+  const insumosDelta = new Map<string, number>();
+
+  const cant = ot.cantidad || 1;
+  const gramos = (ot.peso_estimado_g || 40) * cant;
+  const esFDM =
+    ot.tecnologia === 'FDM_FILAMENTO' ||
+    Boolean(ot.filamento_id) ||
+    Boolean(ot.maquina_nombre && ot.maquina_nombre.toLowerCase().includes('bambu'));
+
+  if (esFDM) {
+    const matchFil = catalogos.filamentos.find(
+      f =>
+        f.id === ot.filamento_id ||
+        ot.filamento_nombre?.toLowerCase().includes(f.color.toLowerCase()) ||
+        `${f.marca} ${f.tipo} ${f.color}`.toLowerCase().includes((ot.filamento_nombre || ot.resina_nombre || '').toLowerCase())
+    );
+    if (matchFil && gramos > 0) {
+      filamentosDelta.set(matchFil.id, (filamentosDelta.get(matchFil.id) || 0) + gramos);
+    }
+  } else {
+    const matchRes = catalogos.resinas.find(
+      r =>
+        r.id === ot.resina_id ||
+        r.resumen === ot.resina_nombre ||
+        `${r.marca} ${r.tipo} ${r.color}`.toLowerCase().includes((ot.resina_nombre || '').toLowerCase())
+    );
+    if (matchRes && gramos > 0) {
+      resinasDelta.set(matchRes.id, (resinasDelta.get(matchRes.id) || 0) + gramos);
+    }
+  }
+
+  catalogos.insumos.forEach(ins => {
+    const nom = ins.nombre.toLowerCase();
+    const nomTrim = nom.trim();
+    if (!esFDM && (nom.includes('alcohol') || nom.includes('isoprop'))) {
+      insumosDelta.set(ins.id, (insumosDelta.get(ins.id) || 0) + 30 * cant);
+    }
+    (ot.lista_accesorios || []).forEach(a => {
+      if ((a.insumo_id && a.insumo_id === ins.id) || a.nombre.trim().toLowerCase() === nomTrim) {
+        insumosDelta.set(ins.id, (insumosDelta.get(ins.id) || 0) + (Number(a.cantidad) || 0) * cant);
+      }
+    });
+    (ot.lista_empaques || []).forEach(e => {
+      if ((e.insumo_id && e.insumo_id === ins.id) || e.nombre.trim().toLowerCase() === nomTrim) {
+        insumosDelta.set(ins.id, (insumosDelta.get(ins.id) || 0) + (Number(e.cantidad) || 0) * cant);
+      }
+    });
+    (ot.lista_pinturas || []).forEach(p => {
+      if ((p.insumo_id && p.insumo_id === ins.id) || p.nombre.trim().toLowerCase() === nomTrim) {
+        insumosDelta.set(ins.id, (insumosDelta.get(ins.id) || 0) + (Number(p.cantidad_ml) || 0) * cant);
+      }
+    });
+  });
+
+  return { resinasDelta, filamentosDelta, insumosDelta };
+}
 
 export interface MetodoCajaResumen {
   metodo: 'BRE_B' | 'NEQUI' | 'EFECTIVO' | 'OTROS';

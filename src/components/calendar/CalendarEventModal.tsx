@@ -513,7 +513,7 @@ export const CalendarEventModal: React.FC<CalendarEventModalProps> = ({
             style={{
               padding: '12px',
               borderRadius: '12px',
-              background: 'rgba(15, 23, 42, 0.6)',
+              background: 'var(--bg-elevated)',
               border: '1px solid var(--border-subtle)',
               display: 'flex',
               flexDirection: 'column',
@@ -521,7 +521,7 @@ export const CalendarEventModal: React.FC<CalendarEventModalProps> = ({
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-              <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Users size={15} color="#38bdf8" />
                 Participantes ({invitados.length})
               </span>
@@ -544,9 +544,9 @@ export const CalendarEventModal: React.FC<CalendarEventModalProps> = ({
                       fontSize: '0.76rem',
                       fontWeight: 700,
                       cursor: 'pointer',
-                      border: selected ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.12)',
-                      background: selected ? 'rgba(56, 189, 248, 0.18)' : 'rgba(255,255,255,0.04)',
-                      color: selected ? '#e0f2fe' : '#94a3b8',
+                      border: selected ? '1px solid var(--brand-cyan)' : '1px solid var(--border-subtle)',
+                      background: selected ? 'var(--wjg-tone-cyan-bg)' : 'var(--bg-surface)',
+                      color: selected ? 'var(--wjg-tone-cyan-text)' : 'var(--text-muted)',
                     }}
                   >
                     {selected ? '✓ ' : '+ '}
@@ -610,8 +610,8 @@ export const CalendarEventModal: React.FC<CalendarEventModalProps> = ({
 
           {/* Recordatorios Google + Recurrencia */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
-            <div style={{ padding: '10px 12px', borderRadius: '12px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#fff', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <div style={{ padding: '10px 12px', borderRadius: '12px', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Clock size={14} color="#fbbf24" />
                 Alertas Google Calendar
               </div>
@@ -629,9 +629,9 @@ export const CalendarEventModal: React.FC<CalendarEventModalProps> = ({
                         fontSize: '0.73rem',
                         fontWeight: 700,
                         cursor: 'pointer',
-                        border: active ? '1px solid rgba(245,158,11,0.5)' : '1px solid rgba(255,255,255,0.1)',
-                        background: active ? 'rgba(245,158,11,0.16)' : 'rgba(255,255,255,0.04)',
-                        color: active ? '#fcd34d' : '#94a3b8',
+                        border: active ? '1px solid var(--wjg-tone-warning-border)' : '1px solid var(--border-subtle)',
+                        background: active ? 'var(--wjg-tone-warning-bg)' : 'var(--bg-surface)',
+                        color: active ? 'var(--wjg-tone-warning-text)' : 'var(--text-muted)',
                       }}
                     >
                       {active ? '🔔 ' : ''}
@@ -642,9 +642,9 @@ export const CalendarEventModal: React.FC<CalendarEventModalProps> = ({
               </div>
             </div>
 
-            <div style={{ padding: '10px 12px', borderRadius: '12px', background: 'rgba(15, 23, 42, 0.6)', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ padding: '10px 12px', borderRadius: '12px', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: esRecurrente ? '8px' : 0 }}>
-                <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Repeat size={14} color="#34d399" />
                   Repetir evento
                 </span>

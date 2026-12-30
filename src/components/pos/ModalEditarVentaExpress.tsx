@@ -552,11 +552,11 @@ export const ModalEditarVentaExpress: React.FC<ModalEditarVentaExpressProps> = (
                 </WjgButton>
               ))}
               {totalNum > 0 && (
-                <div style={{ marginLeft: 'auto', fontSize: '0.76rem', color: '#cbd5e1' }}>
+                <div style={{ marginLeft: 'auto', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                   Sub: <strong>${subtotalCalc.toLocaleString('es-CO')}</strong>
                   {ivaMontoCalc > 0 && <> • IVA: <strong>${ivaMontoCalc.toLocaleString('es-CO')}</strong></>} •{' '}
                   Saldo:{' '}
-                  <strong style={{ color: saldoPendiente > 0 ? '#fbbf24' : '#34d399' }}>
+                  <strong style={{ color: saldoPendiente > 0 ? 'var(--wjg-tone-warning-text)' : 'var(--wjg-tone-success-text)' }}>
                     ${saldoPendiente.toLocaleString('es-CO')}
                   </strong>
                 </div>

@@ -268,6 +268,7 @@ export function calcularStockEsperadoPorProductoPOS(
 
   // Modo legado de 1 solo producto
   if (!venta.producto_stock_id) return map;
+  if (venta.estado_entrega === 'no_entregado') return map;
   const modoLegacy: ModoDescuentoStockPOS = venta.modo_descuento_stock
     ? venta.modo_descuento_stock
     : venta.descontar_stock
@@ -495,17 +496,31 @@ export function syncVentaDeliveryFromDeliveredOTs(
  * Marca el 100% de los ítems de una venta POS como entregados (botón rápido "Marcar Entregado"),
  * conservando los enlaces a OTs previas para trazabilidad.
  */
-export function markVentaFullyDelivered(venta: VentaExpress): VentaExpress {
-  const itemsNorm = normalizeVentaItems(venta).map(it =>
-    normalizePosItem({
+export function markVentaFullyDelivered(
+  venta: VentaExpress,
+  defaultModo: ModoDescuentoStockPOS = 'inmediato'
+): VentaExpress {
+  const modoActivo: ModoDescuentoStockPOS = defaultModo === 'ninguno' ? 'inmediato' : defaultModo;
+  const itemsNorm = normalizeVentaItems(venta).map(it => {
+    const modoItem =
+      it.producto_stock_id && (!it.modo_descuento_stock || it.modo_descuento_stock === 'ninguno')
+        ? modoActivo
+        : it.modo_descuento_stock;
+    return normalizePosItem({
       ...it,
       estado_entrega: 'entregado',
       cantidad_entregada: it.cantidad,
       cantidad_pendiente_produccion: 0,
       requiere_ot: false,
-    })
-  );
+      modo_descuento_stock: modoItem,
+    });
+  });
   const summary = summarizeVentaItems(itemsNorm);
+  const tieneStock = itemsNorm.some(it => Boolean(it.producto_stock_id)) || Boolean(venta.producto_stock_id);
+  const modoVentaFinal =
+    tieneStock && (!venta.modo_descuento_stock || venta.modo_descuento_stock === 'ninguno')
+      ? modoActivo
+      : venta.modo_descuento_stock;
 
   return {
     ...venta,
@@ -514,6 +529,7 @@ export function markVentaFullyDelivered(venta: VentaExpress): VentaExpress {
     cantidad_entregada_total: summary.cantidadTotal,
     cantidad_pendiente_total: 0,
     requiere_ot: false,
+    modo_descuento_stock: modoVentaFinal,
     ultima_actividad_at: new Date().toISOString(),
   };
 }

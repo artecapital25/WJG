@@ -461,7 +461,7 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
 
           {(modoVista === 'avanzado' || consumiblesSlaExtra > 0) && setConsumiblesSlaExtra && (
             <div style={{ marginTop: '10px', background: 'rgba(6, 182, 212, 0.06)', border: '1px solid rgba(6, 182, 212, 0.25)', borderRadius: '10px', padding: '10px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-              <div style={{ fontSize: '0.76rem', color: '#cbd5e1' }}>
+              <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                 🧤 <strong style={{ color: '#22d3ee' }}>Consumibles SLA por impresión</strong> (guantes nitrilo, papel, filtros 190µm)
               </div>
               <WjgNumberInput
@@ -510,7 +510,7 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
                   <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#e0f2fe' }}>
                     Importar archivo Slicer (.3mf / .gcode / Bambu / Orca / Cura)
                   </div>
-                  <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                     {gcodeInfo ? `✓ Leído: ${gcodeInfo}` : 'Arrastra o toca aquí para cargar gramos, purga AMS y tiempo exacto automáticamente'}
                   </div>
                 </div>
@@ -614,7 +614,7 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
                     onChange={e => setAmsActivo(e.target.checked)}
                     style={{ accentColor: '#8b5cf6', width: '16px', height: '16px' }}
                   />
-                  <Layers size={14} color={amsActivo ? '#a78bfa' : '#94a3b8'} />
+                  <Layers size={14} color={amsActivo ? 'var(--wjg-tone-purple-accent)' : 'var(--text-muted)'} />
                   <span>Impresión Multicolor / Bambu AMS (Purga + Torre)</span>
                 </label>
                 {amsActivo && (

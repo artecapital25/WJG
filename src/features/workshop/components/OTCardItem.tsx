@@ -25,7 +25,7 @@ import {
 import { VentaExpress } from '../../../types/pos';
 import { detect3DPlatform, formatExternalUrl } from '../../../services/platformUtils';
 import { getSiguienteEstado, getHandoffConfig, resolveLinksDeOT, normalizarEstadoOT } from '../utils/workshopUtils';
-import { WjgConfirmModal, WjgProgressBar, getAlertSurfaceClassName, resolvePaymentAlert, resolveWorkOrderAlert } from '../../../components/ui';
+import { WjgButton, WjgConfirmModal, WjgProgressBar, getAlertSurfaceClassName, resolvePaymentAlert, resolveWorkOrderAlert } from '../../../components/ui';
 import { OwnerBadgeSelector } from '../../../components/common/OwnerBadgeSelector';
 import { DEFAULT_WORKSHOP_OPERATOR, resolveSaleOwnerForOT } from '../../../utils/salesOwnership';
 import { calcularDiasSinActividad, resolveRadarSemaforo } from '../../../utils/processRadarHelper';
@@ -209,9 +209,9 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
             <span
               style={{
                 fontSize: '0.68rem',
-                background: 'rgba(16, 185, 129, 0.15)',
-                color: '#34d399',
-                border: '1px solid rgba(16, 185, 129, 0.4)',
+                background: 'var(--wjg-tone-success-bg)',
+                color: 'var(--wjg-tone-success-text)',
+                border: '1px solid var(--wjg-tone-success-border)',
                 padding: '2px 7px',
                 borderRadius: '4px',
                 fontWeight: 700,
@@ -228,9 +228,9 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
             <span
               style={{
                 fontSize: '0.68rem',
-                background: 'rgba(168, 85, 247, 0.16)',
-                color: '#d8b4fe',
-                border: '1px solid rgba(168, 85, 247, 0.45)',
+                background: 'var(--wjg-tone-purple-bg)',
+                color: 'var(--wjg-tone-purple-text)',
+                border: '1px solid var(--wjg-tone-purple-border)',
                 padding: '2px 7px',
                 borderRadius: '4px',
                 fontWeight: 700,
@@ -242,15 +242,15 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
               title={`Fiado / Crédito • Resta: $${(ot.saldo_pendiente || 0).toLocaleString('es-CO')}`}
             >
               <span>🤝 Fiado</span>
-              {ot.saldo_pendiente ? <span style={{ color: '#e9d5ff' }}>• Resta: ${ot.saldo_pendiente.toLocaleString('es-CO')}</span> : null}
+              {ot.saldo_pendiente ? <span style={{ color: 'var(--wjg-tone-purple-text)' }}>• Resta: ${ot.saldo_pendiente.toLocaleString('es-CO')}</span> : null}
             </span>
           ) : ot.estado_pago === 'Abono Parcial' ? (
             <span
               style={{
                 fontSize: '0.68rem',
-                background: 'rgba(245, 158, 11, 0.15)',
-                color: '#fbbf24',
-                border: '1px solid rgba(245, 158, 11, 0.4)',
+                background: 'var(--wjg-tone-warning-bg)',
+                color: 'var(--wjg-tone-warning-text)',
+                border: '1px solid var(--wjg-tone-warning-border)',
                 padding: '2px 7px',
                 borderRadius: '4px',
                 fontWeight: 700,
@@ -262,15 +262,15 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
               title={`Abonó: $${(ot.abono || 0).toLocaleString('es-CO')} | Resta: $${(ot.saldo_pendiente || 0).toLocaleString('es-CO')}`}
             >
               <span>🟡 Abono: ${(ot.abono || 0).toLocaleString('es-CO')}</span>
-              {ot.saldo_pendiente ? <span style={{ color: '#f87171' }}>• Resta: ${ot.saldo_pendiente.toLocaleString('es-CO')}</span> : null}
+              {ot.saldo_pendiente ? <span style={{ color: 'var(--wjg-tone-danger-text)' }}>• Resta: ${ot.saldo_pendiente.toLocaleString('es-CO')}</span> : null}
             </span>
           ) : (
             <span
               style={{
                 fontSize: '0.68rem',
-                background: 'rgba(239, 68, 68, 0.12)',
-                color: '#f87171',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
+                background: 'var(--wjg-tone-danger-bg)',
+                color: 'var(--wjg-tone-danger-text)',
+                border: '1px solid var(--wjg-tone-danger-border)',
                 padding: '2px 7px',
                 borderRadius: '4px',
                 fontWeight: 700,
@@ -319,7 +319,7 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
           </div>
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <h4 style={{ fontSize: '1rem', fontWeight: 800, color: '#fff', margin: '0 0 3px 0' }}>
+          <h4 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)', margin: '0 0 3px 0' }}>
             {ot.item_nombre} (x{ot.cantidad})
           </h4>
           {(totalLote > 1 || otsHermanas.length > 0) && (
@@ -425,7 +425,7 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
                 <div 
                   key={idx}
                   style={{
-                    background: 'rgba(0, 0, 0, 0.3)',
+                    background: 'var(--bg-elevated)',
                     border: `1px solid ${plat.borderColor}`,
                     borderRadius: '6px',
                     padding: '6px 8px',
@@ -449,12 +449,12 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
                       {plat.icon} {plat.name}
                     </span>
 
-                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {enl.titulo || plat.name}
                     </span>
 
                     {enl.costo_estimado && enl.costo_estimado > 0 && (
-                      <span style={{ fontSize: '0.68rem', color: '#4ade80', fontWeight: 700, flexShrink: 0 }}>
+                      <span style={{ fontSize: '0.68rem', color: 'var(--wjg-tone-success-text)', fontWeight: 700, flexShrink: 0 }}>
                         ${enl.costo_estimado.toLocaleString('es-CO')}
                       </span>
                     )}
@@ -465,7 +465,6 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
                       href={formatExternalUrl(enl.url)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn btn-sm"
                       style={{
                         background: 'linear-gradient(135deg, #ec4899, #db2777)',
                         color: '#fff',
@@ -485,16 +484,17 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
                       <ExternalLink size={10} />
                     </a>
 
-                    <button
+                    <WjgButton
                       type="button"
+                      variant="secondary"
+                      size="sm"
+                      leftIcon={isCopied ? <Check size={11} color="#4ade80" /> : <Copy size={11} />}
                       onClick={() => onCopyLink(enl.url, linkId)}
-                      className="btn btn-secondary btn-sm"
                       style={{ fontSize: '0.68rem', padding: '3px 6px' }}
                       title="Copiar enlace al portapapeles"
                     >
-                      {isCopied ? <Check size={11} color="#4ade80" /> : <Copy size={11} />}
-                      <span>{isCopied ? '¡Copiado!' : 'Copiar'}</span>
-                    </button>
+                      {isCopied ? '¡Copiado!' : 'Copiar'}
+                    </WjgButton>
                   </div>
                 </div>
               );
@@ -562,8 +562,9 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
             fontWeight: 800, 
             padding: '2px 8px', 
             borderRadius: '4px',
-            background: isStlReady ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-            color: isStlReady ? '#34d399' : '#fbbf24'
+            background: isStlReady ? 'var(--wjg-tone-success-bg)' : 'var(--wjg-tone-warning-bg)',
+            border: `1px solid ${isStlReady ? 'var(--wjg-tone-success-border)' : 'var(--wjg-tone-warning-border)'}`,
+            color: isStlReady ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-warning-text)'
           }}>
             {stlState} ({ot.stl_version || 'v1.0'})
           </span>
@@ -602,8 +603,19 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
               href={ot.stl_url} 
               target="_blank" 
               rel="noreferrer"
-              className="btn btn-secondary btn-sm"
-              style={{ fontSize: '0.68rem', padding: '2px 8px', textDecoration: 'none' }}
+              style={{
+                fontSize: '0.68rem',
+                padding: '3px 8px',
+                textDecoration: 'none',
+                borderRadius: '6px',
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-main)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontWeight: 700
+              }}
               title="Descargar o inspeccionar el archivo STL"
             >
               <ExternalLink size={11} />
@@ -611,16 +623,17 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
             </a>
           )}
 
-          <button
+          <WjgButton
             type="button"
-            className="btn btn-whatsapp btn-sm"
+            variant="whatsapp"
+            size="sm"
+            leftIcon={<Share2 size={11} />}
             onClick={() => onHandoffPorRol(ot)}
             style={{ fontSize: '0.68rem', padding: '2px 8px' }}
             title={handoff.title}
           >
-            <Share2 size={11} />
-            <span>{handoff.label}</span>
-          </button>
+            {handoff.label}
+          </WjgButton>
         </div>
       </div>
 
@@ -633,7 +646,7 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
       </div>
 
       {/* Especificaciones técnicas de taller */}
-      <div style={{ background: 'rgba(0,0,0,0.25)', padding: '10px', borderRadius: '8px', fontSize: '0.78rem', margin: '10px 0' }}>
+      <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', padding: '10px', borderRadius: '8px', fontSize: '0.78rem', margin: '10px 0' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
           <span>🖨️ {ot.maquina_nombre}</span>
           <span>🧪 {ot.resina_nombre}</span>
@@ -642,10 +655,10 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
           ⏱️ Impresión: ~{ot.tiempo_impresion_min} min | Pintura: ~{ot.tiempo_pintura_min} min
         </div>
         <div style={{ display: 'flex', gap: '8px', fontSize: '0.72rem', flexWrap: 'wrap' }}>
-          <span style={{ color: ot.va_pintado ? '#c084fc' : 'var(--text-muted)' }}>
+          <span style={{ color: ot.va_pintado ? 'var(--wjg-tone-purple-text)' : 'var(--text-muted)' }}>
             {ot.va_pintado ? '🎨 Con Pintura' : '⚪ Sin Pintura'}
           </span>
-          <span style={{ color: ot.tiene_empaque ? '#4ade80' : 'var(--text-muted)' }}>
+          <span style={{ color: ot.tiene_empaque ? 'var(--wjg-tone-success-text)' : 'var(--text-muted)' }}>
             {ot.tiene_empaque ? '📦 Con Empaque' : '📦 Sin Empaque'}
           </span>
         </div>
@@ -654,20 +667,12 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
       {/* Acciones de la OT */}
       <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
         {sigEstado && sigEstado === 'Entregado' ? (
-          <button 
+          <WjgButton
             type="button"
-            className="btn btn-sm" 
-            style={{ 
-              flex: 1, 
-              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', 
-              borderColor: '#10b981', 
-              color: '#fff', 
-              fontWeight: 800,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px'
-            }}
+            variant="save"
+            size="sm"
+            leftIcon={<Check size={14} />}
+            style={{ flex: 1, fontWeight: 800 }}
             onClick={() =>
               setConfirmEstadoAction({
                 nuevoEstado: 'Entregado',
@@ -678,23 +683,26 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
               })
             }
           >
-            <Check size={14} />
-            <span>Marcar como Entregado</span>
-          </button>
+            Marcar como Entregado
+          </WjgButton>
         ) : sigEstado ? (
-          <button 
-            className="btn btn-primary btn-sm" 
+          <WjgButton
+            type="button"
+            variant="primary"
+            size="sm"
+            rightIcon={<ChevronRight size={14} />}
             style={{ flex: 1 }}
             onClick={() => onUpdateEstado(ot.id, sigEstado)}
           >
-            <span>Avanzar a {sigEstado}</span>
-            <ChevronRight size={14} />
-          </button>
+            Avanzar a {sigEstado}
+          </WjgButton>
         ) : estadoValido === 'Entregado' ? (
-          <button
+          <WjgButton
             type="button"
-            className="btn btn-secondary btn-sm"
-            style={{ color: '#34d399', borderColor: 'rgba(16, 185, 129, 0.4)', background: 'rgba(16, 185, 129, 0.1)' }}
+            variant="secondary"
+            size="sm"
+            leftIcon={<Check size={14} />}
+            style={{ color: 'var(--wjg-tone-success-text)', borderColor: 'var(--wjg-tone-success-border)', background: 'var(--wjg-tone-success-bg)' }}
             onClick={() =>
               setConfirmEstadoAction({
                 nuevoEstado: 'Listo para Entrega',
@@ -706,104 +714,105 @@ export const OTCardItem: React.FC<OTCardItemProps> = React.memo(({
             }
             title="Clic para reactivar orden si fue marcada como entregada por error"
           >
-            <Check size={14} />
-            <span>Entregado (Reactivar)</span>
-          </button>
+            Entregado (Reactivar)
+          </WjgButton>
         ) : null}
 
-        <button 
+        <WjgButton
           type="button"
-          className="btn btn-whatsapp btn-sm"
+          variant="whatsapp"
+          size="sm"
+          leftIcon={<Share2 size={13} />}
           onClick={() => onHandoffPorRol(ot)}
           title={handoff.title}
-          style={{ display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 700 }}
+          style={{ fontWeight: 700 }}
         >
-          <Share2 size={13} />
-          <span>{handoff.label}</span>
-        </button>
+          {handoff.label}
+        </WjgButton>
 
-        <button 
-          className="btn btn-secondary btn-sm"
+        <WjgButton
+          type="button"
+          variant="secondary"
+          size="sm"
+          leftIcon={<MessageCircle size={14} />}
           onClick={() => onNotificarCliente(ot)}
           title="Enviar actualización y enlace de seguimiento por WhatsApp al cliente"
         >
-          <MessageCircle size={14} />
-          <span>Avisar Cliente</span>
-        </button>
+          Avisar Cliente
+        </WjgButton>
 
-        <button 
-          className="btn btn-secondary btn-sm"
+        <WjgButton
+          type="button"
+          variant="secondary"
+          size="sm"
+          leftIcon={copiedOtId === ot.id ? <Check size={14} color="#4ade80" /> : <Compass size={14} color="var(--brand-cyan)" />}
           onClick={() => onCopyTrackingLink(ot)}
           title="Copiar enlace de seguimiento en vivo para el cliente"
         >
-          {copiedOtId === ot.id ? <Check size={14} color="#4ade80" /> : <Compass size={14} color="var(--brand-cyan)" />}
-          <span>{copiedOtId === ot.id ? '¡Copiado!' : 'Rastreo'}</span>
-        </button>
+          {copiedOtId === ot.id ? '¡Copiado!' : 'Rastreo'}
+        </WjgButton>
 
         {onOpenConsumoReal && (
-          <button
+          <WjgButton
             type="button"
-            className="btn btn-secondary btn-sm"
+            variant="secondary"
+            size="sm"
+            leftIcon={<Activity size={13} />}
             onClick={() => onOpenConsumoReal(ot)}
             style={{
-              borderColor: consumosRealesCount > 0 ? 'rgba(16, 185, 129, 0.45)' : 'rgba(56, 189, 248, 0.4)',
-              color: consumosRealesCount > 0 ? '#34d399' : '#38bdf8',
-              background: consumosRealesCount > 0 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(56, 189, 248, 0.08)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
+              borderColor: consumosRealesCount > 0 ? 'var(--wjg-tone-success-border)' : 'var(--wjg-tone-cyan-border)',
+              color: consumosRealesCount > 0 ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-cyan-text)',
+              background: consumosRealesCount > 0 ? 'var(--wjg-tone-success-bg)' : 'var(--wjg-tone-cyan-bg)',
               fontWeight: 700
             }}
             title="Registrar gramos reales, pinturas, guantes o extras gastados en Taller/Pintura"
           >
-            <Activity size={13} />
-            <span>{consumosRealesCount > 0 ? `Consumos (${consumosRealesCount})` : 'Consumo Real'}</span>
-          </button>
+            {consumosRealesCount > 0 ? `Consumos (${consumosRealesCount})` : 'Consumo Real'}
+          </WjgButton>
         )}
 
-        <button 
-          className="btn btn-secondary btn-sm"
+        <WjgButton
+          type="button"
+          variant="secondary"
+          size="sm"
+          leftIcon={<CreditCard size={13} />}
           onClick={() => onSetOtParaPago(ot)}
-          style={{ 
-            borderColor: ot.estado_pago === 'Pagado Total' ? 'rgba(16, 185, 129, 0.4)' : ot.estado_pago === 'Abono Parcial' ? 'rgba(245, 158, 11, 0.45)' : 'rgba(239, 68, 68, 0.35)', 
-            color: ot.estado_pago === 'Pagado Total' ? '#34d399' : ot.estado_pago === 'Abono Parcial' ? '#fbbf24' : '#f87171',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px'
+          style={{
+            borderColor: ot.estado_pago === 'Pagado Total' ? 'var(--wjg-tone-success-border)' : ot.estado_pago === 'Abono Parcial' ? 'var(--wjg-tone-warning-border)' : 'var(--wjg-tone-danger-border)',
+            color: ot.estado_pago === 'Pagado Total' ? 'var(--wjg-tone-success-text)' : ot.estado_pago === 'Abono Parcial' ? 'var(--wjg-tone-warning-text)' : 'var(--wjg-tone-danger-text)'
           }}
           title="Registrar o actualizar pago / abono recibido de esta orden"
         >
-          <CreditCard size={13} />
-          <span>Pago</span>
-        </button>
+          Pago
+        </WjgButton>
 
-        <button 
+        <WjgButton
           type="button"
-          className="btn btn-secondary btn-sm"
+          variant="secondary"
+          size="sm"
+          leftIcon={<Trash2 size={13} />}
           onClick={() => onSetOtParaEliminar(ot)}
-          style={{ 
-            borderColor: 'rgba(239, 68, 68, 0.35)', 
-            color: '#f87171',
-            background: 'rgba(239, 68, 68, 0.06)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px'
+          style={{
+            borderColor: 'var(--wjg-tone-danger-border)',
+            color: 'var(--wjg-tone-danger-text)',
+            background: 'var(--wjg-tone-danger-bg)'
           }}
           title="Cancelar y eliminar orden si el comprador se arrepintió u otro motivo"
         >
-          <Trash2 size={13} />
-          <span>Eliminar OT</span>
-        </button>
+          Eliminar OT
+        </WjgButton>
 
         {(estadoValido === 'Listo para Entrega' || (ot as any).estado_actual === 'ENTREGADO') && onGenerarCuentaCobro && (
-          <button 
-            className="btn btn-cyan btn-sm"
+          <WjgButton
+            type="button"
+            variant="cyan"
+            size="sm"
+            leftIcon={<Sparkles size={14} />}
+            fullWidth
             onClick={() => onGenerarCuentaCobro({ ...ot, estado: estadoValido })}
-            style={{ width: '100%' }}
           >
-            <Sparkles size={14} />
-            <span>Generar Cuenta de Cobro</span>
-          </button>
+            Generar Cuenta de Cobro
+          </WjgButton>
         )}
       </div>
 

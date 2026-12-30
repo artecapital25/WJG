@@ -26,7 +26,7 @@ export const WjgCard: React.FC<WjgCardProps> = ({
     <div
       className={`${variantClass} ${className}`.trim()}
       style={{
-        ...(variant === 'subtle' && !alertTone ? { background: 'rgba(13, 19, 31, 0.65)', boxShadow: 'none' } : {}),
+        ...(variant === 'subtle' && !alertTone ? { background: 'var(--bg-surface)', boxShadow: 'none' } : {}),
         ...(padding ? { padding } : {}),
         ...style,
       }}

@@ -152,25 +152,25 @@ export const OTCard: React.FC<OTCardProps> = ({
   return (
     <div
       style={{
-        backgroundColor: '#111827',
+        backgroundColor: 'var(--bg-card)',
         borderRadius: '12px',
-        border: `1px solid ${cumple50 ? 'rgba(255, 255, 255, 0.1)' : 'rgba(245, 158, 11, 0.4)'}`,
+        border: `1px solid ${cumple50 ? 'var(--border-subtle)' : 'var(--wjg-tone-warning-border)'}`,
         padding: '16px',
         marginBottom: '12px',
         position: 'relative',
-        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
+        boxShadow: 'var(--shadow-card)',
       }}
     >
       {/* Header de la tarjeta */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
         <div>
-          <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase' }}>
+          <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--brand-cyan)', textTransform: 'uppercase' }}>
             {ot.numero_ot}
           </span>
-          <h4 style={{ margin: '2px 0 0', fontSize: '1rem', color: '#fff', fontWeight: 700 }}>
+          <h4 style={{ margin: '2px 0 0', fontSize: '1rem', color: 'var(--text-main)', fontWeight: 700 }}>
             {ot.item_nombre}
           </h4>
-          <span style={{ fontSize: '0.75rem', color: '#9ca3af' }}>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
             Cliente: {ot.cliente_nombre} {ot.cliente_telefono ? `• ${ot.cliente_telefono}` : ''}
           </span>
         </div>
@@ -180,9 +180,9 @@ export const OTCard: React.FC<OTCardProps> = ({
             fontWeight: 800,
             padding: '3px 8px',
             borderRadius: '9999px',
-            backgroundColor: 'rgba(56, 189, 248, 0.15)',
-            color: '#38bdf8',
-            border: '1px solid rgba(56, 189, 248, 0.3)',
+            backgroundColor: 'var(--wjg-tone-cyan-bg)',
+            color: 'var(--wjg-tone-cyan-text)',
+            border: '1px solid var(--wjg-tone-cyan-border)',
           }}
         >
           {ot.estado}
@@ -192,14 +192,14 @@ export const OTCard: React.FC<OTCardProps> = ({
       {/* Barra de progreso financiero (Regla del 50%) */}
       <div style={{ margin: '12px 0' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', marginBottom: '4px' }}>
-          <span style={{ color: '#9ca3af' }}>
-            Abonado: <strong style={{ color: '#fff' }}>${abonado.toLocaleString('es-CO')}</strong> / ${total.toLocaleString('es-CO')}
+          <span style={{ color: 'var(--text-muted)' }}>
+            Abonado: <strong style={{ color: 'var(--text-main)' }}>${abonado.toLocaleString('es-CO')}</strong> / ${total.toLocaleString('es-CO')}
           </span>
-          <span style={{ fontWeight: 800, color: cumple50 ? '#34d399' : '#fbbf24' }}>
+          <span style={{ fontWeight: 800, color: cumple50 ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-warning-text)' }}>
             {porcentajeAbonado}%
           </span>
         </div>
-        <div style={{ width: '100%', height: '8px', backgroundColor: '#1f2937', borderRadius: '4px', overflow: 'hidden' }}>
+        <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--bg-elevated)', borderRadius: '4px', overflow: 'hidden' }}>
           <div
             style={{
               width: `${porcentajeAbonado}%`,
@@ -243,9 +243,9 @@ export const OTCard: React.FC<OTCardProps> = ({
             flex: 1,
             padding: '8px 12px',
             borderRadius: '8px',
-            backgroundColor: '#1e293b',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
-            color: '#34d399',
+            backgroundColor: 'var(--bg-elevated)',
+            border: '1px solid var(--border-subtle)',
+            color: 'var(--wjg-tone-success-text)',
             fontSize: '0.78rem',
             fontWeight: 700,
             cursor: 'pointer',
@@ -382,32 +382,33 @@ export const OTCard: React.FC<OTCardProps> = ({
         >
           <div
             style={{
-              backgroundColor: '#1e293b',
+              backgroundColor: 'var(--bg-popover)',
               borderRadius: '16px',
               padding: '20px',
               maxWidth: '380px',
               width: '100%',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
+              border: '1px solid var(--border-specular)',
+              boxShadow: 'var(--shadow-popover)',
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 style={{ margin: '0 0 8px', fontSize: '1.1rem', color: '#fff' }}>
+            <h3 style={{ margin: '0 0 8px', fontSize: '1.1rem', color: 'var(--text-main)' }}>
               Registrar Abono - {ot.numero_ot}
             </h3>
-            <p style={{ margin: '0 0 16px', fontSize: '0.8rem', color: '#94a3b8' }}>
-              Saldo pendiente: <strong style={{ color: '#38bdf8' }}>${saldo.toLocaleString('es-CO')} COP</strong>
+            <p style={{ margin: '0 0 16px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              Saldo pendiente: <strong style={{ color: 'var(--brand-cyan)' }}>${saldo.toLocaleString('es-CO')} COP</strong>
             </p>
 
             {/* Medios de Pago Oficiales WJGEEKS */}
             <div
               style={{
-                backgroundColor: 'rgba(15, 23, 42, 0.6)',
+                backgroundColor: 'var(--bg-elevated)',
                 padding: '10px 12px',
                 borderRadius: '8px',
                 fontSize: '0.75rem',
-                color: '#cbd5e1',
+                color: 'var(--text-main)',
                 marginBottom: '16px',
-                border: '1px solid rgba(255, 255, 255, 0.05)',
+                border: '1px solid var(--border-subtle)',
               }}
             >
               <div>• <strong>Bre-B (Llave Única):</strong> <code>0090778625</code></div>
@@ -416,7 +417,7 @@ export const OTCard: React.FC<OTCardProps> = ({
 
             <form onSubmit={submitAbono}>
               <div style={{ marginBottom: '12px' }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '4px' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
                   Monto del Abono (COP):
                 </label>
                 <WjgNumberInput
@@ -432,9 +433,9 @@ export const OTCard: React.FC<OTCardProps> = ({
                   inputStyle={{
                     padding: '8px 12px',
                     borderRadius: '8px',
-                    backgroundColor: '#0f172a',
-                    border: '1px solid #334155',
-                    color: '#fff',
+                    backgroundColor: 'var(--bg-surface)',
+                    border: '1px solid var(--border-subtle)',
+                    color: 'var(--text-main)',
                     fontSize: '0.9rem',
                     boxSizing: 'border-box',
                   }}
@@ -442,7 +443,7 @@ export const OTCard: React.FC<OTCardProps> = ({
               </div>
 
               <div style={{ marginBottom: '12px' }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '4px' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
                   Método de Pago:
                 </label>
                 <WjgSelect
@@ -458,7 +459,7 @@ export const OTCard: React.FC<OTCardProps> = ({
               </div>
 
               <div style={{ marginBottom: '16px' }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '4px' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
                   Referencia / Comprobante:
                 </label>
                 <input
@@ -470,9 +471,9 @@ export const OTCard: React.FC<OTCardProps> = ({
                     width: '100%',
                     padding: '8px 12px',
                     borderRadius: '8px',
-                    backgroundColor: '#0f172a',
-                    border: '1px solid #334155',
-                    color: '#fff',
+                    backgroundColor: 'var(--bg-surface)',
+                    border: '1px solid var(--border-subtle)',
+                    color: 'var(--text-main)',
                     fontSize: '0.85rem',
                     boxSizing: 'border-box',
                   }}
@@ -488,8 +489,8 @@ export const OTCard: React.FC<OTCardProps> = ({
                     padding: '8px',
                     borderRadius: '8px',
                     backgroundColor: 'transparent',
-                    border: '1px solid #475569',
-                    color: '#cbd5e1',
+                    border: '1px solid var(--border-specular)',
+                    color: 'var(--text-main)',
                     fontSize: '0.8rem',
                     cursor: 'pointer',
                   }}

@@ -8,6 +8,7 @@ import {
   Eye
 } from 'lucide-react';
 import { CotizadorItemListProps } from '../types/cotizador.types';
+import { WjgButton } from '../../../components/ui';
 import { detect3DPlatform, formatExternalUrl } from '../../../services/platformUtils';
 
 export const CotizadorItemList: React.FC<CotizadorItemListProps> = React.memo(({
@@ -296,25 +297,26 @@ export const CotizadorItemList: React.FC<CotizadorItemListProps> = React.memo(({
           </div>
 
           <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              style={{ padding: '5px 8px', color: '#fbbf24', borderColor: 'rgba(245, 158, 11, 0.35)', display: 'flex', alignItems: 'center', gap: '4px' }}
+            <WjgButton
+              variant="secondary"
+              size="sm"
+              leftIcon={<Edit size={13} />}
+              style={{ padding: '5px 8px', color: 'var(--wjg-tone-warning-text)', borderColor: 'var(--wjg-tone-warning-border)' }}
               onClick={() => onOpenEditPiece(item)}
               title="Editar medidas, material, procesos y precio"
             >
-              <Edit size={13} />
               <span style={{ fontSize: '0.72rem' }}>Editar</span>
-            </button>
+            </WjgButton>
 
-            <button 
-              type="button" 
-              className="btn btn-danger btn-sm"
+            <WjgButton
+              variant="danger"
+              size="sm"
               onClick={() => onRemoveItem(item.id)}
               title="Eliminar ítem"
+              aria-label="Eliminar ítem"
             >
               <Trash2 size={14} />
-            </button>
+            </WjgButton>
           </div>
         </div>
       ))}

@@ -307,8 +307,9 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
       <div
         className="cotizador-section-card"
         style={{
-          border: '1px solid rgba(56, 189, 248, 0.3)',
-          background: 'linear-gradient(180deg, rgba(13, 19, 31, 0.96), rgba(7, 10, 16, 0.98))'
+          border: '1px solid var(--wjg-tone-info-border)',
+          background: 'var(--bg-surface)',
+          boxShadow: 'var(--shadow-card)'
         }}
       >
         <div
@@ -323,7 +324,7 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <TrendingUp size={16} color="#38bdf8" />
-            <span style={{ fontSize: '0.88rem', fontWeight: 800, color: '#f8fafc', fontFamily: 'var(--font-display)' }}>
+            <span style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-main)', fontFamily: 'var(--font-display)' }}>
               Resumen Financiero & Precio
             </span>
           </div>
@@ -347,7 +348,7 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
 
         {/* Switch Dual: Margen Bruto vs Markup */}
         <div style={{ marginBottom: '12px' }}>
-          <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, marginBottom: '6px' }}>
+          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600, marginBottom: '6px' }}>
             Fórmula de Rentabilidad (Comparativa en Vivo):
           </div>
           <div className="modo-margen-switch" role="group" aria-label="Modo de cálculo de margen">
@@ -392,13 +393,13 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
             marginBottom: '8px'
           }}
         >
-          <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#cbd5e1' }}>
+          <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)' }}>
             Objetivo de Precio:
           </span>
           <div
             style={{
               display: 'inline-flex',
-              background: 'rgba(15, 23, 42, 0.9)',
+              background: 'var(--bg-elevated)',
               borderRadius: '8px',
               padding: '2px',
               border: '1px solid rgba(255,255,255,0.1)'
@@ -442,7 +443,7 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
         {tipoObjetivoPrecio === 'porcentaje' ? (
           <div style={{ marginBottom: '12px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <span style={{ fontSize: '0.76rem', color: '#e2e8f0', fontWeight: 600 }}>
+              <span style={{ fontSize: '0.76rem', color: 'var(--text-main)', fontWeight: 600 }}>
                 {modoMargen === 'margen_bruto' ? 'Margen Bruto Objetivo:' : 'Markup Objetivo:'}
               </span>
               <span className="tabular-nums" style={{ fontSize: '0.95rem', fontWeight: 800, color: '#38bdf8' }}>
@@ -488,7 +489,7 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
               placeholder="Ej: 25000"
               unit="COP c/u"
             />
-            <div style={{ fontSize: '0.68rem', color: '#94a3b8', marginTop: '4px' }}>
+            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '4px' }}>
               Ganancia Inversa: el sistema calcula el precio para que te queden exactamente esos COP libres tras costos y pasarela.
             </div>
           </div>
@@ -540,8 +541,8 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
                       </span>
                     )}
                   </div>
-                  <div className="tabular-nums" style={{ fontSize: '0.76rem', color: '#94a3b8', marginTop: '2px' }}>
-                    Total lote ({cantidad} und.): <strong style={{ color: '#e2e8f0' }}>{formatCop(calculoEnVivo.precio_total)} COP</strong>
+                  <div className="tabular-nums" style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    Total lote ({cantidad} und.): <strong style={{ color: 'var(--text-main)' }}>{formatCop(calculoEnVivo.precio_total)} COP</strong>
                   </div>
                 </div>
                 <div className="price-hero-amount tabular-nums" style={{ textAlign: 'right' }}>
@@ -550,12 +551,12 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
                       calculoEnVivo.precio_unitario_original &&
                       calculoEnVivo.precio_unitario_original > calculoEnVivo.precio_unitario
                   ) && (
-                    <div style={{ fontSize: '0.78rem', textDecoration: 'line-through', color: '#94a3b8', fontWeight: 500 }}>
+                    <div style={{ fontSize: '0.78rem', textDecoration: 'line-through', color: 'var(--text-muted)', fontWeight: 500 }}>
                       {formatCop(calculoEnVivo.precio_unitario_original)}
                     </div>
                   )}
                   <div style={{ fontSize: '1.65rem', lineHeight: 1.05 }}>{formatCop(calculoEnVivo.precio_unitario)}</div>
-                  <div style={{ fontSize: '0.7rem', fontWeight: 600, color: '#94a3b8' }}>COP c/u</div>
+                  <div style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)' }}>COP c/u</div>
                 </div>
               </div>
 
@@ -570,7 +571,7 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
                 }}
               >
                 <div style={{ background: 'rgba(16, 185, 129, 0.1)', borderRadius: '8px', padding: '6px 8px' }}>
-                  <div style={{ fontSize: '0.66rem', color: '#94a3b8', textTransform: 'uppercase' }}>Ganancia Neta / Lote</div>
+                  <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Ganancia Neta / Lote</div>
                   <div className="tabular-nums" style={{ fontSize: '0.88rem', fontWeight: 800, color: '#34d399' }}>
                     +{formatCop(calculoEnVivo.utilidad_neta_unitaria)} <span style={{ fontSize: '0.7rem', fontWeight: 600 }}>({Math.round((calculoEnVivo.margen_real_venta_pct || 0) * 10) / 10}%)</span>
                   </div>
@@ -578,12 +579,12 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
                     Lote: +{formatCop(calculoEnVivo.utilidad_neta_total)} COP
                   </div>
                 </div>
-                <div style={{ background: 'rgba(15, 23, 42, 0.65)', borderRadius: '8px', padding: '6px 8px' }}>
-                  <div style={{ fontSize: '0.66rem', color: '#94a3b8', textTransform: 'uppercase' }}>Costo Real Taller</div>
-                  <div className="tabular-nums" style={{ fontSize: '0.88rem', fontWeight: 800, color: '#f8fafc' }}>
+                <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '6px 8px' }}>
+                  <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Costo Real Taller</div>
+                  <div className="tabular-nums" style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-main)' }}>
                     {formatCop(calculoEnVivo.costo_base_produccion)} c/u
                   </div>
-                  <div className="tabular-nums" style={{ fontSize: '0.68rem', color: '#94a3b8' }}>
+                  <div className="tabular-nums" style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                     Lote: {formatCop(calculoEnVivo.costo_base_produccion * cantidad)} COP
                   </div>
                 </div>
@@ -614,7 +615,7 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
                       />
                     )}
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.66rem', color: '#94a3b8', marginTop: '4px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.66rem', color: 'var(--text-muted)', marginTop: '4px' }}>
                     <span>Composición de costos vs utilidad</span>
                     <span>Entrega: {calculoEnVivo.tiempo_entrega}</span>
                   </div>
@@ -642,7 +643,7 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
                   <div style={{ color: '#34d399', fontWeight: 700 }}>
                     Descuento Volumen ({cantidad} und.)
                   </div>
-                  <div style={{ color: '#94a3b8', fontSize: '0.68rem' }}>
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.68rem' }}>
                     {calculoEnVivo.aplica_descuento_volumen && (calculoEnVivo.descuento_volumen_porcentaje || 0) > 0
                       ? `${calculoEnVivo.descuento_volumen_porcentaje}% OFF • -${formatCop(calculoEnVivo.descuento_volumen_monto)}/u`
                       : 'Escala: 6+ (10%), 12+ (15%), 24+ (20%)'}
@@ -669,22 +670,22 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
                 marginBottom: '12px'
               }}
             >
-              <div style={{ background: 'rgba(15, 23, 42, 0.65)', borderRadius: '8px', padding: '6px 8px' }}>
-                <div style={{ fontSize: '0.64rem', color: '#94a3b8' }}>{labelMaterial}</div>
+              <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '6px 8px' }}>
+                <div style={{ fontSize: '0.64rem', color: 'var(--text-muted)' }}>{labelMaterial}</div>
                 <div className="tabular-nums" style={{ fontSize: '0.8rem', fontWeight: 700, color: '#38bdf8' }}>{unidadPesoLabel}</div>
                 <div style={{ fontSize: '0.62rem', color: '#64748b' }}>{detalleMaterial}</div>
               </div>
-              <div style={{ background: 'rgba(15, 23, 42, 0.65)', borderRadius: '8px', padding: '6px 8px' }}>
-                <div style={{ fontSize: '0.64rem', color: '#94a3b8' }}>Tiempo Máq.</div>
-                <div className="tabular-nums" style={{ fontSize: '0.8rem', fontWeight: 700, color: '#f8fafc' }}>
+              <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '6px 8px' }}>
+                <div style={{ fontSize: '0.64rem', color: 'var(--text-muted)' }}>Tiempo Máq.</div>
+                <div className="tabular-nums" style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-main)' }}>
                   {Math.floor(calculoEnVivo.tiempo_impresion_min / 60)}h {calculoEnVivo.tiempo_impresion_min % 60}m
                 </div>
                 <div style={{ fontSize: '0.62rem', color: '#64748b' }}>
                   {calculoEnVivo.maquinas_involucradas?.length || 1} equipo(s)
                 </div>
               </div>
-              <div style={{ background: 'rgba(15, 23, 42, 0.65)', borderRadius: '8px', padding: '6px 8px' }}>
-                <div style={{ fontSize: '0.64rem', color: '#94a3b8' }}>Riesgo + Desg.</div>
+              <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: '8px', padding: '6px 8px' }}>
+                <div style={{ fontSize: '0.64rem', color: 'var(--text-muted)' }}>Riesgo + Desg.</div>
                 <div className="tabular-nums" style={{ fontSize: '0.8rem', fontWeight: 700, color: '#fbbf24' }}>
                   {formatCop((calculoEnVivo.costo_repuestos_maquina || 0) + (calculoEnVivo.costo_riesgo_fallo || 0) + (calculoEnVivo.costo_depreciacion_maquina || 0))}
                 </div>
@@ -704,19 +705,19 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
                   marginBottom: '6px'
                 }}
               >
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#e2e8f0' }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-main)' }}>
                   Control por Apartado (Unitario)
                 </span>
-                <span style={{ fontSize: '0.66rem', color: '#94a3b8' }}>
+                <span style={{ fontSize: '0.66rem', color: 'var(--text-muted)' }}>
                   Costo vs Cobro al Cliente
                 </span>
               </div>
 
               <div
                 style={{
-                  background: 'rgba(15, 23, 42, 0.65)',
+                  background: 'var(--bg-elevated)',
                   borderRadius: '10px',
-                  border: '1px solid rgba(255,255,255,0.06)',
+                  border: '1px solid var(--border-subtle)',
                   overflow: 'hidden'
                 }}
               >
@@ -727,10 +728,10 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
                     padding: '6px 10px',
                     fontSize: '0.65rem',
                     fontWeight: 700,
-                    color: '#94a3b8',
+                    color: 'var(--text-muted)',
                     textTransform: 'uppercase',
                     borderBottom: '1px solid rgba(255,255,255,0.08)',
-                    background: 'rgba(0,0,0,0.25)'
+                    background: 'var(--bg-elevated)'
                   }}
                 >
                   <span>Apartado</span>
@@ -751,7 +752,7 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
                       }}
                     >
                       <div style={{ minWidth: 0, paddingRight: '6px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#e2e8f0', fontWeight: 600 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)', fontWeight: 600 }}>
                           <span
                             style={{
                               width: '7px',
@@ -780,7 +781,7 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
                           </span>
                         )}
                       </div>
-                      <span className="tabular-nums" style={{ textAlign: 'right', color: '#94a3b8' }}>
+                      <span className="tabular-nums" style={{ textAlign: 'right', color: 'var(--text-muted)' }}>
                         {formatCop(ap.costoUnitario)}
                       </span>
                       <span className="tabular-nums" style={{ textAlign: 'right', fontWeight: 700, color: '#38bdf8' }}>
@@ -958,10 +959,10 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
                 gap: '8px',
                 cursor: 'pointer',
                 fontSize: '0.8rem',
-                color: '#cbd5e1',
+                color: 'var(--text-muted)',
                 padding: '8px 10px',
                 borderRadius: '8px',
-                background: 'rgba(15, 23, 42, 0.5)',
+                background: 'var(--bg-elevated)',
                 border: '1px solid var(--border-subtle)'
               }}
             >

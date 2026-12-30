@@ -417,49 +417,53 @@ ${itemsText}
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button
+          <WjgButton
             type="button"
-            className={`btn ${copiedCatalog ? 'btn-primary' : 'btn-secondary'} btn-sm`}
+            variant={copiedCatalog ? 'primary' : 'secondary'}
+            size="sm"
+            leftIcon={copiedCatalog ? <Check size={14} /> : <Share2 size={14} />}
             onClick={handleCopyFullCatalog}
             title="Copiar lista de productos disponibles para enviar por WhatsApp"
           >
-            {copiedCatalog ? <Check size={14} /> : <Share2 size={14} />}
-            <span>{copiedCatalog ? '¡Catálogo Copiado! 🎉' : 'Copiar Catálogo WhatsApp'}</span>
-          </button>
+            {copiedCatalog ? '¡Catálogo Copiado! 🎉' : 'Copiar Catálogo WhatsApp'}
+          </WjgButton>
 
           {onRefreshStock && (
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
+              leftIcon={<RefreshCw size={14} style={{ animation: isRefreshing ? 'spin 1s linear infinite' : 'none' }} />}
               onClick={handleManualRefresh}
               disabled={isRefreshing}
               title="Sincronizar productos en stock directamente desde Supabase"
             >
-              <RefreshCw size={14} style={{ animation: isRefreshing ? 'spin 1s linear infinite' : 'none' }} />
-              <span>{isRefreshing ? 'Sincronizando...' : 'Sincronizar Nube'}</span>
-            </button>
+              {isRefreshing ? 'Sincronizando...' : 'Sincronizar Nube'}
+            </WjgButton>
           )}
 
           {onOpenProduccionInterna && (
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
               onClick={onOpenProduccionInterna}
-              style={{ border: '1px solid rgba(56, 189, 248, 0.4)', color: '#38bdf8', fontWeight: 700 }}
+              style={{ borderColor: 'var(--wjg-tone-cyan-border)', color: 'var(--wjg-tone-cyan-text)', fontWeight: 700 }}
               title="Registrar piezas de exhibición, vitrina, pruebas de calibración o fallas"
             >
-              <span>🧪 Pruebas & Exhibición</span>
-            </button>
+              🧪 Pruebas & Exhibición
+            </WjgButton>
           )}
 
-          <button
+          <WjgButton
             type="button"
-            className="btn btn-cyan btn-sm"
+            variant="cyan"
+            size="sm"
+            leftIcon={<Plus size={15} />}
             onClick={() => handleOpenModal()}
           >
-            <Plus size={15} />
-            <span>Agregar Producto a Stock</span>
-          </button>
+            Agregar Producto a Stock
+          </WjgButton>
         </div>
       </div>
 
@@ -493,15 +497,16 @@ ${itemsText}
             <span>¡"{addedPieceName}" fue agregado exitosamente a tu cotización!</span>
           </div>
           {onNavigateToCotizador && (
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
+              rightIcon={<ArrowRight size={13} />}
               onClick={onNavigateToCotizador}
               style={{ padding: '3px 10px', fontSize: '0.75rem' }}
             >
-              <span>Ver Cotización</span>
-              <ArrowRight size={13} />
-            </button>
+              Ver Cotización
+            </WjgButton>
           )}
         </div>
       )}
@@ -518,37 +523,37 @@ ${itemsText}
             <Boxes size={14} color="var(--brand-cyan)" />
             <span>Referencias Activas</span>
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#fff', marginTop: '4px' }}>
+          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '4px' }}>
             {totalReferencias}
           </div>
         </div>
 
         <div className="glass-card" style={{ padding: '14px', margin: 0 }}>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Package size={14} color="#34d399" />
+            <Package size={14} color="var(--wjg-tone-success-text)" />
             <span>Unidades en Taller</span>
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#34d399', marginTop: '4px' }}>
+          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--wjg-tone-success-text)', marginTop: '4px' }}>
             {totalUnidadesStock} <span style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--text-muted)' }}>und</span>
           </div>
         </div>
 
         <div className="glass-card" style={{ padding: '14px', margin: 0 }}>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <TrendingUp size={14} color="#38bdf8" />
+            <TrendingUp size={14} color="var(--wjg-tone-cyan-text)" />
             <span>Valor del Inventario</span>
           </div>
-          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#38bdf8', marginTop: '4px' }}>
+          <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--wjg-tone-cyan-text)', marginTop: '4px' }}>
             ${valorTotalInventario.toLocaleString('es-CO')} <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>COP</span>
           </div>
         </div>
 
         <div className="glass-card" style={{ padding: '14px', margin: 0 }}>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <AlertTriangle size={14} color={productosAgotados > 0 ? '#fbbf24' : '#64748b'} />
+            <AlertTriangle size={14} color={productosAgotados > 0 ? 'var(--wjg-tone-warning-text)' : 'var(--text-subtle)'} />
             <span>Agotados / Por Producir</span>
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: productosAgotados > 0 ? '#fbbf24' : '#64748b', marginTop: '4px' }}>
+          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: productosAgotados > 0 ? 'var(--wjg-tone-warning-text)' : 'var(--text-subtle)', marginTop: '4px' }}>
             {productosAgotados}
           </div>
         </div>
@@ -595,15 +600,16 @@ ${itemsText}
           {categoriasChips.map(cat => {
             const isSelected = selectedCategoria === cat;
             return (
-              <button
+              <WjgButton
                 key={cat}
                 type="button"
-                className={`btn btn-sm ${isSelected ? 'btn-cyan' : 'btn-secondary'}`}
+                variant={isSelected ? 'cyan' : 'secondary'}
+                size="sm"
                 onClick={() => setSelectedCategoria(cat)}
                 style={{ fontSize: '0.75rem', padding: '4px 12px', whiteSpace: 'nowrap' }}
               >
                 {cat}
-              </button>
+              </WjgButton>
             );
           })}
         </div>
@@ -613,7 +619,7 @@ ${itemsText}
       {productosFiltrados.length === 0 ? (
         <div className="glass-card" style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--text-muted)' }}>
           <Package size={40} style={{ opacity: 0.4, margin: '0 auto 12px' }} />
-          <h3 style={{ fontSize: '1rem', color: '#fff', margin: '0 0 6px' }}>No se encontraron productos</h3>
+          <h3 style={{ fontSize: '1rem', color: 'var(--text-main)', margin: '0 0 6px' }}>No se encontraron productos</h3>
           <p style={{ fontSize: '0.8rem', margin: 0 }}>
             {searchTerm || selectedCategoria !== 'Todos'
               ? 'Prueba ajustando el término de búsqueda o la categoría seleccionada.'
@@ -664,9 +670,9 @@ ${itemsText}
                     height: '180px',
                     borderRadius: '10px',
                     overflow: 'hidden',
-                    background: '#090d15',
+                    background: 'var(--bg-elevated)',
                     position: 'relative',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                    border: '1px solid var(--border-subtle)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -705,15 +711,16 @@ ${itemsText}
                       <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
                         <Package size={36} style={{ opacity: 0.3, margin: '0 auto 6px' }} />
                         <div style={{ fontSize: '0.72rem' }}>Sin foto asignada</div>
-                        <button
+                        <WjgButton
                           type="button"
-                          className="btn btn-secondary btn-sm"
+                          variant="secondary"
+                          size="sm"
+                          leftIcon={<Camera size={12} />}
                           style={{ fontSize: '0.68rem', padding: '3px 8px', marginTop: '6px' }}
                           onClick={() => handleOpenModal(prod)}
                         >
-                          <Camera size={12} />
-                          <span>+ Subir Foto</span>
-                        </button>
+                          Subir Foto
+                        </WjgButton>
                       </div>
                     )}
 
@@ -756,11 +763,11 @@ ${itemsText}
 
                   {/* Nombre y Precio */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px', marginBottom: '6px' }}>
-                    <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#fff', margin: 0, lineHeight: 1.3 }}>
+                    <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0, lineHeight: 1.3 }}>
                       {prod.nombre}
                     </h3>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#38bdf8' }}>
+                      <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--wjg-tone-cyan-text)' }}>
                         ${prod.precio_unitario.toLocaleString('es-CO')}
                       </div>
                       <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>COP</div>
@@ -776,7 +783,7 @@ ${itemsText}
                       <div>🎨 <strong>Material:</strong> {prod.material}</div>
                     )}
                     {prod.descripcion && (
-                      <div style={{ color: '#94a3b8', fontSize: '0.72rem', marginTop: '2px' }}>
+                      <div style={{ color: 'var(--text-subtle)', fontSize: '0.72rem', marginTop: '2px' }}>
                         {prod.descripcion}
                       </div>
                     )}
@@ -802,7 +809,7 @@ ${itemsText}
                   </div>
                   {/* Stepper rápido de Stock físico */}
                   <div style={{
-                    background: 'rgba(0, 0, 0, 0.35)',
+                    background: 'var(--bg-elevated)',
                     padding: '8px 12px',
                     borderRadius: '8px',
                     display: 'flex',
@@ -821,7 +828,7 @@ ${itemsText}
                         style={{
                           background: 'transparent',
                           border: 'none',
-                          color: prod.stock_actual > 0 ? '#ef4444' : 'var(--text-muted)',
+                          color: prod.stock_actual > 0 ? 'var(--wjg-tone-danger-accent)' : 'var(--text-muted)',
                           cursor: prod.stock_actual > 0 ? 'pointer' : 'not-allowed',
                           display: 'flex',
                           padding: '2px'
@@ -832,7 +839,7 @@ ${itemsText}
                         <MinusCircle size={18} />
                       </button>
 
-                      <span style={{ fontWeight: 800, fontSize: '0.95rem', minWidth: '24px', textAlign: 'center', color: hasStock ? '#fff' : '#ef4444' }}>
+                      <span style={{ fontWeight: 800, fontSize: '0.95rem', minWidth: '24px', textAlign: 'center', color: hasStock ? 'var(--text-main)' : 'var(--wjg-tone-danger-accent)' }}>
                         {prod.stock_actual}
                       </span>
 
@@ -842,7 +849,7 @@ ${itemsText}
                         style={{
                           background: 'transparent',
                           border: 'none',
-                          color: '#34d399',
+                          color: 'var(--wjg-tone-success-text)',
                           cursor: 'pointer',
                           display: 'flex',
                           padding: '2px'
@@ -857,49 +864,54 @@ ${itemsText}
                   {/* BOTONES DE ACCIÓN: AGREGAR A COTIZACIÓN, WHATSAPP, EDITAR, ELIMINAR */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     {onAgregarACotizacion && (
-                      <button
+                      <WjgButton
                         type="button"
-                        className="btn btn-cyan btn-sm"
+                        variant="cyan"
+                        size="sm"
+                        fullWidth
+                        leftIcon={<ShoppingCart size={13} />}
                         onClick={() => handleCargarACotizacion(prod)}
-                        style={{ width: '100%', fontSize: '0.78rem', justifyContent: 'center' }}
+                        style={{ fontSize: '0.78rem' }}
                         title="Agregar esta figura directamente al borrador de cotización"
                       >
-                        <ShoppingCart size={13} />
-                        <span>Agregar a Cotización</span>
-                      </button>
+                        Agregar a Cotización
+                      </WjgButton>
                     )}
 
                     <div style={{ display: 'flex', gap: '6px' }}>
-                      <button
+                      <WjgButton
                         type="button"
-                        className="btn btn-secondary btn-sm"
-                        style={{ flex: 1, fontSize: '0.74rem', padding: '5px 8px', justifyContent: 'center' }}
+                        variant="secondary"
+                        size="sm"
+                        leftIcon={isCopied ? <Check size={12} color="#34d399" /> : <Share2 size={12} />}
+                        style={{ flex: 1, fontSize: '0.74rem', padding: '5px 8px' }}
                         onClick={() => handleCopySingleProduct(prod)}
                         title="Copiar texto de venta para WhatsApp"
                       >
-                        {isCopied ? <Check size={12} color="#34d399" /> : <Share2 size={12} />}
-                        <span>{isCopied ? '¡Copiado!' : 'WhatsApp'}</span>
-                      </button>
+                        {isCopied ? '¡Copiado!' : 'WhatsApp'}
+                      </WjgButton>
 
-                      <button
+                      <WjgButton
                         type="button"
-                        className="btn btn-secondary btn-sm"
+                        variant="secondary"
+                        size="sm"
                         style={{ padding: '5px 8px' }}
                         onClick={() => handleOpenModal(prod)}
                         title="Editar producto"
                       >
                         <Edit3 size={13} />
-                      </button>
+                      </WjgButton>
 
-                      <button
+                      <WjgButton
                         type="button"
-                        className="btn btn-danger btn-sm"
+                        variant="danger"
+                        size="sm"
                         style={{ padding: '5px 8px' }}
                         onClick={() => handleDeleteProduct(prod.id, prod.nombre)}
                         title="Eliminar del stock"
                       >
                         <Trash2 size={13} />
-                      </button>
+                      </WjgButton>
                     </div>
                   </div>
                 </div>
@@ -1052,8 +1064,8 @@ ${itemsText}
         >
           <div
             style={{
-              background: 'var(--bg-card, #0f172a)',
-              border: '1px solid var(--border-subtle)',
+              background: 'var(--bg-popover)',
+              border: '1px solid var(--border-specular)',
               borderRadius: '14px',
               padding: '16px',
               maxWidth: '90vw',
@@ -1061,22 +1073,23 @@ ${itemsText}
               display: 'flex',
               flexDirection: 'column',
               gap: '12px',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.6)'
+              boxShadow: 'var(--shadow-popover)'
             }}
             onClick={e => e.stopPropagation()}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#fff' }}>
+              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-main)' }}>
                 {previewImage.title}
               </div>
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
+                variant="secondary"
+                size="sm"
                 onClick={() => setPreviewImage(null)}
                 style={{ padding: '4px 8px' }}
               >
                 <X size={16} />
-              </button>
+              </WjgButton>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', overflow: 'hidden', borderRadius: '10px', background: '#090d15', minHeight: '200px' }}>

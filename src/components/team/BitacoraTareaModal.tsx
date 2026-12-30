@@ -12,7 +12,7 @@ import { ConfiguracionTaller } from '../../types';
 import { UsuarioTaller } from '../../types/usuarios.types';
 import { useTareaAvances } from '../../hooks/useTareaAvances';
 import { MessagingHubService } from '../../services/messaging';
-import { WjgSwitch, toast } from '../ui';
+import { WjgButton, WjgSwitch, toast } from '../ui';
 
 interface BitacoraTareaModalProps {
   isOpen: boolean;
@@ -197,21 +197,21 @@ export const BitacoraTareaModal: React.FC<BitacoraTareaModalProps> = ({
           maxHeight: '92vh',
           display: 'flex',
           flexDirection: 'column',
-          backgroundColor: '#0f172a',
-          border: '1px solid rgba(56, 189, 248, 0.25)',
+          backgroundColor: 'var(--bg-popover)',
+          border: '1px solid var(--wjg-tone-cyan-border)',
           borderRadius: '16px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
+          boxShadow: 'var(--shadow-popover)',
           overflow: 'hidden'
         }}
       >
         {/* CABECERA DEL MODAL */}
         <div style={{
           padding: '18px 20px',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+          borderBottom: '1px solid var(--border-subtle)',
           display: 'flex',
           alignItems: 'flex-start',
           justifyContent: 'space-between',
-          background: 'linear-gradient(180deg, rgba(30, 41, 59, 0.6) 0%, rgba(15, 23, 42, 0) 100%)'
+          background: 'var(--bg-elevated)'
         }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
@@ -220,18 +220,18 @@ export const BitacoraTareaModal: React.FC<BitacoraTareaModalProps> = ({
                 textTransform: 'uppercase',
                 fontWeight: 800,
                 letterSpacing: '0.05em',
-                color: '#38bdf8',
-                background: 'rgba(56, 189, 248, 0.12)',
+                color: 'var(--wjg-tone-cyan-text)',
+                background: 'var(--wjg-tone-cyan-bg)',
                 padding: '2px 8px',
                 borderRadius: '4px'
               }}>
                 Bitácora de Taller
               </span>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                Asignado a: <strong style={{ color: '#fff' }}>{tarea.asignado_a}</strong>
+                Asignado a: <strong style={{ color: 'var(--text-main)' }}>{tarea.asignado_a}</strong>
               </span>
             </div>
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+            <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
               {tarea.titulo}
             </h2>
           </div>
@@ -240,8 +240,8 @@ export const BitacoraTareaModal: React.FC<BitacoraTareaModalProps> = ({
             type="button"
             onClick={onClose}
             style={{
-              background: 'rgba(255, 255, 255, 0.05)',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-subtle)',
               borderRadius: '8px',
               color: 'var(--text-muted)',
               cursor: 'pointer',
@@ -259,8 +259,8 @@ export const BitacoraTareaModal: React.FC<BitacoraTareaModalProps> = ({
         {/* BARRA DE PROGRESO GENERAL DE LA TAREA */}
         <div style={{
           padding: '12px 20px',
-          background: 'rgba(15, 23, 42, 0.8)',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.05)'
+          background: 'var(--bg-surface)',
+          borderBottom: '1px solid var(--border-subtle)'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
             <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -308,14 +308,14 @@ export const BitacoraTareaModal: React.FC<BitacoraTareaModalProps> = ({
           <form 
             onSubmit={handleGuardar}
             style={{
-              backgroundColor: 'rgba(30, 41, 59, 0.5)',
-              border: '1px solid rgba(56, 189, 248, 0.2)',
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--wjg-tone-cyan-border)',
               borderRadius: '12px',
               padding: '16px'
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Sparkles size={15} color="#38bdf8" />
                 Registrar nuevo avance o hallazgo
               </span>
@@ -427,31 +427,27 @@ export const BitacoraTareaModal: React.FC<BitacoraTareaModalProps> = ({
               />
             </div>
 
-            <button
+            <WjgButton
               type="submit"
+              variant="primary"
+              fullWidth
               disabled={isSaving || !nota.trim()}
-              className="btn btn-primary"
+              leftIcon={<Send size={15} />}
               style={{
-                width: '100%',
                 fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
                 padding: '10px',
                 opacity: isSaving || !nota.trim() ? 0.6 : 1
               }}
             >
-              <Send size={15} />
-              <span>{isSaving ? 'Guardando avance...' : 'Guardar Avance en Bitácora'}</span>
-            </button>
+              {isSaving ? 'Guardando avance...' : 'Guardar Avance en Bitácora'}
+            </WjgButton>
           </form>
 
           {/* LÍNEA DE TIEMPO (TIMELINE) DE AVANCES */}
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
               <Clock size={16} color="var(--brand-cyan)" />
-              <h3 style={{ fontSize: '0.95rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+              <h3 style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                 Historial de Avances ({avances.length})
               </h3>
             </div>
@@ -465,13 +461,13 @@ export const BitacoraTareaModal: React.FC<BitacoraTareaModalProps> = ({
               <div style={{
                 textAlign: 'center',
                 padding: '32px 16px',
-                background: 'rgba(255, 255, 255, 0.02)',
+                background: 'var(--bg-elevated)',
                 borderRadius: '12px',
-                border: '1px dashed rgba(255, 255, 255, 0.1)',
+                border: '1px dashed var(--border-specular)',
                 color: 'var(--text-muted)'
               }}>
                 <MessageSquare size={32} style={{ marginBottom: '8px', opacity: 0.5 }} />
-                <p style={{ fontSize: '0.85rem', margin: '0 0 4px 0', color: '#fff', fontWeight: 600 }}>
+                <p style={{ fontSize: '0.85rem', margin: '0 0 4px 0', color: 'var(--text-main)', fontWeight: 600 }}>
                   Sin notas de progreso aún
                 </p>
                 <p style={{ fontSize: '0.78rem', margin: 0 }}>
@@ -504,8 +500,8 @@ export const BitacoraTareaModal: React.FC<BitacoraTareaModalProps> = ({
                       key={av.id}
                       style={{
                         position: 'relative',
-                        backgroundColor: 'rgba(30, 41, 59, 0.45)',
-                        border: '1px solid rgba(255, 255, 255, 0.06)',
+                        backgroundColor: 'var(--bg-elevated)',
+                        border: '1px solid var(--border-subtle)',
                         borderRadius: '10px',
                         padding: '12px 14px',
                         transition: 'border-color 0.15s ease'
@@ -520,7 +516,7 @@ export const BitacoraTareaModal: React.FC<BitacoraTareaModalProps> = ({
                         height: '10px',
                         borderRadius: '50%',
                         backgroundColor: badge.color,
-                        border: '2px solid #0f172a'
+                        border: '2px solid var(--bg-popover)'
                       }} />
 
                       {/* Header del ítem de avance */}
@@ -550,7 +546,7 @@ export const BitacoraTareaModal: React.FC<BitacoraTareaModalProps> = ({
                             {badge.initial}
                           </div>
 
-                          <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fff' }}>
+                          <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-main)' }}>
                             {av.usuario_nombre}
                           </span>
 
@@ -589,7 +585,7 @@ export const BitacoraTareaModal: React.FC<BitacoraTareaModalProps> = ({
                       {/* Texto de la nota */}
                       <p style={{
                         fontSize: '0.84rem',
-                        color: 'rgba(255, 255, 255, 0.9)',
+                        color: 'var(--text-main)',
                         margin: 0,
                         lineHeight: 1.5,
                         whiteSpace: 'pre-wrap',
@@ -608,19 +604,20 @@ export const BitacoraTareaModal: React.FC<BitacoraTareaModalProps> = ({
         {/* PIE DEL MODAL */}
         <div style={{
           padding: '12px 20px',
-          borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-          backgroundColor: 'rgba(15, 23, 42, 0.9)',
+          borderTop: '1px solid var(--border-subtle)',
+          backgroundColor: 'var(--bg-surface)',
           display: 'flex',
           justifyContent: 'flex-end'
         }}>
-          <button
+          <WjgButton
             type="button"
-            className="btn btn-secondary"
+            variant="secondary"
+            size="sm"
             onClick={onClose}
             style={{ fontSize: '0.82rem', padding: '6px 14px' }}
           >
             Cerrar Bitácora
-          </button>
+          </WjgButton>
         </div>
       </div>
     </div>

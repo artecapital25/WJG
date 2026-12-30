@@ -110,7 +110,7 @@ export const CalendarTimeGrid: React.FC<CalendarTimeGridProps> = ({
               <div style={{ fontSize: '0.7rem', fontWeight: 800, color: isHoy ? '#38bdf8' : 'var(--text-muted)', textTransform: 'uppercase' }}>
                 {d.dayOfWeekFull || d.dateStr}
               </div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 900, color: isHoy ? '#38bdf8' : '#fff' }}>
+              <div style={{ fontSize: '1.1rem', fontWeight: 900, color: isHoy ? 'var(--brand-cyan)' : 'var(--text-main)' }}>
                 {d.dayNumber}
               </div>
             </div>
@@ -300,7 +300,7 @@ export const CalendarTimeGrid: React.FC<CalendarTimeGridProps> = ({
                         style={{
                           fontSize: '0.74rem',
                           fontWeight: 800,
-                          color: '#fff',
+                          color: 'var(--text-main)',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
@@ -317,9 +317,9 @@ export const CalendarTimeGrid: React.FC<CalendarTimeGridProps> = ({
                           }}
                           title="Unirse a Google Meet"
                           style={{
-                            background: 'rgba(56, 189, 248, 0.25)',
-                            border: '1px solid rgba(56, 189, 248, 0.5)',
-                            color: '#e0f2fe',
+                            background: 'var(--wjg-tone-cyan-bg)',
+                            border: '1px solid var(--wjg-tone-cyan-border)',
+                            color: 'var(--wjg-tone-cyan-text)',
                             borderRadius: '6px',
                             padding: '2px 6px',
                             fontSize: '0.66rem',
@@ -336,7 +336,7 @@ export const CalendarTimeGrid: React.FC<CalendarTimeGridProps> = ({
                       )}
                     </div>
                     {heightPx >= 46 && (
-                      <div style={{ fontSize: '0.67rem', color: '#cbd5e1', display: 'flex', justifyContent: 'space-between', gap: '6px' }}>
+                      <div style={{ fontSize: '0.67rem', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between', gap: '6px' }}>
                         <span>{ev.hora}</span>
                         <span>{ev.responsable}</span>
                       </div>

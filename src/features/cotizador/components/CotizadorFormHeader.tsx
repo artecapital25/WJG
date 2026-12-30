@@ -88,14 +88,13 @@ export const CotizadorFormHeader: React.FC<CotizadorFormHeaderProps> = ({
             </div>
           </div>
           {onCancelarEdicionPieza && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
+            <WjgButton
+              variant="danger"
+              size="sm"
               onClick={onCancelarEdicionPieza}
-              style={{ borderColor: 'rgba(239, 68, 68, 0.5)', color: '#f87171' }}
             >
               Cancelar Edición
-            </button>
+            </WjgButton>
           )}
         </div>
       )}
@@ -115,43 +114,42 @@ export const CotizadorFormHeader: React.FC<CotizadorFormHeaderProps> = ({
           {setModoVista && (
             <div style={{
               display: 'inline-flex',
-              background: 'rgba(7, 10, 16, 0.75)',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
+              background: 'var(--bg-elevated)',
+              border: '1px solid var(--border-subtle)',
               borderRadius: '10px',
               padding: '3px',
               gap: '3px'
             }}>
-              <button
-                type="button"
-                className={`btn btn-sm ${modoVista === 'rapido' ? 'btn-primary' : 'btn-secondary'}`}
+              <WjgButton
+                size="sm"
+                variant={modoVista === 'rapido' ? 'primary' : 'ghost'}
+                leftIcon={<Zap size={13} />}
                 style={{ minHeight: '36px', padding: '4px 10px', fontSize: '0.76rem', border: 'none' }}
                 onClick={() => setModoVista('rapido')}
               >
-                <Zap size={13} />
-                <span>Rápido</span>
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm ${modoVista === 'avanzado' ? 'btn-cyan' : 'btn-secondary'}`}
+                Rápido
+              </WjgButton>
+              <WjgButton
+                size="sm"
+                variant={modoVista === 'avanzado' ? 'cyan' : 'ghost'}
+                leftIcon={<Sliders size={13} />}
                 style={{ minHeight: '36px', padding: '4px 10px', fontSize: '0.76rem', border: 'none' }}
                 onClick={() => setModoVista('avanzado')}
               >
-                <Sliders size={13} />
-                <span>Avanzado</span>
-              </button>
+                Avanzado
+              </WjgButton>
             </div>
           )}
 
-          <button
-            type="button"
-            className="btn btn-cyan btn-sm"
+          <WjgButton
+            variant="cyan"
+            size="sm"
             onClick={onOpenTarifario}
-            style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}
+            leftIcon={<Sparkles size={15} />}
             title="Ver escala de precios por tamaño y copiar textos rápidos para WhatsApp"
           >
-            <Sparkles size={15} />
-            <span>Tarifario Rápido</span>
-          </button>
+            Tarifario Rápido
+          </WjgButton>
         </div>
       </div>
 
@@ -190,8 +188,8 @@ export const CotizadorFormHeader: React.FC<CotizadorFormHeaderProps> = ({
             marginBottom: '12px',
             padding: '10px 12px',
             borderRadius: '10px',
-            background: 'rgba(15, 23, 42, 0.45)',
-            border: '1px solid rgba(255, 255, 255, 0.08)'
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border-subtle)'
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
@@ -205,7 +203,7 @@ export const CotizadorFormHeader: React.FC<CotizadorFormHeaderProps> = ({
                 style={{
                   background: 'transparent',
                   border: 'none',
-                  color: '#94a3b8',
+                  color: 'var(--text-muted)',
                   fontSize: '0.7rem',
                   cursor: 'pointer'
                 }}
@@ -280,10 +278,10 @@ export const CotizadorFormHeader: React.FC<CotizadorFormHeaderProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
               <Upload size={16} color="var(--brand-cyan)" style={{ flexShrink: 0 }} />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#e0f2fe' }}>
+                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-main)' }}>
                   Importar archivo Slicer (.3mf, .gcode, .ctb, .goo, .pwmb)
                 </div>
-                <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                   {lastSlicerResult
                     ? `Leído (${lastSlicerResult.slicerDetectado}): ${lastSlicerResult.pesoGramos > 0 ? `${lastSlicerResult.pesoGramos}g` : 'sin peso'} • ${lastSlicerResult.tiempoMinutos > 0 ? `${Math.floor(lastSlicerResult.tiempoMinutos / 60)}h ${lastSlicerResult.tiempoMinutos % 60}m` : 'sin tiempo'}${lastSlicerResult.capas ? ` • ${lastSlicerResult.capas} capas` : ''}`
                     : 'Arrastra o haz clic para autocompletar peso/ml, tiempo, capas y miniatura'}

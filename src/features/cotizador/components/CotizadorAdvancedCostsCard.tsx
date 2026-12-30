@@ -103,7 +103,7 @@ export const CotizadorAdvancedCostsCard: React.FC<CotizadorAdvancedCostsCardProp
                 placeholder="0"
                 unit="COP"
               />
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '8px', fontSize: '0.75rem', color: '#cbd5e1', cursor: 'pointer' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '8px', fontSize: '0.75rem', color: 'var(--text-muted)', cursor: 'pointer' }}>
                 <input
                   type="checkbox"
                   checked={prorratearArchivo3D}

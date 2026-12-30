@@ -113,7 +113,7 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
     if (disp <= 0) {
       estadoEntrega = 'no_entregado';
       entregadas = 0;
-      modoStock = 'ninguno';
+      modoStock = defaultStockMode === 'ninguno' ? 'inmediato' : defaultStockMode;
     } else if (disp < cant) {
       estadoEntrega = 'parcial';
       entregadas = disp;
@@ -544,7 +544,7 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
                     cursor: 'pointer',
                     border: item.estado_entrega === 'entregado' ? '1px solid #10b981' : '1px solid rgba(255,255,255,0.12)',
                     background: item.estado_entrega === 'entregado' ? 'rgba(16, 185, 129, 0.22)' : 'rgba(255,255,255,0.04)',
-                    color: item.estado_entrega === 'entregado' ? '#34d399' : '#cbd5e1'
+                    color: item.estado_entrega === 'entregado' ? 'var(--wjg-tone-success-text)' : 'var(--text-muted)'
                   }}
                 >
                   ✅ Entregado
@@ -561,7 +561,7 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
                     cursor: 'pointer',
                     border: item.estado_entrega === 'parcial' ? '1px solid #f59e0b' : '1px solid rgba(255,255,255,0.12)',
                     background: item.estado_entrega === 'parcial' ? 'rgba(245, 158, 11, 0.22)' : 'rgba(255,255,255,0.04)',
-                    color: item.estado_entrega === 'parcial' ? '#fbbf24' : '#cbd5e1'
+                    color: item.estado_entrega === 'parcial' ? 'var(--wjg-tone-warning-text)' : 'var(--text-muted)'
                   }}
                 >
                   🌗 Entrega Parcial
@@ -578,7 +578,7 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
                     cursor: 'pointer',
                     border: item.estado_entrega === 'no_entregado' ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.12)',
                     background: item.estado_entrega === 'no_entregado' ? 'rgba(56, 189, 248, 0.22)' : 'rgba(255,255,255,0.04)',
-                    color: item.estado_entrega === 'no_entregado' ? '#38bdf8' : '#cbd5e1'
+                    color: item.estado_entrega === 'no_entregado' ? 'var(--wjg-tone-cyan-text)' : 'var(--text-muted)'
                   }}
                 >
                   🛠️ No Entregado
@@ -617,9 +617,9 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
                       inputStyle={{ textAlign: 'center', fontWeight: 800 }}
                     />
                   </div>
-                  <div style={{ fontSize: '0.74rem', color: '#e2e8f0' }}>
-                    <div style={{ color: '#94a3b8', fontSize: '0.68rem' }}>Pasa a Taller (OT):</div>
-                    <strong style={{ color: '#38bdf8', fontSize: '0.92rem' }}>
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-main)' }}>
+                    <div style={{ color: 'var(--text-muted)', fontSize: '0.68rem' }}>Pasa a Taller (OT):</div>
+                    <strong style={{ color: 'var(--wjg-tone-cyan-text)', fontSize: '0.92rem' }}>
                       {item.cantidad_pendiente_produccion} und. → Nueva OT
                     </strong>
                   </div>
@@ -629,7 +629,7 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
               {/* Descuento de stock si entregó al menos 1 unidad vinculada */}
               {item.producto_stock_id && item.cantidad_entregada > 0 && (
                 <div style={{ marginTop: '8px' }}>
-                  <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#cbd5e1', display: 'block', marginBottom: '3px' }}>
+                  <label style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '3px' }}>
                     Descuento de bodega ({item.cantidad_entregada} und. entregada{item.cantidad_entregada > 1 ? 's' : ''}):
                   </label>
                   <WjgSelect
@@ -675,7 +675,7 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
                         gap: '4px',
                         border: (item.estado_diseno || 'ya_realizado') === 'ya_realizado' ? '1px solid #34d399' : '1px solid rgba(255,255,255,0.1)',
                         background: (item.estado_diseno || 'ya_realizado') === 'ya_realizado' ? 'rgba(16, 185, 129, 0.16)' : 'rgba(0,0,0,0.2)',
-                        color: (item.estado_diseno || 'ya_realizado') === 'ya_realizado' ? '#34d399' : '#94a3b8'
+                        color: (item.estado_diseno || 'ya_realizado') === 'ya_realizado' ? 'var(--wjg-tone-success-text)' : 'var(--text-muted)'
                       }}
                     >
                       <CheckCircle2 size={12} />
@@ -696,7 +696,7 @@ export const POSItemsCartEditor: React.FC<POSItemsCartEditorProps> = ({
                         gap: '4px',
                         border: item.estado_diseno === 'requiere_nuevo' ? '1px solid #fbbf24' : '1px solid rgba(255,255,255,0.1)',
                         background: item.estado_diseno === 'requiere_nuevo' ? 'rgba(245, 158, 11, 0.16)' : 'rgba(0,0,0,0.2)',
-                        color: item.estado_diseno === 'requiere_nuevo' ? '#fbbf24' : '#94a3b8'
+                        color: item.estado_diseno === 'requiere_nuevo' ? 'var(--wjg-tone-warning-text)' : 'var(--text-muted)'
                       }}
                     >
                       <Sparkles size={12} />
