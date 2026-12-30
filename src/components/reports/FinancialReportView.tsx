@@ -66,6 +66,7 @@ import {
   WjgBadge,
   WjgButton,
   WjgCard,
+  WjgLinkButton,
   WjgProgressBar,
   WjgSearchInput,
   WjgSelect,
@@ -1100,15 +1101,15 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
               </div>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                  <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#fff' }}>
+                  <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)' }}>
                     Monitor de Salud WhatsApp & Daily Briefing (7:00 AM)
                   </h3>
                   <WjgBadge variant={whatsappStatus === 'alerta_critica' ? 'danger' : 'success'}>
                     {whatsappStatus === 'alerta_critica' ? '🚨 ALERTA DE ENVÍOS' : '✅ WHATSAPP OPERATIVO'}
                   </WjgBadge>
                 </div>
-                <p style={{ margin: '3px 0 0', fontSize: '0.78rem', color: '#94a3b8' }}>
-                  Línea Oficial: <strong style={{ color: '#38bdf8' }}>+57 320 2796115</strong> | Notificaciones automáticas de pedidos y cobros.
+                <p style={{ margin: '3px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  Línea Oficial: <strong style={{ color: 'var(--brand-cyan)' }}>+57 320 2796115</strong> | Notificaciones automáticas de pedidos y cobros.
                 </p>
               </div>
             </div>
@@ -1292,13 +1293,13 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
             {/* Flujo de Caja Neto */}
             <div
               style={{
-                background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.9))',
+                background: 'var(--wjg-tone-success-bg)',
                 padding: '18px',
                 borderRadius: '14px',
                 border:
                   resumenCaja.flujoCajaNeto >= 0
-                    ? '1px solid rgba(16, 185, 129, 0.45)'
-                    : '1px solid rgba(239, 68, 68, 0.45)',
+                    ? '1px solid var(--wjg-tone-success-border)'
+                    : '1px solid var(--wjg-tone-danger-border)',
               }}
             >
               <div
@@ -1309,23 +1310,23 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                   marginBottom: '6px',
                 }}
               >
-                <span style={{ fontSize: '0.73rem', fontWeight: 800, color: '#34d399', textTransform: 'uppercase' }}>
+                <span style={{ fontSize: '0.73rem', fontWeight: 800, color: 'var(--wjg-tone-success-text)', textTransform: 'uppercase' }}>
                   Flujo de Caja Neto Real
                 </span>
-                <Wallet size={16} color="#34d399" />
+                <Wallet size={16} color="var(--wjg-tone-success-text)" />
               </div>
               <div
                 className="tabular-nums"
                 style={{
                   fontSize: '1.65rem',
                   fontWeight: 900,
-                  color: resumenCaja.flujoCajaNeto >= 0 ? '#4ade80' : '#f87171',
+                  color: resumenCaja.flujoCajaNeto >= 0 ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-danger-text)',
                   fontFamily: 'var(--font-display)',
                 }}
               >
                 ${resumenCaja.flujoCajaNeto.toLocaleString('es-CO')}
               </div>
-              <div style={{ fontSize: '0.73rem', color: '#cbd5e1', marginTop: '6px' }}>
+              <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '6px' }}>
                 Ingresos reales menos egresos operativos y devoluciones
               </div>
             </div>
@@ -1336,7 +1337,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                 background: 'var(--bg-card)',
                 padding: '18px',
                 borderRadius: '14px',
-                border: '1px solid rgba(56, 189, 248, 0.3)',
+                border: '1px solid var(--wjg-tone-cyan-border)',
               }}
             >
               <div
@@ -1347,22 +1348,22 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                   marginBottom: '6px',
                 }}
               >
-                <span style={{ fontSize: '0.73rem', fontWeight: 700, color: '#38bdf8', textTransform: 'uppercase' }}>
+                <span style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--brand-cyan)', textTransform: 'uppercase' }}>
                   Ingresos Recaudados (Ledger)
                 </span>
-                <ArrowUpCircle size={16} color="#38bdf8" />
+                <ArrowUpCircle size={16} color="var(--brand-cyan)" />
               </div>
               <div
                 className="tabular-nums"
-                style={{ fontSize: '1.65rem', fontWeight: 800, color: '#fff', fontFamily: 'var(--font-display)' }}
+                style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-main)', fontFamily: 'var(--font-display)' }}
               >
                 ${resumenCaja.totalIngresos.toLocaleString('es-CO')}
               </div>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <WjgProgressBar percent={tasaRecaudoPct} label="Tasa de cobro efectiva" size="sm" />
                 <span>
-                  Cotiz: <strong style={{ color: '#38bdf8' }}>${recaudoCotizaciones.toLocaleString('es-CO')}</strong> · POS:{' '}
-                  <strong style={{ color: '#fbbf24' }}>${recaudoPOS.toLocaleString('es-CO')}</strong>
+                  Cotiz: <strong style={{ color: 'var(--brand-cyan)' }}>${recaudoCotizaciones.toLocaleString('es-CO')}</strong> · POS:{' '}
+                  <strong style={{ color: 'var(--wjg-tone-warning-text)' }}>${recaudoPOS.toLocaleString('es-CO')}</strong>
                 </span>
               </div>
             </div>
@@ -1373,7 +1374,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                 background: 'var(--bg-card)',
                 padding: '18px',
                 borderRadius: '14px',
-                border: '1px solid rgba(244, 63, 94, 0.3)',
+                border: '1px solid var(--wjg-tone-danger-border)',
               }}
             >
               <div
@@ -1384,14 +1385,14 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                   marginBottom: '6px',
                 }}
               >
-                <span style={{ fontSize: '0.73rem', fontWeight: 700, color: '#fb7185', textTransform: 'uppercase' }}>
+                <span style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--wjg-tone-danger-text)', textTransform: 'uppercase' }}>
                   Total Egresos / Salidas
                 </span>
-                <ArrowDownCircle size={16} color="#fb7185" />
+                <ArrowDownCircle size={16} color="var(--wjg-tone-danger-text)" />
               </div>
               <div
                 className="tabular-nums"
-                style={{ fontSize: '1.65rem', fontWeight: 800, color: '#fda4af', fontFamily: 'var(--font-display)' }}
+                style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--wjg-tone-danger-text)', fontFamily: 'var(--font-display)' }}
               >
                 -${resumenCaja.totalEgresos.toLocaleString('es-CO')}
               </div>
@@ -1409,7 +1410,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                 background: 'var(--bg-card)',
                 padding: '18px',
                 borderRadius: '14px',
-                border: '1px solid rgba(245, 158, 11, 0.35)',
+                border: '1px solid var(--wjg-tone-warning-border)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -1418,20 +1419,20 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
             >
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '6px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '0.73rem', fontWeight: 700, color: '#fbbf24', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--wjg-tone-warning-text)', textTransform: 'uppercase' }}>
                     Cartera Real por Cobrar
                   </span>
                   {balanceTaller && <WjgBadge variant="success">PostgreSQL Core</WjgBadge>}
                 </div>
                 <div
                   className="tabular-nums"
-                  style={{ fontSize: '1.65rem', fontWeight: 800, color: '#fbbf24', fontFamily: 'var(--font-display)' }}
+                  style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--wjg-tone-warning-text)', fontFamily: 'var(--font-display)' }}
                 >
                   ${totalSaldoPendiente.toLocaleString('es-CO')}
                 </div>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   <span>Solo pedidos confirmados ({carteraAuditItems.length} doc.)</span>
-                  <span>Facturado: <strong style={{ color: '#fff' }}>${totalFacturado.toLocaleString('es-CO')}</strong></span>
+                  <span>Facturado: <strong style={{ color: 'var(--text-main)' }}>${totalFacturado.toLocaleString('es-CO')}</strong></span>
                 </div>
               </div>
               <WjgButton
@@ -1451,20 +1452,20 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                 background: 'var(--bg-card)',
                 padding: '18px',
                 borderRadius: '14px',
-                border: '1px solid rgba(168, 85, 247, 0.3)',
+                border: '1px solid var(--wjg-tone-purple-border)',
               }}
             >
-              <div style={{ fontSize: '0.73rem', fontWeight: 700, color: '#c084fc', textTransform: 'uppercase', marginBottom: '6px' }}>
+              <div style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--wjg-tone-purple-text)', textTransform: 'uppercase', marginBottom: '6px' }}>
                 Margen Taller & Material Est.
               </div>
               <div
                 className="tabular-nums"
-                style={{ fontSize: '1.5rem', fontWeight: 800, color: '#4ade80', fontFamily: 'var(--font-display)' }}
+                style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--wjg-tone-success-text)', fontFamily: 'var(--font-display)' }}
               >
                 ${margenNetoEstimado.toLocaleString('es-CO')} ({porcentajeMargenPromedio}%)
               </div>
               <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '6px' }}>
-                Resina/Filamento estimado: <strong style={{ color: '#e9d5ff' }}>{Math.round(gramosResinaConsumidos)} g</strong> ({(gramosResinaConsumidos / 1000).toFixed(2)} kg/L)
+                Resina/Filamento estimado: <strong style={{ color: 'var(--wjg-tone-purple-text)' }}>{Math.round(gramosResinaConsumidos)} g</strong> ({(gramosResinaConsumidos / 1000).toFixed(2)} kg/L)
               </div>
             </div>
           </div>
@@ -1477,15 +1478,15 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#fde68a', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <AlertTriangle size={17} color="#fbbf24" />
+                  <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: 'var(--wjg-tone-warning-text)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <AlertTriangle size={17} color="var(--wjg-tone-warning-accent)" />
                     <span>Conciliación POS ↔ Libro de Recaudos ({posLedgerAudit.discrepancies.length} diferencia(s))</span>
                     <WjgBadge variant="warning">
                       Diferencia: ${posLedgerAudit.totalDeltaCOP.toLocaleString('es-CO')} COP
                     </WjgBadge>
                   </h3>
-                  <p style={{ margin: '4px 0 0', fontSize: '0.76rem', color: '#cbd5e1' }}>
-                    Detectamos ventas POS cuyo abono aún no cuadra con la suma en <code style={{ color: '#fde68a' }}>abonos_pagos</code>:{' '}
+                  <p style={{ margin: '4px 0 0', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                    Detectamos ventas POS cuyo abono aún no cuadra con la suma en <code style={{ color: 'var(--wjg-tone-warning-text)' }}>abonos_pagos</code>:{' '}
                     {posLedgerAudit.discrepancies
                       .slice(0, 4)
                       .map(d => `${d.venta.numero_venta} (${d.venta.cliente_nombre}: POS $${d.posAbono.toLocaleString('es-CO')} vs Libro $${d.ledgerSum.toLocaleString('es-CO')})`)
@@ -1513,11 +1514,11 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: '#fde68a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <AlertTriangle size={17} color="#fbbf24" />
+                  <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: 'var(--wjg-tone-warning-text)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <AlertTriangle size={17} color="var(--wjg-tone-warning-accent)" />
                     <span>Asistente de Auditoría & Conciliación de Cartera ({carteraAuditItems.length})</span>
                   </h3>
-                  <p style={{ margin: '3px 0 0', fontSize: '0.76rem', color: '#cbd5e1' }}>
+                  <p style={{ margin: '3px 0 0', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                     Desglose exacto de cada saldo real pendiente ({`$${totalCarteraRealLocal.toLocaleString('es-CO')}`}). Marca como pagado o corrige abonos/fiados aquí mismo.
                   </p>
                 </div>
@@ -1538,8 +1539,8 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                       style={{
                         padding: '12px',
                         borderRadius: '12px',
-                        background: 'rgba(15, 23, 42, 0.72)',
-                        border: `1px solid ${item.alertaNivel === 'vencido' || item.alertaNivel === 'hoy' ? 'rgba(239, 68, 68, 0.45)' : 'rgba(245, 158, 11, 0.3)'}`,
+                        background: 'var(--bg-elevated)',
+                        border: `1px solid ${item.alertaNivel === 'vencido' || item.alertaNivel === 'hoy' ? 'var(--wjg-tone-danger-border)' : 'var(--wjg-tone-warning-border)'}`,
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '8px',
@@ -1557,7 +1558,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                               {item.alertaTexto}
                             </WjgBadge>
                           </div>
-                          <div style={{ fontWeight: 800, color: '#fff', fontSize: '0.9rem', marginTop: '4px', overflowWrap: 'anywhere' }}>
+                          <div style={{ fontWeight: 800, color: 'var(--text-main)', fontSize: '0.9rem', marginTop: '4px', overflowWrap: 'anywhere' }}>
                             {item.cliente} {item.telefono ? `· 📱 ${item.telefono}` : ''}
                           </div>
                           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', overflowWrap: 'anywhere' }}>
@@ -1566,7 +1567,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                         </div>
 
                         <div style={{ textAlign: 'left', flexShrink: 0 }}>
-                          <div className="tabular-nums" style={{ fontSize: '1.1rem', fontWeight: 900, color: '#fbbf24' }}>
+                          <div className="tabular-nums" style={{ fontSize: '1.1rem', fontWeight: 900, color: 'var(--wjg-tone-warning-text)' }}>
                             Debe: ${item.saldo.toLocaleString('es-CO')}
                           </div>
                           <div className="tabular-nums" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
@@ -1623,8 +1624,8 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <FileText size={16} color="#38bdf8" />
+                <h3 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <FileText size={16} color="var(--brand-cyan)" />
                   <span>Pipeline Comercial: Cotizaciones Pendientes por Confirmar</span>
                   <WjgBadge variant="info">
                     Mes ({pipelinePendientes.delMes.length}): ${pipelinePendientes.totalMesCOP.toLocaleString('es-CO')}
@@ -1668,8 +1669,8 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                       style={{
                         padding: '10px 12px',
                         borderRadius: '10px',
-                        background: it.alerta3d ? 'rgba(239, 68, 68, 0.1)' : 'rgba(15, 23, 42, 0.55)',
-                        border: `1px solid ${it.alerta3d ? 'rgba(239, 68, 68, 0.4)' : 'rgba(255,255,255,0.08)'}`,
+                        background: it.alerta3d ? 'var(--wjg-tone-danger-bg)' : 'var(--bg-elevated)',
+                        border: `1px solid ${it.alerta3d ? 'var(--wjg-tone-danger-border)' : 'var(--border-subtle)'}`,
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '6px',
@@ -1677,31 +1678,32 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                        <span style={{ fontWeight: 800, color: '#38bdf8', fontSize: '0.84rem' }}>
+                        <span style={{ fontWeight: 800, color: 'var(--brand-cyan)', fontSize: '0.84rem' }}>
                           {it.numero_cot} · {it.estado}
                         </span>
                         <WjgBadge variant={it.alerta3d ? 'danger' : 'neutral'}>
                           {it.alerta3d ? `🔴 ${it.diasSinActividad}d sin mov.` : `${it.diasSinActividad}d`}
                         </WjgBadge>
                       </div>
-                      <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#fff', overflowWrap: 'anywhere' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
                         {it.cliente_nombre}
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                         <span>{it.responsable} · {it.esMesActual ? 'Este mes' : it.fecha}</span>
-                        <strong className="tabular-nums" style={{ color: '#fff' }}>${it.total.toLocaleString('es-CO')}</strong>
+                        <strong className="tabular-nums" style={{ color: 'var(--text-main)' }}>${it.total.toLocaleString('es-CO')}</strong>
                       </div>
                       {waHref && (
-                        <a
+                        <WjgLinkButton
                           href={waHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="btn btn-secondary btn-sm"
-                          style={{ fontSize: '0.72rem', padding: '4px 8px', textDecoration: 'none', color: '#34d399', borderColor: 'rgba(16, 185, 129, 0.35)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                          variant="secondary"
+                          size="sm"
+                          leftIcon={<MessageSquare size={12} />}
+                          style={{ fontSize: '0.72rem', padding: '4px 8px', color: 'var(--wjg-tone-success-text)', borderColor: 'var(--wjg-tone-success-border)' }}
                         >
-                          <MessageSquare size={12} />
-                          <span>Seguimiento WhatsApp</span>
-                        </a>
+                          Seguimiento WhatsApp
+                        </WjgLinkButton>
                       )}
                     </div>
                   );
@@ -1714,7 +1716,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
           <WjgCard style={{ marginBottom: '20px', width: '100%', boxSizing: 'border-box' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Users size={16} color="var(--brand-cyan)" />
                   <span>Resumen Comercial & Cartera por Responsable</span>
                 </h3>
@@ -1752,7 +1754,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                       textAlign: 'left',
                       padding: '12px 14px',
                       borderRadius: '12px',
-                      background: isSelected ? meta.bg : 'rgba(15, 23, 42, 0.55)',
+                      background: isSelected ? meta.bg : 'var(--bg-elevated)',
                       border: `1px solid ${isSelected ? meta.color : meta.border}`,
                       cursor: 'pointer',
                       display: 'flex',
@@ -1768,17 +1770,17 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                         {rep.cantidad} op(s)
                       </span>
                     </div>
-                    <div className="tabular-nums" style={{ fontSize: '0.76rem', color: '#cbd5e1', display: 'flex', justifyContent: 'space-between' }}>
+                    <div className="tabular-nums" style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
                       <span>Facturado:</span>
-                      <strong style={{ color: '#fff' }}>${rep.facturado.toLocaleString('es-CO')}</strong>
+                      <strong style={{ color: 'var(--text-main)' }}>${rep.facturado.toLocaleString('es-CO')}</strong>
                     </div>
-                    <div className="tabular-nums" style={{ fontSize: '0.76rem', color: '#cbd5e1', display: 'flex', justifyContent: 'space-between' }}>
+                    <div className="tabular-nums" style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
                       <span>Recaudado:</span>
-                      <strong style={{ color: '#34d399' }}>${rep.recaudado.toLocaleString('es-CO')}</strong>
+                      <strong style={{ color: 'var(--wjg-tone-success-text)' }}>${rep.recaudado.toLocaleString('es-CO')}</strong>
                     </div>
-                    <div className="tabular-nums" style={{ fontSize: '0.76rem', color: '#cbd5e1', display: 'flex', justifyContent: 'space-between' }}>
+                    <div className="tabular-nums" style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
                       <span>Por Cobrar:</span>
-                      <strong style={{ color: rep.porCobrar > 0 ? '#fbbf24' : '#64748b' }}>
+                      <strong style={{ color: rep.porCobrar > 0 ? 'var(--wjg-tone-warning-text)' : 'var(--text-subtle)' }}>
                         ${rep.porCobrar.toLocaleString('es-CO')}
                       </strong>
                     </div>
@@ -1858,22 +1860,22 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                     style={{
                       padding: '12px',
                       borderRadius: '10px',
-                      background: 'rgba(15, 23, 42, 0.58)',
-                      border: '1px solid rgba(56, 189, 248, 0.2)',
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--wjg-tone-cyan-border)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '6px'
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                      <strong style={{ color: '#fff', fontSize: '0.88rem' }}>{m.etiqueta}</strong>
-                      <span className="tabular-nums" style={{ fontWeight: 900, fontSize: '1rem', color: m.neto >= 0 ? '#38bdf8' : '#f87171' }}>
+                      <strong style={{ color: 'var(--text-main)', fontSize: '0.88rem' }}>{m.etiqueta}</strong>
+                      <span className="tabular-nums" style={{ fontWeight: 900, fontSize: '1rem', color: m.neto >= 0 ? 'var(--brand-cyan)' : 'var(--wjg-tone-danger-text)' }}>
                         ${m.neto.toLocaleString('es-CO')}
                       </span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem' }}>
-                      <span style={{ color: '#34d399', fontWeight: 700 }}>+${m.ingresos.toLocaleString('es-CO')} ing.</span>
-                      <span style={{ color: m.egresos > 0 ? '#fb7185' : 'var(--text-muted)', fontWeight: 700 }}>-${m.egresos.toLocaleString('es-CO')} egr.</span>
+                      <span style={{ color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>+${m.ingresos.toLocaleString('es-CO')} ing.</span>
+                      <span style={{ color: m.egresos > 0 ? 'var(--wjg-tone-danger-text)' : 'var(--text-muted)', fontWeight: 700 }}>-${m.egresos.toLocaleString('es-CO')} egr.</span>
                     </div>
                   </div>
                 ))}
@@ -1958,21 +1960,21 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '4px',
-                              background: p.origen === 'POS' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(56, 189, 248, 0.15)',
-                              color: p.origen === 'POS' ? '#fbbf24' : '#38bdf8',
-                              border: `1px solid ${p.origen === 'POS' ? 'rgba(245, 158, 11, 0.3)' : 'rgba(56, 189, 248, 0.3)'}`,
+                              background: p.origen === 'POS' ? 'var(--wjg-tone-warning-bg)' : 'var(--wjg-tone-cyan-bg)',
+                              color: p.origen === 'POS' ? 'var(--wjg-tone-warning-text)' : 'var(--wjg-tone-cyan-text)',
+                              border: `1px solid ${p.origen === 'POS' ? 'var(--wjg-tone-warning-border)' : 'var(--wjg-tone-cyan-border)'}`,
                             }}
                           >
                             {p.origen === 'POS' ? <Store size={10} /> : <FileText size={10} />}
                             {p.origen === 'POS' ? 'VENTA POS' : 'COTIZACIÓN'}
                           </span>
                         </td>
-                        <td style={{ padding: '10px 14px', fontWeight: 700, color: '#fff', whiteSpace: 'nowrap' }}>
+                        <td style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
                           {p.numeroDoc}
                         </td>
                         <td style={{ padding: '10px 14px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                           {p.otAsociada ? (
-                            <span style={{ color: '#38bdf8', fontWeight: 600 }}>{p.otAsociada}</span>
+                            <span style={{ color: 'var(--brand-cyan)', fontWeight: 600 }}>{p.otAsociada}</span>
                           ) : (
                             <span style={{ opacity: 0.4 }}>—</span>
                           )}
@@ -1980,7 +1982,7 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                         <td style={{ padding: '10px 14px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                           <div>{p.fecha}</div>
                           {p.fechaUltimoPago && p.fechaUltimoPago !== p.fecha && (
-                            <div style={{ fontSize: '0.68rem', color: '#34d399', fontWeight: 700, marginTop: '2px' }}>
+                            <div style={{ fontSize: '0.68rem', color: 'var(--wjg-tone-success-text)', fontWeight: 700, marginTop: '2px' }}>
                               Cobrado: {p.fechaUltimoPago}
                             </div>
                           )}
@@ -2001,16 +2003,16 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                             </span>
                           )}
                         </td>
-                        <td style={{ padding: '10px 14px', color: '#cbd5e1', maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <td style={{ padding: '10px 14px', color: 'var(--text-muted)', maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {p.descripcion}
                         </td>
-                        <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 800, color: '#fff', whiteSpace: 'nowrap' }}>
+                        <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 800, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
                           ${p.total.toLocaleString('es-CO')}
                         </td>
-                        <td style={{ padding: '10px 14px', textAlign: 'right', color: '#34d399', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                        <td style={{ padding: '10px 14px', textAlign: 'right', color: 'var(--wjg-tone-success-text)', fontWeight: 600, whiteSpace: 'nowrap' }}>
                           ${p.abono.toLocaleString('es-CO')}
                         </td>
-                        <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap', color: p.saldo > 0 ? '#f87171' : '#64748b' }}>
+                        <td style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap', color: p.saldo > 0 ? 'var(--wjg-tone-danger-text)' : 'var(--text-subtle)' }}>
                           ${p.saldo.toLocaleString('es-CO')}
                         </td>
                         <td style={{ padding: '10px 14px', textAlign: 'center', whiteSpace: 'nowrap' }}>
@@ -2045,9 +2047,9 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                       style={{
                         padding: '12px',
                         borderRadius: '12px',
-                        background: 'rgba(15, 23, 42, 0.58)',
-                        border: '1px solid rgba(255,255,255,0.08)',
-                        borderLeft: `4px solid ${!p.confirmada ? '#64748b' : payAlert.tokens.accentColor}`,
+                        background: 'var(--bg-elevated)',
+                        border: '1px solid var(--border-subtle)',
+                        borderLeft: `4px solid ${!p.confirmada ? 'var(--text-subtle)' : payAlert.tokens.accentColor}`,
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '6px'
@@ -2058,18 +2060,18 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                           <WjgBadge variant={p.origen === 'POS' ? 'warning' : 'info'}>
                             {p.origen === 'POS' ? 'VENTA POS' : 'COTIZACIÓN'}
                           </WjgBadge>
-                          <strong style={{ color: '#fff', fontSize: '0.86rem' }}>{p.numeroDoc}</strong>
-                          {p.otAsociada && <span style={{ color: '#38bdf8', fontSize: '0.74rem', fontWeight: 700 }}>{p.otAsociada}</span>}
+                          <strong style={{ color: 'var(--text-main)', fontSize: '0.86rem' }}>{p.numeroDoc}</strong>
+                          {p.otAsociada && <span style={{ color: 'var(--brand-cyan)', fontSize: '0.74rem', fontWeight: 700 }}>{p.otAsociada}</span>}
                         </div>
                         <WjgBadge variant={!p.confirmada ? 'neutral' : payAlert.badgeVariant}>
                           {!p.confirmada ? 'Por Confirmar' : `${p.estadoPago} (${payAlert.percent ?? 0}%)`}
                         </WjgBadge>
                       </div>
 
-                      <div style={{ fontWeight: 800, color: '#fff', fontSize: '0.88rem', overflowWrap: 'anywhere' }}>
+                      <div style={{ fontWeight: 800, color: 'var(--text-main)', fontSize: '0.88rem', overflowWrap: 'anywhere' }}>
                         👤 {p.clienteNombre}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: '#cbd5e1', overflowWrap: 'anywhere' }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', overflowWrap: 'anywhere' }}>
                         {p.descripcion}
                       </div>
 
@@ -2077,14 +2079,14 @@ export const FinancialReportView: React.FC<FinancialReportViewProps> = ({
                         <span style={{ color: 'var(--text-muted)' }}>
                           📅 {p.fecha}
                           {p.fechaUltimoPago && p.fechaUltimoPago !== p.fecha ? (
-                            <span style={{ color: '#34d399', fontWeight: 700 }}> · 💳 Cobrado: {p.fechaUltimoPago}</span>
+                            <span style={{ color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}> · 💳 Cobrado: {p.fechaUltimoPago}</span>
                           ) : null}{' '}
                           · {p.responsable}
                         </span>
                         <div className="tabular-nums" style={{ fontWeight: 800 }}>
-                          <span style={{ color: '#fff' }}>${p.total.toLocaleString('es-CO')}</span>
-                          <span style={{ color: '#34d399', marginLeft: '6px' }}>Ab: ${p.abono.toLocaleString('es-CO')}</span>
-                          {p.saldo > 0 && <span style={{ color: '#fbbf24', marginLeft: '6px' }}>Deb: ${p.saldo.toLocaleString('es-CO')}</span>}
+                          <span style={{ color: 'var(--text-main)' }}>${p.total.toLocaleString('es-CO')}</span>
+                          <span style={{ color: 'var(--wjg-tone-success-text)', marginLeft: '6px' }}>Ab: ${p.abono.toLocaleString('es-CO')}</span>
+                          {p.saldo > 0 && <span style={{ color: 'var(--wjg-tone-warning-text)', marginLeft: '6px' }}>Deb: ${p.saldo.toLocaleString('es-CO')}</span>}
                         </div>
                       </div>
                     </div>

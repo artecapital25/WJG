@@ -418,7 +418,7 @@ export const FinanceBiAnalyticsTab: React.FC<FinanceBiAnalyticsTabProps> = ({
           }}
         >
           <div style={{ minWidth: 0 }}>
-            <label style={{ fontSize: '0.7rem', fontWeight: 800, color: '#38bdf8', display: 'block', marginBottom: '4px' }}>
+            <label style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--brand-cyan)', display: 'block', marginBottom: '4px' }}>
               EJE X (AGRUPAR POR)
             </label>
             <WjgSelect
@@ -433,7 +433,7 @@ export const FinanceBiAnalyticsTab: React.FC<FinanceBiAnalyticsTabProps> = ({
           </div>
 
           <div style={{ minWidth: 0 }}>
-            <label style={{ fontSize: '0.7rem', fontWeight: 800, color: '#34d399', display: 'block', marginBottom: '4px' }}>
+            <label style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--wjg-tone-success-text)', display: 'block', marginBottom: '4px' }}>
               EJE Y (MÉTRICA A MEDIR)
             </label>
             <WjgSelect
@@ -448,7 +448,7 @@ export const FinanceBiAnalyticsTab: React.FC<FinanceBiAnalyticsTabProps> = ({
           </div>
 
           <div style={{ minWidth: 0 }}>
-            <label style={{ fontSize: '0.7rem', fontWeight: 800, color: '#c084fc', display: 'block', marginBottom: '4px' }}>
+            <label style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--wjg-tone-purple-text)', display: 'block', marginBottom: '4px' }}>
               TIPO DE GRÁFICA
             </label>
             <WjgSelect

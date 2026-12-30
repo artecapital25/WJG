@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { 
   Sparkles, 
   Box, 
@@ -12,7 +12,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { getQuickSearchUrls } from '../../../services/platformUtils';
-import { WjgNumberInput } from '../../../components/ui';
+import { WjgButton, WjgNumberInput } from '../../../components/ui';
 
 interface CotizadorDimensionsCardProps {
   altoMm: number;
@@ -64,38 +64,42 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
 }) => {
   const [unidadMedida, setUnidadMedida] = useState<'mm' | 'cm'>('mm');
   const [showBuscadorPlataformas, setShowBuscadorPlataformas] = useState(false);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const quickSearchUrls = getQuickSearchUrls(nombreItem);
 
   return (
-    <div style={{ background: 'rgba(0, 0, 0, 0.25)', padding: '14px', borderRadius: '12px', marginBottom: '16px', border: '1px solid var(--border-subtle)' }}>
+    <div style={{ background: 'var(--bg-elevated)', padding: '14px', borderRadius: '12px', marginBottom: '16px', border: '1px solid var(--border-subtle)' }}>
       {/* Encabezado de Dimensiones */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
         <label className="form-label" style={{ margin: 0, fontWeight: 700 }}>
-          Dimensiones de la Pieza (Milímetros) {esParcial && <span style={{ color: '#fde047', fontWeight: 500 }}>(Opcional / Por definir)</span>}
+          Dimensiones de la Pieza (Milímetros) {esParcial && <span style={{ color: 'var(--wjg-tone-warning-text)', fontWeight: 500 }}>(Opcional / Por definir)</span>}
         </label>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <button
+          <WjgButton
             type="button"
+            variant="secondary"
+            size="sm"
+            leftIcon={<Sparkles size={13} color="var(--brand-cyan)" />}
             onClick={onOpenTarifario}
-            className="btn btn-secondary btn-sm"
-            style={{ fontSize: '0.75rem', padding: '4px 10px', height: 'auto', borderColor: 'rgba(56, 189, 248, 0.4)' }}
+            style={{ fontSize: '0.75rem', padding: '4px 10px', minHeight: '34px', borderColor: 'var(--wjg-tone-cyan-border)' }}
             title="Elegir una altura estándar del tarifario"
           >
-            <Sparkles size={13} color="var(--brand-cyan)" />
-            <span>{tarifaAplicada ? `Tarifa ${tarifaAplicada.altura_cm}cm` : 'Tarifas por Tamaño'}</span>
-          </button>
+            {tarifaAplicada ? `Tarifa ${tarifaAplicada.altura_cm}cm` : 'Tarifas por Tamaño'}
+          </WjgButton>
 
           {onOpenSTLViewer && (
-            <button
+            <WjgButton
               type="button"
+              variant="cyan"
+              size="sm"
+              leftIcon={<Box size={13} />}
               onClick={onOpenSTLViewer}
-              className="btn btn-cyan btn-sm"
-              style={{ fontSize: '0.75rem', padding: '4px 10px', height: 'auto' }}
+              style={{ fontSize: '0.75rem', padding: '4px 10px', minHeight: '34px' }}
               title="Abrir visor 3D para subir y medir archivo STL"
             >
-              <Box size={13} />
-              <span>📐 Medir con Visor STL 3D</span>
-            </button>
+              📐 Medir con Visor STL 3D
+            </WjgButton>
           )}
           <span style={{ fontSize: '0.72rem', color: 'var(--brand-cyan)', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <Info size={13} />
@@ -106,8 +110,8 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
 
       {/* Guía Explicativa de Orientación de Ejes */}
       <div style={{
-        background: 'rgba(56, 189, 248, 0.06)',
-        border: '1px solid rgba(56, 189, 248, 0.2)',
+        background: 'var(--wjg-tone-cyan-bg)',
+        border: '1px solid var(--wjg-tone-cyan-border)',
         borderRadius: '8px',
         padding: '8px 12px',
         fontSize: '0.78rem',
@@ -129,24 +133,26 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
         </div>
 
         {/* Switcher de unidad de medida */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'rgba(0,0,0,0.3)', padding: '2px 4px', borderRadius: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'var(--bg-surface)', padding: '2px 4px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
           <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginRight: '2px' }}>Unidad:</span>
-          <button
+          <WjgButton
             type="button"
-            className={`btn btn-sm ${unidadMedida === 'mm' ? 'btn-cyan' : 'btn-secondary'}`}
-            style={{ padding: '2px 7px', fontSize: '0.7rem', minHeight: 'auto' }}
+            variant={unidadMedida === 'mm' ? 'cyan' : 'secondary'}
+            size="sm"
+            style={{ padding: '2px 8px', fontSize: '0.7rem', minHeight: '28px' }}
             onClick={() => setUnidadMedida('mm')}
           >
             mm
-          </button>
-          <button
+          </WjgButton>
+          <WjgButton
             type="button"
-            className={`btn btn-sm ${unidadMedida === 'cm' ? 'btn-cyan' : 'btn-secondary'}`}
-            style={{ padding: '2px 7px', fontSize: '0.7rem', minHeight: 'auto' }}
+            variant={unidadMedida === 'cm' ? 'cyan' : 'secondary'}
+            size="sm"
+            style={{ padding: '2px 8px', fontSize: '0.7rem', minHeight: '28px' }}
             onClick={() => setUnidadMedida('cm')}
           >
             cm
-          </button>
+          </WjgButton>
         </div>
       </div>
 
@@ -218,12 +224,12 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
       {/* Advertencia si las medidas en mm son muy pequeñas */}
       {unidadMedida === 'mm' && (altoMm <= 10 && altoMm > 0) && (
         <div style={{
-          background: 'rgba(234, 179, 8, 0.12)',
-          border: '1px solid rgba(234, 179, 8, 0.35)',
+          background: 'var(--wjg-tone-warning-bg)',
+          border: '1px solid var(--wjg-tone-warning-border)',
           borderRadius: '8px',
           padding: '8px 12px',
           fontSize: '0.74rem',
-          color: '#fde047',
+          color: 'var(--wjg-tone-warning-text)',
           marginTop: '10px',
           display: 'flex',
           alignItems: 'center',
@@ -234,10 +240,11 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
           <span>
             💡 <strong>¿Medidas en centímetros?</strong> Ingresaste {altoMm} mm ({Number((altoMm / 10).toFixed(1))} cm). Si la pieza mide {altoMm} cm ({altoMm * 10} mm):
           </span>
-          <button
+          <WjgButton
             type="button"
-            className="btn btn-sm btn-cyan"
-            style={{ padding: '3px 8px', fontSize: '0.72rem' }}
+            variant="cyan"
+            size="sm"
+            style={{ padding: '3px 8px', fontSize: '0.72rem', minHeight: '30px' }}
             onClick={() => {
               setAltoMm(prev => prev * 10);
               setAnchoMm(prev => prev * 10);
@@ -245,15 +252,15 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
             }}
           >
             Convertir cm → mm (×10)
-          </button>
+          </WjgButton>
         </div>
       )}
 
       {/* Banner de Precio Fijado por Tarifario */}
       {precioFijadoTarifa && tarifaAplicada && (
         <div style={{
-          background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.12) 0%, rgba(14, 165, 233, 0.06) 100%)',
-          border: '1px solid rgba(56, 189, 248, 0.4)',
+          background: 'var(--wjg-tone-cyan-bg)',
+          border: '1px solid var(--wjg-tone-cyan-border)',
           borderRadius: '10px',
           padding: '12px 14px',
           marginTop: '12px',
@@ -265,7 +272,7 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div style={{
-              background: 'rgba(56, 189, 248, 0.2)',
+              background: 'var(--wjg-tone-info-bg)',
               borderRadius: '8px',
               padding: '6px',
               display: 'flex',
@@ -275,7 +282,7 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
               <Sparkles size={18} color="var(--brand-cyan)" />
             </div>
             <div>
-              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#fff' }}>
+              <div style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)' }}>
                 🏷️ Precio Fijado por Tarifario: <span style={{ color: 'var(--brand-cyan)' }}>${precioUnitarioManual.toLocaleString('es-CO')} COP</span>
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -284,41 +291,44 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
             </div>
           </div>
 
-          <button
+          <WjgButton
             type="button"
-            className="btn btn-secondary btn-sm"
+            variant="secondary"
+            size="sm"
             onClick={onQuitarTarifa}
             style={{ fontSize: '0.75rem', padding: '5px 10px' }}
             title="Volver al cálculo dinámico por costo de resina + horas + margen %"
           >
             Volver a Margen Calculado
-          </button>
+          </WjgButton>
         </div>
       )}
 
       {/* Sección de Imagen de Referencia / Foto */}
-      <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid rgba(255, 255, 255, 0.06)' }}>
+      <div style={{ marginTop: '14px', paddingTop: '14px', borderTop: '1px solid var(--border-subtle)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
           <label className="form-label" style={{ margin: 0 }}>
             📸 Imagen de Referencia de la Pieza (Opcional)
           </label>
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
+              leftIcon={<Search size={12} />}
               onClick={() => setShowBuscadorPlataformas(prev => !prev)}
-              style={{ fontSize: '0.72rem', padding: '2px 8px' }}
+              style={{ fontSize: '0.72rem', padding: '2px 8px', minHeight: '30px' }}
             >
-              <Search size={12} />
-              <span>{showBuscadorPlataformas ? 'Ocultar Buscadores' : 'Buscar STL Online'}</span>
-            </button>
+              {showBuscadorPlataformas ? 'Ocultar Buscadores' : 'Buscar STL Online'}
+            </WjgButton>
           </div>
         </div>
 
         {/* Buscadores de modelos 3D */}
         {showBuscadorPlataformas && (
           <div style={{
-            background: 'rgba(0,0,0,0.3)',
+            background: 'var(--bg-surface)',
+            border: '1px solid var(--border-subtle)',
             borderRadius: '8px',
             padding: '8px 12px',
             marginBottom: '10px',
@@ -335,8 +345,19 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
                 href={item.url}
                 target="_blank"
                 rel="noreferrer"
-                className="btn btn-secondary btn-sm"
-                style={{ padding: '2px 8px', fontSize: '0.72rem', textDecoration: 'none' }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '3px 9px',
+                  borderRadius: '8px',
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-main)',
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                  textDecoration: 'none'
+                }}
               >
                 <span>{item.name}</span>
                 <ExternalLink size={10} />
@@ -344,6 +365,22 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
             ))}
           </div>
         )}
+
+        <input
+          ref={galleryInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleImageUpload}
+          style={{ display: 'none' }}
+        />
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={handleImageUpload}
+          style={{ display: 'none' }}
+        />
 
         {!imagenUrl ? (
           <div 
@@ -359,7 +396,7 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
               borderRadius: '10px',
               padding: '16px',
               textAlign: 'center',
-              background: 'rgba(0, 0, 0, 0.2)',
+              background: 'var(--bg-surface)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -367,40 +404,40 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', justifyContent: 'center' }}>
-              <label className="btn btn-primary btn-sm" style={{ cursor: 'pointer', padding: '8px 14px' }}>
-                <ImageIcon size={15} />
-                <span>Galería / Archivo Existente</span>
-                <input 
-                  type="file" 
-                  accept="image/*" 
-                  onChange={handleImageUpload} 
-                  style={{ display: 'none' }} 
-                />
-              </label>
+              <WjgButton
+                type="button"
+                variant="primary"
+                size="sm"
+                leftIcon={<ImageIcon size={15} />}
+                onClick={() => galleryInputRef.current?.click()}
+                style={{ padding: '8px 14px' }}
+              >
+                Galería / Archivo Existente
+              </WjgButton>
 
-              <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer', padding: '8px 14px', borderColor: 'rgba(56, 189, 248, 0.35)' }}>
-                <Camera size={15} />
-                <span>Tomar Foto (Cámara)</span>
-                <input 
-                  type="file" 
-                  accept="image/*" 
-                  capture="environment"
-                  onChange={handleImageUpload} 
-                  style={{ display: 'none' }} 
-                />
-              </label>
+              <WjgButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                leftIcon={<Camera size={15} />}
+                onClick={() => cameraInputRef.current?.click()}
+                style={{ padding: '8px 14px', borderColor: 'var(--wjg-tone-cyan-border)' }}
+              >
+                Tomar Foto (Cámara)
+              </WjgButton>
 
               {onOpenSTLViewer && (
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-cyan btn-sm"
+                  variant="cyan"
+                  size="sm"
+                  leftIcon={<Box size={15} />}
                   style={{ padding: '8px 14px' }}
                   onClick={onOpenSTLViewer}
                   title="Abrir Visor 3D para cargar STL y tomar captura"
                 >
-                  <Box size={15} />
-                  <span>Tomar Captura de STL 3D</span>
-                </button>
+                  Tomar Captura de STL 3D
+                </WjgButton>
               )}
             </div>
 
@@ -415,8 +452,8 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
             justifyContent: 'space-between',
             gap: '14px',
             padding: '12px 14px',
-            background: 'rgba(56, 189, 248, 0.06)',
-            border: '1px solid rgba(56, 189, 248, 0.25)',
+            background: 'var(--wjg-tone-cyan-bg)',
+            border: '1px solid var(--wjg-tone-cyan-border)',
             borderRadius: '10px',
             flexWrap: 'wrap'
           }}>
@@ -434,8 +471,8 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
                     height: '64px',
                     borderRadius: '8px',
                     objectFit: 'cover',
-                    border: '2px solid rgba(56, 189, 248, 0.4)',
-                    background: '#090d15'
+                    border: '2px solid var(--wjg-tone-cyan-border)',
+                    background: 'var(--bg-surface)'
                   }} 
                 />
                 <div style={{
@@ -458,9 +495,9 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
                     fontWeight: 700,
                     padding: '2px 8px',
                     borderRadius: '4px',
-                    background: tipoOrigenImagen === 'stl' ? 'rgba(56, 189, 248, 0.2)' : 'rgba(37, 99, 235, 0.2)',
-                    color: tipoOrigenImagen === 'stl' ? 'var(--brand-cyan)' : '#93c5fd',
-                    border: `1px solid ${tipoOrigenImagen === 'stl' ? 'rgba(56, 189, 248, 0.4)' : 'rgba(37, 99, 235, 0.4)'}`
+                    background: tipoOrigenImagen === 'stl' ? 'var(--wjg-tone-cyan-bg)' : 'var(--wjg-tone-info-bg)',
+                    color: tipoOrigenImagen === 'stl' ? 'var(--wjg-tone-cyan-text)' : 'var(--wjg-tone-info-text)',
+                    border: `1px solid ${tipoOrigenImagen === 'stl' ? 'var(--wjg-tone-cyan-border)' : 'var(--wjg-tone-info-border)'}`
                   }}>
                     {tipoOrigenImagen === 'stl' ? '📸 Captura STL 3D' : '📷 Foto de Referencia'}
                   </span>
@@ -478,58 +515,61 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <button
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
+                variant="secondary"
+                size="sm"
+                leftIcon={<Eye size={14} />}
                 onClick={() => setShowImagePreviewModal(true)}
                 title="Ver imagen en grande"
               >
-                <Eye size={14} />
-                <span>Ver</span>
-              </button>
+                Ver
+              </WjgButton>
 
-              <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
-                <span>Cambiar (Galería)</span>
-                <input 
-                  type="file" 
-                  accept="image/*" 
-                  onChange={handleImageUpload} 
-                  style={{ display: 'none' }} 
-                />
-              </label>
+              <WjgButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => galleryInputRef.current?.click()}
+              >
+                Cambiar (Galería)
+              </WjgButton>
 
-              <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }} title="Tomar nueva foto con la cámara">
+              <WjgButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => cameraInputRef.current?.click()}
+                title="Tomar nueva foto con la cámara"
+                aria-label="Tomar nueva foto con la cámara"
+              >
                 <Camera size={14} />
-                <input 
-                  type="file" 
-                  accept="image/*" 
-                  capture="environment"
-                  onChange={handleImageUpload} 
-                  style={{ display: 'none' }} 
-                />
-              </label>
+              </WjgButton>
 
               {onOpenSTLViewer && (
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-cyan btn-sm"
+                  variant="cyan"
+                  size="sm"
+                  leftIcon={<Box size={14} />}
                   onClick={onOpenSTLViewer}
                   title="Abrir Visor STL para recapturar el 3D"
                 >
-                  <Box size={14} />
-                  <span>Visor STL</span>
-                </button>
+                  Visor STL
+                </WjgButton>
               )}
 
-              <button 
+              <WjgButton
                 type="button"
-                className="btn btn-danger btn-sm"
+                variant="danger"
+                size="sm"
                 onClick={handleRemoverImagen}
                 title="Quitar foto"
+                aria-label="Quitar foto"
               >
                 <Trash2 size={14} />
-              </button>
+              </WjgButton>
             </div>
           </div>
         )}
@@ -544,7 +584,7 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
             left: 0,
             right: 0,
             bottom: 0,
-            background: 'rgba(0,0,0,0.85)',
+            background: 'rgba(2, 6, 23, 0.78)',
             backdropFilter: 'blur(5px)',
             zIndex: 9999,
             display: 'flex',
@@ -558,8 +598,8 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
             style={{
               maxWidth: '90vw',
               maxHeight: '90vh',
-              background: '#0f172a',
-              border: '1px solid rgba(56, 189, 248, 0.4)',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--wjg-tone-cyan-border)',
               borderRadius: '12px',
               padding: '16px',
               display: 'flex',
@@ -568,18 +608,19 @@ export const CotizadorDimensionsCard: React.FC<CotizadorDimensionsCardProps> = (
             }}
             onClick={e => e.stopPropagation()}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontWeight: 700, color: '#fff', fontSize: '0.9rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+              <span style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '0.9rem' }}>
                 📸 Imagen de Referencia • {nombreItem}
               </span>
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
+                variant="secondary"
+                size="sm"
                 onClick={() => setShowImagePreviewModal(false)}
-                style={{ padding: '2px 8px' }}
+                style={{ padding: '2px 10px' }}
               >
                 ✕ Cerrar
-              </button>
+              </WjgButton>
             </div>
             <img 
               src={imagenUrl} 

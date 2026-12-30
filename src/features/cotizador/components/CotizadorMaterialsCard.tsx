@@ -1,7 +1,7 @@
 import React from 'react';
 import { Scale, Zap, Upload, Layers } from 'lucide-react';
 import { Resina, Filamento, Maquina, PiezaCotizada, TecnologiaFabricacion } from '../../../types';
-import { WjgNumberInput, WjgSelect } from '../../../components/ui';
+import { WjgButton, WjgNumberInput, WjgSelect } from '../../../components/ui';
 
 interface CotizadorMaterialsCardProps {
   resinas: Resina[];
@@ -190,7 +190,7 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
     <div className="cotizador-section-card">
       
       {/* Selector de Tecnología de Fabricación */}
-      <div style={{ marginBottom: '14px', paddingBottom: '12px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)' }}>
+      <div style={{ marginBottom: '14px', paddingBottom: '12px', borderBottom: '1px solid var(--border-subtle)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
           <label className="form-label" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', fontWeight: 800, color: 'var(--brand-cyan)' }}>
             <Zap size={15} color="var(--brand-cyan)" />
@@ -204,45 +204,45 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
-          <button
+          <WjgButton
             type="button"
-            className={`btn btn-sm ${tecnologia === 'SLA_RESINA' ? 'btn-cyan' : 'btn-secondary'}`}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '8px 10px', fontWeight: 700 }}
+            variant={tecnologia === 'SLA_RESINA' ? 'cyan' : 'secondary'}
+            size="sm"
+            style={{ padding: '8px 10px', fontWeight: 700 }}
             onClick={() => setTecnologia && setTecnologia('SLA_RESINA')}
           >
-            <span>🖨️</span>
-            <span>SLA Resina</span>
-          </button>
+            🖨️ SLA Resina
+          </WjgButton>
 
-          <button
+          <WjgButton
             type="button"
-            className={`btn btn-sm ${tecnologia === 'FDM_FILAMENTO' ? 'btn-cyan' : 'btn-secondary'}`}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '8px 10px', fontWeight: 700 }}
+            variant={tecnologia === 'FDM_FILAMENTO' ? 'cyan' : 'secondary'}
+            size="sm"
+            style={{ padding: '8px 10px', fontWeight: 700 }}
             onClick={() => setTecnologia && setTecnologia('FDM_FILAMENTO')}
           >
-            <span>🧵</span>
-            <span>FDM Filamento</span>
-          </button>
+            🧵 FDM Filamento
+          </WjgButton>
 
-          <button
+          <WjgButton
             type="button"
-            className={`btn btn-sm ${tecnologia === 'CORTE_LASER' || tecnologia === 'GRABADO_LASER' ? 'btn-cyan' : 'btn-secondary'}`}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '8px 10px', fontWeight: 700 }}
+            variant={tecnologia === 'CORTE_LASER' || tecnologia === 'GRABADO_LASER' ? 'cyan' : 'secondary'}
+            size="sm"
+            style={{ padding: '8px 10px', fontWeight: 700 }}
             onClick={() => setTecnologia && setTecnologia('CORTE_LASER')}
           >
-            <span>⚡</span>
-            <span>Corte Láser</span>
-          </button>
+            ⚡ Corte Láser
+          </WjgButton>
 
-          <button
+          <WjgButton
             type="button"
-            className={`btn btn-sm ${tecnologia === 'CNC_ROUTER' ? 'btn-cyan' : 'btn-secondary'}`}
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '8px 10px', fontWeight: 700 }}
+            variant={tecnologia === 'CNC_ROUTER' ? 'cyan' : 'secondary'}
+            size="sm"
+            style={{ padding: '8px 10px', fontWeight: 700 }}
             onClick={() => setTecnologia && setTecnologia('CNC_ROUTER')}
           >
-            <span>🪵</span>
-            <span>Router CNC</span>
-          </button>
+            🪵 Router CNC
+          </WjgButton>
         </div>
       </div>
 
@@ -256,20 +256,22 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
               Cálculo de Consumo de Resina
             </label>
             <div style={{ display: 'flex', gap: '6px' }}>
-              <button 
+              <WjgButton
                 type="button"
-                className={`btn btn-sm ${modoCalculoResina === 'volumen' ? 'btn-cyan' : 'btn-secondary'}`}
+                variant={modoCalculoResina === 'volumen' ? 'cyan' : 'secondary'}
+                size="sm"
                 onClick={() => setModoCalculoResina('volumen')}
               >
                 Por Volumen (X×Y×Z)
-              </button>
-              <button 
+              </WjgButton>
+              <WjgButton
                 type="button"
-                className={`btn btn-sm ${modoCalculoResina === 'manual' ? 'btn-cyan' : 'btn-secondary'}`}
+                variant={modoCalculoResina === 'manual' ? 'cyan' : 'secondary'}
+                size="sm"
                 onClick={() => setModoCalculoResina('manual')}
               >
                 Gramos Exactos (Slicer)
-              </button>
+              </WjgButton>
             </div>
           </div>
 
@@ -320,28 +322,30 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
 
           {/* Selector de Estructura y Vaciado */}
           {modoCalculoResina === 'volumen' && (
-            <div style={{ marginTop: '12px', background: 'rgba(255, 255, 255, 0.02)', padding: '10px 12px', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+            <div style={{ marginTop: '12px', background: 'var(--bg-elevated)', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
                 <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-main)' }}>
                   Estructura Interna del Modelo
                 </span>
                 <div style={{ display: 'flex', gap: '6px' }}>
-                  <button
+                  <WjgButton
                     type="button"
-                    className={`btn btn-sm ${tipoEstructura === 'solido' ? 'btn-cyan' : 'btn-secondary'}`}
-                    style={{ fontSize: '0.72rem', padding: '2px 8px' }}
+                    variant={tipoEstructura === 'solido' ? 'cyan' : 'secondary'}
+                    size="sm"
+                    style={{ fontSize: '0.72rem', padding: '2px 8px', minHeight: '30px' }}
                     onClick={() => setTipoEstructura('solido')}
                   >
                     Sólido (100%)
-                  </button>
-                  <button
+                  </WjgButton>
+                  <WjgButton
                     type="button"
-                    className={`btn btn-sm ${tipoEstructura === 'ahuecado' ? 'btn-cyan' : 'btn-secondary'}`}
-                    style={{ fontSize: '0.72rem', padding: '2px 8px' }}
+                    variant={tipoEstructura === 'ahuecado' ? 'cyan' : 'secondary'}
+                    size="sm"
+                    style={{ fontSize: '0.72rem', padding: '2px 8px', minHeight: '30px' }}
                     onClick={() => setTipoEstructura('ahuecado')}
                   >
                     Ahuecado / Vaciado
-                  </button>
+                  </WjgButton>
                 </div>
               </div>
 
@@ -360,7 +364,7 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
                     />
                     <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--brand-cyan)' }}>{porcentajeRelleno}%</span>
                   </div>
-                  <p style={{ fontSize: '0.74rem', color: '#fde047', margin: 0 }}>
+                  <p style={{ fontSize: '0.74rem', color: 'var(--wjg-tone-warning-text)', margin: 0 }}>
                     🏺 <strong>Modo Ahuecado:</strong> Asume pieza vaciada en Chitubox/Lychee con pared de 2mm (~{porcentajeRelleno}% de material).
                   </p>
                 </div>
@@ -369,24 +373,26 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
           )}
 
           {/* Proceso 1: Impresora 3D Principal */}
-          <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid rgba(255, 255, 255, 0.06)' }}>
+          <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '6px' }}>
               <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--brand-cyan)' }}>
                 🖨️ Proceso 1: Impresión 3D SLA
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <button
+                <WjgButton
                   type="button"
-                  className={`btn btn-sm ${tiempoImpresionModo === 'auto' ? 'btn-cyan' : 'btn-secondary'}`}
-                  style={{ fontSize: '0.7rem', padding: '2px 8px', minHeight: 'auto' }}
+                  variant={tiempoImpresionModo === 'auto' ? 'cyan' : 'secondary'}
+                  size="sm"
+                  style={{ fontSize: '0.7rem', padding: '2px 8px', minHeight: '28px' }}
                   onClick={() => setTiempoImpresionModo('auto')}
                 >
                   ⚡ Auto ({Math.round((altoMm / (resinaActual?.velocidad_impresion_mm_h || 20)) * 60)} min)
-                </button>
-                <button
+                </WjgButton>
+                <WjgButton
                   type="button"
-                  className={`btn btn-sm ${tiempoImpresionModo === 'manual' ? 'btn-cyan' : 'btn-secondary'}`}
-                  style={{ fontSize: '0.7rem', padding: '2px 8px', minHeight: 'auto' }}
+                  variant={tiempoImpresionModo === 'manual' ? 'cyan' : 'secondary'}
+                  size="sm"
+                  style={{ fontSize: '0.7rem', padding: '2px 8px', minHeight: '28px' }}
                   onClick={() => {
                     if (tiempoImpresionModo !== 'manual' && (!tiempoImpresionManualMin || tiempoImpresionManualMin <= 0)) {
                       setTiempoImpresionManualMin(Math.max(1, Math.round(calculoEnVivo?.tiempo_impresion_min || ((altoMm / (resinaActual?.velocidad_impresion_mm_h || 20)) * 60))));
@@ -395,7 +401,7 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
                   }}
                 >
                   ✏️ Manual (Slicer)
-                </button>
+                </WjgButton>
               </div>
             </div>
 
@@ -441,7 +447,7 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
                 (tiempoImpresionModo === 'manual' ? tiempoImpresionManualMin : (altoMm / (resinaActual?.velocidad_impresion_mm_h || 20)) * 60)
               );
               return (
-                <div style={{ fontSize: '0.74rem', color: '#38bdf8', background: 'rgba(56, 189, 248, 0.08)', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(56, 189, 248, 0.2)', display: 'flex', flexDirection: 'column', gap: '3px', marginTop: '10px' }}>
+                <div style={{ fontSize: '0.74rem', color: 'var(--wjg-tone-cyan-text)', background: 'var(--wjg-tone-cyan-bg)', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--wjg-tone-cyan-border)', display: 'flex', flexDirection: 'column', gap: '3px', marginTop: '10px' }}>
                   <div>
                     💡 <strong>Desglose SLA 3DPCC:</strong> {Math.floor(minsSLA / 60)}h {minsSLA % 60}m ({minsSLA} min) en {maquinaActual?.nombre || 'SLA'} •{' '}
                     {tiempoImpresionModo === 'auto'
@@ -507,7 +513,7 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                 <Upload size={16} color="var(--brand-cyan)" />
                 <div>
-                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#e0f2fe' }}>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-main)' }}>
                     Importar archivo Slicer (.3mf / .gcode / Bambu / Orca / Cura)
                   </div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
@@ -515,7 +521,20 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
                   </div>
                 </div>
               </div>
-              <span className="btn btn-secondary btn-sm" style={{ minHeight: '32px', padding: '4px 10px', fontSize: '0.74rem' }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  minHeight: '32px',
+                  padding: '4px 10px',
+                  fontSize: '0.74rem',
+                  fontWeight: 600,
+                  borderRadius: '8px',
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-surface)',
+                  color: 'var(--text-main)'
+                }}
+              >
                 Elegir archivo
               </span>
               <input
@@ -607,7 +626,7 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
               padding: '10px 12px'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 700, color: amsActivo ? '#c4b5fd' : '#94a3b8' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.8rem', fontWeight: 700, color: amsActivo ? 'var(--wjg-tone-purple-text)' : 'var(--text-muted)' }}>
                   <input
                     type="checkbox"
                     checked={amsActivo}
@@ -618,7 +637,7 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
                   <span>Impresión Multicolor / Bambu AMS (Purga + Torre)</span>
                 </label>
                 {amsActivo && (
-                  <span style={{ fontSize: '0.74rem', color: '#c4b5fd', fontWeight: 700 }} className="tabular-nums">
+                  <span style={{ fontSize: '0.74rem', color: 'var(--wjg-tone-purple-text)', fontWeight: 700 }} className="tabular-nums">
                     Purga estimada: +{calculoEnVivo?.ams_purga_gramos ?? Math.round((pesoFilamentoG * amsPurgaPct) / 100)} g
                   </span>
                 )}
@@ -630,15 +649,16 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
                     <label className="form-label">Colores AMS</label>
                     <div style={{ display: 'flex', gap: '4px' }}>
                       {[2, 4, 8].map(c => (
-                        <button
+                        <WjgButton
                           key={c}
                           type="button"
-                          className={`btn btn-sm ${amsColores === c ? 'btn-cyan' : 'btn-secondary'}`}
+                          variant={amsColores === c ? 'cyan' : 'secondary'}
+                          size="sm"
                           style={{ flex: 1, minHeight: '34px', padding: '2px' }}
                           onClick={() => setAmsColores?.(c)}
                         >
                           {c} col.
-                        </button>
+                        </WjgButton>
                       ))}
                     </div>
                   </div>
@@ -646,10 +666,11 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
                     <label className="form-label">Purga % sobre modelo</label>
                     <div style={{ display: 'flex', gap: '4px' }}>
                       {[20, 45, 90].map(p => (
-                        <button
+                        <WjgButton
                           key={p}
                           type="button"
-                          className={`btn btn-sm ${amsPurgaPct === p && amsPurgaGramosManual === 0 ? 'btn-primary' : 'btn-secondary'}`}
+                          variant={amsPurgaPct === p && amsPurgaGramosManual === 0 ? 'primary' : 'secondary'}
+                          size="sm"
                           style={{ flex: 1, minHeight: '34px', padding: '2px', fontSize: '0.72rem' }}
                           onClick={() => {
                             setAmsPurgaGramosManual?.(0);
@@ -657,7 +678,7 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
                           }}
                         >
                           +{p}%
-                        </button>
+                        </WjgButton>
                       ))}
                     </div>
                   </div>
@@ -716,7 +737,7 @@ export const CotizadorMaterialsCard: React.FC<CotizadorMaterialsCardProps> = ({
             </div>
           </div>
 
-          <div style={{ fontSize: '0.74rem', color: '#38bdf8', background: 'rgba(56, 189, 248, 0.08)', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(56, 189, 248, 0.2)', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+          <div style={{ fontSize: '0.74rem', color: 'var(--wjg-tone-cyan-text)', background: 'var(--wjg-tone-cyan-bg)', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--wjg-tone-cyan-border)', display: 'flex', flexDirection: 'column', gap: '3px' }}>
             <div>
               💡 <strong>Desglose FDM 3DPCC:</strong> {Math.floor(tiempoFDMMin / 60)}h {tiempoFDMMin % 60}m de máquina ({maquinaActual?.nombre || 'FDM'})
             </div>

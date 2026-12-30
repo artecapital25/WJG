@@ -105,7 +105,7 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#070a10',
+        backgroundColor: 'var(--bg-main)',
         padding: '16px',
         position: 'relative',
         overflowX: 'hidden',
@@ -131,13 +131,13 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
         style={{
           width: '100%',
           maxWidth: '450px',
-          background: 'rgba(13, 19, 31, 0.94)',
-          border: '1px solid rgba(56, 189, 248, 0.22)',
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border-subtle)',
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
           borderRadius: '22px',
           padding: 'clamp(22px, 5vw, 34px)',
-          boxShadow: '0 24px 48px -12px rgba(0, 0, 0, 0.78)',
+          boxShadow: '0 24px 48px -12px rgba(0, 0, 0, 0.35)',
           position: 'relative',
           zIndex: 1
         }}
@@ -149,8 +149,8 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
               width: '60px',
               height: '60px',
               borderRadius: '16px',
-              background: 'rgba(27, 98, 177, 0.16)',
-              border: '1px solid rgba(56, 189, 248, 0.32)',
+              background: 'var(--wjg-tone-cyan-bg)',
+              border: '1px solid var(--wjg-tone-cyan-border)',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -170,14 +170,14 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
               fontFamily: 'var(--font-display, Outfit, sans-serif)',
               fontSize: '1.45rem',
               fontWeight: 800,
-              color: '#f8fafc',
+              color: 'var(--text-main)',
               margin: '0 0 4px 0',
               letterSpacing: '-0.01em'
             }}
           >
-            WJGEEKS <span style={{ color: '#38bdf8' }}>3D</span> PRO
+            WJGEEKS <span style={{ color: 'var(--brand-cyan)' }}>3D</span> PRO
           </h1>
-          <p style={{ fontSize: '0.84rem', color: '#94a3b8', margin: 0 }}>
+          <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', margin: 0 }}>
             Acceso Interno del Equipo de Taller
           </p>
           <div
@@ -188,10 +188,10 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
               marginTop: '10px',
               padding: '4px 12px',
               borderRadius: '999px',
-              backgroundColor: 'rgba(56, 189, 248, 0.08)',
-              border: '1px solid rgba(56, 189, 248, 0.24)',
+              backgroundColor: 'var(--wjg-tone-cyan-bg)',
+              border: '1px solid var(--wjg-tone-cyan-border)',
               fontSize: '0.73rem',
-              color: '#38bdf8',
+              color: 'var(--wjg-tone-cyan-text)',
               fontWeight: 600
             }}
           >
@@ -207,11 +207,11 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
             gap: '6px',
-            backgroundColor: 'rgba(7, 10, 16, 0.72)',
+            backgroundColor: 'var(--bg-elevated)',
             borderRadius: '12px',
             padding: '4px',
             marginBottom: '18px',
-            border: '1px solid rgba(148, 163, 184, 0.14)'
+            border: '1px solid var(--border-subtle)'
           }}
         >
           <button
@@ -228,7 +228,7 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
               borderRadius: '9px',
               border: 'none',
               backgroundColor: loginMethod === 'profile' ? '#1b62b1' : 'transparent',
-              color: loginMethod === 'profile' ? '#ffffff' : '#94a3b8',
+              color: loginMethod === 'profile' ? '#ffffff' : 'var(--text-muted)',
               fontSize: '0.84rem',
               fontWeight: 700,
               cursor: 'pointer',
@@ -251,7 +251,7 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
               borderRadius: '9px',
               border: 'none',
               backgroundColor: loginMethod === 'credentials' ? '#1b62b1' : 'transparent',
-              color: loginMethod === 'credentials' ? '#ffffff' : '#94a3b8',
+              color: loginMethod === 'credentials' ? '#ffffff' : 'var(--text-muted)',
               fontSize: '0.84rem',
               fontWeight: 700,
               cursor: 'pointer',
@@ -271,7 +271,7 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
                   display: 'block',
                   fontSize: '0.75rem',
                   fontWeight: 700,
-                  color: '#94a3b8',
+                  color: 'var(--text-muted)',
                   marginBottom: '8px',
                   textTransform: 'uppercase',
                   letterSpacing: '0.05em'
@@ -294,9 +294,9 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
                         minHeight: '44px',
                         padding: '10px 6px',
                         borderRadius: '12px',
-                        border: isSelected ? '2px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.16)',
-                        backgroundColor: isSelected ? 'rgba(27, 98, 177, 0.22)' : 'rgba(7, 10, 16, 0.6)',
-                        color: isSelected ? '#f8fafc' : '#cbd5e1',
+                        border: isSelected ? '2px solid var(--brand-cyan)' : '1px solid var(--border-subtle)',
+                        backgroundColor: isSelected ? 'var(--wjg-tone-cyan-bg)' : 'var(--bg-elevated)',
+                        color: 'var(--text-main)',
                         cursor: 'pointer',
                         display: 'flex',
                         flexDirection: 'column',
@@ -311,9 +311,9 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
                           width: '32px',
                           height: '32px',
                           borderRadius: '50%',
-                          backgroundColor: isSelected ? '#1b62b1' : '#1e293b',
-                          border: isSelected ? '1px solid #38bdf8' : '1px solid rgba(148, 163, 184, 0.2)',
-                          color: '#ffffff',
+                          backgroundColor: isSelected ? '#1b62b1' : 'var(--bg-surface)',
+                          border: isSelected ? '1px solid var(--brand-cyan)' : '1px solid var(--border-subtle)',
+                          color: isSelected ? '#ffffff' : 'var(--text-main)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -341,7 +341,7 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
                   display: 'block',
                   fontSize: '0.75rem',
                   fontWeight: 700,
-                  color: '#94a3b8',
+                  color: 'var(--text-muted)',
                   marginBottom: '8px',
                   textTransform: 'uppercase',
                   letterSpacing: '0.05em'
@@ -362,9 +362,9 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
                   minHeight: '46px',
                   padding: '12px 14px',
                   borderRadius: '12px',
-                  backgroundColor: '#070a10',
-                  border: '1px solid rgba(148, 163, 184, 0.22)',
-                  color: '#f8fafc',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-main)',
                   fontSize: '16px',
                   outline: 'none',
                   boxSizing: 'border-box'
@@ -381,7 +381,7 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
                 style={{
                   fontSize: '0.75rem',
                   fontWeight: 700,
-                  color: '#94a3b8',
+                  color: 'var(--text-muted)',
                   textTransform: 'uppercase',
                   letterSpacing: '0.05em'
                 }}
@@ -394,7 +394,7 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: '#38bdf8',
+                  color: 'var(--brand-cyan)',
                   fontSize: '0.78rem',
                   fontWeight: 600,
                   cursor: 'pointer',
@@ -418,9 +418,9 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
                   minHeight: '46px',
                   padding: '12px 48px 12px 14px',
                   borderRadius: '12px',
-                  backgroundColor: '#070a10',
-                  border: '1px solid rgba(148, 163, 184, 0.22)',
-                  color: '#f8fafc',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-main)',
                   fontSize: '16px',
                   outline: 'none',
                   boxSizing: 'border-box'
@@ -439,7 +439,7 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
                   height: '40px',
                   background: 'none',
                   border: 'none',
-                  color: '#94a3b8',
+                  color: 'var(--text-muted)',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
@@ -449,7 +449,7 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
-            <div style={{ fontSize: '0.73rem', color: '#64748b', marginTop: '6px' }}>
+            <div style={{ fontSize: '0.73rem', color: 'var(--text-subtle)', marginTop: '6px' }}>
               Puedes usar PIN numérico o tu contraseña personal y cambiarla desde Usuarios.
             </div>
           </div>
@@ -457,10 +457,10 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
           <WjgSwitch
             checked={rememberDevice}
             onChange={setRememberDevice}
-            accentColor="#38bdf8"
+            accentColor="var(--brand-cyan)"
             label={
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem' }}>
-                <Smartphone size={14} color="#38bdf8" />
+                <Smartphone size={14} color="var(--brand-cyan)" />
                 Recordar este dispositivo (30 días)
               </span>
             }
@@ -497,7 +497,7 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
             style={{
               background: 'none',
               border: 'none',
-              color: '#38bdf8',
+              color: 'var(--brand-cyan)',
               fontSize: '0.8rem',
               cursor: 'pointer',
               display: 'inline-flex',
@@ -518,7 +518,7 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
               flexWrap: 'wrap',
               justifyContent: 'center',
               fontSize: '0.72rem',
-              color: '#64748b'
+              color: 'var(--text-subtle)'
             }}
           >
             <span>🔒 Sesión JWT</span>
@@ -526,7 +526,7 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
             <button
               type="button"
               onClick={() => setLegalTab('privacidad')}
-              style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0, fontSize: '0.72rem', textDecoration: 'underline' }}
+              style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0, fontSize: '0.72rem', textDecoration: 'underline' }}
             >
               Privacidad (Ley 1581)
             </button>
@@ -534,7 +534,7 @@ export const StaffAuthGuard: React.FC<StaffAuthGuardProps> = ({ onLoginSuccess }
             <button
               type="button"
               onClick={() => setLegalTab('cookies')}
-              style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0, fontSize: '0.72rem', textDecoration: 'underline' }}
+              style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: 0, fontSize: '0.72rem', textDecoration: 'underline' }}
             >
               Cookies y Sesión
             </button>

@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { Maquina, Personal, PiezaCotizada, TecnologiaFabricacion, NivelComplejidad } from '../../../types';
 import { ItemMaquinaExtraForm } from '../types/cotizador.types';
 import { MULTIPLICADOR_COMPLEJIDAD } from '../utils/pricingCalculator';
-import { WjgNumberInput, WjgSelect } from '../../../components/ui';
+import { WjgButton, WjgNumberInput, WjgSelect } from '../../../components/ui';
 
 interface CotizadorProcessesCardProps {
   tecnologia?: TecnologiaFabricacion;
@@ -131,7 +131,7 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
     <div className="cotizador-section-card">
       <div className="cotizador-section-header" style={{ marginBottom: '14px' }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: '#fff' }}>
+          <h3 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)' }}>
             ☀️ Post-Procesamiento, Lavado y Mano de Obra
           </h3>
           <p style={{ margin: '3px 0 0 0', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
@@ -146,16 +146,17 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
             <span className="cobro-txt">Cobro: ${cobroSeccion.toLocaleString('es-CO')}</span>
           </span>
 
-          <button
+          <WjgButton
             type="button"
-            className="btn btn-secondary btn-sm"
+            variant="secondary"
+            size="sm"
+            leftIcon={<Plus size={13} color="var(--brand-cyan)" />}
             onClick={handleAddMaquinaAdicional}
-            style={{ fontSize: '0.74rem', padding: '5px 10px', display: 'flex', alignItems: 'center', gap: '5px', borderColor: 'rgba(56, 189, 248, 0.4)' }}
+            style={{ fontSize: '0.74rem', padding: '5px 10px', borderColor: 'var(--wjg-tone-cyan-border)' }}
             title="Agregar otra máquina o proceso adicional"
           >
-            <Plus size={13} color="var(--brand-cyan)" />
-            <span>Máquina Extra</span>
-          </button>
+            Máquina Extra
+          </WjgButton>
         </div>
       </div>
 
@@ -163,11 +164,11 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
         {/* Proceso 2: Lavado y Curado UV (Solo requerido en Resina SLA) */}
         {tecnologia === 'SLA_RESINA' && (
           <div style={{
-            background: requiereCurado ? 'rgba(0, 0, 0, 0.25)' : 'rgba(0, 0, 0, 0.1)',
-            border: `1px solid ${requiereCurado ? 'rgba(56, 189, 248, 0.25)' : 'rgba(255, 255, 255, 0.05)'}`,
+            background: requiereCurado ? 'var(--bg-elevated)' : 'var(--bg-surface)',
+            border: `1px solid ${requiereCurado ? 'var(--wjg-tone-cyan-border)' : 'var(--border-subtle)'}`,
             borderRadius: '10px',
             padding: '12px 14px',
-            opacity: requiereCurado ? 1 : 0.65,
+            opacity: requiereCurado ? 1 : 0.72,
             minWidth: 0,
             overflow: 'hidden'
           }}>
@@ -179,20 +180,21 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
                 onChange={e => setRequiereCurado(e.target.checked)}
                 style={{ accentColor: 'var(--brand-cyan)', width: '16px', height: '16px', cursor: 'pointer' }}
               />
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: requiereCurado ? '#38bdf8' : 'var(--text-muted)' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: requiereCurado ? 'var(--brand-cyan)' : 'var(--text-muted)' }}>
                 ☀️ Proceso 2: Lavado Químico & Curado UV (Wash & Cure)
               </span>
             </label>
 
             {requiereCurado && (
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ fontSize: '0.68rem', padding: '2px 7px', minHeight: 'auto' }}
+                variant="secondary"
+                size="sm"
+                style={{ fontSize: '0.68rem', padding: '2px 8px', minHeight: '28px' }}
                 onClick={() => setTiempoCuradoPersonalizado(!tiempoCuradoPersonalizado)}
               >
                 {tiempoCuradoPersonalizado ? '✓ Tiempo Manual' : '⚡ Auto (según peso)'}
-              </button>
+              </WjgButton>
             )}
           </div>
 
@@ -242,11 +244,11 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
 
         {/* Proceso 3: Pintura y Acabado / Aerógrafo */}
         <div style={{
-          background: requiereCompresorPintura ? 'rgba(0, 0, 0, 0.25)' : 'rgba(0, 0, 0, 0.1)',
-          border: `1px solid ${requiereCompresorPintura ? 'rgba(56, 189, 248, 0.25)' : 'rgba(255, 255, 255, 0.05)'}`,
+          background: requiereCompresorPintura ? 'var(--bg-elevated)' : 'var(--bg-surface)',
+          border: `1px solid ${requiereCompresorPintura ? 'var(--wjg-tone-cyan-border)' : 'var(--border-subtle)'}`,
           borderRadius: '10px',
           padding: '12px 14px',
-          opacity: requiereCompresorPintura ? 1 : 0.7,
+          opacity: requiereCompresorPintura ? 1 : 0.72,
           minWidth: 0,
           overflow: 'hidden'
         }}>
@@ -258,20 +260,21 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
                 onChange={e => setRequiereCompresorPintura(e.target.checked)}
                 style={{ accentColor: 'var(--brand-cyan)', width: '16px', height: '16px', cursor: 'pointer' }}
               />
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: requiereCompresorPintura ? '#38bdf8' : 'var(--text-muted)' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: requiereCompresorPintura ? 'var(--brand-cyan)' : 'var(--text-muted)' }}>
                 🎨 Proceso 3: Equipo de Pintura / Compresor de Aerografía
               </span>
             </label>
 
             {requiereCompresorPintura && (
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ fontSize: '0.68rem', padding: '2px 7px', minHeight: 'auto' }}
+                variant="secondary"
+                size="sm"
+                style={{ fontSize: '0.68rem', padding: '2px 8px', minHeight: '28px' }}
                 onClick={() => setTiempoCompresorSincronizado(!tiempoCompresorSincronizado)}
               >
                 {tiempoCompresorSincronizado ? '🔗 Sincronizado con Pintura' : '✏️ Minutos Manuales'}
-              </button>
+              </WjgButton>
             )}
           </div>
 
@@ -321,14 +324,14 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
         {/* Proceso 4: Máquinas adicionales dinámicas */}
         {maquinasAdicionales.length > 0 && (
           <div style={{
-            background: 'rgba(0, 0, 0, 0.3)',
-            border: '1px solid rgba(168, 85, 247, 0.3)',
+            background: 'var(--wjg-tone-purple-bg)',
+            border: '1px solid var(--wjg-tone-purple-border)',
             borderRadius: '10px',
             padding: '12px 14px',
             minWidth: 0,
             overflow: 'hidden'
           }}>
-            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#c084fc', marginBottom: '8px' }}>
+            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--wjg-tone-purple-text)', marginBottom: '8px' }}>
               ⚙️ Procesos & Maquinaria Extra ({maquinasAdicionales.length})
             </div>
 
@@ -341,7 +344,7 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
                   <div 
                     key={extra.tempId}
                     style={{
-                      background: 'rgba(255, 255, 255, 0.03)',
+                      background: 'var(--bg-surface)',
                       border: '1px solid var(--border-subtle)',
                       borderRadius: '8px',
                       padding: '10px',
@@ -395,21 +398,23 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
 
                     <div style={{ textAlign: 'right', minWidth: '70px' }}>
                       <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', display: 'block' }}>Energía</span>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#c084fc' }}>
+                      <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--wjg-tone-purple-text)' }}>
                         ${costoEnergiaExtra.toLocaleString('es-CO')}
                       </span>
                     </div>
 
                     <div>
-                      <button
+                      <WjgButton
                         type="button"
-                        className="btn btn-secondary btn-sm"
-                        style={{ padding: '6px 8px', color: '#f87171' }}
+                        variant="danger"
+                        size="sm"
+                        style={{ padding: '6px 8px' }}
                         onClick={() => handleRemoveMaquinaAdicional(extra.tempId)}
                         title="Eliminar máquina adicional"
+                        aria-label="Eliminar máquina adicional"
                       >
                         <Trash2 size={13} />
-                      </button>
+                      </WjgButton>
                     </div>
                   </div>
                 );
@@ -420,39 +425,40 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
 
         {/* Tiempos de Mano de Obra con Subtotal Visible por Fase */}
         <div style={{
-          background: 'rgba(16, 185, 129, 0.05)',
-          border: '1px solid rgba(16, 185, 129, 0.2)',
+          background: 'var(--wjg-tone-success-bg)',
+          border: '1px solid var(--wjg-tone-success-border)',
           borderRadius: '10px',
           padding: '12px'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#34d399' }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--wjg-tone-success-text)' }}>
               👷 Mano de Obra por Fase
             </span>
-            <span className="section-subtotal-pill" style={{ borderColor: 'rgba(16, 185, 129, 0.35)' }}>
+            <span className="section-subtotal-pill" style={{ borderColor: 'var(--wjg-tone-success-border)' }}>
               <span className="costo-txt">Costo MO: ${(apartadoMO?.costoUnitario ?? (costoPinturaMO + costoArmadoMO + costoDisenoMO)).toLocaleString('es-CO')}</span>
               <span style={{ opacity: 0.4 }}>|</span>
-              <span className="cobro-txt" style={{ color: '#34d399' }}>Cobro MO: ${(apartadoMO?.cobroUnitario ?? 0).toLocaleString('es-CO')}</span>
+              <span className="cobro-txt" style={{ color: 'var(--wjg-tone-success-text)' }}>Cobro MO: ${(apartadoMO?.cobroUnitario ?? 0).toLocaleString('es-CO')}</span>
             </span>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: '10px' }}>
             <div style={{ minWidth: 0 }}>
               <label className="form-label" style={{ fontSize: '0.72rem' }}>🎨 Acabado Pintado</label>
-              <button
+              <WjgButton
                 type="button"
-                className={`btn ${vaPintado ? 'btn-cyan' : 'btn-secondary'}`}
-                style={{ width: '100%', fontSize: '0.82rem', padding: '8px', minHeight: '44px' }}
+                variant={vaPintado ? 'cyan' : 'secondary'}
+                fullWidth
+                style={{ fontSize: '0.82rem', padding: '8px', minHeight: '44px' }}
                 onClick={() => setVaPintado(!vaPintado)}
               >
                 {vaPintado ? '✓ Va Pintado' : 'Sin Pintura'}
-              </button>
+              </WjgButton>
             </div>
 
             <div style={{ minWidth: 0 }}>
               <label className="form-label" style={{ fontSize: '0.72rem', display: 'flex', justifyContent: 'space-between' }}>
                 <span>Pintura</span>
-                <span style={{ color: '#34d399' }}>${costoPinturaMO.toLocaleString('es-CO')}</span>
+                <span style={{ color: 'var(--wjg-tone-success-text)' }}>${costoPinturaMO.toLocaleString('es-CO')}</span>
               </label>
               <WjgNumberInput
                 disabled={!vaPintado}
@@ -480,7 +486,7 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
             <div style={{ minWidth: 0 }}>
               <label className="form-label" style={{ fontSize: '0.72rem', display: 'flex', justifyContent: 'space-between' }}>
                 <span>Armado/Soportes</span>
-                <span style={{ color: '#34d399' }}>${costoArmadoMO.toLocaleString('es-CO')}</span>
+                <span style={{ color: 'var(--wjg-tone-success-text)' }}>${costoArmadoMO.toLocaleString('es-CO')}</span>
               </label>
               <WjgNumberInput
                 value={tiempoArmadoMin}
@@ -507,7 +513,7 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
             <div style={{ minWidth: 0 }}>
               <label className="form-label" style={{ fontSize: '0.72rem', display: 'flex', justifyContent: 'space-between' }}>
                 <span>Diseño 3D</span>
-                <span style={{ color: '#34d399' }}>${costoDisenoMO.toLocaleString('es-CO')}</span>
+                <span style={{ color: 'var(--wjg-tone-success-text)' }}>${costoDisenoMO.toLocaleString('es-CO')}</span>
               </label>
               <WjgNumberInput
                 value={tiempoDesarrolloMin}
@@ -530,7 +536,7 @@ export const CotizadorProcessesCard: React.FC<CotizadorProcessesCardProps> = ({
                 </div>
               )}
               {setProrratearDiseno3D && (
-                <label style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '5px', fontSize: '0.68rem', color: '#94a3b8', cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '5px', fontSize: '0.68rem', color: 'var(--text-muted)', cursor: 'pointer' }}>
                   <input
                     type="checkbox"
                     checked={prorratearDiseno3D}

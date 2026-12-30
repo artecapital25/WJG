@@ -5,7 +5,6 @@ import { HubNavigationController } from './components/ui/HubNavigationController
 const CotizadorForm = React.lazy(() => import('./components/cotizador/CotizadorForm').then(m => ({ default: m.CotizadorForm })));
 const CotizacionBuilder = React.lazy(() => import('./components/cotizador/CotizacionBuilder').then(m => ({ default: m.CotizacionBuilder })));
 import { TabLoadingSkeleton } from './components/ui/TabLoadingSkeleton';
-import { StaffLoginModal } from './components/auth/StaffLoginModal';
 import { StaffAuthGuard } from './components/auth/StaffAuthGuard';
 import { toast } from './components/ui/ToastProvider';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
@@ -44,9 +43,7 @@ const GoogleCalendarConnectModal = React.lazy(() => import('./components/calenda
 const UsuariosManagerView = React.lazy(() => import('./components/admin/UsuariosManagerView').then(m => ({ default: m.UsuariosManagerView })));
 const DailyBriefingModal = React.lazy(() => import('./components/admin/DailyBriefingModal').then(m => ({ default: m.DailyBriefingModal })));
 const WhatsAppConnectModal = React.lazy(() => import('./components/whatsapp/WhatsAppConnectModal').then(m => ({ default: m.WhatsAppConnectModal })));
-const PlantillasManagerView = React.lazy(() => import('./features/messagingTemplates').then(m => ({ default: m.PlantillasManagerView })));
 const ManagerialManualView = React.lazy(() => import('./features/manual/ManagerialManualView').then(m => ({ default: m.ManagerialManualView })));
-const HomeHubView = React.lazy(() => import('./features/homeHub').then(m => ({ default: m.HomeHubView })));
 import { AuthSecurityService } from './services/authSecurityService';
 import { isQaPreviewEnabled, getQaPreviewSeed } from './dev/qaPreviewFixtures';
 import { supabase, isSupabaseConfigured } from './services/supabaseClient';
@@ -54,8 +51,6 @@ import { WhatsAppNotificationService } from './services/whatsappNotificationServ
 import { useUsuariosTaller } from './hooks/useUsuariosTaller';
 import { useAuthorization } from './hooks/useAuthorization';
 import { AccessDeniedView } from './components/ui/AccessDeniedView';
-import { CambiarPinModal } from './components/auth/CambiarPinModal';
-import { ModalProduccionInterna } from './components/produccionInterna/ModalProduccionInterna';
 import { WjgScrollToTopButton } from './components/ui';
 import { requestScrollToPageTop, scrollToPageTop } from './utils/scrollHelper';
 
@@ -95,11 +90,11 @@ import {
   CuponDescuento,
   CancelacionCotizacionOptions
 } from './types';
+import { DEFAULT_MESSAGE_TEMPLATES } from './features/messagingTemplates/data/defaultTemplates';
 import {
-  DEFAULT_MESSAGE_TEMPLATES,
   mergeTemplatesWithDefaults,
   getDefaultTemplateByKey
-} from './features/messagingTemplates';
+} from './features/messagingTemplates/utils/templateEngine';
 import {
   type ItemDeudaConsolidado,
   otMatchesVenta,

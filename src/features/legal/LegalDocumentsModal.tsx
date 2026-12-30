@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Cookie, FileText, Mail, MessageCircle, Scale, ShieldCheck } from 'lucide-react';
 import { ConfiguracionTaller } from '../../types';
-import { WjgButton, WjgModal, WjgTabs, WjgTabOption } from '../../components/ui';
+import { WjgButton, WjgLinkButton, WjgModal, WjgTabs, WjgTabOption } from '../../components/ui';
 import {
   buildLegalDocuments,
   formatIdentidadLegalLine,
@@ -53,8 +53,8 @@ export const LegalDocumentsModal: React.FC<LegalDocumentsModalProps> = ({
       onClose={onClose}
       maxWidth="760px"
       zIndex={10200}
-      borderColor="rgba(56, 189, 248, 0.35)"
-      icon={<FileText size={20} color="#38bdf8" />}
+      borderColor="var(--wjg-tone-cyan-border)"
+      icon={<FileText size={20} color="var(--brand-cyan)" />}
       title="Centro Legal, Privacidad y Garantías"
       subtitle={formatIdentidadLegalLine(info)}
       footer={
@@ -69,25 +69,26 @@ export const LegalDocumentsModal: React.FC<LegalDocumentsModalProps> = ({
           }}
         >
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <a
+            <WjgLinkButton
               href={`mailto:${info.correo_habeas_data}`}
-              className="btn btn-sm btn-secondary"
-              style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              variant="secondary"
+              size="sm"
+              leftIcon={<Mail size={14} />}
             >
-              <Mail size={14} />
-              <span>{info.correo_habeas_data}</span>
-            </a>
+              {info.correo_habeas_data}
+            </WjgLinkButton>
             {whatsappUrl && (
-              <a
+              <WjgLinkButton
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn btn-sm btn-secondary"
-                style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#4ade80' }}
+                variant="secondary"
+                size="sm"
+                leftIcon={<MessageCircle size={14} />}
+                style={{ color: 'var(--wjg-tone-success-text)' }}
               >
-                <MessageCircle size={14} />
-                <span>WhatsApp Soporte</span>
-              </a>
+                WhatsApp Soporte
+              </WjgLinkButton>
             )}
           </div>
           <WjgButton variant="primary" size="sm" onClick={onClose}>
@@ -106,19 +107,19 @@ export const LegalDocumentsModal: React.FC<LegalDocumentsModalProps> = ({
 
         <div
           style={{
-            background: 'rgba(15, 23, 42, 0.65)',
-            border: '1px solid rgba(148, 163, 184, 0.16)',
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border-subtle)',
             borderRadius: '12px',
             padding: '16px',
             maxHeight: '58vh',
             overflowY: 'auto'
           }}
         >
-          <div style={{ marginBottom: '14px', borderBottom: '1px solid rgba(148, 163, 184, 0.14)', paddingBottom: '10px' }}>
-            <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800, color: '#f8fafc' }}>
+          <div style={{ marginBottom: '14px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '10px' }}>
+            <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800, color: 'var(--text-main)' }}>
               {currentDoc.titulo}
             </h3>
-            <p style={{ margin: '4px 0 0 0', fontSize: '0.78rem', color: '#38bdf8' }}>
+            <p style={{ margin: '4px 0 0 0', fontSize: '0.78rem', color: 'var(--brand-cyan)' }}>
               {currentDoc.subtitulo}
             </p>
           </div>
@@ -126,7 +127,7 @@ export const LegalDocumentsModal: React.FC<LegalDocumentsModalProps> = ({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {currentDoc.secciones.map((sec, idx) => (
               <section key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <h4 style={{ margin: 0, fontSize: '0.88rem', fontWeight: 700, color: '#e2e8f0' }}>
+                <h4 style={{ margin: 0, fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-main)' }}>
                   {sec.titulo}
                 </h4>
                 {sec.parrafos.map((p, pIdx) => (
@@ -136,7 +137,7 @@ export const LegalDocumentsModal: React.FC<LegalDocumentsModalProps> = ({
                       margin: 0,
                       fontSize: '0.82rem',
                       lineHeight: 1.55,
-                      color: '#cbd5e1'
+                      color: 'var(--text-main)'
                     }}
                   >
                     {p}
@@ -152,7 +153,7 @@ export const LegalDocumentsModal: React.FC<LegalDocumentsModalProps> = ({
                       gap: '5px',
                       fontSize: '0.8rem',
                       lineHeight: 1.5,
-                      color: '#94a3b8'
+                      color: 'var(--text-muted)'
                     }}
                   >
                     {sec.bullets.map((b, bIdx) => (

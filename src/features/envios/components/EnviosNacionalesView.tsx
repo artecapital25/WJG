@@ -367,10 +367,10 @@ export const EnviosNacionalesView: React.FC<EnviosNacionalesViewProps> = ({
       />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px' }}>
-        <WjgStatCard label="Por Empacar" value={kpis.porEmpacar} accentColor="#fbbf24" icon={<Package size={16} />} />
+        <WjgStatCard label="Por Empacar" value={kpis.porEmpacar} accentColor="var(--wjg-tone-warning-text)" icon={<Package size={16} />} />
         <WjgStatCard label="En Camino" value={kpis.enCamino} accentColor="var(--brand-cyan)" icon={<Truck size={16} />} />
-        <WjgStatCard label="Con Novedad" value={kpis.novedad} accentColor="#f87171" />
-        <WjgStatCard label="Entregados" value={kpis.entregados} accentColor="#34d399" />
+        <WjgStatCard label="Con Novedad" value={kpis.novedad} accentColor="var(--wjg-tone-danger-text)" />
+        <WjgStatCard label="Entregados" value={kpis.entregados} accentColor="var(--wjg-tone-success-text)" />
       </div>
 
       <WjgCard padding="14px">

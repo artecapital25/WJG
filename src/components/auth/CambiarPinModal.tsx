@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { KeyRound, Eye, EyeOff, ShieldCheck, CheckCircle2, AlertTriangle, Smartphone, Hash } from 'lucide-react';
 import { WhatsAppOtpService } from '../../services/whatsappOtpService';
 import { toast } from '../ui/ToastProvider';
+import { WjgButton } from '../ui';
 
 interface CambiarPinModalProps {
   isOpen: boolean;
@@ -119,7 +120,7 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(2, 6, 23, 0.88)',
+        backgroundColor: 'rgba(2, 6, 23, 0.72)',
         backdropFilter: 'blur(12px)',
         zIndex: 10000,
         display: 'flex',
@@ -133,11 +134,11 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
         style={{
           width: '100%',
           maxWidth: '440px',
-          background: 'rgba(15, 23, 42, 0.96)',
-          border: '1px solid rgba(56, 189, 248, 0.25)',
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border-subtle)',
           borderRadius: '24px',
           padding: '30px 24px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8)',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.45)',
           position: 'relative'
         }}
         onClick={e => e.stopPropagation()}
@@ -152,7 +153,7 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
             right: '18px',
             background: 'none',
             border: 'none',
-            color: '#64748b',
+            color: 'var(--text-subtle)',
             cursor: 'pointer',
             fontSize: '1.2rem'
           }}
@@ -166,21 +167,21 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
             width: '52px',
             height: '52px',
             borderRadius: '16px',
-            background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.2) 0%, rgba(99, 102, 241, 0.2) 100%)',
-            border: '1px solid rgba(56, 189, 248, 0.4)',
+            background: 'var(--wjg-tone-cyan-bg)',
+            border: '1px solid var(--wjg-tone-cyan-border)',
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#38bdf8',
+            color: 'var(--wjg-tone-cyan-text)',
             marginBottom: '12px'
           }}>
             <KeyRound size={26} />
           </div>
 
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: '0 0 4px 0', color: '#f8fafc' }}>
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: '0 0 4px 0', color: 'var(--text-main)' }}>
             {activeMode === 'internal' ? 'Actualizar Clave o PIN de Acceso' : 'Recuperar Clave Operativa'}
           </h2>
-          <p style={{ fontSize: '0.8rem', color: '#94a3b8', margin: 0 }}>
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
             {activeMode === 'internal' 
               ? (usuarioNombre ? `Operador: ${usuarioNombre}` : 'Define tu PIN numérico o contraseña alfanumérica personal')
               : 'Verifica tu identidad con cédula y teléfono para restablecer tu acceso'}
@@ -190,11 +191,11 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
         {/* Toggle de Modo: Cambio Interno vs Recuperación */}
         <div style={{
           display: 'flex',
-          background: 'rgba(30, 41, 59, 0.6)',
+          background: 'var(--bg-elevated)',
           borderRadius: '12px',
           padding: '3px',
           marginBottom: '18px',
-          border: '1px solid rgba(255, 255, 255, 0.06)'
+          border: '1px solid var(--border-subtle)'
         }}>
           <button
             type="button"
@@ -204,8 +205,8 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
               padding: '7px 10px',
               borderRadius: '9px',
               border: 'none',
-              background: activeMode === 'internal' ? 'rgba(56, 189, 248, 0.2)' : 'transparent',
-              color: activeMode === 'internal' ? '#38bdf8' : '#94a3b8',
+              background: activeMode === 'internal' ? 'var(--wjg-tone-cyan-bg)' : 'transparent',
+              color: activeMode === 'internal' ? 'var(--wjg-tone-cyan-text)' : 'var(--text-muted)',
               fontWeight: 700,
               fontSize: '0.78rem',
               cursor: 'pointer'
@@ -219,10 +220,10 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
             style={{
               flex: 1,
               padding: '7px 10px',
-              borderRadius: '99px',
+              borderRadius: '9px',
               border: 'none',
-              background: activeMode === 'recovery' ? 'rgba(234, 179, 8, 0.2)' : 'transparent',
-              color: activeMode === 'recovery' ? '#facc15' : '#94a3b8',
+              background: activeMode === 'recovery' ? 'var(--wjg-tone-warning-bg)' : 'transparent',
+              color: activeMode === 'recovery' ? 'var(--wjg-tone-warning-text)' : 'var(--text-muted)',
               fontWeight: 700,
               fontSize: '0.78rem',
               cursor: 'pointer'
@@ -236,7 +237,7 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
           {/* MODO 1: INTERNO (CLAVE/PIN ACTUAL) */}
           {activeMode === 'internal' ? (
             <div>
-              <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#94a3b8', marginBottom: '5px' }}>
+              <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>
                 CONTRASEÑA O PIN ACTUAL / TEMPORAL:
               </label>
               <div style={{ position: 'relative' }}>
@@ -250,9 +251,9 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
                     width: '100%',
                     padding: '11px 40px 11px 14px',
                     borderRadius: '12px',
-                    background: 'rgba(30, 41, 59, 0.7)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                    color: '#f8fafc',
+                    background: 'var(--bg-elevated)',
+                    border: '1px solid var(--border-subtle)',
+                    color: 'var(--text-main)',
                     fontSize: '0.9rem',
                     outline: 'none',
                     boxSizing: 'border-box'
@@ -268,7 +269,7 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
                     transform: 'translateY(-50%)',
                     background: 'none',
                     border: 'none',
-                    color: '#64748b',
+                    color: 'var(--text-subtle)',
                     cursor: 'pointer'
                   }}
                 >
@@ -280,7 +281,7 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
             /* MODO 2: RECUPERACIÓN (CÉDULA + TELÉFONO) */
             <>
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#94a3b8', marginBottom: '5px' }}>
+                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>
                   DOCUMENTO DE IDENTIDAD (CÉDULA):
                 </label>
                 <div style={{ position: 'relative' }}>
@@ -294,20 +295,20 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
                       width: '100%',
                       padding: '11px 14px 11px 36px',
                       borderRadius: '12px',
-                      background: 'rgba(30, 41, 59, 0.7)',
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      color: '#f8fafc',
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-subtle)',
+                      color: 'var(--text-main)',
                       fontSize: '0.9rem',
                       outline: 'none',
                       boxSizing: 'border-box'
                     }}
                   />
-                  <Hash size={16} color="#64748b" style={{ position: 'absolute', left: '12px', top: '13px' }} />
+                  <Hash size={16} color="var(--text-subtle)" style={{ position: 'absolute', left: '12px', top: '13px' }} />
                 </div>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#94a3b8', marginBottom: '5px' }}>
+                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>
                   NÚMERO DE TELÉFONO REGISTRADO:
                 </label>
                 <div style={{ position: 'relative' }}>
@@ -321,15 +322,15 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
                       width: '100%',
                       padding: '11px 14px 11px 36px',
                       borderRadius: '12px',
-                      background: 'rgba(30, 41, 59, 0.7)',
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      color: '#f8fafc',
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-subtle)',
+                      color: 'var(--text-main)',
                       fontSize: '0.9rem',
                       outline: 'none',
                       boxSizing: 'border-box'
                     }}
                   />
-                  <Smartphone size={16} color="#64748b" style={{ position: 'absolute', left: '12px', top: '13px' }} />
+                  <Smartphone size={16} color="var(--text-subtle)" style={{ position: 'absolute', left: '12px', top: '13px' }} />
                 </div>
               </div>
             </>
@@ -338,10 +339,10 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
           {/* NUEVA CLAVE O PIN */}
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
-              <label style={{ fontSize: '0.74rem', fontWeight: 700, color: '#94a3b8' }}>
+              <label style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)' }}>
                 NUEVA CONTRASEÑA O PIN:
               </label>
-              <span style={{ fontSize: '0.68rem', color: '#64748b' }}>
+              <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>
                 PIN numérico o clave alfanumérica
               </span>
             </div>
@@ -356,9 +357,9 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
                   width: '100%',
                   padding: '11px 40px 11px 14px',
                   borderRadius: '12px',
-                  background: 'rgba(30, 41, 59, 0.7)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  color: '#f8fafc',
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-main)',
                   fontSize: '0.9rem',
                   outline: 'none',
                   boxSizing: 'border-box'
@@ -374,7 +375,7 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
                   transform: 'translateY(-50%)',
                   background: 'none',
                   border: 'none',
-                  color: '#64748b',
+                  color: 'var(--text-subtle)',
                   cursor: 'pointer'
                 }}
               >
@@ -392,9 +393,9 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
                     gap: '6px',
                     padding: '3px 8px',
                     borderRadius: '6px',
-                    background: 'rgba(56, 189, 248, 0.15)',
-                    border: '1px solid rgba(56, 189, 248, 0.35)',
-                    color: '#38bdf8',
+                    background: 'var(--wjg-tone-cyan-bg)',
+                    border: '1px solid var(--wjg-tone-cyan-border)',
+                    color: 'var(--wjg-tone-cyan-text)',
                     fontSize: '0.72rem',
                     fontWeight: 600
                   }}>
@@ -418,7 +419,7 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
                     <span>Contraseña Alfanumérica ({strength.label})</span>
                   </div>
                 ) : (
-                  <div style={{ fontSize: '0.72rem', color: '#f87171' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--wjg-tone-danger-text)' }}>
                     Mínimo 4 caracteres o dígitos.
                   </div>
                 )}
@@ -428,7 +429,7 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
 
           {/* CONFIRMACIÓN DE CLAVE */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#94a3b8', marginBottom: '5px' }}>
+            <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>
               CONFIRMAR NUEVA CLAVE O PIN:
             </label>
             <input 
@@ -441,9 +442,9 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
                 width: '100%',
                 padding: '11px 14px',
                 borderRadius: '12px',
-                background: 'rgba(30, 41, 59, 0.7)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                color: '#f8fafc',
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-main)',
                 fontSize: '0.9rem',
                 outline: 'none',
                 boxSizing: 'border-box'
@@ -456,9 +457,9 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
             <div style={{
               padding: '10px 12px',
               borderRadius: '10px',
-              backgroundColor: 'rgba(239, 68, 68, 0.15)',
-              border: '1px solid rgba(239, 68, 68, 0.35)',
-              color: '#fca5a5',
+              backgroundColor: 'var(--wjg-tone-danger-bg)',
+              border: '1px solid var(--wjg-tone-danger-border)',
+              color: 'var(--wjg-tone-danger-text)',
               fontSize: '0.78rem',
               display: 'flex',
               alignItems: 'center',
@@ -471,46 +472,23 @@ export const CambiarPinModal: React.FC<CambiarPinModalProps> = ({
 
           {/* Botones de acción */}
           <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
-            <button
+            <WjgButton
               type="button"
+              variant="secondary"
               onClick={handleClose}
-              style={{
-                flex: 1,
-                padding: '11px',
-                borderRadius: '12px',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                background: 'rgba(255, 255, 255, 0.05)',
-                color: '#cbd5e1',
-                fontWeight: 600,
-                fontSize: '0.85rem',
-                cursor: 'pointer'
-              }}
+              style={{ flex: 1, minHeight: '42px' }}
             >
               Cancelar
-            </button>
-            <button
+            </WjgButton>
+            <WjgButton
               type="submit"
+              variant="primary"
               disabled={loading}
-              style={{
-                flex: 2,
-                padding: '11px',
-                borderRadius: '12px',
-                border: 'none',
-                background: 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)',
-                color: '#ffffff',
-                fontWeight: 700,
-                fontSize: '0.85rem',
-                cursor: loading ? 'not-allowed' : 'pointer',
-                opacity: loading ? 0.7 : 1,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px'
-              }}
+              leftIcon={<ShieldCheck size={16} />}
+              style={{ flex: 2, minHeight: '42px' }}
             >
-              <ShieldCheck size={16} />
-              <span>{loading ? 'Guardando...' : 'Guardar Nueva Clave / PIN'}</span>
-            </button>
+              {loading ? 'Guardando...' : 'Guardar Nueva Clave / PIN'}
+            </WjgButton>
           </div>
         </form>
       </div>

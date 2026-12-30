@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { WjgConfirmModal, toast } from '../ui';
+import { WjgButton, WjgConfirmModal, toast } from '../ui';
 import {
   Settings,
   Layers,
@@ -183,20 +183,21 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
           </p>
         </div>
         {onRefreshCatalogos && (
-          <button
+          <WjgButton
             type="button"
-            className="btn btn-secondary btn-sm"
+            variant="secondary"
+            size="sm"
+            leftIcon={<Cloud size={15} />}
             onClick={async () => {
               toast.info('Sincronizando catálogos con la nube...');
               await onRefreshCatalogos();
               toast.success('¡Catálogos sincronizados con la nube (Supabase)!');
             }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--brand-cyan)', borderColor: 'rgba(56, 189, 248, 0.4)' }}
+            style={{ color: 'var(--brand-cyan)', borderColor: 'var(--wjg-tone-cyan-border)' }}
             title="Trae las impresoras, insumos y tarifas creadas por compañeros desde Supabase"
           >
-            <Cloud size={15} />
-            <span>Sincronizar Catálogos Ahora</span>
-          </button>
+            Sincronizar Catálogos Ahora
+          </WjgButton>
         )}
       </div>
 
@@ -208,48 +209,51 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
           overflowX: 'auto',
           padding: '6px',
           marginBottom: '14px',
-          background: 'rgba(15, 23, 42, 0.65)',
+          background: 'var(--bg-elevated)',
           borderRadius: '12px',
           border: '1px solid var(--border-subtle)'
         }}>
-          <button
+          <WjgButton
             type="button"
-            className={`btn btn-sm ${activeCategory === 'materiales' ? 'btn-cyan' : 'btn-ghost'}`}
+            size="sm"
+            variant={activeCategory === 'materiales' ? 'cyan' : 'ghost'}
+            leftIcon={<Package size={15} />}
             onClick={() => {
               setActiveCategory('materiales');
               setSubTab('filamentos');
             }}
             style={{ flex: 1, minWidth: '170px', justifyContent: 'center', fontWeight: 600 }}
           >
-            <Package size={15} />
-            <span>📦 Materiales ({filamentos.length + resinas.length + insumos.length})</span>
-          </button>
+            📦 Materiales ({filamentos.length + resinas.length + insumos.length})
+          </WjgButton>
 
-          <button
+          <WjgButton
             type="button"
-            className={`btn btn-sm ${activeCategory === 'directorio' ? 'btn-cyan' : 'btn-ghost'}`}
+            size="sm"
+            variant={activeCategory === 'directorio' ? 'cyan' : 'ghost'}
+            leftIcon={<Users size={15} />}
             onClick={() => {
               setActiveCategory('directorio');
               setSubTab('clientes');
             }}
             style={{ flex: 1, minWidth: '170px', justifyContent: 'center', fontWeight: 600 }}
           >
-            <Users size={15} />
-            <span>👥 Directorio ({clientes.length + proveedores.length})</span>
-          </button>
+            👥 Directorio ({clientes.length + proveedores.length})
+          </WjgButton>
 
-          <button
+          <WjgButton
             type="button"
-            className={`btn btn-sm ${activeCategory === 'ajustes' ? 'btn-cyan' : 'btn-ghost'}`}
+            size="sm"
+            variant={activeCategory === 'ajustes' ? 'cyan' : 'ghost'}
+            leftIcon={<Wrench size={15} />}
             onClick={() => {
               setActiveCategory('ajustes');
               setSubTab('maquinaria');
             }}
             style={{ flex: 1, minWidth: '170px', justifyContent: 'center', fontWeight: 600 }}
           >
-            <Wrench size={15} />
-            <span>⚙️ Maquinaria & Taller ({maquinas.length})</span>
-          </button>
+            ⚙️ Maquinaria & Taller ({maquinas.length})
+          </WjgButton>
         </div>
       )}
 
@@ -257,85 +261,94 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
       <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '12px', marginBottom: '16px' }}>
         {activeCategory === 'materiales' && (
           <>
-            <button 
-              className={`btn btn-sm ${subTab === 'filamentos' ? 'btn-cyan' : 'btn-secondary'}`}
+            <WjgButton
+              size="sm"
+              variant={subTab === 'filamentos' ? 'cyan' : 'secondary'}
+              leftIcon={<Zap size={14} />}
               onClick={() => setSubTab('filamentos')}
             >
-              <Zap size={14} />
-              <span>🧵 Filamentos FDM ({filamentos.length})</span>
-            </button>
+              🧵 Filamentos FDM ({filamentos.length})
+            </WjgButton>
 
-            <button 
-              className={`btn btn-sm ${subTab === 'resinas' ? 'btn-cyan' : 'btn-secondary'}`}
+            <WjgButton
+              size="sm"
+              variant={subTab === 'resinas' ? 'cyan' : 'secondary'}
+              leftIcon={<Layers size={14} />}
               onClick={() => setSubTab('resinas')}
             >
-              <Layers size={14} />
-              <span>💧 Resinas SLA ({resinas.length})</span>
-            </button>
+              💧 Resinas SLA ({resinas.length})
+            </WjgButton>
 
-            <button 
-              className={`btn btn-sm ${subTab === 'insumos' ? 'btn-cyan' : 'btn-secondary'}`}
+            <WjgButton
+              size="sm"
+              variant={subTab === 'insumos' ? 'cyan' : 'secondary'}
+              leftIcon={<Package size={14} />}
               onClick={() => setSubTab('insumos')}
             >
-              <Package size={14} />
-              <span>📦 Insumos & Auxiliares ({insumos.length})</span>
-            </button>
+              📦 Insumos & Auxiliares ({insumos.length})
+            </WjgButton>
           </>
         )}
 
         {activeCategory === 'directorio' && (
           <>
-            <button 
-              className={`btn btn-sm ${subTab === 'clientes' ? 'btn-cyan' : 'btn-secondary'}`}
+            <WjgButton
+              size="sm"
+              variant={subTab === 'clientes' ? 'cyan' : 'secondary'}
+              leftIcon={<Users size={14} />}
               onClick={() => setSubTab('clientes')}
             >
-              <Users size={14} />
-              <span>🏢 Clientes ({clientes.length})</span>
-            </button>
+              🏢 Clientes ({clientes.length})
+            </WjgButton>
 
-            <button 
-              className={`btn btn-sm ${subTab === 'proveedores' ? 'btn-cyan' : 'btn-secondary'}`}
+            <WjgButton
+              size="sm"
+              variant={subTab === 'proveedores' ? 'cyan' : 'secondary'}
+              leftIcon={<Truck size={14} />}
               onClick={() => setSubTab('proveedores')}
             >
-              <Truck size={14} />
-              <span>🚚 Proveedores ({proveedores.length})</span>
-            </button>
+              🚚 Proveedores ({proveedores.length})
+            </WjgButton>
 
-            <button 
-              className={`btn btn-sm ${subTab === 'personal' ? 'btn-cyan' : 'btn-secondary'}`}
+            <WjgButton
+              size="sm"
+              variant={subTab === 'personal' ? 'cyan' : 'secondary'}
+              leftIcon={<Briefcase size={14} />}
               onClick={() => setSubTab('personal')}
             >
-              <Briefcase size={14} />
-              <span>💼 Tarifas Personal ({personal.length})</span>
-            </button>
+              💼 Tarifas Personal ({personal.length})
+            </WjgButton>
           </>
         )}
 
         {activeCategory === 'ajustes' && (
           <>
-            <button 
-              className={`btn btn-sm ${subTab === 'maquinaria' ? 'btn-cyan' : 'btn-secondary'}`}
+            <WjgButton
+              size="sm"
+              variant={subTab === 'maquinaria' ? 'cyan' : 'secondary'}
+              leftIcon={<Wrench size={14} />}
               onClick={() => setSubTab('maquinaria')}
             >
-              <Wrench size={14} />
-              <span>🖨️ Maquinaria ({maquinas.length})</span>
-            </button>
+              🖨️ Maquinaria ({maquinas.length})
+            </WjgButton>
 
-            <button 
-              className={`btn btn-sm ${subTab === 'tarifas' ? 'btn-cyan' : 'btn-secondary'}`}
+            <WjgButton
+              size="sm"
+              variant={subTab === 'tarifas' ? 'cyan' : 'secondary'}
+              leftIcon={<Sparkles size={14} />}
               onClick={() => setSubTab('tarifas')}
             >
-              <Sparkles size={14} />
-              <span>📐 Tarifario Tamaños ({tarifasTamanos.length})</span>
-            </button>
+              📐 Tarifario Tamaños ({tarifasTamanos.length})
+            </WjgButton>
 
-            <button 
-              className={`btn btn-sm ${subTab === 'configuracion' ? 'btn-cyan' : 'btn-secondary'}`}
+            <WjgButton
+              size="sm"
+              variant={subTab === 'configuracion' ? 'cyan' : 'secondary'}
+              leftIcon={<CreditCard size={14} />}
               onClick={() => setSubTab('configuracion')}
             >
-              <CreditCard size={14} />
-              <span>🏛️ Bancos & Taller</span>
-            </button>
+              🏛️ Bancos & Taller
+            </WjgButton>
           </>
         )}
       </div>
@@ -470,11 +483,11 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
               position: 'relative',
               maxWidth: '90vw',
               maxHeight: '90vh',
-              background: '#0a0a0f',
-              border: '1px solid rgba(56, 189, 248, 0.4)',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--wjg-tone-cyan-border)',
               borderRadius: '16px',
               padding: '16px',
-              boxShadow: '0 25px 60px rgba(0,0,0,0.8)',
+              boxShadow: 'var(--shadow-lg)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center'
@@ -487,9 +500,9 @@ export const CatalogosManager: React.FC<CatalogosManagerProps> = ({
                 position: 'absolute',
                 top: '12px',
                 right: '12px',
-                background: 'rgba(255, 255, 255, 0.1)',
-                border: 'none',
-                color: '#fff',
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-main)',
                 borderRadius: '50%',
                 width: '32px',
                 height: '32px',

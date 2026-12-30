@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { StorageService } from '../../services/storageService';
 import { GoogleSheetsSyncService, GoogleSheetsConfig } from '../../services/googleSheetsSyncService';
+import { WjgButton } from '../ui';
 
 interface BackupDriveModalProps {
   isOpen: boolean;
@@ -348,8 +349,8 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
             position: 'absolute',
             top: '16px',
             right: '16px',
-            background: 'rgba(255, 255, 255, 0.06)',
-            border: 'none',
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border-subtle)',
             borderRadius: '50%',
             width: '32px',
             height: '32px',
@@ -380,7 +381,7 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
           </div>
 
           <div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fff', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
               Base de Datos en Google Drive & Sheets
             </h3>
             <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
@@ -394,7 +395,7 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
           display: 'grid',
           gridTemplateColumns: '1fr 1fr',
           gap: '8px',
-          background: 'rgba(0, 0, 0, 0.4)',
+          background: 'var(--bg-elevated)',
           padding: '4px',
           borderRadius: '10px',
           marginBottom: '18px'
@@ -457,9 +458,9 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            background: feedbackMsg.tipo === 'success' ? 'rgba(34, 197, 94, 0.15)' : feedbackMsg.tipo === 'error' ? 'rgba(239, 68, 68, 0.15)' : 'rgba(56, 189, 248, 0.15)',
-            border: `1px solid ${feedbackMsg.tipo === 'success' ? '#22c55e' : feedbackMsg.tipo === 'error' ? '#ef4444' : 'var(--brand-cyan)'}`,
-            color: feedbackMsg.tipo === 'success' ? '#4ade80' : feedbackMsg.tipo === 'error' ? '#f87171' : '#38bdf8'
+            background: feedbackMsg.tipo === 'success' ? 'var(--wjg-tone-success-bg)' : feedbackMsg.tipo === 'error' ? 'var(--wjg-tone-danger-bg)' : 'var(--wjg-tone-cyan-bg)',
+            border: `1px solid ${feedbackMsg.tipo === 'success' ? 'var(--wjg-tone-success-border)' : feedbackMsg.tipo === 'error' ? 'var(--wjg-tone-danger-border)' : 'var(--wjg-tone-cyan-border)'}`,
+            color: feedbackMsg.tipo === 'success' ? 'var(--wjg-tone-success-text)' : feedbackMsg.tipo === 'error' ? 'var(--wjg-tone-danger-text)' : 'var(--brand-cyan)'
           }}>
             {feedbackMsg.tipo === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
             <span>{feedbackMsg.texto}</span>
@@ -471,15 +472,15 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
           <div>
             {/* TARJETA PRINCIPAL: RESPALDO NOCTURNO AUTOMÁTICO EN GOOGLE DRIVE */}
             <div style={{
-              background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(16, 185, 129, 0.14))',
-              border: '1px solid rgba(56, 189, 248, 0.4)',
+              background: 'var(--wjg-tone-cyan-bg)',
+              border: '1px solid var(--wjg-tone-cyan-border)',
               borderRadius: '12px',
               padding: '16px',
               marginBottom: '16px'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
-                <div style={{ fontWeight: 800, fontSize: '0.92rem', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Clock size={18} color="#38bdf8" />
+                <div style={{ fontWeight: 800, fontSize: '0.92rem', color: 'var(--brand-cyan)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Clock size={18} color="var(--brand-cyan)" />
                   <span>Respaldo Autónomo en Google Drive (Madrugada 3:00 AM)</span>
                 </div>
                 <div style={{
@@ -487,76 +488,52 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
                   fontWeight: 700,
                   padding: '3px 8px',
                   borderRadius: '12px',
-                  background: 'rgba(34, 197, 94, 0.2)',
-                  color: '#4ade80',
-                  border: '1px solid rgba(34, 197, 94, 0.4)'
+                  background: 'var(--wjg-tone-success-bg)',
+                  color: 'var(--wjg-tone-success-text)',
+                  border: '1px solid var(--wjg-tone-success-border)'
                 }}>
                   ● 100% en la Nube de Google
                 </div>
               </div>
 
-              <p style={{ fontSize: '0.79rem', color: '#cbd5e1', lineHeight: 1.5, margin: '0 0 14px 0' }}>
+              <p style={{ fontSize: '0.79rem', color: 'var(--text-muted)', lineHeight: 1.5, margin: '0 0 14px 0' }}>
                 Se ejecuta todas las noches en la madrugada (<strong>3:00 AM Colombia</strong>) en los servidores de Google sin necesidad de que tu computador o celular estén encendidos. Guarda automáticamente un archivo JSON con todas las tablas en tu carpeta <strong>WJGEEKS_3D_Backups</strong> de Google Drive y conserva los últimos 30 días.
               </p>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-primary"
+                  variant="cyan"
+                  loading={isTestingDriveBackup}
+                  leftIcon={<RefreshCw size={15} className={isTestingDriveBackup ? 'animate-spin' : ''} />}
                   onClick={handleEjecutarDriveBackup}
                   disabled={isTestingDriveBackup}
-                  style={{
-                    padding: '10px 12px',
-                    fontWeight: 800,
-                    fontSize: '0.82rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    background: 'linear-gradient(135deg, #0ea5e9, #10b981)'
-                  }}
+                  style={{ width: '100%' }}
                 >
-                  <RefreshCw size={15} className={isTestingDriveBackup ? 'animate-spin' : ''} />
-                  <span>{isTestingDriveBackup ? 'Generando en Drive...' : '⚡ Probar / Guardar en Drive Ahora'}</span>
-                </button>
+                  {isTestingDriveBackup ? 'Generando en Drive...' : '⚡ Probar / Guardar en Drive Ahora'}
+                </WjgButton>
 
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-secondary"
+                  variant="secondary"
+                  loading={isSettingTrigger}
+                  leftIcon={<Clock size={15} color="var(--brand-cyan)" />}
                   onClick={handleConfigurarTriggerNocturno}
                   disabled={isSettingTrigger}
-                  style={{
-                    padding: '10px 12px',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    borderColor: 'rgba(56, 189, 248, 0.4)'
-                  }}
+                  style={{ width: '100%', borderColor: 'var(--wjg-tone-cyan-border)' }}
                 >
-                  <Clock size={15} color="var(--brand-cyan)" />
-                  <span>{isSettingTrigger ? 'Configurando...' : '⏰ Activar Disparador (3:00 AM)'}</span>
-                </button>
+                  {isSettingTrigger ? 'Configurando...' : '⏰ Activar Disparador (3:00 AM)'}
+                </WjgButton>
 
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-secondary"
+                  variant="secondary"
+                  leftIcon={<ExternalLink size={15} color="var(--brand-cyan)" />}
                   onClick={() => window.open('https://drive.google.com/drive/my-drive', '_blank')}
-                  style={{
-                    padding: '10px 12px',
-                    fontWeight: 700,
-                    fontSize: '0.82rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px'
-                  }}
+                  style={{ width: '100%' }}
                 >
-                  <ExternalLink size={15} color="#38bdf8" />
-                  <span>Abrir Carpeta en Drive</span>
-                </button>
+                  Abrir Carpeta en Drive
+                </WjgButton>
               </div>
 
               {/* Enlace directo y diagnóstico en vivo */}
@@ -569,9 +546,9 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
                   flexWrap: 'wrap',
                   gap: '8px',
                   paddingTop: '10px',
-                  borderTop: '1px solid rgba(255,255,255,0.08)',
+                  borderTop: '1px solid var(--border-subtle)',
                   fontSize: '0.76rem',
-                  color: '#94a3b8'
+                  color: 'var(--text-muted)'
                 }}>
                   <span>¿Deseas verificar la respuesta del servidor de Google directamente?</span>
                   <a 
@@ -579,7 +556,7 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
                     target="_blank" 
                     rel="noreferrer"
                     style={{ 
-                      color: '#38bdf8', 
+                      color: 'var(--brand-cyan)', 
                       textDecoration: 'none', 
                       display: 'inline-flex', 
                       alignItems: 'center', 
@@ -598,13 +575,13 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
                 marginTop: '12px',
                 padding: '10px 12px',
                 borderRadius: '8px',
-                background: 'rgba(56, 189, 248, 0.08)',
-                border: '1px solid rgba(56, 189, 248, 0.25)',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--wjg-tone-cyan-border)',
                 fontSize: '0.75rem',
-                color: '#cbd5e1',
+                color: 'var(--text-muted)',
                 lineHeight: 1.5
               }}>
-                <strong style={{ color: '#38bdf8' }}>💡 ¿Probaste en el editor de Apps Script y funcionó, pero desde aquí no?</strong>
+                <strong style={{ color: 'var(--brand-cyan)' }}>💡 ¿Probaste en el editor de Apps Script y funcionó, pero desde aquí no?</strong>
                 <p style={{ margin: '4px 0 6px 0' }}>
                   Cuando pruebas en el editor ejecutas el borrador directo. Para que las peticiones web funcionen, debes publicar la nueva versión en la URL pública:
                 </p>
@@ -619,34 +596,28 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
 
             {/* Formulario de Configuración de Apps Script */}
             <div style={{
-              background: 'rgba(0,0,0,0.3)',
+              background: 'var(--bg-elevated)',
               border: '1px solid var(--border-subtle)',
               borderRadius: '12px',
               padding: '16px',
               marginBottom: '16px'
             }}>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '6px' }}>
                 1. URL de la Aplicación Web de Google Apps Script *
               </label>
               <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
                 <input 
                   type="url"
+                  className="form-input"
                   placeholder="https://script.google.com/macros/s/AKfycb.../exec"
                   value={webAppUrlInput}
                   onChange={e => setWebAppUrlInput(e.target.value)}
-                  style={{
-                    flex: 1,
-                    background: 'rgba(15, 23, 42, 0.8)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: '8px',
-                    padding: '8px 12px',
-                    color: '#fff',
-                    fontSize: '0.8rem'
-                  }}
+                  style={{ flex: 1, fontSize: '0.8rem' }}
                 />
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  variant="secondary"
+                  size="sm"
                   onClick={async () => {
                     try {
                       const text = await navigator.clipboard.readText();
@@ -656,44 +627,38 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
                   title="Pegar del portapapeles"
                 >
                   Pegar
-                </button>
+                </WjgButton>
               </div>
 
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: '#fff', marginBottom: '6px' }}>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '6px' }}>
                 2. Enlace directo a tu Hoja de Cálculo en Drive (Opcional)
               </label>
               <div style={{ display: 'flex', gap: '8px', marginBottom: '14px' }}>
                 <input 
                   type="url"
+                  className="form-input"
                   placeholder="https://docs.google.com/spreadsheets/d/.../edit"
                   value={sheetUrlInput}
                   onChange={e => setSheetUrlInput(e.target.value)}
-                  style={{
-                    flex: 1,
-                    background: 'rgba(15, 23, 42, 0.8)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: '8px',
-                    padding: '8px 12px',
-                    color: '#fff',
-                    fontSize: '0.8rem'
-                  }}
+                  style={{ flex: 1, fontSize: '0.8rem' }}
                 />
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<ExternalLink size={14} color="var(--brand-cyan)" />}
                   onClick={handleAbrirSheetEnDrive}
                   title="Abrir la hoja de cálculo en una pestaña de Drive"
-                  style={{ borderColor: 'rgba(56, 189, 248, 0.4)' }}
+                  style={{ borderColor: 'var(--wjg-tone-cyan-border)' }}
                 >
-                  <ExternalLink size={14} color="var(--brand-cyan)" />
-                  <span>Abrir en Drive</span>
-                </button>
+                  Abrir en Drive
+                </WjgButton>
               </div>
 
               {/* Toggle de Auto-Sincronización */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)' }}>
                 <div>
-                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#fff' }}>
+                  <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-main)' }}>
                     Auto-sincronización con Google Sheets
                   </div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
@@ -717,51 +682,34 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
 
             {/* BOTONES PRINCIPALES DE ACCIÓN GOOGLE SHEETS */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '16px' }}>
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-primary"
+                variant="cyan"
+                loading={isSyncingSheets}
+                leftIcon={<RefreshCw size={16} className={isSyncingSheets ? 'animate-spin' : ''} />}
                 onClick={handleSincronizarSheets}
                 disabled={isSyncingSheets}
-                style={{
-                  padding: '12px',
-                  fontWeight: 800,
-                  fontSize: '0.88rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  background: 'linear-gradient(135deg, #10b981, #0ea5e9)'
-                }}
+                style={{ width: '100%' }}
               >
-                <RefreshCw size={16} className={isSyncingSheets ? 'animate-spin' : ''} />
-                <span>{isSyncingSheets ? 'Sincronizando...' : '⚡ Sincronizar a Drive'}</span>
-              </button>
+                {isSyncingSheets ? 'Sincronizando...' : '⚡ Sincronizar a Drive'}
+              </WjgButton>
 
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary"
+                variant="secondary"
+                leftIcon={<Code2 size={16} color="var(--brand-cyan)" />}
                 onClick={() => setShowScriptModal(!showScriptModal)}
-                style={{
-                  padding: '12px',
-                  fontWeight: 700,
-                  fontSize: '0.84rem',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  borderColor: 'rgba(56, 189, 248, 0.4)'
-                }}
+                style={{ width: '100%', borderColor: 'var(--wjg-tone-cyan-border)' }}
               >
-                <Code2 size={16} color="var(--brand-cyan)" />
-                <span>{showScriptModal ? 'Ocultar Código Apps Script' : 'Obtener Código Apps Script'}</span>
-              </button>
+                {showScriptModal ? 'Ocultar Código Apps Script' : 'Obtener Código Apps Script'}
+              </WjgButton>
             </div>
 
             {/* Estado de última sincronización */}
             {sheetsConfig.lastSync && (
               <div style={{
                 fontSize: '0.74rem',
-                color: sheetsConfig.lastStatus === 'success' ? '#34d399' : '#f87171',
+                color: sheetsConfig.lastStatus === 'success' ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-danger-text)',
                 textAlign: 'center',
                 marginBottom: '16px'
               }}>
@@ -772,32 +720,32 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
             {/* ACORDEÓN / DESPLEGABLE CON EL CÓDIGO GOOGLE APPS SCRIPT */}
             {showScriptModal && (
               <div style={{
-                background: 'rgba(15, 23, 42, 0.95)',
-                border: '1px solid rgba(56, 189, 248, 0.4)',
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--wjg-tone-cyan-border)',
                 borderRadius: '12px',
                 padding: '16px',
                 marginBottom: '16px'
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                  <div style={{ fontWeight: 800, fontSize: '0.84rem', color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ fontWeight: 800, fontSize: '0.84rem', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Code2 size={16} color="var(--brand-cyan)" />
                     <span>Instrucciones de Instalación en Google Drive (2 minutos)</span>
                   </div>
 
-                  <button
+                  <WjgButton
                     type="button"
-                    className="btn btn-primary btn-sm"
+                    variant="primary"
+                    size="sm"
+                    leftIcon={copiedCode ? <Check size={14} /> : <Copy size={14} />}
                     onClick={handleCopiarScript}
-                    style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem' }}
                   >
-                    {copiedCode ? <Check size={14} /> : <Copy size={14} />}
-                    <span>{copiedCode ? '¡Código Copiado!' : 'Copiar Código'}</span>
-                  </button>
+                    {copiedCode ? '¡Código Copiado!' : 'Copiar Código'}
+                  </WjgButton>
                 </div>
 
                 <div style={{ fontSize: '0.77rem', color: 'var(--text-muted)', lineHeight: 1.5, marginBottom: '12px' }}>
                   <ol style={{ margin: 0, paddingLeft: '18px' }}>
-                    <li>Abre <a href="https://drive.google.com" target="_blank" rel="noreferrer" style={{ color: '#38bdf8' }}>Google Drive</a> y crea una <strong>Hoja de cálculo de Google</strong> en blanco.</li>
+                    <li>Abre <a href="https://drive.google.com" target="_blank" rel="noreferrer" style={{ color: 'var(--brand-cyan)' }}>Google Drive</a> y crea una <strong>Hoja de cálculo de Google</strong> en blanco.</li>
                     <li>En el menú superior de la hoja, haz clic en <strong>Extensiones &gt; Apps Script</strong>.</li>
                     <li>Borra el contenido existente y haz clic en el botón superior <strong>"Copiar Código"</strong> para pegarlo allí.</li>
                     <li>Guarda el proyecto y haz clic en <strong>Implementar &gt; Nueva implementación</strong>.</li>
@@ -809,13 +757,13 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
                 <div style={{
                   maxHeight: '160px',
                   overflowY: 'auto',
-                  background: '#090d16',
+                  background: 'var(--bg-surface)',
                   padding: '10px',
                   borderRadius: '8px',
                   fontSize: '0.7rem',
                   fontFamily: 'monospace',
-                  color: '#94a3b8',
-                  border: '1px solid rgba(255,255,255,0.06)'
+                  color: 'var(--text-muted)',
+                  border: '1px solid var(--border-subtle)'
                 }}>
                   <pre style={{ margin: 0 }}>{GoogleSheetsSyncService.getAppsScriptCode()}</pre>
                 </div>
@@ -824,8 +772,8 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
 
             {/* PREVISUALIZACIÓN DE LAS 8 TABLAS QUE SE SINCRONIZAN */}
             <div style={{
-              background: 'rgba(56, 189, 248, 0.05)',
-              border: '1px solid rgba(56, 189, 248, 0.2)',
+              background: 'var(--wjg-tone-cyan-bg)',
+              border: '1px solid var(--wjg-tone-cyan-border)',
               borderRadius: '12px',
               padding: '14px',
               marginBottom: '10px'
@@ -835,28 +783,28 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px', fontSize: '0.74rem' }}>
-                <div style={{ background: 'rgba(0,0,0,0.3)', padding: '6px 10px', borderRadius: '6px', color: '#fff' }}>
+                <div style={{ background: 'var(--bg-surface)', padding: '6px 10px', borderRadius: '6px', color: 'var(--text-main)', border: '1px solid var(--border-subtle)' }}>
                   📊 <strong>Resumen</strong> (KPIs)
                 </div>
-                <div style={{ background: 'rgba(0,0,0,0.3)', padding: '6px 10px', borderRadius: '6px', color: '#fff' }}>
+                <div style={{ background: 'var(--bg-surface)', padding: '6px 10px', borderRadius: '6px', color: 'var(--text-main)', border: '1px solid var(--border-subtle)' }}>
                   💼 <strong>Cotizaciones</strong> ({totalCotizaciones})
                 </div>
-                <div style={{ background: 'rgba(0,0,0,0.3)', padding: '6px 10px', borderRadius: '6px', color: '#fff' }}>
+                <div style={{ background: 'var(--bg-surface)', padding: '6px 10px', borderRadius: '6px', color: 'var(--text-main)', border: '1px solid var(--border-subtle)' }}>
                   ⚙️ <strong>Órdenes OTs</strong> ({totalOTs})
                 </div>
-                <div style={{ background: 'rgba(0,0,0,0.3)', padding: '6px 10px', borderRadius: '6px', color: '#fff' }}>
+                <div style={{ background: 'var(--bg-surface)', padding: '6px 10px', borderRadius: '6px', color: 'var(--text-main)', border: '1px solid var(--border-subtle)' }}>
                   ⚡ <strong>Ventas POS</strong> ({totalVentasPOS})
                 </div>
-                <div style={{ background: 'rgba(0,0,0,0.3)', padding: '6px 10px', borderRadius: '6px', color: '#fff' }}>
+                <div style={{ background: 'var(--bg-surface)', padding: '6px 10px', borderRadius: '6px', color: 'var(--text-main)', border: '1px solid var(--border-subtle)' }}>
                   👥 <strong>Clientes</strong> ({totalClientes})
                 </div>
-                <div style={{ background: 'rgba(0,0,0,0.3)', padding: '6px 10px', borderRadius: '6px', color: '#fff' }}>
+                <div style={{ background: 'var(--bg-surface)', padding: '6px 10px', borderRadius: '6px', color: 'var(--text-main)', border: '1px solid var(--border-subtle)' }}>
                   📦 <strong>Stock</strong> ({totalStock})
                 </div>
-                <div style={{ background: 'rgba(0,0,0,0.3)', padding: '6px 10px', borderRadius: '6px', color: '#fff' }}>
+                <div style={{ background: 'var(--bg-surface)', padding: '6px 10px', borderRadius: '6px', color: 'var(--text-main)', border: '1px solid var(--border-subtle)' }}>
                   🧪 <strong>Materiales</strong> ({totalResinas + totalInsumos})
                 </div>
-                <div style={{ background: 'rgba(0,0,0,0.3)', padding: '6px 10px', borderRadius: '6px', color: '#fff' }}>
+                <div style={{ background: 'var(--bg-surface)', padding: '6px 10px', borderRadius: '6px', color: 'var(--text-main)', border: '1px solid var(--border-subtle)' }}>
                   🛠️ <strong>Apps 3D</strong> ({totalHerramientas})
                 </div>
               </div>
@@ -869,8 +817,8 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
           <div>
             {/* Estado en Vivo de Supabase Cloud */}
             <div style={{
-              background: 'rgba(0, 0, 0, 0.35)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              background: 'var(--bg-elevated)',
+              border: '1px solid var(--border-subtle)',
               borderRadius: '12px',
               padding: '12px 16px',
               marginBottom: '18px',
@@ -881,8 +829,8 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
               gap: '10px'
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Cloud size={18} color={cloudStatus === 'connected' ? '#34d399' : '#fbbf24'} />
-                <span style={{ fontSize: '0.84rem', color: '#fff', fontWeight: 700 }}>
+                <Cloud size={18} color={cloudStatus === 'connected' ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-warning-text)'} />
+                <span style={{ fontSize: '0.84rem', color: 'var(--text-main)', fontWeight: 700 }}>
                   {cloudStatus === 'connected' ? 'Base de Datos Supabase en Vivo' : 'Modo Almacenamiento Local'}
                 </span>
               </div>
@@ -894,8 +842,8 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
 
             {/* Explicativo de respaldo manual móvil */}
             <div style={{
-              background: 'rgba(56, 189, 248, 0.08)',
-              border: '1px solid rgba(56, 189, 248, 0.25)',
+              background: 'var(--wjg-tone-cyan-bg)',
+              border: '1px solid var(--wjg-tone-cyan-border)',
               borderRadius: '12px',
               padding: '12px 14px',
               marginBottom: '16px',
@@ -903,7 +851,7 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
               color: 'var(--text-main)',
               lineHeight: 1.5
             }}>
-              <div style={{ fontWeight: 800, color: '#38bdf8', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div style={{ fontWeight: 800, color: 'var(--brand-cyan)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <HardDrive size={16} />
                 <span>Respaldo Manual Seguro (Especial para Celulares & PC)</span>
               </div>
@@ -914,70 +862,45 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
 
             {/* BOTONES DE ACCIÓN JSON */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '18px' }}>
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-primary"
+                variant="cyan"
+                loading={isProcessing}
+                leftIcon={<Share2 size={18} className={isProcessing ? 'animate-spin' : ''} />}
                 onClick={handleGuardarEnDriveJson}
                 disabled={isProcessing}
-                style={{
-                  padding: '12px 16px',
-                  fontSize: '0.9rem',
-                  fontWeight: 800,
-                  justifyContent: 'center',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  background: 'linear-gradient(135deg, #0ea5e9, #10b981)'
-                }}
+                style={{ width: '100%' }}
               >
-                <Share2 size={18} className={isProcessing ? 'animate-spin' : ''} />
-                <span>{isProcessing ? 'Preparando archivo completo...' : '📱 Guardar / Compartir Respaldo (Celular o Drive)'}</span>
-              </button>
+                {isProcessing ? 'Preparando archivo completo...' : '📱 Guardar / Compartir Respaldo (Celular o Drive)'}
+              </WjgButton>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-secondary"
+                  variant="secondary"
+                  leftIcon={<Download size={15} />}
                   onClick={handleDescargarJson}
                   disabled={isProcessing}
-                  style={{
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    justifyContent: 'center',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '10px'
-                  }}
+                  style={{ width: '100%' }}
                 >
-                  <Download size={15} />
-                  <span>Descargar Archivo JSON</span>
-                </button>
+                  Descargar Archivo JSON
+                </WjgButton>
 
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-secondary"
+                  variant="secondary"
+                  leftIcon={<ExternalLink size={15} color="var(--brand-cyan)" />}
                   onClick={() => window.open('https://drive.google.com/drive/my-drive', '_blank')}
-                  style={{
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    justifyContent: 'center',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    padding: '10px',
-                    borderColor: 'rgba(56, 189, 248, 0.4)'
-                  }}
+                  style={{ width: '100%', borderColor: 'var(--wjg-tone-cyan-border)' }}
                 >
-                  <ExternalLink size={15} color="var(--brand-cyan)" />
-                  <span>Abrir Google Drive Web</span>
-                </button>
+                  Abrir Google Drive Web
+                </WjgButton>
               </div>
             </div>
 
             {/* RESTAURAR COPIA DE SEGURIDAD */}
             <div style={{
-              background: 'rgba(0,0,0,0.25)',
+              background: 'var(--bg-elevated)',
               border: '1px solid var(--border-subtle)',
               borderRadius: '12px',
               padding: '16px',
@@ -988,7 +911,7 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
               gap: '12px'
             }}>
               <div>
-                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#fff' }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-main)' }}>
                   Restaurar Base de Datos desde Archivo JSON
                 </div>
                 <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
@@ -1004,15 +927,15 @@ export const BackupDriveModal: React.FC<BackupDriveModalProps> = ({
                 style={{ display: 'none' }} 
               />
 
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
+                variant="secondary"
+                size="sm"
+                leftIcon={<Upload size={14} />}
                 onClick={() => fileInputRef.current?.click()}
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem' }}
               >
-                <Upload size={14} />
-                <span>Subir Archivo JSON</span>
-              </button>
+                Subir Archivo JSON
+              </WjgButton>
             </div>
           </div>
         )}

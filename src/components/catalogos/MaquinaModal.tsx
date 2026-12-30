@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { WjgNumberInput, WjgSelect, toast } from '../ui';
+import { WjgButton, WjgNumberInput, WjgSelect, toast } from '../ui';
 import { Wrench, Plus, Trash2 } from 'lucide-react';
 import type { ConfiguracionTaller, RepuestoMaquina } from '../../types';
 import { ImageUploadField } from '../common/ImageUploadField';
@@ -137,22 +137,24 @@ export const MaquinaModal: React.FC<MaquinaModalProps> = ({
                         Potencia / Consumo
                       </label>
                       <div style={{ display: 'flex', gap: '4px' }}>
-                        <button
+                        <WjgButton
                           type="button"
-                          className={`btn btn-xs ${unidadPotencia === 'W' ? 'btn-cyan' : 'btn-secondary'}`}
-                          style={{ padding: '2px 8px', fontSize: '0.68rem' }}
+                          size="sm"
+                          variant={unidadPotencia === 'W' ? 'cyan' : 'secondary'}
+                          style={{ padding: '2px 8px', minHeight: '24px', fontSize: '0.68rem' }}
                           onClick={() => setUnidadPotencia('W')}
                         >
                           Watts (W)
-                        </button>
-                        <button
+                        </WjgButton>
+                        <WjgButton
                           type="button"
-                          className={`btn btn-xs ${unidadPotencia === 'kW' ? 'btn-cyan' : 'btn-secondary'}`}
-                          style={{ padding: '2px 8px', fontSize: '0.68rem' }}
+                          size="sm"
+                          variant={unidadPotencia === 'kW' ? 'cyan' : 'secondary'}
+                          style={{ padding: '2px 8px', minHeight: '24px', fontSize: '0.68rem' }}
                           onClick={() => setUnidadPotencia('kW')}
                         >
                           kW
-                        </button>
+                        </WjgButton>
                       </div>
                     </div>
                     <WjgNumberInput
@@ -167,36 +169,39 @@ export const MaquinaModal: React.FC<MaquinaModalProps> = ({
                       allowZeroSubmit
                       required
                       unit={unidadPotencia === 'W' ? 'W' : 'kW'}
-                      unitStyle={{ color: '#38bdf8', fontWeight: 700 }}
+                      unitStyle={{ color: 'var(--brand-cyan)', fontWeight: 700 }}
                     />
-                    <span style={{ fontSize: '0.7rem', color: '#38bdf8', display: 'block', marginTop: '2px' }}>
+                    <span style={{ fontSize: '0.7rem', color: 'var(--brand-cyan)', display: 'block', marginTop: '2px' }}>
                       ⚡ {Math.round((Number(itemEnEdicion.consumo_kwh) || 0) * 1000)}W = ${(((Number(itemEnEdicion.consumo_kwh) || 0) * (config.tarifa_kwh || 834)) / 60).toFixed(2)}/min luz
                     </span>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '4px' }}>
-                      <button
+                      <WjgButton
                         type="button"
-                        className="btn btn-secondary btn-sm"
-                        style={{ fontSize: '0.64rem', padding: '1px 5px' }}
+                        variant="secondary"
+                        size="sm"
+                        style={{ fontSize: '0.64rem', minHeight: '22px', padding: '1px 6px' }}
                         onClick={() => setItemEnEdicion({ ...itemEnEdicion, consumo_kwh: 0.05 })}
                       >
                         50W (Resina 4K)
-                      </button>
-                      <button
+                      </WjgButton>
+                      <WjgButton
                         type="button"
-                        className="btn btn-secondary btn-sm"
-                        style={{ fontSize: '0.64rem', padding: '1px 5px' }}
+                        variant="secondary"
+                        size="sm"
+                        style={{ fontSize: '0.64rem', minHeight: '22px', padding: '1px 6px' }}
                         onClick={() => setItemEnEdicion({ ...itemEnEdicion, consumo_kwh: 0.06 })}
                       >
                         60W (Resina 6K)
-                      </button>
-                      <button
+                      </WjgButton>
+                      <WjgButton
                         type="button"
-                        className="btn btn-secondary btn-sm"
-                        style={{ fontSize: '0.64rem', padding: '1px 5px' }}
+                        variant="secondary"
+                        size="sm"
+                        style={{ fontSize: '0.64rem', minHeight: '22px', padding: '1px 6px' }}
                         onClick={() => setItemEnEdicion({ ...itemEnEdicion, consumo_kwh: 0.13 })}
                       >
                         130W (Bambulab)
-                      </button>
+                      </WjgButton>
                     </div>
                   </div>
                 </div>
@@ -207,7 +212,7 @@ export const MaquinaModal: React.FC<MaquinaModalProps> = ({
                     <WjgSelect
                       value={itemEnEdicion.tecnologia || 'SLA_RESINA'}
                       onChange={(val) => setItemEnEdicion({ ...itemEnEdicion, tecnologia: val })}
-                      style={{ borderColor: '#38bdf8' }}
+                      style={{ borderColor: 'var(--brand-cyan)' }}
                       options={[
                         { value: 'SLA_RESINA', label: '🧪 Impresión 3D Resina (SLA / MSLA)' },
                         { value: 'FDM_FILAMENTO', label: '🧵 Impresión 3D Filamento (FDM / FFF)' },
@@ -231,7 +236,7 @@ export const MaquinaModal: React.FC<MaquinaModalProps> = ({
                 </div>
 
                 {/* Depreciación y Amortización del Equipo */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginTop: '10px', background: 'rgba(15, 23, 42, 0.55)', padding: '12px', borderRadius: '8px', border: '1px solid rgba(56, 189, 248, 0.2)' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', marginTop: '10px', background: 'var(--bg-elevated)', padding: '12px', borderRadius: '8px', border: '1px solid var(--wjg-tone-cyan-border)' }}>
                   <div className="form-group" style={{ margin: 0 }}>
                     <WjgNumberInput
                       label={<span style={{ fontSize: '0.74rem' }}>Precio Compra Máquina (COP)</span>}
@@ -286,7 +291,7 @@ export const MaquinaModal: React.FC<MaquinaModalProps> = ({
                     />
                   </div>
                   {(Number(itemEnEdicion.precio_compra) > 0 && Number(itemEnEdicion.vida_util_horas) > 0) && (
-                    <div style={{ gridColumn: '1 / -1', fontSize: '0.73rem', color: '#38bdf8' }}>
+                    <div style={{ gridColumn: '1 / -1', fontSize: '0.73rem', color: 'var(--brand-cyan)' }}>
                       Depreciación amortizada: <strong>${Math.round(Number(itemEnEdicion.precio_compra) / Number(itemEnEdicion.vida_util_horas)).toLocaleString('es-CO')} COP/h</strong> (${(Number(itemEnEdicion.precio_compra) / (Number(itemEnEdicion.vida_util_horas) * 60)).toFixed(2)}/min)
                     </div>
                   )}
@@ -309,10 +314,10 @@ export const MaquinaModal: React.FC<MaquinaModalProps> = ({
                   const esFdmModal = tipoModal.includes('filamento') || tipoModal.includes('fdm') || nomModal.includes('bambu') || nomModal.includes('ender') || nomModal.includes('kobra');
 
                   return (
-                    <div style={{ marginTop: '16px', background: 'rgba(0,0,0,0.35)', padding: '14px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.08)' }}>
+                    <div style={{ marginTop: '16px', background: 'var(--bg-elevated)', padding: '14px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                         <div>
-                          <h4 style={{ margin: 0, fontSize: '0.9rem', color: '#f59e0b', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <h4 style={{ margin: 0, fontSize: '0.9rem', color: 'var(--wjg-tone-warning-text)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                             <Wrench size={15} />
                             Repuestos, Desgaste y Mantenimiento
                           </h4>
@@ -330,78 +335,86 @@ export const MaquinaModal: React.FC<MaquinaModalProps> = ({
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                           {esResinaModal && (
                             <>
-                              <button
+                              <WjgButton
                                 type="button"
-                                className="btn btn-secondary btn-sm"
-                                style={{ fontSize: '0.7rem', padding: '3px 8px' }}
+                                variant="secondary"
+                                size="sm"
+                                style={{ fontSize: '0.7rem', minHeight: '28px', padding: '3px 8px' }}
                                 onClick={() => handleAddRepuesto({ nombre: 'Film FEP / Release Film', costo_compra: 75000, vida_util_horas: 300 })}
                               >
                                 + Film FEP ($75k/300h)
-                              </button>
-                              <button
+                              </WjgButton>
+                              <WjgButton
                                 type="button"
-                                className="btn btn-secondary btn-sm"
-                                style={{ fontSize: '0.7rem', padding: '3px 8px' }}
+                                variant="secondary"
+                                size="sm"
+                                style={{ fontSize: '0.7rem', minHeight: '28px', padding: '3px 8px' }}
                                 onClick={() => handleAddRepuesto({ nombre: 'Pantalla LCD Mono 4K/8K', costo_compra: 180000, vida_util_horas: 2000 })}
                               >
                                 + Pantalla LCD ($180k/2000h)
-                              </button>
-                              <button
+                              </WjgButton>
+                              <WjgButton
                                 type="button"
-                                className="btn btn-secondary btn-sm"
-                                style={{ fontSize: '0.7rem', padding: '3px 8px' }}
+                                variant="secondary"
+                                size="sm"
+                                style={{ fontSize: '0.7rem', minHeight: '28px', padding: '3px 8px' }}
                                 onClick={() => handleAddRepuesto({ nombre: 'Lubricación & Grasa Eje Z', costo_compra: 20000, vida_util_horas: 400 })}
                               >
                                 + Grasa Eje Z ($20k/400h)
-                              </button>
+                              </WjgButton>
                             </>
                           )}
                           {esFdmModal && (
                             <>
-                              <button
+                              <WjgButton
                                 type="button"
-                                className="btn btn-secondary btn-sm"
-                                style={{ fontSize: '0.7rem', padding: '3px 8px' }}
+                                variant="secondary"
+                                size="sm"
+                                style={{ fontSize: '0.7rem', minHeight: '28px', padding: '3px 8px' }}
                                 onClick={() => handleAddRepuesto({ nombre: 'Boquilla / Nozzle Endurecido', costo_compra: 45000, vida_util_horas: 600 })}
                               >
                                 + Nozzle FDM ($45k/600h)
-                              </button>
-                              <button
+                              </WjgButton>
+                              <WjgButton
                                 type="button"
-                                className="btn btn-secondary btn-sm"
-                                style={{ fontSize: '0.7rem', padding: '3px 8px' }}
+                                variant="secondary"
+                                size="sm"
+                                style={{ fontSize: '0.7rem', minHeight: '28px', padding: '3px 8px' }}
                                 onClick={() => handleAddRepuesto({ nombre: 'Placa Texturada PEI & Lubricación', costo_compra: 40000, vida_util_horas: 1000 })}
                               >
                                 + Placa PEI ($40k/1000h)
-                              </button>
-                              <button
+                              </WjgButton>
+                              <WjgButton
                                 type="button"
-                                className="btn btn-secondary btn-sm"
-                                style={{ fontSize: '0.7rem', padding: '3px 8px' }}
+                                variant="secondary"
+                                size="sm"
+                                style={{ fontSize: '0.7rem', minHeight: '28px', padding: '3px 8px' }}
                                 onClick={() => handleAddRepuesto({ nombre: 'Lubricación & Grasa Eje Z', costo_compra: 20000, vida_util_horas: 400 })}
                               >
                                 + Grasa Eje Z ($20k/400h)
-                              </button>
+                              </WjgButton>
                             </>
                           )}
                           {!esResinaModal && !esFdmModal && (
                             <>
-                              <button
+                              <WjgButton
                                 type="button"
-                                className="btn btn-secondary btn-sm"
-                                style={{ fontSize: '0.7rem', padding: '3px 8px' }}
+                                variant="secondary"
+                                size="sm"
+                                style={{ fontSize: '0.7rem', minHeight: '28px', padding: '3px 8px' }}
                                 onClick={() => handleAddRepuesto({ nombre: 'Lámpara UV / Consumible', costo_compra: 40000, vida_util_horas: 1000 })}
                               >
                                 + Consumible UV ($40k/1000h)
-                              </button>
-                              <button
+                              </WjgButton>
+                              <WjgButton
                                 type="button"
-                                className="btn btn-secondary btn-sm"
-                                style={{ fontSize: '0.7rem', padding: '3px 8px' }}
+                                variant="secondary"
+                                size="sm"
+                                style={{ fontSize: '0.7rem', minHeight: '28px', padding: '3px 8px' }}
                                 onClick={() => handleAddRepuesto({ nombre: 'Mantenimiento & Filtros', costo_compra: 20000, vida_util_horas: 400 })}
                               >
                                 + Filtros ($20k/400h)
-                              </button>
+                              </WjgButton>
                             </>
                           )}
                         </div>
@@ -418,8 +431,8 @@ export const MaquinaModal: React.FC<MaquinaModalProps> = ({
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
                                 padding: '8px 10px',
-                                background: r.activo !== false ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.01)',
-                                border: '1px solid rgba(255,255,255,0.06)',
+                                background: 'var(--bg-surface)',
+                                border: '1px solid var(--border-subtle)',
                                 borderRadius: '6px',
                                 opacity: r.activo !== false ? 1 : 0.5
                               }}
@@ -430,10 +443,10 @@ export const MaquinaModal: React.FC<MaquinaModalProps> = ({
                                   checked={r.activo !== false}
                                   onChange={() => handleToggleRepuesto(r.id)}
                                   title="Activar o desactivar este repuesto de la tarifa"
-                                  style={{ accentColor: '#f59e0b', cursor: 'pointer' }}
+                                  style={{ accentColor: 'var(--wjg-tone-warning-accent)', cursor: 'pointer' }}
                                 />
                                 <div>
-                                  <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#f8fafc' }}>
+                                  <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)' }}>
                                     {r.nombre}
                                   </div>
                                   <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
@@ -464,22 +477,23 @@ export const MaquinaModal: React.FC<MaquinaModalProps> = ({
                               </div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                 <div style={{ textAlign: 'right' }}>
-                                  <div style={{ fontSize: '0.78rem', color: '#f59e0b', fontWeight: 700 }}>
+                                  <div style={{ fontSize: '0.78rem', color: 'var(--wjg-tone-warning-text)', fontWeight: 700 }}>
                                     +${(Number(r.costo_minuto) || 0).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/min
                                   </div>
                                   <div style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>
                                     ${Math.round((Number(r.costo_hora) || (Number(r.costo_minuto) || 0) * 60)).toLocaleString('es-CO')}/h
                                   </div>
                                 </div>
-                                <button
+                                <WjgButton
                                   type="button"
-                                  className="btn btn-danger btn-sm"
+                                  variant="danger"
+                                  size="sm"
                                   style={{ padding: '3px 6px', minHeight: 'auto' }}
                                   onClick={() => handleRemoveRepuesto(r.id)}
                                   title="Eliminar repuesto"
                                 >
                                   <Trash2 size={12} />
-                                </button>
+                                </WjgButton>
                               </div>
                             </div>
                           ))}
@@ -491,7 +505,7 @@ export const MaquinaModal: React.FC<MaquinaModalProps> = ({
                       )}
 
                       {/* Mini Formulario */}
-                      <div style={{ background: 'rgba(255,255,255,0.02)', padding: '10px', borderRadius: '6px', border: '1px dashed rgba(255,255,255,0.1)' }}>
+                      <div style={{ background: 'var(--bg-surface)', padding: '10px', borderRadius: '6px', border: '1px dashed var(--border-specular)' }}>
                         <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px' }}>
                           + Agregar Repuesto Personalizado
                         </div>
@@ -522,25 +536,27 @@ export const MaquinaModal: React.FC<MaquinaModalProps> = ({
                             placeholder="Horas uso"
                             inputStyle={{ fontSize: '0.75rem' }}
                           />
-                          <button
+                          <WjgButton
                             type="button"
-                            className="btn btn-secondary btn-sm"
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<Plus size={12} />}
                             style={{ fontSize: '0.75rem', padding: '6px 10px', whiteSpace: 'nowrap' }}
                             onClick={() => handleAddRepuesto()}
                           >
-                            <Plus size={12} /> Agregar
-                          </button>
+                            Agregar
+                          </WjgButton>
                         </div>
                       </div>
 
                       {/* Resumen Total */}
-                      <div style={{ marginTop: '12px', padding: '10px 12px', background: 'rgba(6, 182, 212, 0.08)', borderRadius: '6px', border: '1px solid rgba(6, 182, 212, 0.25)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                      <div style={{ marginTop: '12px', padding: '10px 12px', background: 'var(--wjg-tone-cyan-bg)', borderRadius: '6px', border: '1px solid var(--wjg-tone-cyan-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                         <div>
                           <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                            ⚡ Energía: <strong style={{ color: '#38bdf8' }}>${energiaMin.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/min</strong> + 🛠️ Repuestos: <strong style={{ color: '#f59e0b' }}>${repuestosMin.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/min</strong>
+                            ⚡ Energía: <strong style={{ color: 'var(--brand-cyan)' }}>${energiaMin.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/min</strong> + 🛠️ Repuestos: <strong style={{ color: 'var(--wjg-tone-warning-text)' }}>${repuestosMin.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}/min</strong>
                           </div>
                           <div style={{ fontSize: '0.72rem', color: 'var(--text-subtle)', marginTop: '2px' }}>
-                            Tarifa por hora: <strong style={{ color: '#f8fafc' }}>${Math.round(totalMin * 60).toLocaleString('es-CO')} COP/hora</strong>
+                            Tarifa por hora: <strong style={{ color: 'var(--text-main)' }}>${Math.round(totalMin * 60).toLocaleString('es-CO')} COP/hora</strong>
                           </div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
@@ -555,8 +571,8 @@ export const MaquinaModal: React.FC<MaquinaModalProps> = ({
                 })()}
 
                 <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
-                  <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>Guardar Máquina</button>
-                  <button type="button" className="btn btn-secondary" onClick={() => onClose()}>Cancelar</button>
+                  <WjgButton type="submit" variant="primary" style={{ flex: 1 }}>Guardar Máquina</WjgButton>
+                  <WjgButton type="button" variant="secondary" onClick={() => onClose()}>Cancelar</WjgButton>
                 </div>
               </form>
             )}

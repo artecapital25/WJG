@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { Camera, Upload, Trash2, Eye, Link, RefreshCw, X } from 'lucide-react';
 import { CloudSyncService } from '../../services/cloudSyncService';
 import { toast } from '../ui/ToastProvider';
+import { WjgButton } from '../ui';
 
 interface ImageUploadFieldProps {
   value?: string;
@@ -125,8 +126,8 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
           display: 'flex',
           gap: '12px',
           alignItems: 'center',
-          background: 'rgba(0, 0, 0, 0.35)',
-          border: '1px solid rgba(56, 189, 248, 0.35)',
+          background: 'var(--bg-elevated)',
+          border: '1px solid var(--wjg-tone-cyan-border)',
           borderRadius: '12px',
           padding: '10px 14px'
         }}>
@@ -138,7 +139,7 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
               height: '64px',
               borderRadius: '8px',
               overflow: 'hidden',
-              background: '#0a0a0f',
+              background: 'var(--bg-surface)',
               border: '1px solid var(--border-subtle)',
               cursor: 'pointer',
               flexShrink: 0,
@@ -168,62 +169,66 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
 
           {/* Información y Acciones */}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#f1f5f9', marginBottom: '4px' }}>
+            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)', marginBottom: '4px' }}>
               Imagen adjunta
             </div>
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ padding: '4px 8px', fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                variant="secondary"
+                size="sm"
+                leftIcon={<Eye size={12} />}
+                style={{ padding: '4px 8px', fontSize: '0.72rem', minHeight: '32px' }}
                 onClick={() => setZoomModal(true)}
               >
-                <Eye size={12} />
-                <span>Ver Grande</span>
-              </button>
+                Ver Grande
+              </WjgButton>
 
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ padding: '4px 8px', fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                variant="secondary"
+                size="sm"
+                leftIcon={<Camera size={12} color="var(--brand-cyan)" />}
+                style={{ padding: '4px 8px', fontSize: '0.72rem', minHeight: '32px' }}
                 onClick={() => cameraInputRef.current?.click()}
                 disabled={isProcessing}
                 title="Tomar nueva foto con la cámara"
               >
-                <Camera size={12} color="var(--brand-cyan)" />
-                <span>Re-tomar</span>
-              </button>
+                Re-tomar
+              </WjgButton>
 
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ padding: '4px 8px', fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+                variant="secondary"
+                size="sm"
+                leftIcon={<Upload size={12} />}
+                style={{ padding: '4px 8px', fontSize: '0.72rem', minHeight: '32px' }}
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isProcessing}
                 title="Subir archivo desde galería"
               >
-                <Upload size={12} />
-                <span>Cambiar</span>
-              </button>
+                Cambiar
+              </WjgButton>
 
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ padding: '4px 8px', fontSize: '0.72rem', color: '#f87171', borderColor: 'rgba(239, 68, 68, 0.3)', display: 'flex', alignItems: 'center', gap: '4px' }}
+                variant="danger"
+                size="sm"
+                leftIcon={<Trash2 size={12} />}
+                style={{ padding: '4px 8px', fontSize: '0.72rem', minHeight: '32px' }}
                 onClick={handleRemove}
                 title="Eliminar fotografía"
               >
-                <Trash2 size={12} />
-                <span>Quitar</span>
-              </button>
+                Quitar
+              </WjgButton>
             </div>
           </div>
         </div>
       ) : (
         /* ESTADO 2: SIN FOTO (BOTONES Y CARGA) */
         <div style={{
-          background: 'rgba(0, 0, 0, 0.25)',
-          border: '1px dashed rgba(255, 255, 255, 0.2)',
+          background: 'var(--bg-elevated)',
+          border: '1px dashed var(--border-subtle)',
           borderRadius: '12px',
           padding: '14px',
           textAlign: 'center'
@@ -245,79 +250,68 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
                   onChange={(e) => setUrlDraft(e.target.value)}
                   autoFocus
                 />
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-primary btn-sm"
+                  variant="primary"
+                  size="sm"
                   style={{ minHeight: '36px', padding: '6px 12px' }}
                   onClick={handleUrlSubmit}
                 >
                   Guardar
-                </button>
-                <button
+                </WjgButton>
+                <WjgButton
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  variant="secondary"
+                  size="sm"
                   style={{ minHeight: '36px', padding: '6px 10px' }}
                   onClick={() => setShowUrlInput(false)}
+                  aria-label="Cancelar URL"
                 >
                   <X size={14} />
-                </button>
+                </WjgButton>
               </div>
             </div>
           ) : (
             <div>
               <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 {/* Botón Cámara Celular */}
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-cyan btn-sm"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    fontWeight: 700,
-                    padding: '8px 14px'
-                  }}
+                  variant="cyan"
+                  size="sm"
+                  leftIcon={<Camera size={16} />}
+                  style={{ padding: '8px 14px' }}
                   onClick={() => cameraInputRef.current?.click()}
                   title="Abre la cámara trasera de tu móvil o tablet"
                 >
-                  <Camera size={16} />
-                  <span>📷 Tomar Foto (Cámara)</span>
-                </button>
+                  📷 Tomar Foto (Cámara)
+                </WjgButton>
 
                 {/* Botón Subir Archivo desde Galería o PC */}
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-secondary btn-sm"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '8px 14px',
-                    fontWeight: 600
-                  }}
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<Upload size={15} />}
+                  style={{ padding: '8px 14px' }}
                   onClick={() => fileInputRef.current?.click()}
                   title="Elegir foto o imagen desde tu galería del celular o archivos de PC"
                 >
-                  <Upload size={15} />
-                  <span>📁 Elegir de Galería / PC</span>
-                </button>
+                  📁 Elegir de Galería / PC
+                </WjgButton>
 
                 {/* Botón Pegar URL */}
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-secondary btn-sm"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '8px 10px'
-                  }}
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<Link size={14} />}
+                  style={{ padding: '8px 10px' }}
                   onClick={() => setShowUrlInput(true)}
                   title="Pegar enlace o URL directa de la imagen"
                 >
-                  <Link size={14} />
-                  <span>Pegar URL</span>
-                </button>
+                  Pegar URL
+                </WjgButton>
               </div>
               <div style={{ marginTop: '8px', fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
                 Formatos: JPG, PNG, WebP • Auto-comprimido en alta fidelidad
@@ -352,11 +346,11 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
               position: 'relative',
               maxWidth: '90vw',
               maxHeight: '90vh',
-              background: '#0a0a0f',
-              border: '1px solid rgba(56, 189, 248, 0.4)',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--wjg-tone-cyan-border)',
               borderRadius: '16px',
               padding: '16px',
-              boxShadow: '0 25px 60px rgba(0,0,0,0.8)',
+              boxShadow: '0 25px 60px rgba(0,0,0,0.55)',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center'
@@ -364,17 +358,18 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
           >
             <button
               type="button"
+              aria-label="Cerrar vista previa"
               onClick={() => setZoomModal(false)}
               style={{
                 position: 'absolute',
                 top: '12px',
                 right: '12px',
-                background: 'rgba(255, 255, 255, 0.1)',
-                border: 'none',
-                color: '#fff',
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-main)',
                 borderRadius: '50%',
-                width: '32px',
-                height: '32px',
+                width: '34px',
+                height: '34px',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, MessageSquare, KeyRound, Eye, EyeOff, ArrowRight, RotateCw, AlertTriangle } from 'lucide-react';
 import { WhatsAppOtpService, PasswordStrengthResult } from '../../services/whatsappOtpService';
 import { toast } from '../ui/ToastProvider';
+import { WjgButton } from '../ui';
 
 interface PasswordResetModalProps {
   isOpen: boolean;
@@ -124,7 +125,7 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(2, 6, 23, 0.85)',
+        backgroundColor: 'rgba(2, 6, 23, 0.72)',
         backdropFilter: 'blur(12px)',
         zIndex: 10000,
         display: 'flex',
@@ -137,11 +138,11 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
         style={{
           width: '100%',
           maxWidth: '460px',
-          background: '#0f172a',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border-subtle)',
           borderRadius: '24px',
           padding: '32px 28px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7)',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.45)',
           position: 'relative'
         }}
       >
@@ -153,7 +154,7 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
             right: '20px',
             background: 'none',
             border: 'none',
-            color: '#64748b',
+            color: 'var(--text-subtle)',
             cursor: 'pointer'
           }}
         >
@@ -177,10 +178,10 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
           >
             <MessageSquare size={28} color="#ffffff" />
           </div>
-          <h2 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#f8fafc', margin: '0 0 6px 0' }}>
+          <h2 style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--text-main)', margin: '0 0 6px 0' }}>
             Recuperar Contraseña
           </h2>
-          <p style={{ fontSize: '0.82rem', color: '#94a3b8', margin: 0 }}>
+          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0 }}>
             {step === 'request' 
               ? 'Te enviaremos un código de seguridad OTP desatendido a tu WhatsApp.'
               : `Ingresa el código enviado al número ${phoneMasked || 'registrado'}.`}
@@ -193,9 +194,9 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
             style={{
               padding: '10px 14px',
               borderRadius: '12px',
-              backgroundColor: 'rgba(239, 68, 68, 0.12)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              color: '#fca5a5',
+              backgroundColor: 'var(--wjg-tone-danger-bg)',
+              border: '1px solid var(--wjg-tone-danger-border)',
+              color: 'var(--wjg-tone-danger-text)',
               fontSize: '0.82rem',
               display: 'flex',
               alignItems: 'center',
@@ -212,7 +213,7 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
         {step === 'request' && (
           <form onSubmit={handleRequestOtp} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8', marginBottom: '8px', textTransform: 'uppercase' }}>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '8px', textTransform: 'uppercase' }}>
                 Correo Electrónico o Teléfono de WhatsApp
               </label>
               <input 
@@ -225,9 +226,9 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
                   width: '100%',
                   padding: '13px 16px',
                   borderRadius: '12px',
-                  backgroundColor: 'rgba(30, 41, 59, 0.6)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  color: '#f8fafc',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-main)',
                   fontSize: '0.92rem',
                   outline: 'none',
                   boxSizing: 'border-box'
@@ -235,35 +236,16 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
               />
             </div>
 
-            <button
+            <WjgButton
               type="submit"
+              variant="whatsapp"
+              fullWidth
               disabled={loading}
-              style={{
-                padding: '14px',
-                borderRadius: '12px',
-                border: 'none',
-                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                color: '#ffffff',
-                fontWeight: 600,
-                fontSize: '0.92rem',
-                cursor: loading ? 'not-allowed' : 'pointer',
-                opacity: loading ? 0.7 : 1,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                boxShadow: '0 10px 20px -5px rgba(16, 185, 129, 0.4)'
-              }}
+              rightIcon={!loading ? <ArrowRight size={18} /> : undefined}
+              style={{ minHeight: '44px' }}
             >
-              {loading ? (
-                <span>Enviando código...</span>
-              ) : (
-                <>
-                  <span>Enviar Código a mi WhatsApp</span>
-                  <ArrowRight size={18} />
-                </>
-              )}
-            </button>
+              {loading ? 'Enviando código...' : 'Enviar Código a mi WhatsApp'}
+            </WjgButton>
           </form>
         )}
 
@@ -273,7 +255,7 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
             {/* Código OTP */}
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>
+                <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                   Código OTP (6 dígitos)
                 </label>
                 <button
@@ -283,7 +265,7 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
                   style={{
                     background: 'none',
                     border: 'none',
-                    color: cooldown > 0 ? '#64748b' : '#38bdf8',
+                    color: cooldown > 0 ? 'var(--text-subtle)' : 'var(--brand-cyan)',
                     fontSize: '0.75rem',
                     cursor: cooldown > 0 ? 'default' : 'pointer',
                     display: 'flex',
@@ -307,9 +289,9 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
                   width: '100%',
                   padding: '12px 16px',
                   borderRadius: '12px',
-                  backgroundColor: 'rgba(30, 41, 59, 0.6)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  color: '#38bdf8',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--brand-cyan)',
                   fontSize: '1.4rem',
                   fontWeight: 700,
                   letterSpacing: '0.3em',
@@ -323,10 +305,10 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
             {/* Nueva Contraseña o PIN */}
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>
+                <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                   Nueva Clave o PIN de Acceso
                 </label>
-                <span style={{ fontSize: '0.68rem', color: '#64748b' }}>
+                <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>
                   PIN numérico o clave alfanumérica
                 </span>
               </div>
@@ -340,9 +322,9 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
                     width: '100%',
                     padding: '12px 42px 12px 14px',
                     borderRadius: '12px',
-                    backgroundColor: 'rgba(30, 41, 59, 0.6)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
-                    color: '#f8fafc',
+                    backgroundColor: 'var(--bg-elevated)',
+                    border: '1px solid var(--border-subtle)',
+                    color: 'var(--text-main)',
                     fontSize: '0.9rem',
                     outline: 'none',
                     boxSizing: 'border-box'
@@ -358,7 +340,7 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
                     transform: 'translateY(-50%)',
                     background: 'none',
                     border: 'none',
-                    color: '#64748b',
+                    color: 'var(--text-subtle)',
                     cursor: 'pointer'
                   }}
                 >
@@ -381,7 +363,7 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
                           style={{
                             height: '100%',
                             borderRadius: '2px',
-                            backgroundColor: i < strength.score ? strength.color : 'rgba(255,255,255,0.1)'
+                            backgroundColor: i < strength.score ? strength.color : 'var(--border-subtle)'
                           }}
                         />
                       ))}
@@ -393,7 +375,7 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
 
             {/* Confirmar Contraseña o PIN */}
             <div>
-              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8', marginBottom: '6px', textTransform: 'uppercase' }}>
+              <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase' }}>
                 Confirmar Nueva Clave o PIN
               </label>
               <input 
@@ -405,9 +387,9 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
                   width: '100%',
                   padding: '12px 14px',
                   borderRadius: '12px',
-                  backgroundColor: 'rgba(30, 41, 59, 0.6)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  color: '#f8fafc',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-main)',
                   fontSize: '0.9rem',
                   outline: 'none',
                   boxSizing: 'border-box'
@@ -415,51 +397,27 @@ export const PasswordResetModal: React.FC<PasswordResetModalProps> = ({
               />
             </div>
 
-            <button
+            <WjgButton
               type="submit"
+              variant="primary"
+              fullWidth
               disabled={loading || !strength.isValid || newPassword !== confirmPassword || otpCode.length !== 6}
-              style={{
-                padding: '14px',
-                borderRadius: '12px',
-                border: 'none',
-                background: 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)',
-                color: '#ffffff',
-                fontWeight: 600,
-                fontSize: '0.92rem',
-                cursor: loading ? 'not-allowed' : 'pointer',
-                opacity: (loading || !strength.isValid || newPassword !== confirmPassword || otpCode.length !== 6) ? 0.6 : 1,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-                boxShadow: '0 10px 20px -5px rgba(14, 165, 233, 0.4)'
-              }}
+              leftIcon={!loading ? <KeyRound size={18} /> : undefined}
+              style={{ minHeight: '44px' }}
             >
-              {loading ? (
-                <span>Actualizando contraseña...</span>
-              ) : (
-                <>
-                  <KeyRound size={18} />
-                  <span>Guardar Nueva Contraseña</span>
-                </>
-              )}
-            </button>
+              {loading ? 'Actualizando contraseña...' : 'Guardar Nueva Contraseña'}
+            </WjgButton>
 
-            <button
+            <WjgButton
               type="button"
+              variant="ghost"
+              size="sm"
+              fullWidth
               onClick={() => setStep('request')}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: '#94a3b8',
-                fontSize: '0.78rem',
-                cursor: 'pointer',
-                textAlign: 'center',
-                marginTop: '4px'
-              }}
+              style={{ marginTop: '4px' }}
             >
               Volver a ingresar teléfono o correo
-            </button>
+            </WjgButton>
           </form>
         )}
       </div>

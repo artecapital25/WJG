@@ -19,7 +19,7 @@ import {
   Store
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { WjgButton, WjgConfirmModal, WjgModal, WjgNumberInput, WjgProgressBar, WjgSearchInput, WjgSelect, WjgSwitch, WjgTextArea, WjgTextInput, getAlertSurfaceClassName, resolveSupplyRequestAlert, toast } from '../ui';
+import { WjgButton, WjgConfirmModal, WjgLinkButton, WjgModal, WjgNumberInput, WjgProgressBar, WjgSearchInput, WjgSelect, WjgSwitch, WjgTextArea, WjgTextInput, getAlertSurfaceClassName, resolveSupplyRequestAlert, toast } from '../ui';
 import {
   TareaEquipo,
   IntegranteEquipo,
@@ -1015,30 +1015,32 @@ export const TeamTasksView: React.FC<TeamTasksViewProps> = ({
                       {/* Acciones */}
                       <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                         {sol.enlace_rastreo && (
-                          <a
+                          <WjgLinkButton
                             href={sol.enlace_rastreo.startsWith('http') ? sol.enlace_rastreo : `https://${sol.enlace_rastreo}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="btn btn-cyan btn-sm"
-                            style={{ fontSize: '0.74rem', textDecoration: 'none' }}
+                            variant="cyan"
+                            size="sm"
+                            leftIcon={<Truck size={13} />}
+                            style={{ fontSize: '0.74rem' }}
                             title="Abrir rastreo de transportadora"
                           >
-                            <Truck size={13} />
-                            <span>Rastrear</span>
-                          </a>
+                            Rastrear
+                          </WjgLinkButton>
                         )}
 
                         {sol.enlace_compra && (
-                          <a
+                          <WjgLinkButton
                             href={sol.enlace_compra.startsWith('http') ? sol.enlace_compra : `https://${sol.enlace_compra}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="btn btn-secondary btn-sm"
-                            style={{ fontSize: '0.74rem', textDecoration: 'none' }}
+                            variant="secondary"
+                            size="sm"
+                            leftIcon={<ExternalLink size={13} />}
+                            style={{ fontSize: '0.74rem' }}
                           >
-                            <ExternalLink size={13} />
-                            <span>Comprar</span>
-                          </a>
+                            Comprar
+                          </WjgLinkButton>
                         )}
 
                         <WjgButton

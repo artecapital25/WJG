@@ -15,8 +15,28 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (!id.includes('node_modules')) return undefined;
+          if (!id.includes('node_modules')) {
+            const normSrc = id.replace(/\\/g, '/');
+            if (
+              normSrc.includes('/src/features/messagingTemplates/data/') ||
+              normSrc.includes('/src/data/')
+            ) {
+              return 'app-static-data';
+            }
+            if (
+              normSrc.includes('/src/services/cloudSync/') ||
+              normSrc.includes('/src/services/cloudSyncService') ||
+              normSrc.includes('/src/services/storageService')
+            ) {
+              return 'app-data-sync';
+            }
+            if (normSrc.includes('/src/components/ui/')) {
+              return 'app-ui-kit';
+            }
+            return undefined;
+          }
           const normalized = id.replace(/\\/g, '/');
+          if (normalized.includes('/node_modules/qrcode/')) return 'vendor-qrcode';
           if (normalized.includes('/node_modules/three/')) return 'vendor-three';
           if (normalized.includes('/node_modules/@supabase/')) return 'vendor-supabase';
           if (normalized.includes('/node_modules/html2canvas/')) return 'vendor-html2canvas';

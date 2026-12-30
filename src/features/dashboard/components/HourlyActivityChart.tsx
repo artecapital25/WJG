@@ -45,9 +45,9 @@ export const HourlyActivityChart: React.FC<HourlyActivityChartProps> = ({ data, 
               fontWeight: 800,
               padding: '3px 9px',
               borderRadius: '999px',
-              background: 'rgba(168, 85, 247, 0.16)',
-              color: '#c084fc',
-              border: '1px solid rgba(168, 85, 247, 0.35)',
+              background: 'var(--wjg-tone-purple-bg)',
+              color: 'var(--wjg-tone-purple-text)',
+              border: '1px solid var(--wjg-tone-purple-border)',
             }}
           >
             Hora pico: {horaPico.etiqueta} ({horaPico.pedidos} ped.)
@@ -63,14 +63,14 @@ export const HourlyActivityChart: React.FC<HourlyActivityChartProps> = ({ data, 
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.14)" vertical={false} />
             <XAxis
               dataKey="etiqueta"
-              tick={{ fill: '#94a3b8', fontSize: 10 }}
+              tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
               axisLine={false}
               tickLine={false}
               interval={2}
             />
             <YAxis
               allowDecimals={false}
-              tick={{ fill: '#94a3b8', fontSize: 10 }}
+              tick={{ fill: 'var(--text-muted)', fontSize: 10 }}
               axisLine={false}
               tickLine={false}
             />
@@ -88,7 +88,7 @@ export const HourlyActivityChart: React.FC<HourlyActivityChartProps> = ({ data, 
                 return [`${Number(value) || 0} pedidos (${totalStr})`, 'Actividad'];
               }}
             />
-            <Bar dataKey="pedidos" radius={[5, 5, 0, 0]}>
+            <Bar dataKey="pedidos" radius={[5, 5, 0, 0]} isAnimationActive={false}>
               {data.map(entry => {
                 const isPeak = horaPico && entry.hora === horaPico.hora;
                 return (

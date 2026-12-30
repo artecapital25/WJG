@@ -316,7 +316,7 @@ export const EgresosCashflowTab: React.FC<EgresosCashflowTabProps> = ({
 
       {categoriasBreakdown.length > 0 && (
         <WjgCard>
-          <h3 style={{ margin: '0 0 12px 0', fontSize: '0.92rem', fontWeight: 800, color: '#fff' }}>
+          <h3 style={{ margin: '0 0 12px 0', fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-main)' }}>
             Distribución de Gastos por Categoría
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -486,8 +486,8 @@ export const EgresosCashflowTab: React.FC<EgresosCashflowTabProps> = ({
                   style={{
                     padding: '12px',
                     borderRadius: '12px',
-                    background: 'rgba(15, 23, 42, 0.62)',
-                    border: '1px solid rgba(244, 63, 94, 0.25)',
+                    background: 'var(--bg-elevated)',
+                    border: '1px solid var(--wjg-tone-danger-border)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '8px',
@@ -504,17 +504,17 @@ export const EgresosCashflowTab: React.FC<EgresosCashflowTabProps> = ({
                         <WjgBadge variant="cyan">📦 {eg.producto_referencia}</WjgBadge>
                       )}
                     </div>
-                    <div className="tabular-nums" style={{ fontSize: '1.08rem', fontWeight: 900, color: '#fb7185', flexShrink: 0 }}>
+                    <div className="tabular-nums" style={{ fontSize: '1.08rem', fontWeight: 900, color: 'var(--wjg-tone-danger-text)', flexShrink: 0 }}>
                       -{formatCOP(Number(eg.monto) || 0)}
                     </div>
                   </div>
 
-                  <div style={{ fontWeight: 800, fontSize: '0.9rem', color: '#fff', overflowWrap: 'anywhere' }}>
+                  <div style={{ fontWeight: 800, fontSize: '0.9rem', color: 'var(--text-main)', overflowWrap: 'anywhere' }}>
                     {eg.concepto}
                   </div>
 
                   {(eg.proveedor_o_beneficiario || eg.notas) && (
-                    <div style={{ fontSize: '0.75rem', color: '#cbd5e1', overflowWrap: 'anywhere' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', overflowWrap: 'anywhere' }}>
                       {eg.proveedor_o_beneficiario ? `Proveedor: ${eg.proveedor_o_beneficiario}` : ''}
                       {eg.proveedor_o_beneficiario && eg.notas ? ' • ' : ''}
                       {eg.notas || ''}

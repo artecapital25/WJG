@@ -3,6 +3,7 @@ import { ETAPAS } from '../utils/workshopUtils';
 import { OrdenTrabajo } from '../../../types';
 import { UsuarioTaller } from '../../../types/usuarios.types';
 import { WjgSelect } from '../../../components/ui/WjgSelect';
+import { WjgButton } from '../../../components/ui';
 import { getOwnerFilterOptions } from '../../../utils/salesOwnership';
 
 interface OTQuickFiltersProps {
@@ -38,64 +39,71 @@ export const OTQuickFilters: React.FC<OTQuickFiltersProps> = React.memo(({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '16px' }}>
       <div className="etapas-grid-mobile" style={{ marginBottom: 0 }}>
-      <button 
-        className={`btn btn-sm ${filtroEstado === 'todos' ? 'btn-cyan' : 'btn-secondary'}`}
+      <WjgButton
+        type="button"
+        variant={filtroEstado === 'todos' ? 'cyan' : 'secondary'}
+        size="sm"
         onClick={() => setFiltroEstado('todos')}
       >
         Activas en Taller ({activas})
-      </button>
-      <button 
-        className={`btn btn-sm ${filtroEstado === 'con_saldo' ? 'btn-primary' : 'btn-secondary'}`}
+      </WjgButton>
+      <WjgButton
+        type="button"
+        variant={filtroEstado === 'con_saldo' ? 'danger' : 'secondary'}
+        size="sm"
         onClick={() => setFiltroEstado('con_saldo')}
         style={{
-          background: filtroEstado === 'con_saldo' ? 'rgba(239, 68, 68, 0.25)' : 'rgba(239, 68, 68, 0.08)',
-          borderColor: filtroEstado === 'con_saldo' ? '#f87171' : 'rgba(239, 68, 68, 0.35)',
-          color: '#f87171',
+          color: filtroEstado === 'con_saldo' ? '#fff' : 'var(--wjg-tone-danger-text)',
+          borderColor: 'var(--wjg-tone-danger-border)',
           fontWeight: 800,
           whiteSpace: 'nowrap'
         }}
       >
         🔴 Con Saldo ({conSaldoCount})
-      </button>
-      <button
-        className={`btn btn-sm ${filtroEstado === 'estancadas' ? 'btn-primary' : 'btn-secondary'}`}
+      </WjgButton>
+      <WjgButton
+        type="button"
+        variant={filtroEstado === 'estancadas' ? 'warning' : 'secondary'}
+        size="sm"
         onClick={() => setFiltroEstado('estancadas')}
         style={{
-          background: filtroEstado === 'estancadas' ? 'rgba(245, 158, 11, 0.25)' : 'rgba(245, 158, 11, 0.08)',
-          borderColor: filtroEstado === 'estancadas' ? '#fbbf24' : 'rgba(245, 158, 11, 0.35)',
-          color: '#fbbf24',
+          color: filtroEstado === 'estancadas' ? '#fff' : 'var(--wjg-tone-warning-text)',
+          borderColor: 'var(--wjg-tone-warning-border)',
           fontWeight: 800,
           whiteSpace: 'nowrap'
         }}
       >
         🚨 Estancadas &gt;3d ({estancadasCount})
-      </button>
+      </WjgButton>
       {ETAPAS.map(etapa => {
         const count = ordenes.filter(o => o.estado === etapa).length;
         return (
-          <button 
+          <WjgButton
             key={etapa}
-            className={`btn btn-sm ${filtroEstado === etapa ? 'btn-cyan' : 'btn-secondary'}`}
+            type="button"
+            variant={filtroEstado === etapa ? 'cyan' : 'secondary'}
+            size="sm"
             onClick={() => setFiltroEstado(etapa)}
             style={{ whiteSpace: 'nowrap' }}
           >
             {etapa} ({count})
-          </button>
+          </WjgButton>
         );
       })}
-      <button 
-        className={`btn btn-sm ${filtroEstado === 'entregadas' ? 'btn-primary' : 'btn-secondary'}`}
+      <WjgButton
+        type="button"
+        variant={filtroEstado === 'entregadas' ? 'save' : 'secondary'}
+        size="sm"
         onClick={() => setFiltroEstado('entregadas')}
         style={{
-          background: filtroEstado === 'entregadas' ? 'rgba(16, 185, 129, 0.25)' : 'rgba(16, 185, 129, 0.08)',
-          borderColor: filtroEstado === 'entregadas' ? '#10b981' : 'rgba(16, 185, 129, 0.35)',
-          color: '#34d399',
+          color: filtroEstado === 'entregadas' ? '#fff' : 'var(--wjg-tone-success-text)',
+          borderColor: 'var(--wjg-tone-success-border)',
           fontWeight: 800,
           whiteSpace: 'nowrap'
         }}
       >
         📦 Entregadas c/ Saldo ({entregadas})
-      </button>
+      </WjgButton>
       </div>
 
       {setFiltroResponsable && (
@@ -111,7 +119,7 @@ export const OTQuickFilters: React.FC<OTQuickFiltersProps> = React.memo(({
               options={getOwnerFilterOptions(usuarios, activeOperator)}
             />
           </div>
-          <span style={{ fontSize: '0.72rem', color: '#34d399', fontWeight: 700 }}>
+          <span style={{ fontSize: '0.72rem', color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>
             🛠️ Taller asignado: Juan
           </span>
         </div>

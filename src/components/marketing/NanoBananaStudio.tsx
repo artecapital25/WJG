@@ -31,7 +31,7 @@ import {
 } from '../../services/imageGenerationService';
 import { openWhatsApp } from '../../services/whatsappService';
 import { toast } from '../ui/ToastProvider';
-import { WjgNumberInput, WjgSelect } from '../ui';
+import { WjgButton, WjgNumberInput, WjgSelect } from '../ui';
 
 interface NanoBananaStudioProps {
   productosStock: ProductoStock[];
@@ -254,8 +254,8 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
       <div 
         className="glass-card" 
         style={{ 
-          background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.85))',
-          borderColor: 'rgba(56, 189, 248, 0.25)',
+          background: 'linear-gradient(135deg, var(--wjg-tone-cyan-bg), var(--bg-surface))',
+          borderColor: 'var(--wjg-tone-cyan-border)',
           padding: '20px',
           display: 'flex',
           justifyContent: 'space-between',
@@ -265,7 +265,7 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
         }}
       >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px', flexWrap: 'wrap' }}>
             <span style={{
               background: 'linear-gradient(135deg, #0ea5e9, #38bdf8)',
               padding: '6px',
@@ -276,37 +276,37 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
             }}>
               <Sparkles size={18} />
             </span>
-            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900, color: '#f8fafc' }}>
+            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-main)' }}>
               Estudio Creativo IA — Gemini & Nano Banana
             </h3>
             <span style={{
               fontSize: '0.72rem',
               fontWeight: 800,
-              backgroundColor: 'rgba(56, 189, 248, 0.15)',
-              color: '#38bdf8',
+              backgroundColor: 'var(--wjg-tone-cyan-bg)',
+              color: 'var(--wjg-tone-cyan-text)',
               padding: '3px 8px',
               borderRadius: '6px',
-              border: '1px solid rgba(56, 189, 248, 0.3)'
+              border: '1px solid var(--wjg-tone-cyan-border)'
             }}>
               v3.0 Visual Studio
             </span>
           </div>
-          <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.86rem' }}>
+          <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.86rem' }}>
             Genera imágenes fotográficas ultra-detalladas de figuras 3D con presets calibrados para <strong>Instagram</strong> y <strong>WhatsApp</strong>.
           </p>
         </div>
 
         <div style={{ display: 'flex', gap: '8px' }}>
-          <button 
+          <WjgButton
             type="button"
-            className="btn btn-secondary btn-sm"
+            variant="secondary"
+            size="sm"
+            leftIcon={<Wand2 size={14} color="var(--brand-cyan)" />}
             onClick={handleOptimizarPrompt}
             disabled={geminiOptimizing}
-            style={{ fontSize: '0.8rem', gap: '6px' }}
           >
-            <Wand2 size={14} color="#38bdf8" />
-            <span>{geminiOptimizing ? 'Optimizando...' : 'Enriquecer Prompt'}</span>
-          </button>
+            {geminiOptimizing ? 'Optimizando...' : 'Enriquecer Prompt'}
+          </WjgButton>
         </div>
       </div>
 
@@ -318,14 +318,14 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
           
           {/* Tarjeta 1: Producto y Tarifario */}
           <div className="glass-card" style={{ padding: '16px' }}>
-            <h4 style={{ margin: '0 0 12px', fontSize: '0.92rem', fontWeight: 800, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <h4 style={{ margin: '0 0 12px', fontSize: '0.92rem', fontWeight: 800, color: 'var(--brand-cyan)', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <ShoppingBag size={16} />
               1. Seleccionar Producto o Ingreso Libre
             </h4>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', color: '#94a3b8', marginBottom: '4px' }}>
+                <label style={{ display: 'block', fontSize: '0.74rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
                   Cargar desde Catálogo o Tarifario de Altura:
                 </label>
                 <WjgSelect
@@ -354,30 +354,22 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', color: '#94a3b8', marginBottom: '4px' }}>
+                <label style={{ display: 'block', fontSize: '0.74rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
                   Nombre de la Figura o Personaje:
                 </label>
                 <input
                   type="text"
+                  className="form-input"
                   value={nombreFigura}
                   onChange={e => setNombreFigura(e.target.value)}
                   placeholder="Ej: Busto Spider-Man 2099 con Iluminación LED"
-                  style={{
-                    width: '100%',
-                    padding: '8px 12px',
-                    borderRadius: '8px',
-                    backgroundColor: '#1e293b',
-                    border: '1px solid #334155',
-                    color: '#fff',
-                    fontSize: '0.85rem',
-                    boxSizing: 'border-box'
-                  }}
+                  style={{ fontSize: '0.85rem' }}
                 />
               </div>
 
               <div style={{ display: 'flex', gap: '10px' }}>
                 <div style={{ flex: 1 }}>
-                  <label style={{ display: 'block', fontSize: '0.74rem', color: '#94a3b8', marginBottom: '4px' }}>
+                  <label style={{ display: 'block', fontSize: '0.74rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
                     Precio COP:
                   </label>
                   <WjgNumberInput
@@ -387,60 +379,35 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
                     min={0}
                     compact
                     placeholder="Ej: 100000"
-                    inputStyle={{
-                      padding: '8px 12px',
-                      borderRadius: '8px',
-                      backgroundColor: '#1e293b',
-                      border: '1px solid #334155',
-                      color: '#fff',
-                      fontSize: '0.85rem',
-                      boxSizing: 'border-box'
-                    }}
+                    inputStyle={{ fontSize: '0.85rem' }}
                   />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label style={{ display: 'block', fontSize: '0.74rem', color: '#94a3b8', marginBottom: '4px' }}>
+                  <label style={{ display: 'block', fontSize: '0.74rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
                     Altura / Medida:
                   </label>
                   <input
                     type="text"
+                    className="form-input"
                     value={medidaCm}
                     onChange={e => setMedidaCm(e.target.value)}
                     placeholder="Ej: 12 cm"
-                    style={{
-                      width: '100%',
-                      padding: '8px 12px',
-                      borderRadius: '8px',
-                      backgroundColor: '#1e293b',
-                      border: '1px solid #334155',
-                      color: '#fff',
-                      fontSize: '0.85rem',
-                      boxSizing: 'border-box'
-                    }}
+                    style={{ fontSize: '0.85rem' }}
                   />
                 </div>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', color: '#94a3b8', marginBottom: '4px' }}>
+                <label style={{ display: 'block', fontSize: '0.74rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
                   Detalles Adicionales del Render (Opcional):
                 </label>
                 <textarea
                   rows={2}
+                  className="form-input"
                   value={detallesAdicionales}
                   onChange={e => setDetallesAdicionales(e.target.value)}
                   placeholder="Ej: base con rocas volcánicas, ojos brillantes, textura de tela realista en traje..."
-                  style={{
-                    width: '100%',
-                    padding: '8px 12px',
-                    borderRadius: '8px',
-                    backgroundColor: '#1e293b',
-                    border: '1px solid #334155',
-                    color: '#fff',
-                    fontSize: '0.8rem',
-                    boxSizing: 'border-box',
-                    resize: 'none'
-                  }}
+                  style={{ fontSize: '0.8rem', resize: 'none' }}
                 />
               </div>
             </div>
@@ -448,7 +415,7 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
 
           {/* Tarjeta 2: Formatos de Red Social */}
           <div className="glass-card" style={{ padding: '16px' }}>
-            <h4 style={{ margin: '0 0 12px', fontSize: '0.92rem', fontWeight: 800, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <h4 style={{ margin: '0 0 12px', fontSize: '0.92rem', fontWeight: 800, color: 'var(--brand-cyan)', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Smartphone size={16} />
               2. Formato y Destino de Publicación
             </h4>
@@ -464,9 +431,9 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
                     style={{
                       padding: '10px 8px',
                       borderRadius: '8px',
-                      backgroundColor: isSelected ? 'rgba(56, 189, 248, 0.18)' : '#1e293b',
-                      border: isSelected ? '1.5px solid #38bdf8' : '1px solid #334155',
-                      color: isSelected ? '#fff' : '#94a3b8',
+                      backgroundColor: isSelected ? 'var(--wjg-tone-cyan-bg)' : 'var(--bg-elevated)',
+                      border: isSelected ? '1.5px solid var(--brand-cyan)' : '1px solid var(--border-subtle)',
+                      color: isSelected ? 'var(--text-main)' : 'var(--text-muted)',
                       cursor: 'pointer',
                       textAlign: 'left',
                       display: 'flex',
@@ -482,16 +449,16 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
                         fontWeight: 800,
                         padding: '1px 5px',
                         borderRadius: '4px',
-                        backgroundColor: isSelected ? '#38bdf8' : '#334155',
-                        color: isSelected ? '#000' : '#cbd5e1'
+                        backgroundColor: isSelected ? 'var(--brand-cyan)' : 'var(--bg-surface)',
+                        color: isSelected ? '#ffffff' : 'var(--text-muted)'
                       }}>
                         {fmt.aspectRatioLabel}
                       </span>
                     </div>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: isSelected ? '#f8fafc' : '#cbd5e1' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: isSelected ? 'var(--text-main)' : 'var(--text-muted)' }}>
                       {fmt.nombre}
                     </span>
-                    <span style={{ fontSize: '0.66rem', color: '#64748b' }}>
+                    <span style={{ fontSize: '0.66rem', color: 'var(--text-subtle)' }}>
                       {fmt.width}x{fmt.height} px
                     </span>
                   </button>
@@ -502,7 +469,7 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
 
           {/* Tarjeta 3: Estilos Visuales Nano Banana */}
           <div className="glass-card" style={{ padding: '16px' }}>
-            <h4 style={{ margin: '0 0 12px', fontSize: '0.92rem', fontWeight: 800, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <h4 style={{ margin: '0 0 12px', fontSize: '0.92rem', fontWeight: 800, color: 'var(--brand-cyan)', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Flame size={16} />
               3. Estilo Visual de Manufactura 3D
             </h4>
@@ -517,8 +484,8 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
                     style={{
                       padding: '10px 12px',
                       borderRadius: '8px',
-                      backgroundColor: isSelected ? 'rgba(56, 189, 248, 0.12)' : '#1e293b',
-                      border: isSelected ? `1.5px solid ${est.badgeColor}` : '1px solid #334155',
+                      backgroundColor: isSelected ? 'var(--wjg-tone-cyan-bg)' : 'var(--bg-elevated)',
+                      border: isSelected ? `1.5px solid ${est.badgeColor}` : '1px solid var(--border-subtle)',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
@@ -529,11 +496,11 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
                     <span style={{ fontSize: '1.25rem' }}>{est.icono}</span>
                     <div style={{ flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '0.82rem', fontWeight: 800, color: isSelected ? '#f8fafc' : '#cbd5e1' }}>
+                        <span style={{ fontSize: '0.82rem', fontWeight: 800, color: isSelected ? 'var(--text-main)' : 'var(--text-muted)' }}>
                           {est.nombre}
                         </span>
                       </div>
-                      <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--text-subtle)' }}>
                         {est.tagline}
                       </span>
                     </div>
@@ -545,26 +512,18 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
           </div>
 
           {/* Botón Principal de Generación */}
-          <button
+          <WjgButton
             type="button"
-            className="btn btn-primary"
+            variant="primary"
+            size="lg"
+            loading={isGenerating}
+            leftIcon={<Sparkles size={20} />}
             onClick={handleGenerarImagen}
             disabled={isGenerating}
-            style={{
-              padding: '14px',
-              fontWeight: 800,
-              fontSize: '1rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '10px',
-              borderRadius: '10px',
-              boxShadow: '0 4px 14px rgba(14, 165, 233, 0.35)'
-            }}
+            style={{ width: '100%' }}
           >
-            {isGenerating ? <RefreshCw size={20} className="animate-spin" /> : <Sparkles size={20} />}
-            <span>{isGenerating ? 'Renderizando en Nano Banana...' : '✨ Generar Imagen con Nano Banana'}</span>
-          </button>
+            {isGenerating ? 'Renderizando en Nano Banana...' : '✨ Generar Imagen con Nano Banana'}
+          </WjgButton>
         </div>
 
         {/* Columna Derecha: Vista Previa en Vivo y Canvas Branding */}
@@ -572,12 +531,12 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
           
           <div className="glass-card" style={{ padding: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800, color: 'var(--brand-cyan)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Eye size={16} />
                 Vista Previa ({formatoActual.aspectRatioLabel} • {formatoActual.width}x{formatoActual.height}px)
               </h4>
               {brandedImageUrl && (
-                <span style={{ fontSize: '0.72rem', color: '#34d399', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ fontSize: '0.72rem', color: 'var(--wjg-tone-success-text)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <CheckCircle2 size={13} /> Render HD Listo
                 </span>
               )}
@@ -589,8 +548,8 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
                 width: '100%',
                 maxHeight: '520px',
                 borderRadius: '12px',
-                backgroundColor: '#0b1329',
-                border: '1px solid #334155',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border-subtle)',
                 overflow: 'hidden',
                 position: 'relative',
                 display: 'flex',
@@ -600,9 +559,9 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
               }}
             >
               {isGenerating ? (
-                <div style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>
-                  <RefreshCw size={36} color="#38bdf8" className="animate-spin" style={{ margin: '0 auto 12px' }} />
-                  <p style={{ fontWeight: 800, color: '#f8fafc', margin: '0 0 4px' }}>Renderizando con Nano Banana...</p>
+                <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                  <RefreshCw size={36} color="var(--brand-cyan)" className="animate-spin" style={{ margin: '0 auto 12px' }} />
+                  <p style={{ fontWeight: 800, color: 'var(--text-main)', margin: '0 0 4px' }}>Renderizando con Nano Banana...</p>
                   <p style={{ fontSize: '0.78rem', margin: 0 }}>Modelado 8K • Iluminación de estudio • Acabados UV</p>
                 </div>
               ) : brandedImageUrl ? (
@@ -618,9 +577,9 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
                   }}
                 />
               ) : (
-                <div style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>
+                <div style={{ textAlign: 'center', padding: '40px', color: 'var(--text-subtle)' }}>
                   <Camera size={44} style={{ opacity: 0.4, margin: '0 auto 12px' }} />
-                  <p style={{ fontWeight: 700, color: '#cbd5e1', margin: '0 0 6px' }}>Sin imagen generada aún</p>
+                  <p style={{ fontWeight: 700, color: 'var(--text-main)', margin: '0 0 6px' }}>Sin imagen generada aún</p>
                   <p style={{ fontSize: '0.76rem', maxWidth: '280px', margin: '0 auto' }}>
                     Selecciona un producto o ingresa un nombre y pulsa <strong>"Generar Imagen con Nano Banana"</strong>.
                   </p>
@@ -633,15 +592,15 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
               marginTop: '14px',
               padding: '12px',
               borderRadius: '8px',
-              backgroundColor: '#1e293b',
-              border: '1px solid #334155'
+              backgroundColor: 'var(--bg-elevated)',
+              border: '1px solid var(--border-subtle)'
             }}>
-              <span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 800, color: '#94a3b8', marginBottom: '8px' }}>
+              <span style={{ display: 'block', fontSize: '0.74rem', fontWeight: 800, color: 'var(--text-muted)', marginBottom: '8px' }}>
                 🎨 SELLOS Y BRANDING DE MARCA EN LA IMAGEN (CANVAS):
               </span>
               
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: '#f1f5f9', cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: 'var(--text-main)', cursor: 'pointer' }}>
                   <input
                     type="checkbox"
                     checked={mostrarLogo}
@@ -650,7 +609,7 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
                   <span>Logo WJGEEKS 3D</span>
                 </label>
 
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: '#f1f5f9', cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: 'var(--text-main)', cursor: 'pointer' }}>
                   <input
                     type="checkbox"
                     checked={mostrarPrecio}
@@ -659,7 +618,7 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
                   <span>Badge de Precio COP</span>
                 </label>
 
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: '#f1f5f9', cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: 'var(--text-main)', cursor: 'pointer' }}>
                   <input
                     type="checkbox"
                     checked={mostrarMedida}
@@ -668,7 +627,7 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
                   <span>Tag Altura ({medidaCm})</span>
                 </label>
 
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: '#f1f5f9', cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: 'var(--text-main)', cursor: 'pointer' }}>
                   <input
                     type="checkbox"
                     checked={mostrarWhatsApp}
@@ -683,49 +642,49 @@ export const NanoBananaStudio: React.FC<NanoBananaStudioProps> = ({
             {brandedImageUrl && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '14px' }}>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  <button
+                  <WjgButton
                     type="button"
-                    className="btn btn-cyan"
+                    variant="cyan"
+                    leftIcon={<Download size={15} />}
                     onClick={handleDescargar}
-                    style={{ flex: 1, padding: '10px 14px', fontSize: '0.82rem', fontWeight: 700, gap: '6px' }}
+                    style={{ flex: 1 }}
                   >
-                    <Download size={15} />
-                    <span>Descargar HD</span>
-                  </button>
+                    Descargar HD
+                  </WjgButton>
 
-                  <button
+                  <WjgButton
                     type="button"
-                    className="btn btn-secondary"
+                    variant="secondary"
+                    leftIcon={copied ? <Check size={15} color="var(--wjg-tone-success-text)" /> : <Copy size={15} />}
                     onClick={handleCopiarPortapapeles}
-                    style={{ flex: 1, padding: '10px 14px', fontSize: '0.82rem', fontWeight: 700, gap: '6px' }}
+                    style={{ flex: 1 }}
                   >
-                    {copied ? <Check size={15} color="#34d399" /> : <Copy size={15} />}
-                    <span>{copied ? '¡Copiada!' : 'Copiar Portapapeles'}</span>
-                  </button>
+                    {copied ? '¡Copiada!' : 'Copiar Portapapeles'}
+                  </WjgButton>
                 </div>
 
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  <button
+                  <WjgButton
                     type="button"
-                    className="btn btn-success"
+                    variant="whatsapp"
+                    leftIcon={<MessageCircle size={15} />}
                     onClick={handleCompartirWhatsApp}
-                    style={{ flex: 2, padding: '10px 14px', fontSize: '0.82rem', fontWeight: 800, gap: '6px', backgroundColor: '#16a34a' }}
+                    style={{ flex: 2 }}
                   >
-                    <MessageCircle size={15} />
-                    <span>Compartir en WhatsApp con Copy</span>
-                  </button>
+                    Compartir en WhatsApp con Copy
+                  </WjgButton>
 
                   {selectedProdId && !selectedProdId.startsWith('tarifa-') && (
-                    <button
+                    <WjgButton
                       type="button"
-                      className="btn btn-secondary"
+                      variant="secondary"
+                      leftIcon={<ImageIcon size={14} />}
                       onClick={handleAsignarAProducto}
                       title="Asignar como foto oficial del producto para POS Express"
-                      style={{ flex: 1, padding: '10px 12px', fontSize: '0.78rem', gap: '4px' }}
+                      style={{ flex: 1 }}
                     >
-                      <ImageIcon size={14} />
-                      <span>Foto en Stock POS</span>
-                    </button>
+                      Foto en Stock POS
+                    </WjgButton>
                   )}
                 </div>
               </div>

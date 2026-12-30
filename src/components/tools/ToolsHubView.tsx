@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { HerramientaLink, CategoriaHerramienta, Resina, Filamento, Maquina, ConfiguracionTaller } from '../../types';
 import { StorageService } from '../../services/storageService';
-import { WjgBadge, WjgButton, WjgConfirmModal, WjgModal, WjgSearchInput, WjgSelect, toast } from '../ui';
+import { WjgBadge, WjgButton, WjgConfirmModal, WjgLinkButton, WjgModal, WjgSearchInput, WjgSelect, toast } from '../ui';
 import { Suite3DProView } from './Suite3DProView';
 import { SlicerInspectorView, SlicerAppliedPieceData } from './SlicerInspectorView';
 import { Studio3DGeneratorsView } from './Studio3DGeneratorsView';
@@ -384,77 +384,85 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
 
           {/* Filtros por Categoría en Cuadrícula Simétrica */}
           <div className="subtabs-grid-mobile" style={{ gap: '6px' }}>
-            <button
+            <WjgButton
               type="button"
-              className={`btn btn-sm ${categoriaFiltro === 'todas' ? 'btn-primary' : 'btn-secondary'}`}
+              variant={categoriaFiltro === 'todas' ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => setCategoriaFiltro('todas')}
               style={{ fontWeight: 700 }}
             >
               🌐 Todas ({herramientas.length})
-            </button>
+            </WjgButton>
 
-            <button
+            <WjgButton
               type="button"
-              className={`btn btn-sm ${categoriaFiltro === 'frecuentes' ? 'btn-primary' : 'btn-secondary'}`}
+              variant={categoriaFiltro === 'frecuentes' ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => setCategoriaFiltro('frecuentes')}
-              style={{ fontWeight: 700, color: categoriaFiltro === 'frecuentes' ? '#fff' : '#fbbf24' }}
+              style={{ fontWeight: 700, color: categoriaFiltro === 'frecuentes' ? '#fff' : 'var(--wjg-tone-warning-text)' }}
             >
               ⭐ Frecuentes ({totalFrecuentes})
-            </button>
+            </WjgButton>
 
-            <button
+            <WjgButton
               type="button"
-              className={`btn btn-sm ${categoriaFiltro === 'generadores' ? 'btn-primary' : 'btn-secondary'}`}
+              variant={categoriaFiltro === 'generadores' ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => setCategoriaFiltro('generadores')}
               style={{ fontWeight: 700 }}
             >
               ✨ Generadores 3D Web
-            </button>
+            </WjgButton>
 
-            <button
+            <WjgButton
               type="button"
-              className={`btn btn-sm ${categoriaFiltro === 'ia_3d' ? 'btn-primary' : 'btn-secondary'}`}
+              variant={categoriaFiltro === 'ia_3d' ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => setCategoriaFiltro('ia_3d')}
               style={{ fontWeight: 700 }}
             >
               🤖 IAs Generativas 3D
-            </button>
+            </WjgButton>
 
-            <button
+            <WjgButton
               type="button"
-              className={`btn btn-sm ${categoriaFiltro === 'stl_repos' ? 'btn-primary' : 'btn-secondary'}`}
+              variant={categoriaFiltro === 'stl_repos' ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => setCategoriaFiltro('stl_repos')}
               style={{ fontWeight: 700 }}
             >
               📦 Repositorios STL
-            </button>
+            </WjgButton>
 
-            <button
+            <WjgButton
               type="button"
-              className={`btn btn-sm ${categoriaFiltro === 'slicers' ? 'btn-primary' : 'btn-secondary'}`}
+              variant={categoriaFiltro === 'slicers' ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => setCategoriaFiltro('slicers')}
               style={{ fontWeight: 700 }}
             >
               ⚙️ Slicers & Taller
-            </button>
+            </WjgButton>
 
-            <button
+            <WjgButton
               type="button"
-              className={`btn btn-sm ${categoriaFiltro === 'pintura' ? 'btn-primary' : 'btn-secondary'}`}
+              variant={categoriaFiltro === 'pintura' ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => setCategoriaFiltro('pintura')}
               style={{ fontWeight: 700 }}
             >
               🎨 Pintura & Acabados
-            </button>
+            </WjgButton>
 
-            <button
+            <WjgButton
               type="button"
-              className={`btn btn-sm ${categoriaFiltro === 'utilidades' ? 'btn-primary' : 'btn-secondary'}`}
+              variant={categoriaFiltro === 'utilidades' ? 'primary' : 'secondary'}
+              size="sm"
               onClick={() => setCategoriaFiltro('utilidades')}
               style={{ fontWeight: 700 }}
             >
               🛠️ Utilidades
-            </button>
+            </WjgButton>
           </div>
         </div>
       </div>
@@ -463,19 +471,20 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
       {herramientasFiltradas.length === 0 ? (
         <div className="glass-card" style={{ textAlign: 'center', padding: '50px 20px', color: 'var(--text-muted)' }}>
           <Wrench size={48} style={{ opacity: 0.4, marginBottom: '12px' }} />
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#fff', margin: '0 0 6px 0' }}>
+          <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', margin: '0 0 6px 0' }}>
             No se encontraron herramientas con este criterio
           </h3>
           <p style={{ fontSize: '0.85rem', maxWidth: '400px', margin: '0 auto 16px auto' }}>
             Puedes probar con otra palabra o agregar una nueva aplicación al lanzador del taller.
           </p>
-          <button
+          <WjgButton
             type="button"
-            className="btn btn-secondary btn-sm"
+            variant="secondary"
+            size="sm"
             onClick={handleOpenCrearModal}
           >
             + Agregar enlace ahora
-          </button>
+          </WjgButton>
         </div>
       ) : (
         <div className="cards-grid-mobile" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px' }}>
@@ -518,7 +527,7 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
                       </span>
 
                       {tool.etiqueta && (
-                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', background: 'rgba(255,255,255,0.05)', padding: '2px 6px', borderRadius: '4px' }}>
+                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', background: 'var(--bg-elevated)', padding: '2px 6px', borderRadius: '4px' }}>
                           {tool.etiqueta}
                         </span>
                       )}
@@ -533,7 +542,7 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
                           border: 'none',
                           cursor: 'pointer',
                           padding: '4px',
-                          color: tool.esFrecuente ? '#fbbf24' : 'rgba(255,255,255,0.2)',
+                          color: tool.esFrecuente ? 'var(--wjg-tone-warning-accent)' : 'var(--text-subtle)',
                           transition: 'color 0.2s ease'
                         }}
                         title={tool.esFrecuente ? 'Quitar de frecuentes' : 'Marcar como frecuente'}
@@ -574,7 +583,7 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
                   </div>
 
                   {/* Título de la Herramienta */}
-                  <h3 style={{ fontSize: '1.12rem', fontWeight: 800, color: '#fff', margin: '0 0 6px 0', lineHeight: 1.3 }}>
+                  <h3 style={{ fontSize: '1.12rem', fontWeight: 800, color: 'var(--text-main)', margin: '0 0 6px 0', lineHeight: 1.3 }}>
                     {tool.nombre}
                   </h3>
 
@@ -589,33 +598,28 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
                 {/* Acciones: Abrir Enlace y Copiar */}
                 <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
                   <div className="btn-group-mobile" style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '8px' }}>
-                    <a
+                    <WjgLinkButton
                       href={tool.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn btn-primary btn-sm"
-                      style={{ 
-                        fontWeight: 700, 
-                        justifyContent: 'center', 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        gap: '6px',
-                        textDecoration: 'none'
-                      }}
+                      variant="primary"
+                      size="sm"
+                      rightIcon={<ExternalLink size={14} />}
+                      style={{ fontWeight: 700, justifyContent: 'center' }}
                     >
-                      <span>Abrir Herramienta</span>
-                      <ExternalLink size={14} />
-                    </a>
+                      Abrir Herramienta
+                    </WjgLinkButton>
 
-                    <button
+                    <WjgButton
                       type="button"
-                      className="btn btn-secondary btn-sm"
+                      variant="secondary"
+                      size="sm"
                       onClick={() => handleCopiarLink(tool)}
-                      style={{ padding: '6px 10px', color: isCopied ? '#34d399' : 'var(--text-muted)' }}
+                      style={{ padding: '6px 10px', color: isCopied ? 'var(--wjg-tone-success-text)' : 'var(--text-muted)' }}
                       title="Copiar URL al portapapeles"
                     >
                       {isCopied ? <Check size={14} /> : <Copy size={14} />}
-                    </button>
+                    </WjgButton>
                   </div>
                 </div>
               </div>

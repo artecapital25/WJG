@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { PlusCircle } from 'lucide-react';
+import { WjgButton } from '../../components/ui';
 import { CotizadorFormProps } from './types/cotizador.types';
 import { useCotizadorForm } from './hooks/useCotizadorForm';
 import { CotizadorFormHeader } from './components/CotizadorFormHeader';
@@ -322,15 +323,16 @@ export const CotizadorForm: React.FC<CotizadorFormProps> = (props) => {
               ${form.calculoEnVivo.precio_unitario.toLocaleString('es-CO')} <span style={{ fontSize: '0.7rem', fontWeight: 600 }}>COP c/u</span>
             </div>
           </div>
-          <button
+          <WjgButton
             type="submit"
             form="cotizador-main-form"
-            className="btn btn-primary btn-sm"
+            variant="primary"
+            size="sm"
+            leftIcon={<PlusCircle size={15} />}
             style={{ whiteSpace: 'nowrap', minHeight: '42px', padding: '0 14px' }}
           >
-            <PlusCircle size={15} />
-            <span>{props.piezaEnEdicion ? 'Guardar' : 'Agregar'}</span>
-          </button>
+            {props.piezaEnEdicion ? 'Guardar' : 'Agregar'}
+          </WjgButton>
         </div>
       )}
 

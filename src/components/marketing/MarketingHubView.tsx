@@ -411,21 +411,21 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
             <Megaphone size={26} color="#fff" />
           </div>
           <div>
-            <h1 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0, color: '#f8fafc', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h1 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               Marketing & Meta Commerce Hub
               <span style={{
                 fontSize: '0.65rem',
                 fontWeight: 700,
                 padding: '2px 8px',
                 borderRadius: '9999px',
-                background: 'rgba(56, 189, 248, 0.2)',
+                background: 'var(--wjg-tone-cyan-bg)',
                 color: 'var(--brand-cyan)',
-                border: '1px solid rgba(56, 189, 248, 0.3)'
+                border: '1px solid var(--wjg-tone-cyan-border)'
               }}>
                 Instagram & WhatsApp
               </span>
             </h1>
-            <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: '#94a3b8' }}>
+            <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
               Genera copys de alta conversión para redes y exporta tu catálogo a Instagram Shopping y WhatsApp Business Catalog.
             </p>
           </div>
@@ -437,14 +437,14 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
           alignItems: 'center',
           gap: '10px',
           padding: '8px 14px',
-          background: 'rgba(16, 185, 129, 0.1)',
-          border: '1px solid rgba(16, 185, 129, 0.25)',
+          background: 'var(--wjg-tone-success-bg)',
+          border: '1px solid var(--wjg-tone-success-border)',
           borderRadius: '10px'
         }}>
-          <MessageCircle size={18} color="#34d399" />
+          <MessageCircle size={18} color="var(--wjg-tone-success-text)" />
           <div>
-            <div style={{ fontSize: '0.7rem', color: '#34d399', fontWeight: 600 }}>Línea Oficial WhatsApp</div>
-            <div style={{ fontSize: '0.9rem', color: '#f8fafc', fontWeight: 700 }}>+{telefonoOficial}</div>
+            <div style={{ fontSize: '0.7rem', color: 'var(--wjg-tone-success-text)', fontWeight: 600 }}>Línea Oficial WhatsApp</div>
+            <div style={{ fontSize: '0.9rem', color: 'var(--text-main)', fontWeight: 700 }}>+{telefonoOficial}</div>
           </div>
         </div>
       </div>
@@ -460,9 +460,9 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
           style={{
             padding: '10px 18px',
             borderRadius: '10px',
-            border: activeSubTab === 'copys' ? '1px solid rgba(168, 85, 247, 0.4)' : '1px solid transparent',
-            background: activeSubTab === 'copys' ? 'rgba(168, 85, 247, 0.15)' : 'transparent',
-            color: activeSubTab === 'copys' ? '#c084fc' : '#94a3b8',
+            border: activeSubTab === 'copys' ? '1px solid var(--wjg-tone-purple-border)' : '1px solid transparent',
+            background: activeSubTab === 'copys' ? 'var(--wjg-tone-purple-bg)' : 'transparent',
+            color: activeSubTab === 'copys' ? 'var(--wjg-tone-purple-text)' : 'var(--text-muted)',
             fontWeight: 700,
             fontSize: '0.88rem',
             cursor: 'pointer',
@@ -481,9 +481,9 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
           style={{
             padding: '10px 18px',
             borderRadius: '10px',
-            border: activeSubTab === 'nano-banana' ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid transparent',
-            background: activeSubTab === 'nano-banana' ? 'rgba(56, 189, 248, 0.18)' : 'transparent',
-            color: activeSubTab === 'nano-banana' ? '#38bdf8' : '#94a3b8',
+            border: activeSubTab === 'nano-banana' ? '1px solid var(--wjg-tone-cyan-border)' : '1px solid transparent',
+            background: activeSubTab === 'nano-banana' ? 'var(--wjg-tone-cyan-bg)' : 'transparent',
+            color: activeSubTab === 'nano-banana' ? 'var(--brand-cyan)' : 'var(--text-muted)',
             fontWeight: 700,
             fontSize: '0.88rem',
             cursor: 'pointer',
@@ -493,7 +493,7 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
             transition: 'all 0.2s ease'
           }}
         >
-          <Wand2 size={16} color="#38bdf8" />
+          <Wand2 size={16} color="var(--brand-cyan)" />
           <span>🎨 Estudio IA Nano Banana</span>
           <span style={{
             fontSize: '0.68rem',
@@ -512,9 +512,9 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
           style={{
             padding: '10px 18px',
             borderRadius: '10px',
-            border: activeSubTab === 'meta-catalog' ? '1px solid rgba(56, 189, 248, 0.4)' : '1px solid transparent',
-            background: activeSubTab === 'meta-catalog' ? 'rgba(56, 189, 248, 0.15)' : 'transparent',
-            color: activeSubTab === 'meta-catalog' ? 'var(--brand-cyan)' : '#94a3b8',
+            border: activeSubTab === 'meta-catalog' ? '1px solid var(--wjg-tone-cyan-border)' : '1px solid transparent',
+            background: activeSubTab === 'meta-catalog' ? 'var(--wjg-tone-cyan-bg)' : 'transparent',
+            color: activeSubTab === 'meta-catalog' ? 'var(--brand-cyan)' : 'var(--text-muted)',
             fontWeight: 700,
             fontSize: '0.88rem',
             cursor: 'pointer',
@@ -530,8 +530,9 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
             fontSize: '0.7rem',
             padding: '2px 6px',
             borderRadius: '6px',
-            background: 'rgba(56, 189, 248, 0.25)',
-            color: '#fff'
+            background: 'var(--wjg-tone-cyan-bg)',
+            color: 'var(--brand-cyan)',
+            border: '1px solid var(--wjg-tone-cyan-border)'
           }}>
             {totalProductosEnFeed}
           </span>
@@ -542,9 +543,9 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
           style={{
             padding: '10px 18px',
             borderRadius: '10px',
-            border: activeSubTab === 'difusiones' ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid transparent',
-            background: activeSubTab === 'difusiones' ? 'rgba(16, 185, 129, 0.15)' : 'transparent',
-            color: activeSubTab === 'difusiones' ? '#34d399' : '#94a3b8',
+            border: activeSubTab === 'difusiones' ? '1px solid var(--wjg-tone-success-border)' : '1px solid transparent',
+            background: activeSubTab === 'difusiones' ? 'var(--wjg-tone-success-bg)' : 'transparent',
+            color: activeSubTab === 'difusiones' ? 'var(--wjg-tone-success-text)' : 'var(--text-muted)',
             fontWeight: 700,
             fontSize: '0.88rem',
             cursor: 'pointer',
@@ -572,7 +573,7 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
             flexDirection: 'column',
             gap: '16px'
           }}>
-            <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Tag size={18} color="var(--brand-cyan)" />
               1. Selecciona la Plantilla de Campaña
             </h2>
@@ -588,16 +589,16 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
                       textAlign: 'left',
                       padding: '12px 14px',
                       borderRadius: '10px',
-                      background: isSelected ? 'rgba(168, 85, 247, 0.15)' : 'rgba(255, 255, 255, 0.02)',
-                      border: isSelected ? '1px solid #a855f7' : '1px solid rgba(255, 255, 255, 0.06)',
+                      background: isSelected ? 'var(--wjg-tone-purple-bg)' : 'var(--bg-elevated)',
+                      border: isSelected ? '1px solid var(--wjg-tone-purple-border)' : '1px solid var(--border-subtle)',
                       cursor: 'pointer',
                       transition: 'all 0.2s ease'
                     }}
                   >
-                    <div style={{ fontWeight: 700, fontSize: '0.88rem', color: isSelected ? '#c084fc' : '#f8fafc' }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.88rem', color: isSelected ? 'var(--wjg-tone-purple-text)' : 'var(--text-main)' }}>
                       {tpl.titulo}
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '3px' }}>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '3px' }}>
                       {tpl.descripcion}
                     </div>
                   </button>
@@ -607,8 +608,8 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
 
             <div style={{ height: '1px', background: 'var(--border-subtle)', margin: '4px 0' }} />
 
-            <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <ShoppingBag size={18} color="#f59e0b" />
+            <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <ShoppingBag size={18} color="var(--wjg-tone-warning-text)" />
               2. Datos del Producto o Figura
             </h2>
 
@@ -624,9 +625,9 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
                   fontSize: '0.78rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  border: itemType === 'stock' ? '1px solid #34d399' : '1px solid var(--border-subtle)',
-                  background: itemType === 'stock' ? 'rgba(16, 185, 129, 0.15)' : 'transparent',
-                  color: itemType === 'stock' ? '#34d399' : '#94a3b8'
+                  border: itemType === 'stock' ? '1px solid var(--wjg-tone-success-border)' : '1px solid var(--border-subtle)',
+                  background: itemType === 'stock' ? 'var(--wjg-tone-success-bg)' : 'transparent',
+                  color: itemType === 'stock' ? 'var(--wjg-tone-success-text)' : 'var(--text-muted)'
                 }}
               >
                 📦 De Stock ({productosStock.length})
@@ -641,9 +642,9 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
                   fontSize: '0.78rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  border: itemType === 'tarifario' ? '1px solid var(--brand-cyan)' : '1px solid var(--border-subtle)',
-                  background: itemType === 'tarifario' ? 'rgba(56, 189, 248, 0.15)' : 'transparent',
-                  color: itemType === 'tarifario' ? 'var(--brand-cyan)' : '#94a3b8'
+                  border: itemType === 'tarifario' ? '1px solid var(--wjg-tone-cyan-border)' : '1px solid var(--border-subtle)',
+                  background: itemType === 'tarifario' ? 'var(--wjg-tone-cyan-bg)' : 'transparent',
+                  color: itemType === 'tarifario' ? 'var(--brand-cyan)' : 'var(--text-muted)'
                 }}
               >
                 📏 Por cm (Tarifario)
@@ -658,9 +659,9 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
                   fontSize: '0.78rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  border: itemType === 'personalizado' ? '1px solid #a855f7' : '1px solid var(--border-subtle)',
-                  background: itemType === 'personalizado' ? 'rgba(168, 85, 247, 0.15)' : 'transparent',
-                  color: itemType === 'personalizado' ? '#c084fc' : '#94a3b8'
+                  border: itemType === 'personalizado' ? '1px solid var(--wjg-tone-purple-border)' : '1px solid var(--border-subtle)',
+                  background: itemType === 'personalizado' ? 'var(--wjg-tone-purple-bg)' : 'transparent',
+                  color: itemType === 'personalizado' ? 'var(--wjg-tone-purple-text)' : 'var(--text-muted)'
                 }}
               >
                 ✏️ Libre
@@ -670,7 +671,7 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
             {/* Sub-formulario dinámico según tipo */}
             {itemType === 'stock' && (
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', color: '#94a3b8', marginBottom: '6px' }}>
+                <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '6px' }}>
                   Selecciona la figura en stock:
                 </label>
                 <WjgSelect
@@ -688,7 +689,7 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
 
             {itemType === 'tarifario' && (
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', color: '#94a3b8', marginBottom: '6px' }}>
+                <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '6px' }}>
                   Altura oficial en centímetros:
                 </label>
                 <div className="mobile-grid-4" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
@@ -705,15 +706,15 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
                           padding: '8px 4px',
                           borderRadius: '8px',
                           border: isSel ? '1px solid var(--brand-cyan)' : '1px solid var(--border-subtle)',
-                          background: isSel ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255, 255, 255, 0.02)',
-                          color: isSel ? 'var(--brand-cyan)' : '#f8fafc',
+                          background: isSel ? 'var(--wjg-tone-cyan-bg)' : 'var(--bg-elevated)',
+                          color: isSel ? 'var(--brand-cyan)' : 'var(--text-main)',
                           fontSize: '0.78rem',
                           fontWeight: 700,
                           cursor: 'pointer'
                         }}
                       >
                         {altura} cm
-                        <div style={{ fontSize: '0.65rem', color: '#94a3b8', fontWeight: 500 }}>
+                        <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', fontWeight: 500 }}>
                           ${(precioVal / 1000).toFixed(0)}k
                         </div>
                       </button>
@@ -754,11 +755,11 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
             gap: '14px'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Eye size={18} color="#c084fc" />
+              <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Eye size={18} color="var(--wjg-tone-purple-text)" />
                 Copy Optimizado con Enlace Directo
               </h2>
-              <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                 {copyGenerado.length} caracteres
               </span>
             </div>
@@ -769,11 +770,11 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
               rows={16}
               style={{
                 width: '100%',
-                background: '#080c14',
-                border: '1px solid rgba(168, 85, 247, 0.25)',
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--wjg-tone-purple-border)',
                 borderRadius: '12px',
                 padding: '14px',
-                color: '#e2e8f0',
+                color: 'var(--text-main)',
                 fontSize: '0.84rem',
                 lineHeight: '1.5',
                 fontFamily: 'var(--font-body)',
@@ -838,10 +839,10 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
               borderRadius: '10px',
               padding: '10px 14px',
               fontSize: '0.78rem',
-              color: '#94a3b8',
+              color: 'var(--text-muted)',
               lineHeight: '1.4'
             }}>
-              💡 <strong style={{ color: '#f8fafc' }}>Consejo WJGEEKS:</strong> Puedes publicar este texto en el pie de foto de tus Reels o posts de Instagram. El enlace de WhatsApp abre una conversación directa con tu línea <strong style={{ color: 'var(--brand-cyan)' }}>+{telefonoOficial}</strong> con el mensaje ya pre-escrito.
+              💡 <strong style={{ color: 'var(--text-main)' }}>Consejo WJGEEKS:</strong> Puedes publicar este texto en el pie de foto de tus Reels o posts de Instagram. El enlace de WhatsApp abre una conversación directa con tu línea <strong style={{ color: 'var(--brand-cyan)' }}>+{telefonoOficial}</strong> con el mensaje ya pre-escrito.
             </div>
           </div>
         </div>
@@ -884,8 +885,8 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
                 <ShoppingBag size={22} color="var(--brand-cyan)" />
               </div>
               <div>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Total Items para Meta Catalog</div>
-                <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#f8fafc' }}>{totalProductosEnFeed} productos</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Total Items para Meta Catalog</div>
+                <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--text-main)' }}>{totalProductosEnFeed} productos</div>
               </div>
             </div>
 
@@ -902,16 +903,16 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
                 width: '44px',
                 height: '44px',
                 borderRadius: '10px',
-                background: 'rgba(16, 185, 129, 0.15)',
+                background: 'var(--wjg-tone-success-bg)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center'
               }}>
-                <Tag size={22} color="#34d399" />
+                <Tag size={22} color="var(--wjg-tone-success-text)" />
               </div>
               <div>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Valor Comercial en Stock</div>
-                <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#34d399' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Valor Comercial en Stock</div>
+                <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--wjg-tone-success-text)' }}>
                   ${valorTotalInventarioStock.toLocaleString('es-CO')} COP
                 </div>
               </div>
@@ -930,16 +931,16 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
                 width: '44px',
                 height: '44px',
                 borderRadius: '10px',
-                background: 'rgba(168, 85, 247, 0.15)',
+                background: 'var(--wjg-tone-purple-bg)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center'
               }}>
-                <Layers size={22} color="#c084fc" />
+                <Layers size={22} color="var(--wjg-tone-purple-text)" />
               </div>
               <div>
-                <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Tarifas Estándar por cm</div>
-                <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#c084fc' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Tarifas Estándar por cm</div>
+                <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--wjg-tone-purple-text)' }}>
                   {tarifasTamanos.length} tamaños (5 - 12 cm)
                 </div>
               </div>
@@ -958,30 +959,22 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
           }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '14px' }}>
               <div>
-                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#f8fafc', margin: 0 }}>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                   Exportador de Catálogo para Meta Commerce Manager
                 </h3>
-                <p style={{ fontSize: '0.82rem', color: '#94a3b8', margin: '4px 0 0 0' }}>
+                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
                   Genera el archivo CSV con la especificación requerida por Meta para sincronizar la tienda de Instagram Shopping y WhatsApp Catalog.
                 </p>
               </div>
 
-              <button
+              <WjgButton
                 type="button"
+                variant="primary"
+                leftIcon={<Download size={18} />}
                 onClick={handleDownloadMetaCSV}
-                className="btn btn-primary"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  padding: '10px 20px',
-                  fontWeight: 700,
-                  fontSize: '0.9rem'
-                }}
               >
-                <Download size={18} />
-                <span>Descargar Catálogo CSV</span>
-              </button>
+                Descargar Catálogo CSV
+              </WjgButton>
             </div>
 
             {/* Opciones de Inclusión */}
@@ -990,11 +983,11 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
               flexWrap: 'wrap',
               gap: '20px',
               padding: '14px 18px',
-              background: 'rgba(255, 255, 255, 0.02)',
+              background: 'var(--bg-elevated)',
               border: '1px solid var(--border-subtle)',
               borderRadius: '12px'
             }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '0.85rem', color: '#e2e8f0' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '0.85rem', color: 'var(--text-main)' }}>
                 <input
                   type="checkbox"
                   checked={incluirStockEnFeed}
@@ -1004,7 +997,7 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
                 <span>Incluir productos en stock físico ({productosStock.length} items)</span>
               </label>
 
-              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '0.85rem', color: '#e2e8f0' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '0.85rem', color: 'var(--text-main)' }}>
                 <input
                   type="checkbox"
                   checked={incluirTarifarioEnFeed}
@@ -1017,8 +1010,8 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
 
             {/* Pasos para importar en Meta Business Suite */}
             <div style={{
-              background: '#0a0f1a',
-              border: '1px solid rgba(56, 189, 248, 0.2)',
+              background: 'var(--bg-elevated)',
+              border: '1px solid var(--wjg-tone-cyan-border)',
               borderRadius: '12px',
               padding: '18px 20px'
             }}>
@@ -1026,24 +1019,24 @@ export const MarketingHubView: React.FC<MarketingHubViewProps> = ({
                 <HelpCircle size={17} />
                 Guía Paso a Paso para Meta Business Suite en Colombia (Línea Claro & @WJGEEKS3D)
               </h4>
-              <ol style={{ margin: 0, paddingLeft: '20px', fontSize: '0.82rem', color: '#cbd5e1', lineHeight: '1.6', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <ol style={{ margin: 0, paddingLeft: '20px', fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: '1.6', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <li>
-                  <strong style={{ color: '#fff' }}>1. Línea Operativa Claro Colombia:</strong> Consigue una SIM Prepago o Pospago de Claro asignada exclusivamente a WJGEEKS (+57 320 2796115). Regístrala en la app <em>Mi Claro</em> para proteger la titularidad. Instala <strong>WhatsApp Business</strong> en tu celular con este número y añade tu logo, catálogo y horarios.
+                  <strong style={{ color: 'var(--text-main)' }}>1. Línea Operativa Claro Colombia:</strong> Consigue una SIM Prepago o Pospago de Claro asignada exclusivamente a WJGEEKS (+57 320 2796115). Regístrala en la app <em>Mi Claro</em> para proteger la titularidad. Instala <strong>WhatsApp Business</strong> en tu celular con este número y añade tu logo, catálogo y horarios.
                 </li>
                 <li>
-                  <strong style={{ color: '#fff' }}>2. Meta Business Suite & Fanpage:</strong> Ingresa desde el computador a <a href="https://business.facebook.com" target="_blank" rel="noreferrer" style={{ color: 'var(--brand-cyan)', textDecoration: 'underline' }}>business.facebook.com</a> con tu Facebook personal y crea la cuenta empresarial <strong>WJGEEKS 3D PRO</strong> con su Fan Page oficial.
+                  <strong style={{ color: 'var(--text-main)' }}>2. Meta Business Suite & Fanpage:</strong> Ingresa desde el computador a <a href="https://business.facebook.com" target="_blank" rel="noreferrer" style={{ color: 'var(--brand-cyan)', textDecoration: 'underline' }}>business.facebook.com</a> con tu Facebook personal y crea la cuenta empresarial <strong>WJGEEKS 3D PRO</strong> con su Fan Page oficial.
                 </li>
                 <li>
-                  <strong style={{ color: '#fff' }}>3. Vincular Instagram (@WJGEEKS3D):</strong> En la app móvil de Instagram, ve a <em>Configuración ➔ Cuenta ➔ Cambiar a cuenta profesional / creador</em>, y conéctala con la Fan Page de Facebook de WJGEEKS.
+                  <strong style={{ color: 'var(--text-main)' }}>3. Vincular Instagram (@WJGEEKS3D):</strong> En la app móvil de Instagram, ve a <em>Configuración ➔ Cuenta ➔ Cambiar a cuenta profesional / creador</em>, y conéctala con la Fan Page de Facebook de WJGEEKS.
                 </li>
                 <li>
-                  <strong style={{ color: '#fff' }}>4. Descargar Catálogo CSV:</strong> Haz clic en el botón superior <strong>"Descargar Catálogo CSV"</strong> para obtener todos los productos y tarifas formateados bajo el estándar oficial de Meta.
+                  <strong style={{ color: 'var(--text-main)' }}>4. Descargar Catálogo CSV:</strong> Haz clic en el botón superior <strong>"Descargar Catálogo CSV"</strong> para obtener todos los productos y tarifas formateados bajo el estándar oficial de Meta.
                 </li>
                 <li>
-                  <strong style={{ color: '#fff' }}>5. Cargar en Commerce Manager:</strong> En Meta Business Suite, dirígete a <strong style={{ color: 'var(--brand-cyan)' }}>Administrador de Ventas (Commerce Manager) &gt; Catálogos &gt; Orígenes de datos &gt; Subir archivo de datos</strong> y selecciona el archivo CSV.
+                  <strong style={{ color: 'var(--text-main)' }}>5. Cargar en Commerce Manager:</strong> En Meta Business Suite, dirígete a <strong style={{ color: 'var(--brand-cyan)' }}>Administrador de Ventas (Commerce Manager) &gt; Catálogos &gt; Orígenes de datos &gt; Subir archivo de datos</strong> y selecciona el archivo CSV.
                 </li>
                 <li>
-                  <strong style={{ color: '#fff' }}>6. Etiquetar en Anuncios y Posts:</strong> Al crear historias, publicaciones o anuncios en Meta Ads Manager, presiona <em>"Etiquetar Productos"</em>. Tus clientes podrán tocar cualquier figura y cotizar de inmediato en COP.
+                  <strong style={{ color: 'var(--text-main)' }}>6. Etiquetar en Anuncios y Posts:</strong> Al crear historias, publicaciones o anuncios en Meta Ads Manager, presiona <em>"Etiquetar Productos"</em>. Tus clientes podrán tocar cualquier figura y cotizar de inmediato en COP.
                 </li>
               </ol>
             </div>
@@ -1095,8 +1088,8 @@ https://wa.me/${telefonoOficial}?text=${encodeURIComponent(`¡Hola WJGEEKS! Quie
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <Users size={18} color="#34d399" />
-                    <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#fff' }}>
+                    <Users size={18} color="var(--wjg-tone-success-text)" />
+                    <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)' }}>
                       Canales de Difusión WhatsApp (Audiencia: Clientes)
                     </h3>
                     {clientChannels.length > 0 ? (
@@ -1144,14 +1137,14 @@ https://wa.me/${telefonoOficial}?text=${encodeURIComponent(`¡Hola WJGEEKS! Quie
                     marginTop: '14px',
                     padding: '14px 16px',
                     borderRadius: '12px',
-                    background: 'rgba(2, 6, 23, 0.65)',
-                    border: '1px solid rgba(56, 189, 248, 0.25)',
+                    background: 'var(--bg-elevated)',
+                    border: '1px solid var(--wjg-tone-cyan-border)',
                     fontSize: '0.8rem',
-                    color: '#cbd5e1',
+                    color: 'var(--text-muted)',
                     lineHeight: 1.55,
                   }}
                 >
-                  <strong style={{ color: '#38bdf8', display: 'block', marginBottom: '6px' }}>
+                  <strong style={{ color: 'var(--brand-cyan)', display: 'block', marginBottom: '6px' }}>
                     Guía Rápida: Canal VIP / Difusión de Clientes en 4 Pasos
                   </strong>
                   <ol style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -1187,12 +1180,12 @@ https://wa.me/${telefonoOficial}?text=${encodeURIComponent(`¡Hola WJGEEKS! Quie
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
                     <WjgBadge variant="cyan">Difusión 1</WjgBadge>
-                    <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Clientes Frecuentes</span>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Clientes Frecuentes</span>
                   </div>
-                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#f8fafc', margin: '0 0 10px 0' }}>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: '0 0 10px 0' }}>
                     📣 Novedades & Figuras del Mes
                   </h3>
-                  <p style={{ fontSize: '0.82rem', color: '#cbd5e1', lineHeight: '1.5', whiteSpace: 'pre-line', background: '#090d16', padding: '12px', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                  <p style={{ fontSize: '0.82rem', color: 'var(--text-main)', lineHeight: '1.5', whiteSpace: 'pre-line', background: 'var(--bg-elevated)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
                     {difusionNovedadesText}
                   </p>
                 </div>
@@ -1238,12 +1231,12 @@ https://wa.me/${telefonoOficial}?text=${encodeURIComponent(`¡Hola WJGEEKS! Quie
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
                     <WjgBadge variant="warning">Difusión 2</WjgBadge>
-                    <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Fin de Semana</span>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Fin de Semana</span>
                   </div>
-                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#f8fafc', margin: '0 0 10px 0' }}>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: '0 0 10px 0' }}>
                     ⚡ Fin de Semana Geek (Stock Express)
                   </h3>
-                  <p style={{ fontSize: '0.82rem', color: '#cbd5e1', lineHeight: '1.5', whiteSpace: 'pre-line', background: '#090d16', padding: '12px', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                  <p style={{ fontSize: '0.82rem', color: 'var(--text-main)', lineHeight: '1.5', whiteSpace: 'pre-line', background: 'var(--bg-elevated)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
                     {difusionFinSemanaText}
                   </p>
                 </div>
@@ -1289,9 +1282,9 @@ https://wa.me/${telefonoOficial}?text=${encodeURIComponent(`¡Hola WJGEEKS! Quie
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
                     <WjgBadge variant="success">Difusión 3 · Stock</WjgBadge>
-                    <span style={{ fontSize: '0.72rem', color: '#34d399' }}>Entrega Inmediata</span>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--wjg-tone-success-text)' }}>Entrega Inmediata</span>
                   </div>
-                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#f8fafc', margin: '0 0 10px 0' }}>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: '0 0 10px 0' }}>
                     🛍️ Lanzamiento Rápido de Figura en Stock
                   </h3>
                   {productosStock.length > 0 && (
@@ -1309,7 +1302,7 @@ https://wa.me/${telefonoOficial}?text=${encodeURIComponent(`¡Hola WJGEEKS! Quie
                       />
                     </div>
                   )}
-                  <p style={{ fontSize: '0.82rem', color: '#cbd5e1', lineHeight: '1.5', whiteSpace: 'pre-line', background: '#090d16', padding: '12px', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                  <p style={{ fontSize: '0.82rem', color: 'var(--text-main)', lineHeight: '1.5', whiteSpace: 'pre-line', background: 'var(--bg-elevated)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
                     {stockPromoText}
                   </p>
                 </div>

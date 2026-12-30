@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, ShieldAlert, Sliders, Truck, CreditCard, FileCode } from 'lucide-react';
 import { NivelComplejidad, PiezaCotizada } from '../../../types';
-import { WjgNumberInput, WjgSelect } from '../../../components/ui';
+import { WjgButton, WjgNumberInput, WjgSelect } from '../../../components/ui';
 
 interface CotizadorAdvancedCostsCardProps {
   modoVista: 'rapido' | 'avanzado';
@@ -71,7 +71,7 @@ export const CotizadorAdvancedCostsCard: React.FC<CotizadorAdvancedCostsCardProp
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Sliders size={16} color="var(--brand-cyan)" />
-          <span style={{ fontWeight: 700, fontSize: '0.92rem', color: '#fff' }}>
+          <span style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-main)' }}>
             Archivo 3D, Riesgo de Fallo, Overhead & Pasarela
           </span>
         </div>
@@ -90,7 +90,7 @@ export const CotizadorAdvancedCostsCard: React.FC<CotizadorAdvancedCostsCardProp
         <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {/* Fila 1: Archivo 3D Comprado + Prorrateo + Envío */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
-            <div style={{ background: 'rgba(0,0,0,0.22)', padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.06)' }}>
+            <div style={{ background: 'var(--bg-elevated)', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
               <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                 <FileCode size={13} color="#ec4899" />
                 <span>Archivo 3D Comprado (Total Lote)</span>
@@ -116,7 +116,7 @@ export const CotizadorAdvancedCostsCard: React.FC<CotizadorAdvancedCostsCardProp
               </label>
             </div>
 
-            <div style={{ background: 'rgba(0,0,0,0.22)', padding: '10px 12px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.06)' }}>
+            <div style={{ background: 'var(--bg-elevated)', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
               <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                 <Truck size={13} color="#38bdf8" />
                 <span>Envío / Domicilio (por figura)</span>
@@ -165,7 +165,7 @@ export const CotizadorAdvancedCostsCard: React.FC<CotizadorAdvancedCostsCardProp
                 placeholder="0"
                 unit="%"
               />
-              <span style={{ fontSize: '0.7rem', color: '#fca5a5', display: 'block', marginTop: '4px' }}>
+              <span style={{ fontSize: '0.7rem', color: 'var(--wjg-tone-danger-text)', display: 'block', marginTop: '4px' }}>
                 Respaldo: +${(calculoEnVivo?.costo_riesgo_fallo || 0).toLocaleString('es-CO')} COP
               </span>
             </div>
@@ -190,15 +190,16 @@ export const CotizadorAdvancedCostsCard: React.FC<CotizadorAdvancedCostsCardProp
                   { label: 'Bold/Card 3.5%', v: 3.5 },
                   { label: 'ML/Etsy 15%', v: 15 }
                 ].map(p => (
-                  <button
+                  <WjgButton
                     key={p.label}
                     type="button"
-                    className={`btn btn-sm ${comisionPasarelaPct === p.v ? 'btn-cyan' : 'btn-secondary'}`}
+                    variant={comisionPasarelaPct === p.v ? 'cyan' : 'secondary'}
+                    size="sm"
                     style={{ minHeight: '28px', padding: '2px 7px', fontSize: '0.68rem' }}
                     onClick={() => setComisionPasarelaPct(p.v)}
                   >
                     {p.label}
-                  </button>
+                  </WjgButton>
                 ))}
               </div>
             </div>
@@ -211,13 +212,13 @@ export const CotizadorAdvancedCostsCard: React.FC<CotizadorAdvancedCostsCardProp
             alignItems: 'center',
             gap: '10px',
             flexWrap: 'wrap',
-            background: 'rgba(255,255,255,0.03)',
-            border: '1px solid rgba(255,255,255,0.08)',
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border-subtle)',
             borderRadius: '10px',
             padding: '10px 12px'
           }}>
             <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-              🏢 <strong style={{ color: '#fff' }}>Gastos Fijos del Taller (Overhead):</strong>{' '}
+              🏢 <strong style={{ color: 'var(--text-main)' }}>Gastos Fijos del Taller (Overhead):</strong>{' '}
               {gastosFijosMensuales > 0
                 ? `$${gastosFijosMensuales.toLocaleString('es-CO')}/mes ÷ ${horasFacturablesMes}h = $${Math.round(gastosFijosMensuales / Math.max(1, horasFacturablesMes)).toLocaleString('es-CO')}/h`
                 : 'Configura arriendo/internet mensual en Ajustes Taller si deseas prorratearlos.'}

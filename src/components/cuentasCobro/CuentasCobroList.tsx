@@ -802,8 +802,8 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
           <div className="metrics-header-grid" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <div style={{ 
               background: 'rgba(245, 158, 11, 0.12)', 
-              border: '1px solid rgba(245, 158, 11, 0.35)', 
-              color: '#fbbf24', 
+              border: '1px solid var(--wjg-tone-warning-border)', 
+              color: 'var(--wjg-tone-warning-text)', 
               padding: '6px 14px', 
               borderRadius: '9999px',
               fontSize: '0.85rem',
@@ -856,62 +856,59 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
 
       {/* Selector de Pestañas Internas en Cuadrícula Ordenada */}
       <div className="subtabs-grid-mobile" style={{ marginBottom: '20px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-        <button
+        <WjgButton
           type="button"
-          className={`btn ${subTab === 'deudores' ? 'btn-primary' : 'btn-secondary'}`}
+          variant={subTab === 'deudores' ? 'primary' : 'secondary'}
+          leftIcon={<Users size={16} />}
           onClick={() => setSubTab('deudores')}
-          style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}
+          style={{ fontWeight: 800 }}
         >
-          <Users size={16} />
-          <span>👥 Base de Deudores ({totalDeudoresCount})</span>
-        </button>
+          👥 Base de Deudores ({totalDeudoresCount})
+        </WjgButton>
 
-        <button
+        <WjgButton
           type="button"
-          className={`btn ${subTab === 'ordenes' ? 'btn-primary' : 'btn-secondary'}`}
+          variant={subTab === 'ordenes' ? 'primary' : 'secondary'}
+          leftIcon={<Wrench size={16} />}
           onClick={() => setSubTab('ordenes')}
-          style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}
+          style={{ fontWeight: 700 }}
         >
-          <Wrench size={16} />
-          <span>🛠️ Órdenes de Trabajo ({ordenesPendientes.length} pendientes)</span>
-        </button>
+          🛠️ Órdenes de Trabajo ({ordenesPendientes.length} pendientes)
+        </WjgButton>
 
-        <button
+        <WjgButton
           type="button"
-          className={`btn ${subTab === 'pos' ? 'btn-primary' : 'btn-secondary'}`}
+          variant={subTab === 'pos' ? 'primary' : 'secondary'}
+          leftIcon={<Camera size={16} />}
           onClick={() => setSubTab('pos')}
-          style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}
+          style={{ fontWeight: 700 }}
         >
-          <Camera size={16} />
-          <span>⚡ Ventas POS Express ({ventasExpressPendientes.length} pendientes)</span>
-        </button>
+          ⚡ Ventas POS Express ({ventasExpressPendientes.length} pendientes)
+        </WjgButton>
 
-        <button
+        <WjgButton
           type="button"
-          className={`btn ${subTab === 'cuentas' ? 'btn-primary' : 'btn-secondary'}`}
+          variant={subTab === 'cuentas' ? 'primary' : 'secondary'}
+          leftIcon={<Receipt size={16} />}
           onClick={() => setSubTab('cuentas')}
-          style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}
+          style={{ fontWeight: 700 }}
         >
-          <Receipt size={16} />
-          <span>📄 Cuentas Pendientes ({cuentasFormalesPendientes.length})</span>
-        </button>
+          📄 Cuentas Pendientes ({cuentasFormalesPendientes.length})
+        </WjgButton>
 
-        <button
+        <WjgButton
           type="button"
-          className={`btn ${subTab === 'saldadas' ? 'btn-primary' : 'btn-secondary'}`}
+          variant={subTab === 'saldadas' ? 'primary' : 'secondary'}
+          leftIcon={<CheckCircle size={16} />}
           onClick={() => setSubTab('saldadas')}
           style={{
             fontWeight: 700,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            borderColor: subTab === 'saldadas' ? undefined : 'rgba(16, 185, 129, 0.35)',
-            color: subTab === 'saldadas' ? undefined : '#34d399',
+            borderColor: subTab === 'saldadas' ? undefined : 'var(--wjg-tone-success-border)',
+            color: subTab === 'saldadas' ? undefined : 'var(--wjg-tone-success-text)',
           }}
         >
-          <CheckCircle size={16} />
-          <span>✅ Ya Saldadas ({totalSaldadasCount})</span>
-        </button>
+          ✅ Ya Saldadas ({totalSaldadasCount})
+        </WjgButton>
       </div>
 
       {/* PESTAÑA 1: BASE DE DEUDORES CONSOLIDADA */}
@@ -935,8 +932,8 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
 
           {deudoresConsolidados.length === 0 ? (
             <div className="glass-card" style={{ textAlign: 'center', padding: '50px 20px', color: 'var(--text-muted)' }}>
-              <CheckCircle size={48} color="#34d399" style={{ marginBottom: '12px', opacity: 0.8 }} />
-              <h3 style={{ color: '#fff', fontSize: '1.2rem', fontWeight: 800, margin: '0 0 6px 0' }}>
+              <CheckCircle size={48} color="var(--wjg-tone-success-text)" style={{ marginBottom: '12px', opacity: 0.85 }} />
+              <h3 style={{ color: 'var(--text-main)', fontSize: '1.2rem', fontWeight: 800, margin: '0 0 6px 0' }}>
                 ¡Excelente! No hay deudores pendientes
               </h3>
               <p style={{ fontSize: '0.85rem', maxWidth: '400px', margin: '0 auto' }}>
@@ -958,7 +955,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                   {/* Encabezado del Deudor */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
                     <div>
-                      <h4 style={{ margin: '0 0 4px 0', fontSize: '1.15rem', fontWeight: 800, color: '#fff' }}>
+                      <h4 style={{ margin: '0 0 4px 0', fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)' }}>
                         {deudor.cliente_nombre}
                       </h4>
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -968,7 +965,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                     </div>
 
                     <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#fbbf24' }}>
+                      <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--wjg-tone-warning-text)' }}>
                         ${deudor.saldo_pendiente.toLocaleString('es-CO')}
                       </div>
                       <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
@@ -983,8 +980,8 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                       <span style={{ 
                         fontSize: '0.74rem', 
                         fontWeight: 800, 
-                        background: deudor.peor_alerta_bg || 'rgba(239, 68, 68, 0.15)', 
-                        color: deudor.peor_alerta_color || '#f87171',
+                        background: deudor.peor_alerta_bg || 'var(--wjg-tone-danger-bg)', 
+                        color: deudor.peor_alerta_color || 'var(--wjg-tone-danger-text)',
                         padding: '3px 10px',
                         borderRadius: '6px',
                         display: 'inline-flex',
@@ -1002,8 +999,8 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                   </div>
 
                   {/* Lista de Conceptos Pendientes Consolidados (Sin Duplicados) */}
-                  <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: '10px', padding: '10px 12px', marginBottom: '14px', fontSize: '0.78rem' }}>
-                    <div style={{ fontWeight: 700, color: 'var(--text-muted)', marginBottom: '8px', display: 'flex', justifyContent: 'space-between' }}>
+                  <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '10px 12px', marginBottom: '14px', fontSize: '0.78rem' }}>
+                    <div style={{ fontWeight: 700, color: 'var(--text-muted)', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
                       <span>PEDIDOS / FIGURAS PENDIENTES ({deudor.items.length}):</span>
                       <span>TOTAL: ${deudor.saldo_pendiente.toLocaleString('es-CO')} COP</span>
                     </div>
@@ -1017,7 +1014,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                             justifyContent: 'space-between', 
                             alignItems: 'center', 
                             padding: '6px 0', 
-                            borderBottom: '1px solid rgba(255,255,255,0.05)',
+                            borderBottom: '1px solid var(--border-subtle)',
                             gap: '10px',
                             flexWrap: 'wrap'
                           }}
@@ -1027,7 +1024,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                               <span style={{ fontSize: '0.85rem' }}>
                                 {item.tipo === 'pos' ? '⚡' : item.tipo === 'cuenta' ? '📄' : '🛠️'}
                               </span>
-                              <span style={{ color: '#fff', fontWeight: 700 }}>
+                              <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>
                                 {item.codigo}: {item.descripcion}
                               </span>
                             </div>
@@ -1038,7 +1035,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                                 </span>
                               )}
                               {item.rawVenta?.estado_entrega === 'parcial' && (
-                                <span style={{ color: '#fcd34d', fontWeight: 700 }}>
+                                <span style={{ color: 'var(--wjg-tone-warning-text)', fontWeight: 700 }}>
                                   📦 Entrega parcial ({item.rawVenta.cantidad_entregada_total || 0}/{(item.rawVenta.cantidad_entregada_total || 0) + (item.rawVenta.cantidad_pendiente_total || 0)})
                                 </span>
                               )}
@@ -1048,7 +1045,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                                 </span>
                               )}
                               <span>Total: ${item.total.toLocaleString('es-CO')}</span>
-                              <span style={{ color: '#34d399' }}>Abonado: ${item.abono.toLocaleString('es-CO')}</span>
+                              <span style={{ color: 'var(--wjg-tone-success-text)' }}>Abonado: ${item.abono.toLocaleString('es-CO')}</span>
                               {(() => {
                                 const refItem = item.rawOT?.referencia_pago || item.rawCuenta?.referencia_pago || item.rawVenta?.referencia_pago;
                                 const proofItem = item.rawOT?.comprobante_url || item.rawOT?.comprobante_pago || item.rawCuenta?.comprobante_url || item.rawVenta?.comprobante_url;
@@ -1072,7 +1069,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                                           background: 'rgba(14, 165, 233, 0.14)',
                                           border: '1px solid rgba(56, 189, 248, 0.35)',
                                           borderRadius: '6px',
-                                          color: '#38bdf8',
+                                          color: 'var(--brand-cyan)',
                                           padding: '1px 7px',
                                           fontSize: '0.68rem',
                                           fontWeight: 700,
@@ -1094,60 +1091,59 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                             </div>
                           </div>
 
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <span style={{ fontWeight: 800, color: '#fbbf24', fontSize: '0.92rem' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: 800, color: 'var(--wjg-tone-warning-text)', fontSize: '0.92rem' }}>
                               ${item.saldo.toLocaleString('es-CO')}
                             </span>
                             {canManagePayments && (
-                              <button
+                              <WjgButton
                                 type="button"
-                                className="btn btn-secondary btn-sm"
+                                variant="secondary"
+                                size="sm"
                                 onClick={() => setItemParaAbono(item)}
-                                style={{ 
-                                  padding: '3px 10px', 
-                                  fontSize: '0.72rem', 
-                                  background: 'rgba(56, 189, 248, 0.15)', 
-                                  border: '1px solid rgba(56, 189, 248, 0.4)', 
-                                  color: 'var(--brand-cyan)',
+                                style={{
+                                  padding: '3px 10px',
+                                  fontSize: '0.72rem',
+                                  background: 'var(--wjg-tone-cyan-bg)',
+                                  borderColor: 'var(--wjg-tone-cyan-border)',
+                                  color: 'var(--wjg-tone-cyan-text)',
                                   fontWeight: 800
                                 }}
                                 title={`Registrar pago o abono para ${item.codigo}`}
                               >
                                 + Abono
-                              </button>
+                              </WjgButton>
                             )}
                             {item.abono > 0 && (
-                              <button
+                              <WjgButton
                                 type="button"
-                                className="btn btn-secondary btn-sm"
+                                variant="secondary"
+                                size="sm"
+                                leftIcon={<Trash2 size={11} />}
                                 onClick={() => handleAbrirModalEliminarCobro(item)}
-                                style={{ 
-                                  padding: '3px 8px', 
-                                  fontSize: '0.70rem', 
-                                  background: 'rgba(239, 68, 68, 0.12)', 
-                                  border: '1px solid rgba(239, 68, 68, 0.35)', 
-                                  color: '#f87171',
-                                  fontWeight: 700,
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px'
+                                style={{
+                                  padding: '3px 8px',
+                                  fontSize: '0.70rem',
+                                  background: 'var(--wjg-tone-danger-bg)',
+                                  borderColor: 'var(--wjg-tone-danger-border)',
+                                  color: 'var(--wjg-tone-danger-text)',
+                                  fontWeight: 700
                                 }}
                                 title="Eliminar cobro o abono duplicado"
                               >
-                                <Trash2 size={11} />
-                                <span>Eliminar duplicado</span>
-                              </button>
+                                Eliminar duplicado
+                              </WjgButton>
                             )}
                             {item.rawVenta && onEliminarVentaExpress && (
-                              <button
+                              <WjgButton
                                 type="button"
-                                className="btn btn-secondary btn-sm"
+                                variant="secondary"
+                                size="sm"
+                                leftIcon={<Trash2 size={11} />}
                                 onClick={() => setVentaParaEliminar(item.rawVenta!)}
-                                style={{ padding: '3px 6px', fontSize: '0.68rem', color: '#f87171' }}
+                                style={{ padding: '3px 6px', fontSize: '0.68rem', color: 'var(--wjg-tone-danger-text)' }}
                                 title="Eliminar venta POS"
-                              >
-                                <Trash2 size={11} />
-                              </button>
+                              />
                             )}
                           </div>
                         </div>
@@ -1157,15 +1153,17 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
 
                   {/* Acciones Rápidas */}
                   <div style={{ display: 'flex', gap: '8px' }}>
-                    <button
+                    <WjgButton
                       type="button"
-                      className="btn btn-whatsapp btn-sm"
+                      variant="whatsapp"
+                      size="sm"
+                      fullWidth
+                      leftIcon={<Send size={14} />}
                       onClick={() => handleEnviarEstadoCuenta(deudor)}
-                      style={{ flex: 1, fontWeight: 700, justifyContent: 'center' }}
+                      style={{ fontWeight: 700 }}
                     >
-                      <Send size={14} />
-                      <span>Cobrar por WhatsApp</span>
-                    </button>
+                      Cobrar por WhatsApp
+                    </WjgButton>
                   </div>
                 </div>
                 );
@@ -1181,7 +1179,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
           {/* Métricas y resumen de OTs pendientes */}
           <div className="glass-card" style={{ margin: 0, padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
             <div>
-              <div style={{ fontWeight: 800, fontSize: '1rem', color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{ fontWeight: 800, fontSize: '1rem', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Wrench size={18} color="var(--brand-cyan)" />
                 <span>Órdenes de Trabajo con Saldo Pendiente</span>
               </div>
@@ -1191,9 +1189,9 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
             </div>
             <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
               <div style={{ 
-                background: 'rgba(239, 68, 68, 0.12)', 
-                border: '1px solid rgba(239, 68, 68, 0.35)', 
-                color: '#f87171', 
+                background: 'var(--wjg-tone-danger-bg)', 
+                border: '1px solid var(--wjg-tone-danger-border)', 
+                color: 'var(--wjg-tone-danger-text)', 
                 padding: '6px 14px', 
                 borderRadius: '8px', 
                 fontSize: '0.88rem', 
@@ -1206,8 +1204,8 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
 
           {ordenesPendientes.length === 0 ? (
             <div className="glass-card" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
-              <CheckCircle size={36} color="#34d399" style={{ marginBottom: '10px', opacity: 0.8 }} />
-              <h4 style={{ color: '#fff', fontSize: '1.1rem', margin: '0 0 6px 0' }}>
+              <CheckCircle size={36} color="var(--wjg-tone-success-text)" style={{ marginBottom: '10px', opacity: 0.8 }} />
+              <h4 style={{ color: 'var(--text-main)', fontSize: '1.1rem', margin: '0 0 6px 0' }}>
                 ¡Excelente! No hay órdenes de trabajo pendientes de pago
               </h4>
               <p style={{ fontSize: '0.82rem' }}>
@@ -1241,9 +1239,9 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                           fontWeight: 800, 
                           padding: '2px 8px', 
                           borderRadius: '6px', 
-                          background: ot.estado_pago === 'Abono Parcial' ? 'rgba(245, 158, 11, 0.18)' : 'rgba(239, 68, 68, 0.18)', 
-                          color: ot.estado_pago === 'Abono Parcial' ? '#fbbf24' : '#f87171',
-                          border: `1px solid ${ot.estado_pago === 'Abono Parcial' ? 'rgba(245, 158, 11, 0.35)' : 'rgba(239, 68, 68, 0.35)'}`
+                          background: ot.estado_pago === 'Abono Parcial' ? 'var(--wjg-tone-warning-bg)' : 'var(--wjg-tone-danger-bg)', 
+                          color: ot.estado_pago === 'Abono Parcial' ? 'var(--wjg-tone-warning-text)' : 'var(--wjg-tone-danger-text)',
+                          border: `1px solid ${ot.estado_pago === 'Abono Parcial' ? 'var(--wjg-tone-warning-border)' : 'var(--wjg-tone-danger-border)'}`
                         }}>
                           {ot.estado_pago || 'Pendiente'}
                         </span>
@@ -1259,7 +1257,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                         )}
                       </div>
 
-                      <div style={{ fontSize: '1rem', fontWeight: 700, color: '#fff', marginTop: '6px' }}>
+                      <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '6px' }}>
                         🧩 {ot.item_nombre} {ot.cantidad > 1 ? `(x${ot.cantidad})` : ''}
                       </div>
 
@@ -1301,7 +1299,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                               background: 'rgba(14, 165, 233, 0.14)',
                               border: '1px solid rgba(56, 189, 248, 0.35)',
                               borderRadius: '6px',
-                              color: '#38bdf8',
+                              color: 'var(--brand-cyan)',
                               padding: '1px 7px',
                               fontSize: '0.68rem',
                               fontWeight: 700,
@@ -1321,7 +1319,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                     </div>
 
                     <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.25rem', color: '#f87171' }}>
+                      <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: '1.25rem', color: 'var(--wjg-tone-danger-text)' }}>
                         Pendiente: ${saldoOT.toLocaleString('es-CO')}
                       </div>
                       <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
@@ -1337,9 +1335,11 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
 
                   {/* Acciones Rápidas */}
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', borderTop: '1px solid var(--border-subtle)', paddingTop: '12px' }}>
-                    <button 
+                    <WjgButton
                       type="button"
-                      className="btn btn-whatsapp btn-sm"
+                      variant="whatsapp"
+                      size="sm"
+                      leftIcon={<Send size={14} />}
                       onClick={() => {
                         const ctxOt = buildContextFromOT(ot, config);
                         const tplRec = getTemplateByKey('recordatorio_cobro');
@@ -1382,52 +1382,51 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                       }}
                       style={{ fontWeight: 700 }}
                     >
-                      <Send size={14} />
-                      <span>Cobrar / Notificar</span>
-                    </button>
+                      Cobrar / Notificar
+                    </WjgButton>
 
                     {canManagePayments && onActualizarOT && (
-                      <button 
+                      <WjgButton
                         type="button"
-                        className="btn btn-primary btn-sm"
+                        variant="primary"
+                        size="sm"
+                        leftIcon={<DollarSign size={14} />}
                         style={{ marginLeft: 'auto', fontWeight: 800 }}
                         onClick={() => handleAbrirAbonoOT(ot)}
                       >
-                        <DollarSign size={14} />
-                        <span>Registrar Abono</span>
-                      </button>
+                        Registrar Abono
+                      </WjgButton>
                     )}
 
                     {(ot.abono && ot.abono > 0) && (
-                      <button 
+                      <WjgButton
                         type="button"
-                        className="btn btn-secondary btn-sm"
-                        style={{ 
-                          color: '#f87171', 
-                          border: '1px solid rgba(239, 68, 68, 0.35)', 
-                          fontWeight: 700, 
-                          display: 'inline-flex', 
-                          alignItems: 'center', 
-                          gap: '5px' 
+                        variant="secondary"
+                        size="sm"
+                        leftIcon={<Trash2 size={13} />}
+                        style={{
+                          color: 'var(--wjg-tone-danger-text)',
+                          borderColor: 'var(--wjg-tone-danger-border)',
+                          fontWeight: 700
                         }}
                         onClick={() => handleAbrirModalEliminarCobroOT(ot)}
                         title="Eliminar cobro o abono duplicado"
                       >
-                        <Trash2 size={13} />
-                        <span>Eliminar duplicado</span>
-                      </button>
+                        Eliminar duplicado
+                      </WjgButton>
                     )}
 
                     {onNavigateTab && (
-                      <button 
+                      <WjgButton
                         type="button"
-                        className="btn btn-secondary btn-sm"
+                        variant="secondary"
+                        size="sm"
+                        leftIcon={<Wrench size={14} />}
                         onClick={() => onNavigateTab('workflow')}
                         title="Ver esta orden en el taller de producción"
                       >
-                        <Wrench size={14} />
-                        <span>Ver en Taller</span>
-                      </button>
+                        Ver en Taller
+                      </WjgButton>
                     )}
                   </div>
                 </div>
@@ -1474,7 +1473,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                           </span>
                         )}
                         {v.estado_entrega === 'parcial' && (
-                          <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '1px 6px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.18)', color: '#fcd34d', border: '1px solid rgba(245, 158, 11, 0.35)' }}>
+                          <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '1px 6px', borderRadius: '4px', background: 'var(--wjg-tone-warning-bg)', color: 'var(--wjg-tone-warning-text)', border: '1px solid var(--wjg-tone-warning-border)' }}>
                             📦 Entrega Parcial ({v.cantidad_entregada_total || 0}/{(v.cantidad_entregada_total || 0) + (v.cantidad_pendiente_total || 0)})
                           </span>
                         )}
@@ -1484,7 +1483,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                           </span>
                         )}
                         {v.estado_diseno && (
-                          <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: v.estado_diseno === 'requiere_nuevo' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.15)', color: v.estado_diseno === 'requiere_nuevo' ? '#fbbf24' : '#34d399' }}>
+                          <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: v.estado_diseno === 'requiere_nuevo' ? 'var(--wjg-tone-warning-bg)' : 'var(--wjg-tone-success-bg)', color: v.estado_diseno === 'requiere_nuevo' ? 'var(--wjg-tone-warning-text)' : 'var(--wjg-tone-success-text)' }}>
                             {v.estado_diseno === 'requiere_nuevo' ? '🎨 Req. Diseño' : '🟢 Diseño Listo'}
                           </span>
                         )}
@@ -1492,7 +1491,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                           {alerta.texto}
                         </span>
                       </div>
-                      <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#fff', marginTop: '2px' }}>
+                      <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-main)', marginTop: '2px' }}>
                         {v.nombre_producto} • 👤 {v.cliente_nombre}
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -1516,7 +1515,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                               background: 'rgba(14, 165, 233, 0.14)',
                               border: '1px solid rgba(56, 189, 248, 0.35)',
                               borderRadius: '6px',
-                              color: '#38bdf8',
+                              color: 'var(--brand-cyan)',
                               padding: '1px 7px',
                               fontSize: '0.68rem',
                               fontWeight: 700,
@@ -1532,7 +1531,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                     <div style={{ textAlign: 'right', minWidth: '140px' }}>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: esPagado ? '#34d399' : '#fbbf24' }}>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: esPagado ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-warning-text)' }}>
                         {esPagado ? 'PAGADO ✓' : `Debe: $${v.saldo_pendiente.toLocaleString('es-CO')}`}
                       </div>
                       <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
@@ -1542,30 +1541,33 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                     </div>
 
                     <div style={{ display: 'flex', gap: '6px' }}>
-                      <button
+                      <WjgButton
                         type="button"
-                        className="btn btn-secondary btn-sm"
+                        variant="secondary"
+                        size="sm"
+                        leftIcon={<Edit3 size={14} color="var(--brand-cyan)" />}
                         onClick={() => setVentaParaEditar(v)}
                         title="Editar venta POS"
                         style={{ padding: '4px 8px' }}
-                      >
-                        <Edit3 size={14} color="var(--brand-cyan)" />
-                      </button>
+                      />
 
                       {canManagePayments && (onUpdateVentaExpress || onRegistrarPagoConsolidado) && (
-                        <button
+                        <WjgButton
                           type="button"
-                          className="btn btn-secondary btn-sm"
+                          variant="secondary"
+                          size="sm"
+                          leftIcon={<DollarSign size={14} color="var(--wjg-tone-success-text)" />}
                           onClick={() => handleAbrirAbonoVenta(v)}
                         >
-                          <DollarSign size={14} color="#34d399" />
-                          <span>{esPagado ? 'Pago / Soporte' : 'Abonar'}</span>
-                        </button>
+                          {esPagado ? 'Pago / Soporte' : 'Abonar'}
+                        </WjgButton>
                       )}
 
-                      <button
+                      <WjgButton
                         type="button"
-                        className="btn btn-whatsapp btn-sm"
+                        variant="whatsapp"
+                        size="sm"
+                        leftIcon={<Send size={14} />}
                         onClick={() => {
                           const ctxPos = buildContextFromVentaPOS(v, config);
                           const tplRec = getTemplateByKey('recordatorio_cobro');
@@ -1607,20 +1609,18 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                           });
                         }}
                         title="Notificar cobro por WhatsApp y Correo"
-                      >
-                        <Send size={14} />
-                      </button>
+                      />
 
                       {onEliminarVentaExpress && (
-                        <button
+                        <WjgButton
                           type="button"
-                          className="btn btn-secondary btn-sm"
+                          variant="secondary"
+                          size="sm"
+                          leftIcon={<Trash2 size={14} />}
                           onClick={() => setVentaParaEliminar(v)}
                           title="Eliminar venta POS"
-                          style={{ padding: '4px 8px', color: '#f87171' }}
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                          style={{ padding: '4px 8px', color: 'var(--wjg-tone-danger-text)' }}
+                        />
                       )}
                     </div>
                   </div>
@@ -1636,7 +1636,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           {cuentasFormalesPendientes.length === 0 ? (
             <div className="glass-card" style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
-              <CheckCircle size={36} color="#34d399" style={{ marginBottom: '12px', opacity: 0.7 }} />
+              <CheckCircle size={36} color="var(--wjg-tone-success-text)" style={{ marginBottom: '12px', opacity: 0.8 }} />
               <p style={{ fontWeight: 700, color: 'var(--text-main)' }}>¡Todas las cuentas formales están saldadas!</p>
               <p style={{ fontSize: '0.8rem', marginTop: '4px' }}>
                 Las cuentas pagadas al 100% ahora aparecen separadas en la pestaña ✅ Ya Saldadas ({totalSaldadasCount}).
@@ -1686,7 +1686,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                             background: 'rgba(14, 165, 233, 0.14)',
                             border: '1px solid rgba(56, 189, 248, 0.35)',
                             borderRadius: '6px',
-                            color: '#38bdf8',
+                            color: 'var(--brand-cyan)',
                             padding: '1px 7px',
                             fontSize: '0.68rem',
                             fontWeight: 700,
@@ -1716,19 +1716,23 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                 </div>
 
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', borderTop: '1px solid var(--border-subtle)', paddingTop: '12px' }}>
-                  <button 
+                  <WjgButton
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<Receipt size={14} />}
                     onClick={() => handleAbrirVisorCuenta(cuenta)}
-                    style={{ borderColor: 'rgba(56, 189, 248, 0.4)', color: 'var(--brand-cyan)' }}
+                    style={{ borderColor: 'var(--wjg-tone-cyan-border)', color: 'var(--wjg-tone-cyan-text)' }}
                     title="Ver PDF en vivo y copiar plantilla de texto para WhatsApp"
                   >
-                    <Receipt size={14} />
-                    <span>Ver Documento</span>
-                  </button>
+                    Ver Documento
+                  </WjgButton>
 
-                  <button 
-                    className="btn btn-whatsapp btn-sm"
+                  <WjgButton
+                    type="button"
+                    variant="whatsapp"
+                    size="sm"
+                    leftIcon={<Send size={14} />}
                     onClick={() => {
                       const ctxCc = buildContextFromCuentaCobro(cuenta, config);
                       const tplCc = getTemplateByKey('cuenta_cobro');
@@ -1769,61 +1773,63 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                       });
                     }}
                   >
-                    <Send size={14} />
-                    <span>Cobrar / Notificar</span>
-                  </button>
+                    Cobrar / Notificar
+                  </WjgButton>
 
-                  <button 
-                    className="btn btn-secondary btn-sm"
+                  <WjgButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<FileDown size={14} />}
                     onClick={() => generarPDFCuentaCobro(cuenta, config)}
                   >
-                    <FileDown size={14} />
-                    <span>Descargar PDF</span>
-                  </button>
+                    Descargar PDF
+                  </WjgButton>
 
                   {canManagePayments && (
-                    <button 
-                      className="btn btn-primary btn-sm"
+                    <WjgButton
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      leftIcon={<DollarSign size={14} />}
                       style={{ marginLeft: 'auto' }}
                       onClick={() => handleAbrirAbonoCuenta(cuenta)}
                     >
-                      <DollarSign size={14} />
-                      <span>{cuenta.saldo_pendiente > 0 ? 'Registrar Abono' : 'Pago / Soporte'}</span>
-                    </button>
+                      {cuenta.saldo_pendiente > 0 ? 'Registrar Abono' : 'Pago / Soporte'}
+                    </WjgButton>
                   )}
 
                   {cuenta.abono > 0 && (
-                    <button 
+                    <WjgButton
                       type="button"
-                      className="btn btn-secondary btn-sm"
-                      style={{ 
-                        color: '#f87171', 
-                        border: '1px solid rgba(239, 68, 68, 0.35)', 
-                        fontWeight: 700, 
-                        display: 'inline-flex', 
-                        alignItems: 'center', 
-                        gap: '5px',
+                      variant="secondary"
+                      size="sm"
+                      leftIcon={<Trash2 size={13} />}
+                      style={{
+                        color: 'var(--wjg-tone-danger-text)',
+                        borderColor: 'var(--wjg-tone-danger-border)',
+                        fontWeight: 700,
                         marginLeft: cuenta.saldo_pendiente <= 0 ? 'auto' : undefined
                       }}
                       onClick={() => handleAbrirModalEliminarCobroCuenta(cuenta)}
                       title="Eliminar cobro o abono duplicado"
                     >
-                      <Trash2 size={13} />
-                      <span>Eliminar duplicado</span>
-                    </button>
+                      Eliminar duplicado
+                    </WjgButton>
                   )}
 
                   {onEliminarCuentaCobro && (
-                    <button 
+                    <WjgButton
                       type="button"
-                      className="btn btn-secondary btn-sm"
+                      variant="secondary"
+                      size="sm"
+                      leftIcon={<Trash2 size={14} />}
                       onClick={() => setCuentaParaEliminar(cuenta)}
-                      style={{ color: '#f87171', border: '1px solid rgba(239, 68, 68, 0.3)' }}
+                      style={{ color: 'var(--wjg-tone-danger-text)', borderColor: 'var(--wjg-tone-danger-border)' }}
                       title="Eliminar esta cuenta de cobro"
                     >
-                      <Trash2 size={14} />
-                      <span>Eliminar</span>
-                    </button>
+                      Eliminar
+                    </WjgButton>
                   )}
                 </div>
               </div>
@@ -1889,18 +1895,18 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                 label="Total Cobrado 100%"
                 value={`$${sumaCobrada100.toLocaleString('es-CO')}`}
                 subtitle={`${itemsSaldados.length} registro(s) saldados`}
-                accentColor="#34d399"
+                accentColor="var(--wjg-tone-success-text)"
                 icon={<CheckCircle size={15} />}
               />
               <WjgStatCard
                 label="Cuentas Formales Saldadas"
                 value={cuentasFormalesSaldadas.length}
-                accentColor="#38bdf8"
+                accentColor="var(--brand-cyan)"
               />
               <WjgStatCard
                 label="POS Express Saldadas"
                 value={ventasExpressSaldadas.length}
-                accentColor="#22d3ee"
+                accentColor="var(--wjg-tone-info-text)"
               />
             </div>
 
@@ -1975,7 +1981,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                             background: 'rgba(14, 165, 233, 0.14)',
                             border: '1px solid rgba(56, 189, 248, 0.35)',
                             borderRadius: '6px',
-                            color: '#38bdf8',
+                            color: 'var(--brand-cyan)',
                             padding: '1px 7px',
                             fontSize: '0.68rem',
                             fontWeight: 700,
@@ -1989,7 +1995,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                    <div className="tabular-nums" style={{ fontWeight: 900, fontSize: '1.1rem', color: '#34d399' }}>
+                    <div className="tabular-nums" style={{ fontWeight: 900, fontSize: '1.1rem', color: 'var(--wjg-tone-success-text)' }}>
                       ${it.total.toLocaleString('es-CO')}
                     </div>
                     {canManagePayments && (
@@ -2178,25 +2184,25 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
             }}>
               <Trash2 size={26} color="#ef4444" />
             </div>
-            <h3 style={{ fontSize: '1.2rem', marginBottom: '8px', color: '#fff', fontWeight: 800 }}>
+            <h3 style={{ fontSize: '1.2rem', marginBottom: '8px', color: 'var(--text-main)', fontWeight: 800 }}>
               ¿Eliminar Cuenta {cuentaParaEliminar.numero_cc}?
             </h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '20px', lineHeight: 1.5 }}>
-              Se removerá la cuenta de cobro de <strong style={{ color: '#fff' }}>{cuentaParaEliminar.cliente.nombre}</strong> (${cuentaParaEliminar.total.toLocaleString('es-CO')} COP).<br/>
+              Se removerá la cuenta de cobro de <strong style={{ color: 'var(--text-main)' }}>{cuentaParaEliminar.cliente.nombre}</strong> (${cuentaParaEliminar.total.toLocaleString('es-CO')} COP).<br/>
               Esta acción no se puede deshacer.
             </p>
             <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
-              <button 
-                type="button" 
-                className="btn btn-secondary" 
+              <WjgButton
+                type="button"
+                variant="secondary"
                 onClick={() => setCuentaParaEliminar(null)}
                 style={{ padding: '8px 18px' }}
               >
                 Cancelar
-              </button>
-              <button 
-                type="button" 
-                className="btn btn-danger" 
+              </WjgButton>
+              <WjgButton
+                type="button"
+                variant="danger"
                 style={{ fontWeight: 800, padding: '8px 20px' }}
                 onClick={() => {
                   if (onEliminarCuentaCobro) {
@@ -2208,7 +2214,7 @@ Agradecemos nos compartas el soporte una vez realizado el abono para actualizar 
                 }}
               >
                 Sí, eliminar
-              </button>
+              </WjgButton>
             </div>
           </div>
         </div>

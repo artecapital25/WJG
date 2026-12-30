@@ -58,9 +58,9 @@ export const SalesAreaChart: React.FC<SalesAreaChartProps> = ({ data, mode, titl
             fontWeight: 700,
             padding: '3px 9px',
             borderRadius: '999px',
-            background: isFacturado ? 'rgba(56, 189, 248, 0.14)' : 'rgba(251, 191, 36, 0.14)',
-            color: strokeColor,
-            border: `1px solid ${strokeColor}44`,
+            background: isFacturado ? 'var(--wjg-tone-cyan-bg)' : 'var(--wjg-tone-warning-bg)',
+            color: isFacturado ? 'var(--wjg-tone-cyan-text)' : 'var(--wjg-tone-warning-text)',
+            border: `1px solid ${isFacturado ? 'var(--wjg-tone-cyan-border)' : 'var(--wjg-tone-warning-border)'}`,
           }}
         >
           Últimos 30 días
@@ -79,14 +79,14 @@ export const SalesAreaChart: React.FC<SalesAreaChartProps> = ({ data, mode, titl
             <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.14)" vertical={false} />
             <XAxis
               dataKey="label"
-              tick={{ fill: '#94a3b8', fontSize: 11 }}
+              tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
               axisLine={false}
               tickLine={false}
               interval={4}
             />
             <YAxis
               tickFormatter={formatCompactCOP}
-              tick={{ fill: '#94a3b8', fontSize: 11 }}
+              tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
               axisLine={false}
               tickLine={false}
             />
@@ -112,6 +112,7 @@ export const SalesAreaChart: React.FC<SalesAreaChartProps> = ({ data, mode, titl
               stroke={strokeColor}
               strokeWidth={2.5}
               fill={`url(#${gradientId})`}
+              isAnimationActive={false}
               activeDot={{ r: 5, strokeWidth: 0, fill: strokeColor }}
             />
           </AreaChart>

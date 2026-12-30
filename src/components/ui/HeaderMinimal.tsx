@@ -162,35 +162,35 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
   const liveBadge = React.useMemo(() => {
     if (pendingOutboxCount > 0) {
       return {
-        color: '#f87171',
-        bg: 'rgba(239, 68, 68, 0.16)',
-        border: 'rgba(239, 68, 68, 0.45)',
+        color: 'var(--wjg-tone-danger-text)',
+        bg: 'var(--wjg-tone-danger-bg)',
+        border: 'var(--wjg-tone-danger-border)',
         shortText: `${pendingOutboxCount} sin subir`,
         fullText: `${pendingOutboxCount} cambio(s) pendiente(s) o rechazados en este dispositivo`,
       };
     }
     if (resolvedRealtime === 'live' && cloudStatus !== 'syncing') {
       return {
-        color: '#34d399',
-        bg: 'rgba(16, 185, 129, 0.12)',
-        border: 'rgba(16, 185, 129, 0.35)',
+        color: 'var(--wjg-tone-success-text)',
+        bg: 'var(--wjg-tone-success-bg)',
+        border: 'var(--wjg-tone-success-border)',
         shortText: 'En vivo',
         fullText: 'En vivo (WebSocket activo)',
       };
     }
     if (resolvedRealtime === 'reconnecting' || cloudStatus === 'syncing') {
       return {
-        color: '#fbbf24',
-        bg: 'rgba(245, 158, 11, 0.14)',
-        border: 'rgba(245, 158, 11, 0.35)',
+        color: 'var(--wjg-tone-warning-text)',
+        bg: 'var(--wjg-tone-warning-bg)',
+        border: 'var(--wjg-tone-warning-border)',
         shortText: 'Reconectando',
         fullText: 'Reconectando tiempo real...',
       };
     }
     return {
-      color: '#f87171',
-      bg: 'rgba(239, 68, 68, 0.14)',
-      border: 'rgba(239, 68, 68, 0.35)',
+      color: 'var(--wjg-tone-danger-text)',
+      bg: 'var(--wjg-tone-danger-bg)',
+      border: 'var(--wjg-tone-danger-border)',
       shortText: 'Offline',
       fullText: 'Sin conexión en vivo (Modo Local)',
     };
@@ -251,9 +251,9 @@ export const HeaderMinimal: React.FC<HeaderMinimalProps> = ({
               className="header-status-pill"
               title={savingLabel}
               style={{
-                backgroundColor: 'rgba(56, 189, 248, 0.14)',
-                border: '1px solid rgba(56, 189, 248, 0.4)',
-                color: '#38bdf8',
+                backgroundColor: 'var(--wjg-tone-cyan-bg)',
+                border: '1px solid var(--wjg-tone-cyan-border)',
+                color: 'var(--wjg-tone-cyan-text)',
                 fontSize: '0.64rem',
                 padding: '2px 7px',
                 display: 'inline-flex',

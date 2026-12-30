@@ -172,9 +172,9 @@ export function resolveRadarSemaforo(
       nivel: 'listo',
       emoji: '🔵',
       label: 'Listo entrega',
-      color: '#38bdf8',
-      bg: 'rgba(56, 189, 248, 0.16)',
-      border: 'rgba(56, 189, 248, 0.4)'
+      color: 'var(--wjg-tone-info-text)',
+      bg: 'var(--wjg-tone-info-bg)',
+      border: 'var(--wjg-tone-info-border)'
     };
   }
 
@@ -183,9 +183,9 @@ export function resolveRadarSemaforo(
       nivel: 'critico',
       emoji: '🔴',
       label: `${diasSinActividad}d sin mov.`,
-      color: '#f87171',
-      bg: 'rgba(239, 68, 68, 0.18)',
-      border: 'rgba(239, 68, 68, 0.45)'
+      color: 'var(--wjg-tone-danger-text)',
+      bg: 'var(--wjg-tone-danger-bg)',
+      border: 'var(--wjg-tone-danger-border)'
     };
   }
 
@@ -194,9 +194,9 @@ export function resolveRadarSemaforo(
       nivel: 'atencion',
       emoji: '🟡',
       label: opts?.requiereDiseno ? `Diseño (${diasSinActividad}d)` : `${diasSinActividad}d`,
-      color: '#fbbf24',
-      bg: 'rgba(245, 158, 11, 0.16)',
-      border: 'rgba(245, 158, 11, 0.4)'
+      color: 'var(--wjg-tone-warning-text)',
+      bg: 'var(--wjg-tone-warning-bg)',
+      border: 'var(--wjg-tone-warning-border)'
     };
   }
 
@@ -204,9 +204,9 @@ export function resolveRadarSemaforo(
     nivel: 'en_flujo',
     emoji: '🟢',
     label: diasSinActividad === 0 ? 'Hoy' : '1d',
-    color: '#34d399',
-    bg: 'rgba(16, 185, 129, 0.14)',
-    border: 'rgba(16, 185, 129, 0.35)'
+    color: 'var(--wjg-tone-success-text)',
+    bg: 'var(--wjg-tone-success-bg)',
+    border: 'var(--wjg-tone-success-border)'
   };
 }
 

@@ -10,7 +10,7 @@ import {
   Truck
 } from 'lucide-react';
 import { ConfiguracionTaller, Filamento, Maquina, Resina } from '../../types';
-import { WjgNumberInput, WjgSelect } from '../ui';
+import { WjgButton, WjgNumberInput, WjgSelect } from '../ui';
 import {
   calcularCamaMultiPieza,
   calcularEnvioVolumetricoColombia,
@@ -176,10 +176,12 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
           const Icon = tab.icon;
           const isActive = activeTool === tab.id;
           return (
-            <button
+            <WjgButton
               key={tab.id}
               type="button"
-              className={`btn btn-sm ${isActive ? 'btn-primary' : 'btn-secondary'}`}
+              variant={isActive ? 'primary' : 'secondary'}
+              size="sm"
+              leftIcon={<Icon size={15} color={isActive ? '#fff' : tab.color} />}
               onClick={() => setActiveTool(tab.id)}
               style={{
                 justifyContent: 'flex-start',
@@ -188,9 +190,8 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
                 borderColor: isActive ? tab.color : undefined
               }}
             >
-              <Icon size={15} color={isActive ? '#fff' : tab.color} />
-              <span>{tab.label}</span>
-            </button>
+              {tab.label}
+            </WjgButton>
           );
         })}
       </div>
@@ -200,16 +201,18 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
         <div className="glass-card" style={{ padding: '18px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#38bdf8', fontWeight: 800 }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--brand-cyan)', fontWeight: 800 }}>
                 1. Convertidor Volumen / Metros ⇄ Gramos ⇄ Costo COP
               </h3>
               <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                 Conectado al catálogo real de Resinas y Filamentos del taller.
               </p>
             </div>
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
+              leftIcon={copiadoKey === 'conv' ? <Check size={14} color="var(--wjg-tone-success-text)" /> : <Copy size={14} />}
               onClick={() =>
                 copiarResumen(
                   'conv',
@@ -217,9 +220,8 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
                 )
               }
             >
-              {copiadoKey === 'conv' ? <Check size={14} color="#34d399" /> : <Copy size={14} />}
-              <span>{copiadoKey === 'conv' ? 'Copiado' : 'Copiar Resultado'}</span>
-            </button>
+              {copiadoKey === 'conv' ? 'Copiado' : 'Copiar Resultado'}
+            </WjgButton>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginBottom: '16px' }}>
@@ -360,7 +362,7 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
             </div>
             <div className="metric-item">
               <div className="metric-label">Peso + Merma ({convMermaPct}%)</div>
-              <div className="metric-value tabular-nums" style={{ color: '#fbbf24' }}>{convResultado.pesoConMermaG} g</div>
+              <div className="metric-value tabular-nums" style={{ color: 'var(--wjg-tone-warning-text)' }}>{convResultado.pesoConMermaG} g</div>
             </div>
             <div className="metric-item">
               <div className="metric-label">Equiv. Filamento</div>
@@ -368,7 +370,7 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
             </div>
             <div className="metric-item">
               <div className="metric-label">Costo Material Real</div>
-              <div className="metric-value tabular-nums" style={{ color: '#34d399' }}>{fmtCop(convResultado.costoMaterialCop)}</div>
+              <div className="metric-value tabular-nums" style={{ color: 'var(--wjg-tone-success-text)' }}>{fmtCop(convResultado.costoMaterialCop)}</div>
             </div>
           </div>
         </div>
@@ -379,16 +381,18 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
         <div className="glass-card" style={{ padding: '18px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#c084fc', fontWeight: 800 }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--wjg-tone-purple-text)', fontWeight: 800 }}>
                 2. Calculadora de Escala 3D (Ley Cúbica $k^3$)
               </h3>
               <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                 Si doblas la altura de una figura, el volumen y consumo de resina/filamento se multiplican por 8×, no por 2×.
               </p>
             </div>
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
+              leftIcon={copiadoKey === 'escala' ? <Check size={14} color="var(--wjg-tone-success-text)" /> : <Copy size={14} />}
               onClick={() =>
                 copiarResumen(
                   'escala',
@@ -396,9 +400,8 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
                 )
               }
             >
-              {copiadoKey === 'escala' ? <Check size={14} color="#34d399" /> : <Copy size={14} />}
-              <span>{copiadoKey === 'escala' ? 'Copiado' : 'Copiar Resumen'}</span>
-            </button>
+              {copiadoKey === 'escala' ? 'Copiado' : 'Copiar Resumen'}
+            </WjgButton>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '12px', marginBottom: '16px' }}>
@@ -422,7 +425,7 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
           <div className="live-metrics-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
             <div className="metric-item">
               <div className="metric-label">Escala en Slicer</div>
-              <div className="metric-value tabular-nums" style={{ color: '#c084fc' }}>{escResultado.porcentajeSlicer}%</div>
+              <div className="metric-value tabular-nums" style={{ color: 'var(--wjg-tone-purple-text)' }}>{escResultado.porcentajeSlicer}%</div>
               <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>Factor lineal k = {escResultado.factorLineal}</span>
             </div>
             <div className="metric-item">
@@ -432,7 +435,7 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
             </div>
             <div className="metric-item">
               <div className="metric-label">Peso Proyectado</div>
-              <div className="metric-value tabular-nums" style={{ color: '#38bdf8' }}>{escResultado.pesoProyectadoG} g</div>
+              <div className="metric-value tabular-nums" style={{ color: 'var(--brand-cyan)' }}>{escResultado.pesoProyectadoG} g</div>
             </div>
             <div className="metric-item">
               <div className="metric-label">Tiempo Est. ($k^2$)</div>
@@ -442,7 +445,7 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
             </div>
             <div className="metric-item">
               <div className="metric-label">Costo Material Proyectado</div>
-              <div className="metric-value tabular-nums" style={{ color: '#34d399' }}>{fmtCop(escResultado.costoMaterialProyectadoCop)}</div>
+              <div className="metric-value tabular-nums" style={{ color: 'var(--wjg-tone-success-text)' }}>{fmtCop(escResultado.costoMaterialProyectadoCop)}</div>
             </div>
           </div>
         </div>
@@ -453,7 +456,7 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
         <div className="glass-card" style={{ padding: '18px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#34d399', fontWeight: 800 }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--wjg-tone-success-text)', fontWeight: 800 }}>
                 3. Calculadora de Cama / Lote Multi-Pieza
               </h3>
               <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
@@ -466,10 +469,11 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
                 { label: 'Mono 4 SLA (153×87)', x: 153, y: 87 },
                 { label: 'Ender 3 (220×220)', x: 220, y: 220 }
               ].map(preset => (
-                <button
+                <WjgButton
                   key={preset.label}
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  variant="secondary"
+                  size="sm"
                   style={{ fontSize: '0.7rem' }}
                   onClick={() => {
                     setCamaAnchoMm(preset.x);
@@ -477,7 +481,7 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
                   }}
                 >
                   {preset.label}
-                </button>
+                </WjgButton>
               ))}
             </div>
           </div>
@@ -509,7 +513,7 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
           <div className="live-metrics-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
             <div className="metric-item">
               <div className="metric-label">Piezas / Cama</div>
-              <div className="metric-value tabular-nums" style={{ color: '#34d399' }}>{camaResultado.piezasPorCama} und.</div>
+              <div className="metric-value tabular-nums" style={{ color: 'var(--wjg-tone-success-text)' }}>{camaResultado.piezasPorCama} und.</div>
               <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>
                 Grilla {camaResultado.columnas}×{camaResultado.filas} ({camaResultado.orientacionOptima === 'rotada_90' ? 'rotada 90°' : 'normal'})
               </span>
@@ -520,7 +524,7 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
             </div>
             <div className="metric-item">
               <div className="metric-label">Tiempo Total Lote</div>
-              <div className="metric-value tabular-nums" style={{ color: '#38bdf8' }}>
+              <div className="metric-value tabular-nums" style={{ color: 'var(--brand-cyan)' }}>
                 {Math.floor(camaResultado.tiempoTotalMin / 60)}h {camaResultado.tiempoTotalMin % 60}m
               </div>
             </div>
@@ -536,7 +540,7 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
       {activeTool === 'capa' && (
         <div className="glass-card" style={{ padding: '18px' }}>
           <div style={{ marginBottom: '14px' }}>
-            <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#fbbf24', fontWeight: 800 }}>
+            <h3 style={{ margin: 0, fontSize: '1.05rem', color: 'var(--wjg-tone-warning-text)', fontWeight: 800 }}>
               4. Estimador de Tiempo & Energía por Altura de Capa
             </h3>
             <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
@@ -599,7 +603,7 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
             </div>
             <div className="metric-item">
               <div className="metric-label">Tiempo Nuevo Est.</div>
-              <div className="metric-value tabular-nums" style={{ color: '#fbbf24' }}>
+              <div className="metric-value tabular-nums" style={{ color: 'var(--wjg-tone-warning-text)' }}>
                 {Math.floor(capaResultado.tiempoNuevoMin / 60)}h {capaResultado.tiempoNuevoMin % 60}m
               </div>
               <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>
@@ -608,7 +612,7 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
             </div>
             <div className="metric-item">
               <div className="metric-label">Energía Base ➔ Nueva</div>
-              <div className="metric-value tabular-nums" style={{ color: '#38bdf8' }}>
+              <div className="metric-value tabular-nums" style={{ color: 'var(--brand-cyan)' }}>
                 {fmtCop(capaResultado.costoEnergiaBaseCop)} ➔ {fmtCop(capaResultado.costoEnergiaNuevoCop)}
               </div>
             </div>
@@ -628,9 +632,11 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
                 Las figuras 3D ocupan más volumen que peso. Evita perder dinero en envíos comparando peso real vs volumétrico.
               </p>
             </div>
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
+              leftIcon={copiadoKey === 'envio' ? <Check size={14} color="var(--wjg-tone-success-text)" /> : <Copy size={14} />}
               onClick={() =>
                 copiarResumen(
                   'envio',
@@ -638,9 +644,8 @@ export const Suite3DProView: React.FC<Suite3DProViewProps> = ({
                 )
               }
             >
-              {copiadoKey === 'envio' ? <Check size={14} color="#34d399" /> : <Copy size={14} />}
-              <span>{copiadoKey === 'envio' ? 'Copiado' : 'Copiar Cálculo'}</span>
-            </button>
+              {copiadoKey === 'envio' ? 'Copiado' : 'Copiar Cálculo'}
+            </WjgButton>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '12px', marginBottom: '16px' }}>

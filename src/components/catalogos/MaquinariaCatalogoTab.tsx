@@ -272,20 +272,20 @@ export const MaquinariaCatalogoTab: React.FC<MaquinariaCatalogoTabProps> = ({
               </span>
             </div>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-              <button 
-                type="button" 
-                className="btn btn-secondary btn-sm" 
+              <WjgButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                leftIcon={<Zap size={14} />}
                 onClick={handleCalibrarPotencias}
                 title="Ajusta todas las máquinas a sus consumos reales de fabricante (50W resina, 130W Bambulab) y activa los repuestos recomendados"
-                style={{ borderColor: 'rgba(56, 189, 248, 0.4)', color: 'var(--brand-cyan)' }}
+                style={{ borderColor: 'var(--wjg-tone-cyan-border)', color: 'var(--brand-cyan)' }}
               >
-                <Zap size={14} />
-                <span>Calibrar Potencias Reales (50W / 130W)</span>
-              </button>
-              <button className="btn btn-primary btn-sm" onClick={() => handleOpenModalMaquina()}>
-                <Plus size={14} />
-                <span>Agregar Máquina</span>
-              </button>
+                Calibrar Potencias Reales (50W / 130W)
+              </WjgButton>
+              <WjgButton variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={() => handleOpenModalMaquina()}>
+                Agregar Máquina
+              </WjgButton>
             </div>
           </div>
 
@@ -384,8 +384,8 @@ export const MaquinariaCatalogoTab: React.FC<MaquinariaCatalogoTabProps> = ({
                               alignItems: 'center',
                               justifyContent: 'center',
                               flexShrink: 0,
-                              background: 'rgba(255, 255, 255, 0.03)',
-                              border: '1px dashed rgba(255, 255, 255, 0.18)',
+                              background: 'var(--bg-elevated)',
+                              border: '1px dashed var(--border-specular)',
                               cursor: 'pointer',
                               color: 'var(--text-muted)',
                               gap: '2px'
@@ -397,14 +397,14 @@ export const MaquinariaCatalogoTab: React.FC<MaquinariaCatalogoTabProps> = ({
                           </div>
                         )}
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, fontSize: '0.96rem', color: '#fff', lineHeight: 1.25 }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.96rem', color: 'var(--text-main)', lineHeight: 1.25 }}>
                             {m.nombre}
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
-                            <span style={{ fontSize: '0.72rem', color: m.estado === 'Disponible' ? 'var(--accent-success)' : m.estado === 'En Uso' ? '#fde047' : '#f87171', fontWeight: 600 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '0.72rem', color: m.estado === 'Disponible' ? 'var(--wjg-tone-success-text)' : m.estado === 'En Uso' ? 'var(--wjg-tone-warning-text)' : 'var(--wjg-tone-danger-text)', fontWeight: 600 }}>
                               ● {m.estado}
                             </span>
-                            <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', background: 'rgba(255,255,255,0.05)', padding: '1px 6px', borderRadius: '4px' }}>
+                            <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', background: 'var(--bg-elevated)', padding: '1px 6px', borderRadius: '4px', border: '1px solid var(--border-subtle)' }}>
                               {m.tipo}
                             </span>
                           </div>
@@ -412,44 +412,47 @@ export const MaquinariaCatalogoTab: React.FC<MaquinariaCatalogoTabProps> = ({
                       </div>
 
                       <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
-                        <button 
-                          className="btn btn-secondary btn-sm" 
-                          style={{ padding: '4px 8px', minHeight: 'auto' }} 
+                        <WjgButton
+                          variant="secondary"
+                          size="sm"
+                          style={{ padding: '4px 8px', minHeight: 'auto' }}
                           onClick={() => handleOpenModalMaquina(m)}
                           title="Editar máquina y repuestos"
                         >
                           <Edit3 size={13} />
-                        </button>
-                        <button 
-                          className="btn btn-danger btn-sm" 
-                          style={{ padding: '4px 8px', minHeight: 'auto' }} 
+                        </WjgButton>
+                        <WjgButton
+                          variant="danger"
+                          size="sm"
+                          style={{ padding: '4px 8px', minHeight: 'auto' }}
                           onClick={() => handleDeleteMaquina(m.id)}
                           title="Eliminar máquina"
                         >
                           <Trash2 size={13} />
-                        </button>
+                        </WjgButton>
                       </div>
                     </div>
 
                     {/* Alerta de Consumo Inflado o Repuestos Incompatibles */}
                     {(esConsumoInflado || tieneIncompatibles) && (
-                      <div style={{ marginTop: '10px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '6px 10px', borderRadius: '6px', fontSize: '0.72rem', color: '#fca5a5', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                      <div style={{ marginTop: '10px', background: 'var(--wjg-tone-danger-bg)', border: '1px solid var(--wjg-tone-danger-border)', padding: '6px 10px', borderRadius: '6px', fontSize: '0.72rem', color: 'var(--wjg-tone-danger-text)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
                         <span>⚠️ {tieneIncompatibles ? 'Repuestos incompatibles detectados' : `Potencia (${watts}W) inflada del Excel`}.</span>
-                        <button 
-                          type="button" 
-                          className="btn btn-xs btn-cyan" 
-                          style={{ padding: '2px 6px', fontSize: '0.65rem' }}
+                        <WjgButton
+                          type="button"
+                          variant="cyan"
+                          size="sm"
+                          style={{ padding: '2px 8px', minHeight: '24px', fontSize: '0.66rem' }}
                           onClick={handleCalibrarPotencias}
                         >
                           Calibrar Taller
-                        </button>
+                        </WjgButton>
                       </div>
                     )}
 
                     {/* Bloque 1: Consumo Eléctrico Puro */}
-                    <div style={{ marginTop: '12px', background: 'rgba(56, 189, 248, 0.06)', border: '1px solid rgba(56, 189, 248, 0.18)', borderRadius: '8px', padding: '8px 10px' }}>
+                    <div style={{ marginTop: '12px', background: 'var(--wjg-tone-cyan-bg)', border: '1px solid var(--wjg-tone-cyan-border)', borderRadius: '8px', padding: '8px 10px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem' }}>
-                        <span style={{ color: '#38bdf8', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ color: 'var(--brand-cyan)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                           <Zap size={12} />
                           Energía Eléctrica
                         </span>
@@ -458,7 +461,7 @@ export const MaquinariaCatalogoTab: React.FC<MaquinariaCatalogoTabProps> = ({
                         </span>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '2px' }}>
-                        <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#f8fafc' }}>
+                        <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-main)' }}>
                           ${costoEnergiaMin.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} COP/min
                         </span>
                         <span style={{ fontSize: '0.7rem', color: 'var(--text-subtle)' }}>
@@ -468,9 +471,9 @@ export const MaquinariaCatalogoTab: React.FC<MaquinariaCatalogoTabProps> = ({
                     </div>
 
                     {/* Bloque 2: Fondo de Repuestos & Mantenimiento */}
-                    <div style={{ marginTop: '8px', background: 'rgba(245, 158, 11, 0.06)', border: '1px solid rgba(245, 158, 11, 0.18)', borderRadius: '8px', padding: '8px 10px' }}>
+                    <div style={{ marginTop: '8px', background: 'var(--wjg-tone-warning-bg)', border: '1px solid var(--wjg-tone-warning-border)', borderRadius: '8px', padding: '8px 10px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem' }}>
-                        <span style={{ color: '#f59e0b', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ color: 'var(--wjg-tone-warning-text)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                           <Wrench size={12} />
                           Fondo Repuestos & Desgaste
                         </span>
@@ -479,7 +482,7 @@ export const MaquinariaCatalogoTab: React.FC<MaquinariaCatalogoTabProps> = ({
                         </span>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '2px' }}>
-                        <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#f59e0b' }}>
+                        <span style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--wjg-tone-warning-text)' }}>
                           {costoRepuestosMin > 0 ? `+$${costoRepuestosMin.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} COP/min` : '$0,00 COP/min'}
                         </span>
                         <span style={{ fontSize: '0.7rem', color: 'var(--text-subtle)' }}>
@@ -498,7 +501,7 @@ export const MaquinariaCatalogoTab: React.FC<MaquinariaCatalogoTabProps> = ({
                     </div>
 
                     {/* Bloque 2.5: Horómetro & Vida Útil de Componentes (FEP / LCD / Boquillas) */}
-                    <div style={{ marginTop: '8px', background: 'rgba(15, 23, 42, 0.55)', border: `1px solid ${horometro.peorSeveridad === 'danger' ? 'var(--wjg-tone-danger-border)' : horometro.peorSeveridad === 'warning' ? 'var(--wjg-tone-warning-border)' : 'var(--border-subtle)'}`, borderRadius: '8px', padding: '9px 10px' }}>
+                    <div style={{ marginTop: '8px', background: 'var(--bg-elevated)', border: `1px solid ${horometro.peorSeveridad === 'danger' ? 'var(--wjg-tone-danger-border)' : horometro.peorSeveridad === 'warning' ? 'var(--wjg-tone-warning-border)' : 'var(--border-subtle)'}`, borderRadius: '8px', padding: '9px 10px' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         <span style={{ color: 'var(--text-main)', fontSize: '0.74rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
                           <Gauge size={13} color="var(--brand-cyan)" />
@@ -576,7 +579,7 @@ export const MaquinariaCatalogoTab: React.FC<MaquinariaCatalogoTabProps> = ({
                   </div>
 
                   {/* Bloque 3: Tarifa Total Consolidada */}
-                  <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px dashed rgba(255,255,255,0.12)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px dashed var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
                       <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                         Tarifa Total Taller
@@ -600,13 +603,13 @@ export const MaquinariaCatalogoTab: React.FC<MaquinariaCatalogoTabProps> = ({
           </div>
 
           {/* GUÍA TÉCNICA VISUAL DE TARIFAS Y POTENCIAS */}
-          <div style={{ marginTop: '24px', background: 'rgba(15, 23, 42, 0.65)', border: '1px solid rgba(56, 189, 248, 0.25)', borderRadius: '12px', padding: '18px 20px', boxShadow: '0 4px 16px rgba(0,0,0,0.3)' }}>
+          <div style={{ marginTop: '24px', background: 'var(--bg-elevated)', border: '1px solid var(--wjg-tone-cyan-border)', borderRadius: '12px', padding: '18px 20px', boxShadow: 'var(--shadow-sm)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-              <div style={{ background: 'rgba(56, 189, 248, 0.15)', color: 'var(--brand-cyan)', padding: '8px', borderRadius: '8px', display: 'flex' }}>
+              <div style={{ background: 'var(--wjg-tone-cyan-bg)', color: 'var(--brand-cyan)', padding: '8px', borderRadius: '8px', display: 'flex' }}>
                 <Sparkles size={20} />
               </div>
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.02rem', color: '#f8fafc' }}>
+                <h3 style={{ margin: 0, fontSize: '1.02rem', color: 'var(--text-main)' }}>
                   ¿Cómo se calcula la tarifa por minuto de cada máquina y por qué es importante?
                 </h3>
                 <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
@@ -615,14 +618,14 @@ export const MaquinariaCatalogoTab: React.FC<MaquinariaCatalogoTabProps> = ({
               </div>
             </div>
 
-            <div style={{ fontSize: '0.84rem', color: '#cbd5e1', lineHeight: '1.6' }}>
+            <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', lineHeight: '1.6' }}>
               <p style={{ margin: '0 0 10px 0' }}>
                 La <strong>Tarifa por Minuto</strong> es el cobro técnico aplicado por cada minuto que una máquina está operando en un pedido. Para que el precio al cliente sea justo y el taller no pierda dinero, se divide en <strong>dos componentes transparentes</strong>:
               </p>
               
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px', marginBottom: '14px' }}>
-                <div style={{ background: 'rgba(0,0,0,0.3)', padding: '12px', borderRadius: '8px', borderLeft: '4px solid #38bdf8' }}>
-                  <div style={{ color: '#38bdf8', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ background: 'var(--bg-surface)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', borderLeft: '4px solid var(--brand-cyan)' }}>
+                  <div style={{ color: 'var(--brand-cyan)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Zap size={14} /> 1. Consumo Eléctrico Puro
                   </div>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -632,8 +635,8 @@ export const MaquinariaCatalogoTab: React.FC<MaquinariaCatalogoTabProps> = ({
                   </div>
                 </div>
 
-                <div style={{ background: 'rgba(0,0,0,0.3)', padding: '12px', borderRadius: '8px', borderLeft: '4px solid #f59e0b' }}>
-                  <div style={{ color: '#f59e0b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ background: 'var(--bg-surface)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', borderLeft: '4px solid var(--wjg-tone-warning-accent)' }}>
+                  <div style={{ color: 'var(--wjg-tone-warning-text)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Wrench size={14} /> 2. Fondo de Repuestos & Mantenimiento
                   </div>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -644,20 +647,20 @@ export const MaquinariaCatalogoTab: React.FC<MaquinariaCatalogoTabProps> = ({
                 </div>
               </div>
 
-              <div style={{ background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.25)', padding: '10px 14px', borderRadius: '8px', marginBottom: '14px' }}>
-                <div style={{ color: '#f87171', fontWeight: 700, fontSize: '0.82rem' }}>
+              <div style={{ background: 'var(--wjg-tone-danger-bg)', border: '1px solid var(--wjg-tone-danger-border)', padding: '10px 14px', borderRadius: '8px', marginBottom: '14px' }}>
+                <div style={{ color: 'var(--wjg-tone-danger-text)', fontWeight: 700, fontSize: '0.82rem' }}>
                   📌 ¿Por qué antes aparecía un costo alto de $6.255/min o más en la Anycubic Mono 4?
                 </div>
-                <div style={{ fontSize: '0.78rem', color: '#e2e8f0', marginTop: '4px' }}>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-main)', marginTop: '4px' }}>
                   En el archivo Excel histórico de WJGEEKS, se le asignaba a la impresora de resina un consumo inflado de <strong>0.45 kW (450 Watts)</strong> para que la energía por sí sola cobrara <strong>$6.255 COP/min</strong> y así cubrir la pantalla sin desglosarla. Si hoy se mantenía en 450W y además se le agregaban repuestos, la tarifa saltaba al doble (~$12.00 COP/min). Con la calibración actual, la máquina queda en sus <strong>50 Watts reales</strong> ($0.70/min) y los repuestos suman ~$5.67/min, logrando la tarifa exacta (~$6.36 COP/min) con total claridad contable.
                 </div>
               </div>
 
               {/* Tabla de Referencia Típica */}
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', fontSize: '0.78rem', borderCollapse: 'collapse', textAlign: 'left', background: 'rgba(0,0,0,0.25)', borderRadius: '8px' }}>
+                <table style={{ width: '100%', fontSize: '0.78rem', borderCollapse: 'collapse', textAlign: 'left', background: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
                   <thead>
-                    <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', color: 'var(--brand-cyan)' }}>
+                    <tr style={{ borderBottom: '1px solid var(--border-subtle)', color: 'var(--brand-cyan)' }}>
                       <th style={{ padding: '8px 10px' }}>Equipo / Máquina</th>
                       <th style={{ padding: '8px 10px' }}>Potencia Real</th>
                       <th style={{ padding: '8px 10px' }}>Luz / hora</th>
@@ -667,43 +670,43 @@ export const MaquinariaCatalogoTab: React.FC<MaquinariaCatalogoTabProps> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                      <td style={{ padding: '8px 10px', fontWeight: 600 }}>Anycubic MONO 4 (Resina 4K)</td>
+                    <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                      <td style={{ padding: '8px 10px', fontWeight: 600, color: 'var(--text-main)' }}>Anycubic MONO 4 (Resina 4K)</td>
                       <td style={{ padding: '8px 10px' }}>50 W (0.05 kW)</td>
                       <td style={{ padding: '8px 10px' }}>$41.70</td>
-                      <td style={{ padding: '8px 10px', color: '#38bdf8' }}>$0.70/min</td>
-                      <td style={{ padding: '8px 10px', color: '#f59e0b' }}>+$5.67/min (FEP + LCD)</td>
+                      <td style={{ padding: '8px 10px', color: 'var(--brand-cyan)' }}>$0.70/min</td>
+                      <td style={{ padding: '8px 10px', color: 'var(--wjg-tone-warning-text)' }}>+$5.67/min (FEP + LCD)</td>
                       <td style={{ padding: '8px 10px', fontWeight: 700, color: 'var(--brand-cyan)' }}>$6.36 COP/min</td>
                     </tr>
-                    <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                      <td style={{ padding: '8px 10px', fontWeight: 600 }}>Anycubic Mono X 6Ks (Resina 6K)</td>
+                    <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                      <td style={{ padding: '8px 10px', fontWeight: 600, color: 'var(--text-main)' }}>Anycubic Mono X 6Ks (Resina 6K)</td>
                       <td style={{ padding: '8px 10px' }}>60 W (0.06 kW)</td>
                       <td style={{ padding: '8px 10px' }}>$50.04</td>
-                      <td style={{ padding: '8px 10px', color: '#38bdf8' }}>$0.83/min</td>
-                      <td style={{ padding: '8px 10px', color: '#f59e0b' }}>+$6.56/min (FEP 6K + LCD)</td>
+                      <td style={{ padding: '8px 10px', color: 'var(--brand-cyan)' }}>$0.83/min</td>
+                      <td style={{ padding: '8px 10px', color: 'var(--wjg-tone-warning-text)' }}>+$6.56/min (FEP 6K + LCD)</td>
                       <td style={{ padding: '8px 10px', fontWeight: 700, color: 'var(--brand-cyan)' }}>$7.39 COP/min</td>
                     </tr>
-                    <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                      <td style={{ padding: '8px 10px', fontWeight: 600 }}>Bambulab P1S / P2S (Filamento FDM)</td>
+                    <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                      <td style={{ padding: '8px 10px', fontWeight: 600, color: 'var(--text-main)' }}>Bambulab P1S / P2S (Filamento FDM)</td>
                       <td style={{ padding: '8px 10px' }}>130 W (0.13 kW)</td>
                       <td style={{ padding: '8px 10px' }}>$108.42</td>
-                      <td style={{ padding: '8px 10px', color: '#38bdf8' }}>$1.81/min</td>
-                      <td style={{ padding: '8px 10px', color: '#f59e0b' }}>+$1.92/min (Nozzle + Cama)</td>
+                      <td style={{ padding: '8px 10px', color: 'var(--brand-cyan)' }}>$1.81/min</td>
+                      <td style={{ padding: '8px 10px', color: 'var(--wjg-tone-warning-text)' }}>+$1.92/min (Nozzle + Cama)</td>
                       <td style={{ padding: '8px 10px', fontWeight: 700, color: 'var(--brand-cyan)' }}>$3.72 COP/min</td>
                     </tr>
-                    <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                      <td style={{ padding: '8px 10px', fontWeight: 600 }}>Anycubic Wash & Cure 3</td>
+                    <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                      <td style={{ padding: '8px 10px', fontWeight: 600, color: 'var(--text-main)' }}>Anycubic Wash & Cure 3</td>
                       <td style={{ padding: '8px 10px' }}>48 W (0.048 kW)</td>
                       <td style={{ padding: '8px 10px' }}>$40.03</td>
-                      <td style={{ padding: '8px 10px', color: '#38bdf8' }}>$0.67/min</td>
+                      <td style={{ padding: '8px 10px', color: 'var(--brand-cyan)' }}>$0.67/min</td>
                       <td style={{ padding: '8px 10px', color: 'var(--text-muted)' }}>$0 (Sin repuestos)</td>
                       <td style={{ padding: '8px 10px', fontWeight: 700, color: 'var(--brand-cyan)' }}>$0.67 COP/min</td>
                     </tr>
                     <tr>
-                      <td style={{ padding: '8px 10px', fontWeight: 600 }}>Compresor Paasche S220R</td>
+                      <td style={{ padding: '8px 10px', fontWeight: 600, color: 'var(--text-main)' }}>Compresor Paasche S220R</td>
                       <td style={{ padding: '8px 10px' }}>150 W (0.15 kW)</td>
                       <td style={{ padding: '8px 10px' }}>$125.10</td>
-                      <td style={{ padding: '8px 10px', color: '#38bdf8' }}>$2.09/min</td>
+                      <td style={{ padding: '8px 10px', color: 'var(--brand-cyan)' }}>$2.09/min</td>
                       <td style={{ padding: '8px 10px', color: 'var(--text-muted)' }}>$0 (Solo energía)</td>
                       <td style={{ padding: '8px 10px', fontWeight: 700, color: 'var(--brand-cyan)' }}>$2.09 COP/min</td>
                     </tr>

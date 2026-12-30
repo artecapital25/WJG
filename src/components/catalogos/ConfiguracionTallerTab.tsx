@@ -194,7 +194,7 @@ export const ConfiguracionTallerTab: React.FC<ConfiguracionTallerTabProps> = ({
               <div className="form-group">
                 <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span>Tarifa de Energía Eléctrica (COP / kWh)</span>
-                  <span style={{ fontSize: '0.72rem', color: '#38bdf8' }}>⚡ Actualiza toda la maquinaria</span>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--brand-cyan)' }}>⚡ Actualiza toda la maquinaria</span>
                 </label>
                 <WjgNumberInput
                   value={tarifaKwh}
@@ -230,7 +230,7 @@ export const ConfiguracionTallerTab: React.FC<ConfiguracionTallerTabProps> = ({
               </div>
 
               <div className="form-group" style={{ gridColumn: 'span 2' }}>
-                <label className="form-label" style={{ color: '#06b6d4', fontWeight: 800 }}>
+                <label className="form-label" style={{ color: 'var(--brand-cyan)', fontWeight: 800 }}>
                   🔑 Llave Bre-B Oficial (Identificador Único Interoperable)
                 </label>
                 <input 
@@ -239,9 +239,9 @@ export const ConfiguracionTallerTab: React.FC<ConfiguracionTallerTabProps> = ({
                   value={breB}
                   onChange={e => setBreB(e.target.value)}
                   placeholder="0090778625"
-                  style={{ borderColor: 'rgba(6, 182, 212, 0.4)', fontWeight: 700 }}
+                  style={{ borderColor: 'var(--wjg-tone-cyan-border)', fontWeight: 700 }}
                 />
-                <span style={{ fontSize: '0.72rem', color: '#94a3b8', display: 'block', marginTop: '4px' }}>
+                <span style={{ fontSize: '0.72rem', color: 'var(--text-subtle)', display: 'block', marginTop: '4px' }}>
                   Sistema nacional de pagos inmediatos interoperable. Reemplaza transferencias tradicionales.
                 </span>
               </div>
@@ -258,8 +258,8 @@ export const ConfiguracionTallerTab: React.FC<ConfiguracionTallerTabProps> = ({
             </div>
 
             {/* Parámetros Avanzados Cotizador 2.0 */}
-            <div style={{ marginTop: '18px', paddingTop: '14px', borderTop: '1px solid rgba(56, 189, 248, 0.2)' }}>
-              <h4 style={{ fontSize: '0.92rem', color: '#38bdf8', marginBottom: '12px', fontWeight: 700 }}>
+            <div style={{ marginTop: '18px', paddingTop: '14px', borderTop: '1px solid var(--wjg-tone-cyan-border)' }}>
+              <h4 style={{ fontSize: '0.92rem', color: 'var(--brand-cyan)', marginBottom: '12px', fontWeight: 700 }}>
                 Parámetros Cotizador 2.0 (Merma, Riesgo, Overhead y Margen Default)
               </h4>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '12px' }}>
@@ -376,9 +376,9 @@ export const ConfiguracionTallerTab: React.FC<ConfiguracionTallerTabProps> = ({
             </div>
 
             {/* Identidad Legal, Habeas Data (Ley 1581) y Garantías (Ley 1480) */}
-            <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid rgba(56, 189, 248, 0.2)' }}>
+            <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--wjg-tone-cyan-border)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
-                <h4 style={{ fontSize: '0.94rem', color: '#38bdf8', margin: 0, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                <h4 style={{ fontSize: '0.94rem', color: 'var(--brand-cyan)', margin: 0, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                   <Scale size={16} />
                   <span>Identidad Legal, Habeas Data (Ley 1581) y Políticas Comerciales</span>
                 </h4>
@@ -487,8 +487,8 @@ export const ConfiguracionTallerTab: React.FC<ConfiguracionTallerTabProps> = ({
             </div>
 
             {/* Reglas Operativas (POS Stock Automático & Anticipo 50% en Taller) */}
-            <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid rgba(56, 189, 248, 0.2)' }}>
-              <h4 style={{ fontSize: '0.94rem', color: '#38bdf8', margin: '0 0 6px 0', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid var(--wjg-tone-cyan-border)' }}>
+              <h4 style={{ fontSize: '0.94rem', color: 'var(--brand-cyan)', margin: '0 0 6px 0', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                 <Zap size={16} />
                 <span>Reglas Operativas (POS Stock Automático &amp; Anticipo 50% en Taller)</span>
               </h4>
@@ -526,7 +526,7 @@ export const ConfiguracionTallerTab: React.FC<ConfiguracionTallerTabProps> = ({
                   <WjgSwitch
                     checked={posBloquearSinDescuento}
                     onChange={setPosBloquearSinDescuento}
-                    accentColor="#38bdf8"
+                    accentColor="var(--brand-cyan)"
                     label="Exigir siempre descuento de stock en POS"
                     description="Si está activo, oculta la opción 'Sin descuento automático' al vender productos de vitrina."
                   />
@@ -535,31 +535,29 @@ export const ConfiguracionTallerTab: React.FC<ConfiguracionTallerTabProps> = ({
             </div>
 
             <div style={{ marginTop: '20px', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-              <button type="submit" className="btn btn-primary">
-                <Save size={16} />
-                <span>Guardar Cambios</span>
-              </button>
+              <WjgButton type="submit" variant="primary" leftIcon={<Save size={16} />}>
+                Guardar Cambios
+              </WjgButton>
 
               {onOpenBackup && (
-                <button 
-                  type="button" 
-                  className="btn btn-primary"
+                <WjgButton
+                  type="button"
+                  variant="cyan"
+                  leftIcon={<Cloud size={16} />}
                   onClick={onOpenBackup}
-                  style={{ background: 'linear-gradient(135deg, #0ea5e9, #10b981)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 >
-                  <Cloud size={16} />
-                  <span>Base de Datos Google Drive (3:00 AM) & Respaldos</span>
-                </button>
+                  Base de Datos Google Drive (3:00 AM) & Respaldos
+                </WjgButton>
               )}
 
-              <button 
-                type="button" 
-                className="btn btn-secondary"
+              <WjgButton
+                type="button"
+                variant="secondary"
+                leftIcon={<Database size={16} />}
                 onClick={() => StorageService.exportBackup()}
               >
-                <Database size={16} />
-                <span>Exportar Copia de Seguridad JSON</span>
-              </button>
+                Exportar Copia de Seguridad JSON
+              </WjgButton>
             </div>
           </form>
 
@@ -578,29 +576,31 @@ export const ConfiguracionTallerTab: React.FC<ConfiguracionTallerTabProps> = ({
             </p>
 
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-              <button 
-                type="button" 
-                className="btn btn-secondary btn-sm"
+              <WjgButton
+                type="button"
+                variant="secondary"
+                size="sm"
+                leftIcon={<CheckCircle2 size={14} />}
                 onClick={handleTestCloud}
                 disabled={isCloudLoading}
               >
-                <CheckCircle2 size={14} />
-                <span>Probar Conexión Supabase</span>
-              </button>
+                Probar Conexión Supabase
+              </WjgButton>
 
-              <button 
-                type="button" 
-                className="btn btn-cyan btn-sm"
+              <WjgButton
+                type="button"
+                variant="cyan"
+                size="sm"
+                leftIcon={<Cloud size={14} />}
                 onClick={handleSeedCloud}
                 disabled={isCloudLoading}
               >
-                <Cloud size={14} />
-                <span>Subir Datos del Excel a Supabase</span>
-              </button>
+                Subir Datos del Excel a Supabase
+              </WjgButton>
             </div>
 
             {cloudStatus && (
-              <div style={{ marginTop: '12px', padding: '10px 14px', borderRadius: '8px', background: 'rgba(0,0,0,0.3)', border: '1px solid var(--border-subtle)', fontSize: '0.82rem', color: 'var(--brand-cyan)' }}>
+              <div style={{ marginTop: '12px', padding: '10px 14px', borderRadius: '8px', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', fontSize: '0.82rem', color: 'var(--brand-cyan)' }}>
                 ℹ️ {cloudStatus}
               </div>
             )}

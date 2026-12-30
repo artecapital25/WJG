@@ -425,7 +425,7 @@ export const PlantillaEditorModal: React.FC<PlantillaEditorModalProps> = ({
             style={{
               padding: '14px',
               borderRadius: '12px',
-              background: 'rgba(15, 23, 42, 0.55)',
+              background: 'var(--bg-elevated)',
               border: '1px solid var(--border-subtle)',
               display: 'flex',
               flexDirection: 'column',
@@ -633,7 +633,7 @@ export const PlantillaEditorModal: React.FC<PlantillaEditorModalProps> = ({
                   <WjgSwitch
                     checked={testEmailEnabled}
                     onChange={setTestEmailEnabled}
-                    accentColor="#38bdf8"
+                    accentColor="var(--brand-cyan)"
                     label="Probar Correo"
                   />
                 </div>
@@ -654,8 +654,8 @@ export const PlantillaEditorModal: React.FC<PlantillaEditorModalProps> = ({
                     fontSize: '0.78rem',
                     padding: '8px 12px',
                     borderRadius: '8px',
-                    background: 'rgba(0,0,0,0.35)',
-                    color: testSummary.success ? '#6ee7b7' : '#fca5a5',
+                    background: 'var(--bg-elevated)',
+                    color: testSummary.success ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-danger-text)',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '6px',
@@ -685,8 +685,8 @@ export const PlantillaEditorModal: React.FC<PlantillaEditorModalProps> = ({
               activeId={channelTab}
               onChange={setChannelTab}
               tabs={[
-                { id: 'whatsapp', label: 'WhatsApp (Negritas, Cursivas y Emojis)', icon: <MessageCircle size={15} color="#4ade80" /> },
-                { id: 'email', label: 'Correo Electrónico HTML', icon: <Mail size={15} color="#38bdf8" /> },
+                { id: 'whatsapp', label: 'WhatsApp (Negritas, Cursivas y Emojis)', icon: <MessageCircle size={15} color="var(--wjg-tone-success-text)" /> },
+                { id: 'email', label: 'Correo Electrónico HTML', icon: <Mail size={15} color="var(--brand-cyan)" /> },
               ]}
               style={{ marginBottom: '4px' }}
             />
@@ -715,7 +715,7 @@ export const PlantillaEditorModal: React.FC<PlantillaEditorModalProps> = ({
                         background: isSuggested
                           ? 'rgba(56, 189, 248, 0.14)'
                           : 'rgba(255,255,255,0.04)',
-                        color: isSuggested ? '#7dd3fc' : '#cbd5e1',
+                        color: isSuggested ? 'var(--brand-cyan)' : 'var(--text-muted)',
                         fontSize: '0.73rem',
                         fontWeight: 700,
                         cursor: 'pointer',
@@ -782,7 +782,7 @@ export const PlantillaEditorModal: React.FC<PlantillaEditorModalProps> = ({
           {/* Vista Previa en Tiempo Real */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.86rem', fontWeight: 800, color: '#ffffff' }}>
+              <span style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--text-main)' }}>
                 👁️ Vista Previa en Vivo (Cómo le llega al destinatario)
               </span>
               <div style={{ minWidth: '280px', flex: '0 1 360px' }}>

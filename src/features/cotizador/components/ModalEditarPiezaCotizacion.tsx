@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { PiezaCotizada, Resina, Maquina, MaquinaInvolucrada, EnlaceReferenciaCompra } from '../../../types';
 import { detect3DPlatform, formatExternalUrl } from '../../../services/platformUtils';
-import { WjgNumberInput, WjgSelect } from '../../../components/ui';
+import { WjgButton, WjgNumberInput, WjgSelect } from '../../../components/ui';
 
 interface ModalEditarPiezaCotizacionProps {
   isOpen: boolean;
@@ -109,29 +109,31 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
           <div>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', margin: 0, color: '#fff' }}>
-              <Edit size={18} color="#fbbf24" />
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', margin: 0, color: 'var(--text-main)' }}>
+              <Edit size={18} color="var(--wjg-tone-warning-text)" />
               <span>Modificar Ítem del Pedido</span>
             </h3>
             <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '4px' }}>
               Edita cada parámetro del producto: dimensiones, material, acabados, procesos y precios.
             </div>
           </div>
-          <button 
-            type="button" 
-            className="btn btn-secondary btn-sm"
+          <WjgButton
+            type="button"
+            variant="secondary"
+            size="sm"
             onClick={onClose}
             style={{ padding: '4px 8px' }}
+            aria-label="Cerrar modal"
           >
             <X size={15} />
-          </button>
+          </WjgButton>
         </div>
 
         {/* Acceso Rápido a la Calculadora 3D */}
         {onLoadPieceToCalculator && (
           <div style={{
-            background: 'rgba(56, 189, 248, 0.08)',
-            border: '1px solid rgba(56, 189, 248, 0.25)',
+            background: 'var(--wjg-tone-cyan-bg)',
+            border: '1px solid var(--wjg-tone-cyan-border)',
             borderRadius: '8px',
             padding: '10px 12px',
             marginBottom: '16px',
@@ -144,19 +146,20 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
             <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
               ¿Deseas recalcular con gramos de Slicer, ahuecado o tarifas?
             </div>
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-cyan btn-sm"
-              style={{ fontSize: '0.78rem', padding: '5px 10px', display: 'flex', alignItems: 'center', gap: '6px' }}
+              variant="cyan"
+              size="sm"
+              leftIcon={<Cpu size={14} />}
+              style={{ fontSize: '0.78rem', padding: '5px 10px' }}
               onClick={() => {
                 onLoadPieceToCalculator(piezaEditando);
                 onClose();
               }}
               title="Cargar esta pieza en el calculador 3D superior"
             >
-              <Cpu size={14} />
-              <span>Abrir en Calculadora 3D</span>
-            </button>
+              Abrir en Calculadora 3D
+            </WjgButton>
           </div>
         )}
 
@@ -216,7 +219,7 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
               <span style={{ fontSize: '0.8rem', color: '#10b981', fontWeight: 600 }}>
                 🎉 Descuento por Volumen ({editCantidad} unidades)
               </span>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '0.78rem', color: '#fff' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '0.78rem', color: 'var(--text-main)' }}>
                 <input 
                   type="checkbox"
                   checked={editAplicaDescuentoVolumen}
@@ -230,7 +233,7 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
 
           {/* Subtotal del producto */}
           <div style={{
-            background: 'rgba(0,0,0,0.3)',
+            background: 'var(--bg-elevated)',
             border: '1px solid var(--border-subtle)',
             padding: '10px 14px',
             borderRadius: '8px',
@@ -372,21 +375,22 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
             marginBottom: '14px'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--wjg-tone-cyan-text)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <span>🔩 Insumos Parciales / Porcentajes ({piezaEditando.lista_accesorios?.length || 0})</span>
               </div>
               {onLoadPieceToCalculator && (
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-secondary btn-sm"
-                  style={{ fontSize: '0.72rem', padding: '4px 10px', color: '#38bdf8', borderColor: 'rgba(56, 189, 248, 0.4)', minHeight: '32px' }}
+                  variant="secondary"
+                  size="sm"
+                  style={{ fontSize: '0.72rem', padding: '4px 10px', borderColor: 'var(--wjg-tone-cyan-border)', minHeight: '32px' }}
                   onClick={() => {
                     onLoadPieceToCalculator(piezaEditando);
                     onClose();
                   }}
                 >
                   ⚙️ Ajustar % o Insumos en Calculadora
-                </button>
+                </WjgButton>
               )}
             </div>
             {piezaEditando.lista_accesorios && piezaEditando.lista_accesorios.length > 0 ? (
@@ -423,25 +427,26 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
 
           {/* 6. Maquinaria y Procesos Extras */}
           <div style={{
-            background: 'rgba(0, 0, 0, 0.3)',
-            border: '1px solid rgba(168, 85, 247, 0.35)',
+            background: 'var(--wjg-tone-purple-bg)',
+            border: '1px solid var(--wjg-tone-purple-border)',
             borderRadius: '10px',
             padding: '12px',
             marginBottom: '14px'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-              <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#c084fc', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--wjg-tone-purple-text)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Layers size={15} />
                 <span>Procesos & Maquinaria Extra ({editMaquinasAdicionales.length})</span>
               </div>
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ fontSize: '0.72rem', padding: '4px 8px', color: '#c084fc', borderColor: 'rgba(168, 85, 247, 0.4)' }}
+                variant="secondary"
+                size="sm"
+                style={{ fontSize: '0.72rem', padding: '4px 8px', borderColor: 'var(--wjg-tone-purple-border)' }}
                 onClick={handleAddModalExtraProcess}
               >
                 + Agregar Proceso
-              </button>
+              </WjgButton>
             </div>
 
             {editMaquinasAdicionales.length === 0 ? (
@@ -509,15 +514,17 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
                     </div>
 
                     <div>
-                      <button
+                      <WjgButton
                         type="button"
-                        className="btn btn-secondary btn-sm"
-                        style={{ padding: '6px 8px', color: '#f87171' }}
+                        variant="danger"
+                        size="sm"
+                        style={{ padding: '6px 8px' }}
                         onClick={() => handleRemoveModalExtraProcess(idx)}
                         title="Eliminar este proceso"
+                        aria-label="Eliminar este proceso"
                       >
                         <Trash2 size={13} />
-                      </button>
+                      </WjgButton>
                     </div>
 
                     <div style={{
@@ -571,14 +578,15 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
                 <ShoppingCart size={15} />
                 <span>🌐 Enlaces de Compra / Modelo 3D ({editEnlacesCompra.length})</span>
               </div>
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ fontSize: '0.72rem', padding: '4px 8px', color: '#f472b6', borderColor: 'rgba(236, 72, 153, 0.4)' }}
+                variant="secondary"
+                size="sm"
+                style={{ fontSize: '0.72rem', padding: '4px 8px', borderColor: 'rgba(236, 72, 153, 0.4)' }}
                 onClick={handleAddModalEnlaceCompra}
               >
                 + Agregar Link
-              </button>
+              </WjgButton>
             </div>
 
             {editEnlacesCompra.length === 0 ? (
@@ -637,9 +645,18 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
                           href={formatExternalUrl(enl.url)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="btn btn-secondary btn-sm"
-                          style={{ padding: '5px 8px', color: plat.color }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: '5px 8px',
+                            borderRadius: '8px',
+                            background: 'var(--bg-surface)',
+                            border: '1px solid var(--border-subtle)',
+                            color: plat.color
+                          }}
                           title="Abrir enlace"
+                          aria-label="Abrir enlace"
                         >
                           <ExternalLink size={12} />
                         </a>
@@ -647,15 +664,17 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
                         <div style={{ width: '26px' }} />
                       )}
 
-                      <button
+                      <WjgButton
                         type="button"
-                        className="btn btn-secondary btn-sm"
-                        style={{ padding: '5px 8px', color: '#f87171' }}
+                        variant="danger"
+                        size="sm"
+                        style={{ padding: '5px 8px' }}
                         onClick={() => handleRemoveModalEnlaceCompra(idx)}
                         title="Eliminar enlace"
+                        aria-label="Eliminar enlace"
                       >
                         <Trash2 size={12} />
-                      </button>
+                      </WjgButton>
                     </div>
                   );
                 })}
@@ -677,21 +696,21 @@ export const ModalEditarPiezaCotizacion: React.FC<ModalEditarPiezaCotizacionProp
 
           {/* Botones */}
           <div style={{ display: 'flex', gap: '10px', marginTop: '16px', borderTop: '1px solid var(--border-subtle)', paddingTop: '16px' }}>
-            <button 
-              type="submit" 
-              className="btn btn-primary" 
-              style={{ flex: 1, fontWeight: 700 }}
+            <WjgButton
+              type="submit"
+              variant="save"
+              leftIcon={<Save size={16} />}
+              style={{ flex: 1 }}
             >
-              <Save size={16} />
-              <span>Guardar Cambios en este Ítem</span>
-            </button>
-            <button 
-              type="button" 
-              className="btn btn-secondary" 
+              Guardar Cambios en este Ítem
+            </WjgButton>
+            <WjgButton
+              type="button"
+              variant="secondary"
               onClick={onClose}
             >
               Cancelar
-            </button>
+            </WjgButton>
           </div>
         </form>
       </div>

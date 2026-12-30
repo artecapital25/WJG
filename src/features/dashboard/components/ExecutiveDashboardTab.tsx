@@ -91,7 +91,7 @@ export const ExecutiveDashboardTab: React.FC<ExecutiveDashboardTabProps> = ({
           label="Facturado Hoy"
           value={`$${metrics.ventasHoy.toLocaleString('es-CO')}`}
           subtitle={`${metrics.pedidosHoy} pedido(s) confirmados hoy`}
-          accentColor="#38bdf8"
+          accentColor="var(--brand-cyan)"
           icon={<DollarSign size={16} />}
         />
         <WjgStatCard
@@ -100,35 +100,35 @@ export const ExecutiveDashboardTab: React.FC<ExecutiveDashboardTabProps> = ({
           subtitle={`${metrics.pedidosMes} pedido(s) confirmados`}
           trend={metrics.crecimientoMesPct ?? undefined}
           trendLabel={metrics.crecimientoMesPct !== null ? 'vs mes anterior' : undefined}
-          accentColor="#34d399"
+          accentColor="var(--wjg-tone-success-text)"
           icon={<TrendingUp size={16} />}
         />
         <WjgStatCard
           label="Por Consolidar (Mes)"
           value={`$${metrics.pipelineMes.toLocaleString('es-CO')}`}
           subtitle={`${metrics.pipelineMesCount} cotiz. activas | Total: $${metrics.pipelineTotal.toLocaleString('es-CO')}`}
-          accentColor="#fbbf24"
+          accentColor="var(--wjg-tone-warning-text)"
           icon={<Layers size={16} />}
         />
         <WjgStatCard
           label="Flujo de Caja Neto (Mes)"
           value={`$${metrics.flujoCajaNetoMes.toLocaleString('es-CO')}`}
           subtitle={`Recaudado $${metrics.recaudadoMes.toLocaleString('es-CO')} - Egresos $${metrics.egresosMes.toLocaleString('es-CO')}`}
-          accentColor={metrics.flujoCajaNetoMes >= 0 ? '#10b981' : '#f87171'}
+          accentColor={metrics.flujoCajaNetoMes >= 0 ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-danger-text)'}
           icon={<Wallet size={16} />}
         />
         <WjgStatCard
           label="Margen Operativo (Mes)"
           value={`$${metrics.margenOperativoMes.toLocaleString('es-CO')}`}
           subtitle={`${metrics.margenOperativoPct.toFixed(1)}% · Costo taller $${metrics.costoProduccionMes.toLocaleString('es-CO')}`}
-          accentColor="#a855f7"
+          accentColor="var(--wjg-tone-purple-text)"
           icon={<ShoppingBag size={16} />}
         />
         <WjgStatCard
           label="Cartera & Cupones"
           value={`$${metrics.carteraPorCobrar.toLocaleString('es-CO')}`}
           subtitle={`Ticket prom. $${metrics.ticketPromedioMes.toLocaleString('es-CO')} · ${metrics.tasaUsoCuponPct.toFixed(1)}% uso cupón`}
-          accentColor="#f472b6"
+          accentColor="var(--wjg-tone-danger-text)"
           icon={<Tag size={16} />}
         />
       </div>
@@ -248,8 +248,8 @@ export const ExecutiveDashboardTab: React.FC<ExecutiveDashboardTabProps> = ({
                         width: '20px',
                         height: '20px',
                         borderRadius: '6px',
-                        background: idx < 3 ? 'rgba(56, 189, 248, 0.2)' : 'rgba(148, 163, 184, 0.14)',
-                        color: idx < 3 ? '#38bdf8' : 'var(--text-muted)',
+                        background: idx < 3 ? 'var(--wjg-tone-cyan-bg)' : 'var(--bg-elevated)',
+                        color: idx < 3 ? 'var(--wjg-tone-cyan-text)' : 'var(--text-muted)',
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -268,7 +268,7 @@ export const ExecutiveDashboardTab: React.FC<ExecutiveDashboardTabProps> = ({
                     </div>
                   </div>
                   <div className="tabular-nums" style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#34d399' }}>
+                    <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--wjg-tone-success-text)' }}>
                       {topMode === 'qty' ? `${p.cantidad} uds` : `$${Math.round(p.ingresos).toLocaleString('es-CO')}`}
                     </div>
                     <div style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>
@@ -298,17 +298,17 @@ export const ExecutiveDashboardTab: React.FC<ExecutiveDashboardTabProps> = ({
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-            <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'rgba(251, 191, 36, 0.1)', border: '1px solid rgba(251, 191, 36, 0.25)' }}>
-              <div style={{ fontSize: '0.68rem', color: '#fbbf24', fontWeight: 700 }}>VIP (&gt;3)</div>
-              <div className="tabular-nums" style={{ fontSize: '1.15rem', fontWeight: 900, color: '#fbbf24' }}>{metrics.clientesVip}</div>
+            <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'var(--wjg-tone-warning-bg)', border: '1px solid var(--wjg-tone-warning-border)' }}>
+              <div style={{ fontSize: '0.68rem', color: 'var(--wjg-tone-warning-text)', fontWeight: 700 }}>VIP (&gt;3)</div>
+              <div className="tabular-nums" style={{ fontSize: '1.15rem', fontWeight: 900, color: 'var(--wjg-tone-warning-text)' }}>{metrics.clientesVip}</div>
             </div>
-            <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'rgba(52, 211, 153, 0.1)', border: '1px solid rgba(52, 211, 153, 0.25)' }}>
-              <div style={{ fontSize: '0.68rem', color: '#34d399', fontWeight: 700 }}>Recurrentes (2-3)</div>
-              <div className="tabular-nums" style={{ fontSize: '1.15rem', fontWeight: 900, color: '#34d399' }}>{metrics.clientesRecurrentes}</div>
+            <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'var(--wjg-tone-success-bg)', border: '1px solid var(--wjg-tone-success-border)' }}>
+              <div style={{ fontSize: '0.68rem', color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>Recurrentes (2-3)</div>
+              <div className="tabular-nums" style={{ fontSize: '1.15rem', fontWeight: 900, color: 'var(--wjg-tone-success-text)' }}>{metrics.clientesRecurrentes}</div>
             </div>
-            <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'rgba(56, 189, 248, 0.1)', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
-              <div style={{ fontSize: '0.68rem', color: '#38bdf8', fontWeight: 700 }}>Nuevos (&le;1)</div>
-              <div className="tabular-nums" style={{ fontSize: '1.15rem', fontWeight: 900, color: '#38bdf8' }}>{metrics.clientesNuevos}</div>
+            <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'var(--wjg-tone-cyan-bg)', border: '1px solid var(--wjg-tone-cyan-border)' }}>
+              <div style={{ fontSize: '0.68rem', color: 'var(--wjg-tone-cyan-text)', fontWeight: 700 }}>Nuevos (&le;1)</div>
+              <div className="tabular-nums" style={{ fontSize: '1.15rem', fontWeight: 900, color: 'var(--wjg-tone-cyan-text)' }}>{metrics.clientesNuevos}</div>
             </div>
           </div>
 
@@ -332,7 +332,7 @@ export const ExecutiveDashboardTab: React.FC<ExecutiveDashboardTabProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                    <Users size={15} color={cl.segmento === 'VIP' ? '#fbbf24' : '#38bdf8'} style={{ flexShrink: 0 }} />
+                    <Users size={15} color={cl.segmento === 'VIP' ? 'var(--wjg-tone-warning-text)' : 'var(--brand-cyan)'} style={{ flexShrink: 0 }} />
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {cl.nombre}
@@ -342,7 +342,7 @@ export const ExecutiveDashboardTab: React.FC<ExecutiveDashboardTabProps> = ({
                       </div>
                     </div>
                   </div>
-                  <div className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: 800, color: '#34d399', flexShrink: 0 }}>
+                  <div className="tabular-nums" style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--wjg-tone-success-text)', flexShrink: 0 }}>
                     ${cl.totalGastado.toLocaleString('es-CO')}
                   </div>
                 </div>
@@ -356,7 +356,7 @@ export const ExecutiveDashboardTab: React.FC<ExecutiveDashboardTabProps> = ({
       <div className="glass-card" style={{ margin: 0, padding: '16px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <AlertTriangle size={18} color={metrics.stockCritico.length > 0 ? '#fbbf24' : '#34d399'} />
+            <AlertTriangle size={18} color={metrics.stockCritico.length > 0 ? 'var(--wjg-tone-warning-text)' : 'var(--wjg-tone-success-text)'} />
             <div>
               <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-main)' }}>
                 Alertas de Stock Crítico ({metrics.stockCritico.length})
@@ -374,7 +374,7 @@ export const ExecutiveDashboardTab: React.FC<ExecutiveDashboardTabProps> = ({
         </div>
 
         {metrics.stockCritico.length === 0 ? (
-          <div style={{ padding: '14px', borderRadius: '10px', background: 'rgba(16, 185, 129, 0.1)', color: '#34d399', fontSize: '0.82rem', fontWeight: 700 }}>
+          <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--wjg-tone-success-bg)', border: '1px solid var(--wjg-tone-success-border)', color: 'var(--wjg-tone-success-text)', fontSize: '0.82rem', fontWeight: 700 }}>
             Todo el inventario de vitrina, resinas y filamentos se encuentra sobre el umbral crítico.
           </div>
         ) : (
@@ -387,8 +387,8 @@ export const ExecutiveDashboardTab: React.FC<ExecutiveDashboardTabProps> = ({
                   style={{
                     padding: '10px 12px',
                     borderRadius: '10px',
-                    background: isZero ? 'rgba(248, 113, 113, 0.12)' : 'rgba(245, 158, 11, 0.1)',
-                    border: `1px solid ${isZero ? 'rgba(248, 113, 113, 0.35)' : 'rgba(245, 158, 11, 0.3)'}`,
+                    background: isZero ? 'var(--wjg-tone-danger-bg)' : 'var(--wjg-tone-warning-bg)',
+                    border: `1px solid ${isZero ? 'var(--wjg-tone-danger-border)' : 'var(--wjg-tone-warning-border)'}`,
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
@@ -397,14 +397,14 @@ export const ExecutiveDashboardTab: React.FC<ExecutiveDashboardTabProps> = ({
                 >
                   <div style={{ minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-main)' }}>
-                      <Package size={13} color={isZero ? '#f87171' : '#fbbf24'} style={{ flexShrink: 0 }} />
+                      <Package size={13} color={isZero ? 'var(--wjg-tone-danger-text)' : 'var(--wjg-tone-warning-text)'} style={{ flexShrink: 0 }} />
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.nombre}</span>
                     </div>
                     <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                       {item.detalle} (mín. {item.umbralCritico} {item.unidad})
                     </div>
                   </div>
-                  <span className="tabular-nums" style={{ fontSize: '0.84rem', fontWeight: 900, color: isZero ? '#f87171' : '#fbbf24', flexShrink: 0 }}>
+                  <span className="tabular-nums" style={{ fontSize: '0.84rem', fontWeight: 900, color: isZero ? 'var(--wjg-tone-danger-text)' : 'var(--wjg-tone-warning-text)', flexShrink: 0 }}>
                     {item.stockActual} {item.unidad}
                   </span>
                 </div>

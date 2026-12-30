@@ -18,7 +18,7 @@ import {
 } from '../types/cotizador.types';
 import { calcularCostoInsumoItem } from '../utils/pricingCalculator';
 import { detect3DPlatform } from '../../../services/platformUtils';
-import { WjgNumberInput, WjgSelect } from '../../../components/ui';
+import { WjgButton, WjgNumberInput, WjgSelect } from '../../../components/ui';
 
 interface CotizadorDynamicListsProps {
   vaPintado: boolean;
@@ -98,15 +98,15 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <Palette size={16} color="#c084fc" />
-              <span style={{ fontWeight: 700, fontSize: '0.88rem', color: '#fff' }}>
+              <Palette size={16} color="var(--wjg-tone-purple-text)" />
+              <span style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)' }}>
                 Pinturas, Primers y Barnices ({pinturasSeleccionadas.length})
               </span>
               <span
                 style={{
                   fontSize: '0.66rem',
-                  background: 'rgba(168, 85, 247, 0.14)',
-                  color: '#d8b4fe',
+                  background: 'var(--wjg-tone-purple-bg)',
+                  color: 'var(--wjg-tone-purple-text)',
                   padding: '2px 6px',
                   borderRadius: '4px',
                   fontWeight: 700
@@ -123,15 +123,16 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
               )}
             </div>
 
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
+              leftIcon={<Plus size={12} />}
               onClick={handleAddPintura}
               style={{ fontSize: '0.72rem', padding: '4px 10px' }}
             >
-              <Plus size={12} />
-              <span>+ Agregar Pintura</span>
-            </button>
+              Agregar Pintura
+            </WjgButton>
           </div>
 
           {pinturasSeleccionadas.length === 0 ? (
@@ -179,20 +180,22 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                         textAlign: 'right',
                         fontSize: '0.78rem',
                         fontWeight: 700,
-                        color: '#d8b4fe'
+                        color: 'var(--wjg-tone-purple-text)'
                       }}
                     >
                       {fmtCop(costoPinturaRow)}
                     </div>
 
-                    <button
+                    <WjgButton
                       type="button"
-                      className="btn btn-danger btn-sm"
+                      variant="danger"
+                      size="sm"
                       onClick={() => handleRemovePintura(p.tempId)}
                       title="Eliminar pintura"
+                      aria-label="Eliminar pintura"
                     >
                       <Trash2 size={13} />
-                    </button>
+                    </WjgButton>
                   </div>
                 );
               })}
@@ -213,10 +216,10 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
               <Layers size={15} color="var(--brand-cyan)" />
-              <span style={{ fontWeight: 700, fontSize: '0.88rem', color: '#fff' }}>
+              <span style={{ fontWeight: 700, fontSize: '0.88rem', color: 'var(--text-main)' }}>
                 Herrajes, Cintas, Insumos Porcionados & Ensamble ({herrajesSeleccionados.length})
               </span>
-              <span style={{ fontSize: '0.66rem', background: 'rgba(56, 189, 248, 0.14)', color: 'var(--brand-cyan)', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
+              <span style={{ fontSize: '0.66rem', background: 'var(--wjg-tone-cyan-bg)', color: 'var(--wjg-tone-cyan-text)', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
                 100% por figura • % o Und
               </span>
               {apHerrajes && (
@@ -231,15 +234,16 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
               Ingresa por <strong>Porcentaje (% del rollo/total, ej: 5%)</strong> o por <strong>Fracción / Unidad decimal (ej: 0.2 o 1)</strong>. Se cobra íntegro por cada figura del lote.
             </div>
           </div>
-          <button
+          <WjgButton
             type="button"
-            className="btn btn-secondary btn-sm"
+            variant="primary"
+            size="sm"
+            leftIcon={<Plus size={13} />}
             onClick={() => handleAddHerraje()}
-            style={{ fontSize: '0.76rem', padding: '6px 12px', minHeight: '38px', borderColor: 'rgba(56, 189, 248, 0.45)', background: 'rgba(27, 98, 177, 0.28)', color: '#fff', fontWeight: 700 }}
+            style={{ fontSize: '0.76rem', padding: '6px 12px', minHeight: '38px' }}
           >
-            <Plus size={13} />
-            <span>+ Agregar Insumo / Cinta / Herraje</span>
-          </button>
+            Agregar Insumo / Cinta / Herraje
+          </WjgButton>
         </div>
 
         {/* Barra de Inserción Rápida de Consumo Parcial (% o Fracción) Siempre Visible */}
@@ -249,13 +253,13 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
           justifyContent: 'space-between',
           flexWrap: 'wrap',
           gap: '6px',
-          background: 'rgba(27, 98, 177, 0.14)',
-          border: '1px solid rgba(56, 189, 248, 0.28)',
+          background: 'var(--wjg-tone-cyan-bg)',
+          border: '1px solid var(--wjg-tone-cyan-border)',
           borderRadius: '8px',
           padding: '8px 10px',
           marginBottom: '10px'
         }}>
-          <span style={{ fontSize: '0.73rem', fontWeight: 700, color: '#38bdf8' }}>
+          <span style={{ fontSize: '0.73rem', fontWeight: 700, color: 'var(--wjg-tone-cyan-text)' }}>
             Agregar consumo parcial directo:
           </span>
           <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -266,24 +270,16 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
               { label: '+ 50% (0.5)', modo: 'unidad' as const, val: 0.5 },
               { label: '+ 1 Unidad', modo: 'unidad' as const, val: 1 }
             ].map(quick => (
-              <button
+              <WjgButton
                 key={quick.label}
                 type="button"
+                variant={quick.modo === 'porcentaje' ? 'warning' : 'cyan'}
+                size="sm"
                 onClick={() => handleAddHerraje(quick.modo, quick.val)}
-                style={{
-                  background: quick.modo === 'porcentaje' ? 'rgba(245, 158, 11, 0.18)' : 'rgba(56, 189, 248, 0.15)',
-                  border: quick.modo === 'porcentaje' ? '1px solid rgba(245, 158, 11, 0.45)' : '1px solid rgba(56, 189, 248, 0.4)',
-                  color: quick.modo === 'porcentaje' ? '#fbbf24' : '#38bdf8',
-                  borderRadius: '6px',
-                  padding: '4px 9px',
-                  minHeight: '32px',
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  cursor: 'pointer'
-                }}
+                style={{ padding: '4px 9px', minHeight: '32px', fontSize: '0.72rem' }}
               >
                 {quick.label}
-              </button>
+              </WjgButton>
             ))}
           </div>
         </div>
@@ -309,10 +305,10 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '6px',
-                    background: 'rgba(255, 255, 255, 0.03)',
+                    background: 'var(--bg-elevated)',
                     padding: '10px',
                     borderRadius: '8px',
-                    border: '1px solid rgba(255, 255, 255, 0.08)'
+                    border: '1px solid var(--border-subtle)'
                   }}
                 >
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -333,7 +329,7 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                     </div>
 
                     {/* Toggle Modo Dual: Fracción/Und vs Porcentaje (%) */}
-                    <div style={{ display: 'inline-flex', borderRadius: '6px', overflow: 'hidden', border: '1px solid rgba(56, 189, 248, 0.35)', flexShrink: 0 }}>
+                    <div style={{ display: 'inline-flex', borderRadius: '6px', overflow: 'hidden', border: '1px solid var(--wjg-tone-cyan-border)', flexShrink: 0 }}>
                       <button
                         type="button"
                         onClick={() => handleUpdateHerraje(h.tempId, 'modoConsumo', 'unidad')}
@@ -343,8 +339,8 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                           fontWeight: 700,
                           border: 'none',
                           cursor: 'pointer',
-                          background: modo === 'unidad' ? 'var(--brand-cyan)' : 'rgba(15, 23, 42, 0.8)',
-                          color: modo === 'unidad' ? '#000' : 'var(--text-muted)'
+                          background: modo === 'unidad' ? 'var(--brand-cyan)' : 'var(--bg-surface)',
+                          color: modo === 'unidad' ? '#ffffff' : 'var(--text-muted)'
                         }}
                         title="Ingresar por unidad o fracción decimal (ej: 0.2 de cinta o 2 argollas)"
                       >
@@ -359,8 +355,8 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                           fontWeight: 700,
                           border: 'none',
                           cursor: 'pointer',
-                          background: modo === 'porcentaje' ? '#f59e0b' : 'rgba(15, 23, 42, 0.8)',
-                          color: modo === 'porcentaje' ? '#000' : 'var(--text-muted)'
+                          background: modo === 'porcentaje' ? '#d97706' : 'var(--bg-surface)',
+                          color: modo === 'porcentaje' ? '#ffffff' : 'var(--text-muted)'
                         }}
                         title="Ingresar por porcentaje del producto total (ej: 5% del rollo de cinta)"
                       >
@@ -375,7 +371,7 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                       min={0}
                       placeholder={modo === 'porcentaje' ? 'Ej: 5' : 'Ej: 0.2'}
                       unit={modo === 'porcentaje' ? '%' : 'und'}
-                      unitStyle={{ color: modo === 'porcentaje' ? '#fbbf24' : 'var(--brand-cyan)', fontWeight: 700 }}
+                      unitStyle={{ color: modo === 'porcentaje' ? 'var(--wjg-tone-warning-text)' : 'var(--brand-cyan)', fontWeight: 700 }}
                       style={{ width: '105px' }}
                     />
 
@@ -384,27 +380,29 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                       style={{
                         minWidth: '90px',
                         textAlign: 'right',
-                        background: 'rgba(34, 197, 94, 0.12)',
-                        border: '1px solid rgba(34, 197, 94, 0.3)',
+                        background: 'var(--wjg-tone-success-bg)',
+                        border: '1px solid var(--wjg-tone-success-border)',
                         padding: '4px 8px',
                         borderRadius: '6px',
                         fontSize: '0.8rem',
                         fontWeight: 700,
-                        color: '#4ade80'
+                        color: 'var(--wjg-tone-success-text)'
                       }}
                       title="Costo calculado del consumo para uso interno del taller"
                     >
                       +{fmtCop(calculo.costo)}
                     </div>
 
-                    <button
+                    <WjgButton
                       type="button"
-                      className="btn btn-danger btn-sm"
+                      variant="danger"
+                      size="sm"
                       onClick={() => handleRemoveHerraje(h.tempId)}
                       title="Eliminar insumo"
+                      aria-label="Eliminar insumo"
                     >
                       <Trash2 size={13} />
-                    </button>
+                    </WjgButton>
                   </div>
 
                   {/* Atajos rápidos para porcionado (5%, 10%, 20%, 0.2, 0.5, 1) y equivalencia en bodega */}
@@ -426,9 +424,9 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                             handleUpdateHerraje(h.tempId, 'valorEntrada', preset.val);
                           }}
                           style={{
-                            background: (modo === preset.modo && Number(valActual) === preset.val) ? 'rgba(56, 189, 248, 0.25)' : 'rgba(255,255,255,0.05)',
-                            border: '1px solid rgba(255,255,255,0.12)',
-                            color: '#e2e8f0',
+                            background: (modo === preset.modo && Number(valActual) === preset.val) ? 'var(--wjg-tone-cyan-bg)' : 'var(--bg-surface)',
+                            border: `1px solid ${(modo === preset.modo && Number(valActual) === preset.val) ? 'var(--wjg-tone-cyan-border)' : 'var(--border-subtle)'}`,
+                            color: 'var(--text-main)',
                             borderRadius: '4px',
                             padding: '1px 6px',
                             fontSize: '0.68rem',
@@ -441,7 +439,7 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                     </div>
                     {insSeleccionado && (
                       <span>
-                        Descuento bodega: <strong>{calculo.cantidadEquivalente} und</strong> • Costo consumo: <strong style={{ color: '#4ade80' }}>{fmtCop(calculo.costo)} COP</strong>
+                        Descuento bodega: <strong>{calculo.cantidadEquivalente} und</strong> • Costo consumo: <strong style={{ color: 'var(--wjg-tone-success-text)' }}>{fmtCop(calculo.costo)} COP</strong>
                       </span>
                     )}
                   </div>
@@ -463,8 +461,8 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <div style={{
-              background: 'rgba(34, 197, 94, 0.15)',
-              color: '#4ade80',
+              background: 'var(--wjg-tone-success-bg)',
+              color: 'var(--wjg-tone-success-text)',
               padding: '4px 8px',
               borderRadius: '6px',
               display: 'flex',
@@ -476,7 +474,7 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
               <Package size={14} />
               <span>Empaque, Tarjetas y Cajas ({empaquesSeleccionados.length})</span>
             </div>
-            <span style={{ fontSize: '0.66rem', background: 'rgba(34, 197, 94, 0.14)', color: '#4ade80', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
+            <span style={{ fontSize: '0.66rem', background: 'var(--wjg-tone-success-bg)', color: 'var(--wjg-tone-success-text)', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
               100% por figura (no prorrateable)
             </span>
             {apEmpaque && (
@@ -488,28 +486,29 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
             )}
           </div>
 
-          <button
+          <WjgButton
             type="button"
-            className="btn btn-secondary btn-sm"
+            variant="secondary"
+            size="sm"
+            leftIcon={<Plus size={12} />}
             onClick={handleAddEmpaque}
-            style={{ fontSize: '0.74rem', padding: '4px 10px', display: 'flex', alignItems: 'center', gap: '4px' }}
+            style={{ fontSize: '0.74rem', padding: '4px 10px' }}
           >
-            <Plus size={12} />
-            <span>+ Agregar Empaque</span>
-          </button>
+            Agregar Empaque
+          </WjgButton>
         </div>
 
         {empaquesSeleccionados.length === 0 ? (
           <div
             style={{
-              border: '1px dashed rgba(255, 255, 255, 0.12)',
+              border: '1px dashed var(--border-subtle)',
               borderRadius: '8px',
               padding: '12px',
               textAlign: 'center',
               color: 'var(--text-subtle)',
               fontSize: '0.75rem',
               cursor: 'pointer',
-              background: 'rgba(0, 0, 0, 0.15)'
+              background: 'var(--bg-elevated)'
             }}
             onClick={handleAddEmpaque}
           >
@@ -552,18 +551,20 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                     style={{ width: '95px' }}
                   />
 
-                  <div className="tabular-nums" style={{ minWidth: '75px', textAlign: 'right', fontSize: '0.82rem', fontWeight: 700, color: '#4ade80' }}>
+                  <div className="tabular-nums" style={{ minWidth: '75px', textAlign: 'right', fontSize: '0.82rem', fontWeight: 700, color: 'var(--wjg-tone-success-text)' }}>
                     {fmtCop(subtotalEmp)}
                   </div>
 
-                  <button
+                  <WjgButton
                     type="button"
-                    className="btn btn-danger btn-sm"
+                    variant="danger"
+                    size="sm"
                     onClick={() => handleRemoveEmpaque(emp.tempId)}
                     title="Eliminar empaque"
+                    aria-label="Eliminar empaque"
                   >
                     <Trash2 size={13} />
-                  </button>
+                  </WjgButton>
                 </div>
               );
             })}
@@ -584,7 +585,7 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <ShoppingCart size={15} color="#ec4899" />
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fff' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-main)' }}>
                 Enlaces de Compra / Modelo STL (Uso Interno de Taller)
               </span>
               {apArchivo && (
@@ -596,15 +597,16 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
               )}
             </div>
 
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
+              leftIcon={<Plus size={12} color="#ec4899" />}
               onClick={handleAddEnlaceCompra}
               style={{ fontSize: '0.72rem', padding: '4px 10px', borderColor: 'rgba(236, 72, 153, 0.4)' }}
             >
-              <Plus size={12} color="#ec4899" />
-              <span>+ Agregar Link</span>
-            </button>
+              Agregar Link
+            </WjgButton>
           </div>
 
           {enlacesCompra.length === 0 ? (
@@ -620,9 +622,10 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                     key={enl.tempId}
                     className="stl-links-row"
                     style={{
-                      background: 'rgba(0,0,0,0.25)',
+                      background: 'var(--bg-elevated)',
                       padding: '8px',
-                      borderRadius: '8px'
+                      borderRadius: '8px',
+                      border: '1px solid var(--border-subtle)'
                     }}
                   >
                     <input
@@ -661,23 +664,34 @@ export const CotizadorDynamicLists: React.FC<CotizadorDynamicListsProps> = ({
                         href={enl.url.startsWith('http') ? enl.url : `https://${enl.url}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="btn btn-secondary btn-sm"
-                        style={{ padding: '6px 8px' }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          padding: '6px 8px',
+                          borderRadius: '8px',
+                          background: 'var(--bg-surface)',
+                          border: '1px solid var(--border-subtle)',
+                          color: 'var(--text-main)'
+                        }}
                         title="Abrir enlace en nueva pestaña"
+                        aria-label="Abrir enlace en nueva pestaña"
                       >
                         <ExternalLink size={12} />
                       </a>
                     )}
 
-                    <button
+                    <WjgButton
                       type="button"
-                      className="btn btn-secondary btn-sm"
-                      style={{ padding: '6px 8px', color: '#f87171' }}
+                      variant="danger"
+                      size="sm"
+                      style={{ padding: '6px 8px' }}
                       onClick={() => handleRemoveEnlaceCompra(enl.tempId)}
                       title="Eliminar enlace"
+                      aria-label="Eliminar enlace"
                     >
                       <Trash2 size={12} />
-                    </button>
+                    </WjgButton>
                   </div>
                 );
               })}

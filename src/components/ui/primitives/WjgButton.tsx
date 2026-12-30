@@ -23,7 +23,7 @@ export interface WjgButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEle
   rightIcon?: React.ReactNode;
 }
 
-const VARIANT_CLASSES: Record<WjgButtonVariant, string> = {
+export const WJG_BUTTON_VARIANT_CLASSES: Record<WjgButtonVariant, string> = {
   quote: 'wjg-btn-quote',
   save: 'wjg-btn-save',
   primary: 'btn-primary',
@@ -35,7 +35,7 @@ const VARIANT_CLASSES: Record<WjgButtonVariant, string> = {
   ghost: 'wjg-btn-ghost',
 };
 
-const SIZE_CLASSES: Record<WjgButtonSize, string> = {
+export const WJG_BUTTON_SIZE_CLASSES: Record<WjgButtonSize, string> = {
   sm: 'btn-sm',
   md: '',
   lg: 'btn-lg',
@@ -55,7 +55,7 @@ export const WjgButton: React.FC<WjgButtonProps> = ({
   type = 'button',
   ...rest
 }) => {
-  const classes = ['btn', VARIANT_CLASSES[variant], SIZE_CLASSES[size], className]
+  const classes = ['btn', WJG_BUTTON_VARIANT_CLASSES[variant], WJG_BUTTON_SIZE_CLASSES[size], className]
     .filter(Boolean)
     .join(' ');
 

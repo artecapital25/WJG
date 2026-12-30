@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { WjgButton, WjgNumberInput, WjgSelect } from '../ui';
+import { WjgButton, WjgLinkButton, WjgNumberInput, WjgSelect } from '../ui';
 import { 
   Box, 
   UploadCloud, 
@@ -815,7 +815,7 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
       {/* HUB DE BÚSQUEDA MULTI-PLATAFORMA DE MODELOS 3D EN INTERNET */}
       <div className="glass-card" style={{ marginBottom: '16px', padding: '16px', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800, fontSize: '0.92rem', color: '#fff' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 800, fontSize: '0.92rem', color: 'var(--text-main)' }}>
             <Search size={17} color="var(--brand-cyan)" />
             <span>Buscador Directo en Repositorios 3D Mundiales</span>
           </div>
@@ -871,29 +871,26 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
         {/* Botones de Plataformas 3D */}
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           {quickSearchPlatforms.map((plat) => (
-            <a
+            <WjgLinkButton
               key={plat.name}
               href={plat.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
+              rightIcon={<ExternalLink size={12} color={plat.color} />}
               style={{
                 fontSize: '0.76rem',
                 padding: '6px 12px',
                 borderColor: `${plat.color}55`,
                 background: `${plat.color}15`,
-                color: '#fff',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                textDecoration: 'none'
+                color: 'var(--text-main)',
               }}
               title={`Buscar "${terminoBusqueda3D || 'figura 3d'}" en ${plat.name}`}
             >
               <span>{plat.icon}</span>
               <span style={{ fontWeight: 700 }}>{plat.name}</span>
-              <ExternalLink size={12} color={plat.color} />
-            </a>
+            </WjgLinkButton>
           ))}
         </div>
       </div>
@@ -913,7 +910,7 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
               padding: '14px',
               textAlign: 'center',
               cursor: 'pointer',
-              background: 'rgba(255, 255, 255, 0.02)',
+              background: 'var(--bg-elevated)',
               marginBottom: '12px',
               transition: 'border-color 0.2s ease'
             }}
@@ -931,7 +928,7 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
               }}
             />
             <UploadCloud size={26} color="var(--brand-cyan)" style={{ margin: '0 auto 4px' }} />
-            <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#fff' }}>
+            <div style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-main)' }}>
               {loading ? 'Analizando malla 3D...' : 'Arrastra tu archivo .STL aquí o haz clic para cargarlo'}
             </div>
             <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -940,7 +937,7 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
           </div>
 
           {error && (
-            <div style={{ padding: '8px 12px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid var(--accent-danger)', borderRadius: '8px', color: '#fca5a5', fontSize: '0.8rem', marginBottom: '12px' }}>
+            <div style={{ padding: '8px 12px', background: 'var(--wjg-tone-danger-bg)', border: '1px solid var(--wjg-tone-danger-border)', borderRadius: '8px', color: 'var(--wjg-tone-danger-text)', fontSize: '0.8rem', marginBottom: '12px' }}>
               ⚠️ {error}
             </div>
           )}
@@ -954,7 +951,7 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
             flexWrap: 'wrap',
             marginBottom: '10px',
             padding: '8px 10px',
-            background: 'rgba(0,0,0,0.28)',
+            background: 'var(--bg-elevated)',
             borderRadius: '10px',
             border: '1px solid var(--border-subtle)'
           }}>
@@ -984,9 +981,9 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                 fontWeight: 800,
                 padding: '4px 10px',
                 borderRadius: '9999px',
-                background: validacionCama.cabe ? 'rgba(16, 185, 129, 0.18)' : 'rgba(239, 68, 68, 0.22)',
-                color: validacionCama.cabe ? '#34d399' : '#fca5a5',
-                border: `1px solid ${validacionCama.cabe ? 'rgba(16, 185, 129, 0.4)' : 'rgba(239, 68, 68, 0.5)'}`
+                background: validacionCama.cabe ? 'var(--wjg-tone-success-bg)' : 'var(--wjg-tone-danger-bg)',
+                color: validacionCama.cabe ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-danger-text)',
+                border: `1px solid ${validacionCama.cabe ? 'var(--wjg-tone-success-border)' : 'var(--wjg-tone-danger-border)'}`
               }}>
                 {validacionCama.cabe
                   ? `✅ Cabe en ${bedPresetActual.nombre.split('(')[0].trim()}`
@@ -1025,50 +1022,45 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                 pointerEvents: 'none',
                 zIndex: 5
               }}>
-                <button
+                <WjgButton
                   type="button"
-                  className={`btn btn-sm ${mostrarMapaVoladizos ? 'btn-danger' : 'btn-secondary'}`}
+                  variant={mostrarMapaVoladizos ? 'danger' : 'secondary'}
+                  size="sm"
+                  leftIcon={<Flame size={13} color={mostrarMapaVoladizos ? '#fff' : '#fb923c'} />}
                   style={{
                     pointerEvents: 'auto',
-                    boxShadow: '0 4px 14px rgba(0,0,0,0.6)',
+                    boxShadow: '0 4px 14px rgba(0,0,0,0.5)',
                     fontSize: '0.74rem',
                     padding: '5px 10px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    background: mostrarMapaVoladizos ? 'rgba(239, 68, 68, 0.9)' : 'rgba(15, 23, 42, 0.85)'
                   }}
                   onClick={() => setMostrarMapaVoladizos(prev => !prev)}
                   title="Colorea en rojo/naranja los ángulos mayores a 45° que requieren soportes"
                 >
-                  <Flame size={13} color={mostrarMapaVoladizos ? '#fff' : '#fb923c'} />
-                  <span>{mostrarMapaVoladizos ? 'Ocultar Voladizos' : `Voladizos >45° (${orientacionMetrics?.overhangPercentage || 0}%)`}</span>
-                </button>
+                  {mostrarMapaVoladizos ? 'Ocultar Voladizos' : `Voladizos >45° (${orientacionMetrics?.overhangPercentage || 0}%)`}
+                </WjgButton>
 
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-cyan btn-sm"
+                  variant="cyan"
+                  size="sm"
+                  leftIcon={<Camera size={14} />}
                   style={{
                     pointerEvents: 'auto',
-                    boxShadow: '0 4px 14px rgba(0,0,0,0.6)',
+                    boxShadow: '0 4px 14px rgba(0,0,0,0.5)',
                     fontSize: '0.76rem',
                     padding: '6px 12px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px'
                   }}
                   onClick={handleTomarCaptura}
                   title="Tomar captura de este ángulo 3D para la cotización"
                 >
-                  <Camera size={14} />
-                  <span>{snapshotUrl ? 'Recapturar 3D' : '📸 Capturar 3D'}</span>
-                </button>
+                  {snapshotUrl ? 'Recapturar 3D' : '📸 Capturar 3D'}
+                </WjgButton>
               </div>
             )}
 
             {/* Controles flotantes inferiores sobre el visor */}
             <div style={{ position: 'absolute', bottom: '10px', left: '10px', right: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', pointerEvents: 'none' }}>
-              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', background: 'rgba(0,0,0,0.65)', padding: '3px 8px', borderRadius: '4px' }}>
+              <span style={{ fontSize: '0.68rem', color: '#e2e8f0', background: 'rgba(0,0,0,0.65)', padding: '3px 8px', borderRadius: '4px' }}>
                 🖱️ Rotar: Clic izq | Paneo: Clic der | Zoom: Rueda (GPU On-Demand)
               </span>
 
@@ -1101,24 +1093,25 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
             <div style={{
               marginTop: '10px',
               padding: '10px 12px',
-              background: 'rgba(56, 189, 248, 0.05)',
-              border: '1px solid rgba(56, 189, 248, 0.2)',
+              background: 'var(--wjg-tone-cyan-bg)',
+              border: '1px solid var(--wjg-tone-cyan-border)',
               borderRadius: '10px'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Layers size={14} color="var(--brand-cyan)" />
                   <span>Inspección de Capas Z (Rayos X / Corte Slicer): <strong>{corteCapasZPorcentaje}%</strong></span>
                 </span>
                 {corteCapasZPorcentaje < 100 && (
-                  <button
+                  <WjgButton
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    variant="secondary"
+                    size="sm"
                     style={{ fontSize: '0.68rem', padding: '2px 8px' }}
                     onClick={() => setCorteCapasZPorcentaje(100)}
                   >
                     Ver 100% Completo
-                  </button>
+                  </WjgButton>
                 )}
               </div>
               <input
@@ -1132,13 +1125,14 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
               />
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.71rem', color: 'var(--text-muted)', marginTop: '4px', flexWrap: 'wrap', gap: '6px' }}>
                 <span>
-                  🔥 Superficie en voladizo (&gt;45°): <strong style={{ color: (orientacionMetrics?.overhangPercentage || 0) > 25 ? '#fb923c' : '#34d399' }}>{orientacionMetrics?.overhangPercentage || 0}%</strong>
+                  🔥 Superficie en voladizo (&gt;45°): <strong style={{ color: (orientacionMetrics?.overhangPercentage || 0) > 25 ? 'var(--wjg-tone-warning-text)' : 'var(--wjg-tone-success-text)' }}>{orientacionMetrics?.overhangPercentage || 0}%</strong>
                 </span>
                 {orientacionMetrics && orientacionMetrics.overhangPercentage > 20 && (
-                  <button
+                  <WjgButton
                     type="button"
-                    className="btn btn-secondary btn-sm"
-                    style={{ fontSize: '0.68rem', padding: '2px 8px', borderColor: 'rgba(249, 115, 22, 0.4)', color: '#fdba74' }}
+                    variant="warning"
+                    size="sm"
+                    style={{ fontSize: '0.68rem', padding: '2px 8px' }}
                     onClick={() => {
                       const recSoportes = orientacionMetrics.overhangPercentage > 35 ? 1.30 : 1.25;
                       setFactorSoportes(recSoportes);
@@ -1146,7 +1140,7 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                     }}
                   >
                     Aplicar factor de soporte sugerido ({orientacionMetrics.overhangPercentage > 35 ? '+30%' : '+25%'})
-                  </button>
+                  </WjgButton>
                 )}
               </div>
             </div>
@@ -1157,8 +1151,8 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
             <div style={{
               marginTop: '12px',
               padding: '10px 14px',
-              background: 'rgba(56, 189, 248, 0.08)',
-              border: '1px solid rgba(56, 189, 248, 0.3)',
+              background: 'var(--wjg-tone-cyan-bg)',
+              border: '1px solid var(--wjg-tone-cyan-border)',
               borderRadius: '10px',
               display: 'flex',
               alignItems: 'center',
@@ -1170,12 +1164,12 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                 <img 
                   src={snapshotUrl} 
                   alt="Captura 3D" 
-                  style={{ width: '48px', height: '48px', borderRadius: '8px', objectFit: 'cover', border: '1px solid rgba(56, 189, 248, 0.4)' }}
+                  style={{ width: '48px', height: '48px', borderRadius: '8px', objectFit: 'cover', border: '1px solid var(--wjg-tone-cyan-border)' }}
                 />
                 <div>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <Check size={14} color="var(--brand-cyan)" />
-                    <span style={{ color: 'var(--brand-cyan)' }}>Captura 3D lista</span>
+                    <span style={{ color: 'var(--wjg-tone-cyan-text)' }}>Captura 3D lista</span>
                   </div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                     Se incluirá automáticamente en la cotización y el PDF oficial
@@ -1184,25 +1178,28 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
               </div>
 
               <div style={{ display: 'flex', gap: '6px' }}>
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<Download size={13} />}
                   style={{ fontSize: '0.72rem', padding: '4px 8px' }}
                   onClick={() => downloadDataUrl(snapshotUrl, `${analysis?.fileName.replace(/\.stl$/i, '') || 'modelo_3d'}_render.png`)}
                   title="Descargar imagen PNG al dispositivo"
                 >
-                  <Download size={13} />
-                  <span>Descargar PNG</span>
-                </button>
-                <button
+                  Descargar PNG
+                </WjgButton>
+                <WjgButton
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  variant="secondary"
+                  size="sm"
                   style={{ fontSize: '0.72rem', padding: '4px 8px' }}
                   onClick={() => setSnapshotUrl(null)}
                   title="Eliminar captura actual"
+                  aria-label="Eliminar captura actual"
                 >
                   <Trash2 size={13} />
-                </button>
+                </WjgButton>
               </div>
             </div>
           )}
@@ -1214,26 +1211,26 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
               padding: '14px',
               borderRadius: '10px',
               background: analysis.meshHealth.isWatertight 
-                ? 'rgba(16, 185, 129, 0.08)' 
+                ? 'var(--wjg-tone-success-bg)' 
                 : analysis.meshHealth.status === 'advertencia' 
-                  ? 'rgba(234, 179, 8, 0.08)' 
-                  : 'rgba(239, 68, 68, 0.09)',
+                  ? 'var(--wjg-tone-warning-bg)' 
+                  : 'var(--wjg-tone-danger-bg)',
               border: `1px solid ${
                 analysis.meshHealth.isWatertight 
-                  ? 'rgba(16, 185, 129, 0.35)' 
+                  ? 'var(--wjg-tone-success-border)' 
                   : analysis.meshHealth.status === 'advertencia' 
-                    ? 'rgba(234, 179, 8, 0.35)' 
-                    : 'rgba(239, 68, 68, 0.35)'
+                    ? 'var(--wjg-tone-warning-border)' 
+                    : 'var(--wjg-tone-danger-border)'
               }`
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   {analysis.meshHealth.isWatertight ? (
-                    <ShieldCheck size={18} color="#34d399" />
+                    <ShieldCheck size={18} color="var(--wjg-tone-success-text)" />
                   ) : (
-                    <AlertTriangle size={18} color={analysis.meshHealth.status === 'advertencia' ? '#fbbf24' : '#f87171'} />
+                    <AlertTriangle size={18} color={analysis.meshHealth.status === 'advertencia' ? 'var(--wjg-tone-warning-text)' : 'var(--wjg-tone-danger-text)'} />
                   )}
-                  <span style={{ fontWeight: 800, fontSize: '0.86rem', color: '#fff' }}>
+                  <span style={{ fontWeight: 800, fontSize: '0.86rem', color: 'var(--text-main)' }}>
                     {analysis.meshHealth.isWatertight 
                       ? 'Malla Hermética (Watertight / Manifold)' 
                       : `Atención: ${analysis.meshHealth.openEdgesCount} Aristas/Caras Abiertas`}
@@ -1245,8 +1242,9 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                   fontWeight: 700,
                   padding: '2px 8px',
                   borderRadius: '9999px',
-                  background: analysis.meshHealth.isWatertight ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)',
-                  color: analysis.meshHealth.isWatertight ? '#34d399' : '#f87171'
+                  background: analysis.meshHealth.isWatertight ? 'var(--wjg-tone-success-bg)' : 'var(--wjg-tone-danger-bg)',
+                  color: analysis.meshHealth.isWatertight ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-danger-text)',
+                  border: `1px solid ${analysis.meshHealth.isWatertight ? 'var(--wjg-tone-success-border)' : 'var(--wjg-tone-danger-border)'}`
                 }}>
                   {analysis.meshHealth.isWatertight ? '100% CERRADA' : 'NO HERMÉTICA'}
                 </span>
@@ -1258,43 +1256,46 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
 
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 {analysis.meshHealth.openEdgesCount > 0 && (
-                  <button
+                  <WjgButton
                     type="button"
-                    className={`btn btn-sm ${mostrarAristasAbiertas ? 'btn-danger' : 'btn-secondary'}`}
+                    variant={mostrarAristasAbiertas ? 'danger' : 'secondary'}
+                    size="sm"
+                    leftIcon={mostrarAristasAbiertas ? <EyeOff size={13} /> : <Eye size={13} />}
                     style={{ fontSize: '0.74rem', padding: '5px 10px' }}
                     onClick={() => setMostrarAristasAbiertas(!mostrarAristasAbiertas)}
                     title="Dibuja las aristas con fugas en rojo brillante sobre el modelo 3D"
                   >
-                    {mostrarAristasAbiertas ? <EyeOff size={13} /> : <Eye size={13} />}
-                    <span>{mostrarAristasAbiertas ? 'Ocultar Líneas Rojas' : 'Ver Caras Abiertas en 3D'}</span>
-                  </button>
+                    {mostrarAristasAbiertas ? 'Ocultar Líneas Rojas' : 'Ver Caras Abiertas en 3D'}
+                  </WjgButton>
                 )}
 
                 {analysis.meshHealth.openEdgesCount > 0 && (
-                  <button
+                  <WjgButton
                     type="button"
-                    className="btn btn-cyan btn-sm"
+                    variant="cyan"
+                    size="sm"
+                    leftIcon={<Wrench size={13} />}
                     style={{ fontSize: '0.74rem', padding: '5px 12px', fontWeight: 700 }}
                     onClick={handleRepararMalla}
                     disabled={isRepairing}
                     title="Soldar vértices y sellar orificios simples"
                   >
-                    <Wrench size={13} />
-                    <span>{isRepairing ? 'Soldando Malla...' : '🛠️ Reparar Malla Automáticamente'}</span>
-                  </button>
+                    {isRepairing ? 'Soldando Malla...' : '🛠️ Reparar Malla Automáticamente'}
+                  </WjgButton>
                 )}
 
                 {repairResult && (
-                  <button
+                  <WjgButton
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<Download size={13} />}
                     style={{ fontSize: '0.74rem', padding: '5px 10px' }}
                     onClick={handleDescargarSTLReparado}
                     title="Descargar archivo STL corregido a tu equipo"
                   >
-                    <Download size={13} />
-                    <span>📥 Descargar STL Reparado</span>
-                  </button>
+                    📥 Descargar STL Reparado
+                  </WjgButton>
                 )}
               </div>
 
@@ -1302,17 +1303,17 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                 <div style={{
                   marginTop: '10px',
                   padding: '8px 10px',
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  border: '1px solid rgba(16, 185, 129, 0.3)',
+                  background: 'var(--wjg-tone-success-bg)',
+                  border: '1px solid var(--wjg-tone-success-border)',
                   borderRadius: '6px',
                   fontSize: '0.74rem',
-                  color: '#34d399'
+                  color: 'var(--wjg-tone-success-text)'
                 }}>
                   ✅ <strong>Resultado:</strong> Se soldaron {repairResult.weldedVertices} vértices y se sellaron {repairResult.healedHoles} orificios. Aristas abiertas reducidas de {repairResult.initialOpen} a {repairResult.finalOpen}.
                 </div>
               )}
 
-              <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+              <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)' }}>
                 <button
                   type="button"
                   onClick={() => setMostrarGuiaReparacion(!mostrarGuiaReparacion)}
@@ -1336,13 +1337,13 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                   <div style={{
                     marginTop: '8px',
                     padding: '10px',
-                    background: 'rgba(0,0,0,0.35)',
+                    background: 'var(--bg-elevated)',
                     borderRadius: '8px',
                     fontSize: '0.72rem',
                     color: 'var(--text-subtle)',
                     lineHeight: 1.5
                   }}>
-                    <div style={{ marginBottom: '6px', color: '#e2e8f0', fontWeight: 700 }}>
+                    <div style={{ marginBottom: '6px', color: 'var(--text-main)', fontWeight: 700 }}>
                       📌 ¿Qué es una cara o arista abierta?
                     </div>
                     <div>
@@ -1356,80 +1357,91 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
 
           {/* PANEL DE ROTACIÓN Y ORIENTACIÓN 3D */}
           <div style={{
-            background: 'rgba(255, 255, 255, 0.03)',
+            background: 'var(--bg-elevated)',
             border: '1px solid var(--border-subtle)',
             borderRadius: '10px',
             padding: '12px',
             marginTop: '12px'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <RotateCw size={14} color="var(--brand-cyan)" />
                 <span>Orientación de la Pieza (Rotar Ejes en GPU)</span>
               </div>
               {(rotacionX !== 0 || rotacionY !== 0 || rotacionZ !== 0) && (
-                <button 
+                <WjgButton
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<RefreshCw size={11} />}
                   style={{ fontSize: '0.7rem', padding: '2px 8px' }}
                   onClick={handleResetRotacion}
                   title="Restablecer rotación nativa"
                 >
-                  <RefreshCw size={11} />
-                  <span>Reset (0°)</span>
-                </button>
+                  Reset (0°)
+                </WjgButton>
               )}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px', marginBottom: '8px' }}>
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ justifyContent: 'center', fontSize: '0.76rem', padding: '7px 8px', color: rotacionX === 90 ? 'var(--brand-cyan)' : undefined }}
+                variant={rotacionX === 90 ? 'cyan' : 'secondary'}
+                size="sm"
+                fullWidth
+                style={{ fontSize: '0.76rem', padding: '7px 8px' }}
                 onClick={() => handleRotarX(90)}
                 disabled={!analysis}
               >
-                <span>↕️ Parar Vertical (+90° X)</span>
-              </button>
-              <button
+                ↕️ Parar Vertical (+90° X)
+              </WjgButton>
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ justifyContent: 'center', fontSize: '0.76rem', padding: '7px 8px', color: rotacionX === 270 ? 'var(--brand-cyan)' : undefined }}
+                variant={rotacionX === 270 ? 'cyan' : 'secondary'}
+                size="sm"
+                fullWidth
+                style={{ fontSize: '0.76rem', padding: '7px 8px' }}
                 onClick={() => handleRotarX(-90)}
                 disabled={!analysis}
               >
-                <span>↔️ Acostar Horizontal (-90° X)</span>
-              </button>
+                ↔️ Acostar Horizontal (-90° X)
+              </WjgButton>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ justifyContent: 'center', fontSize: '0.72rem', padding: '5px' }}
+                variant="secondary"
+                size="sm"
+                fullWidth
+                style={{ fontSize: '0.72rem', padding: '5px' }}
                 onClick={() => handleRotarY(90)}
                 disabled={!analysis}
               >
-                <span>🔄 Girar Y (+90°)</span>
-              </button>
-              <button
+                🔄 Girar Y (+90°)
+              </WjgButton>
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ justifyContent: 'center', fontSize: '0.72rem', padding: '5px' }}
+                variant="secondary"
+                size="sm"
+                fullWidth
+                style={{ fontSize: '0.72rem', padding: '5px' }}
                 onClick={() => handleRotarZ(90)}
                 disabled={!analysis}
               >
-                <span>↪️ Rotar Z (+90°)</span>
-              </button>
-              <button
+                ↪️ Rotar Z (+90°)
+              </WjgButton>
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
-                style={{ justifyContent: 'center', fontSize: '0.72rem', padding: '5px' }}
+                variant="secondary"
+                size="sm"
+                fullWidth
+                style={{ fontSize: '0.72rem', padding: '5px' }}
                 onClick={() => handleRotarX(180)}
                 disabled={!analysis}
               >
-                <span>🔃 Invertir (180°)</span>
-              </button>
+                🔃 Invertir (180°)
+              </WjgButton>
             </div>
 
             <div style={{ fontSize: '0.7rem', color: 'var(--text-subtle)', marginTop: '8px', textAlign: 'center' }}>
@@ -1451,14 +1463,17 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
           {/* Panel de Dimensiones y Escalado */}
           <div className="glass-card" style={{ margin: 0, padding: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Maximize2 size={16} color="var(--brand-cyan)" />
                 <span>Dimensiones y Escala del Modelo</span>
               </div>
 
               {analysis && (
-                <button 
-                  className="btn btn-secondary btn-sm"
+                <WjgButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={<RefreshCw size={11} />}
                   style={{ padding: '3px 8px', fontSize: '0.72rem' }}
                   onClick={() => {
                     setEscalaPorcentaje(100);
@@ -1468,19 +1483,18 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                   }}
                   title="Restablecer a tamaño original 100%"
                 >
-                  <RefreshCw size={11} />
-                  <span>100%</span>
-                </button>
+                  100%
+                </WjgButton>
               )}
             </div>
 
             {/* Tarjetas de Medidas X, Y, Z Orientadas */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '16px' }}>
-              <div style={{ background: validacionCama.excedeZ ? 'rgba(239, 68, 68, 0.14)' : 'rgba(56, 189, 248, 0.08)', border: `1px solid ${validacionCama.excedeZ ? 'rgba(239, 68, 68, 0.5)' : 'rgba(56, 189, 248, 0.25)'}`, padding: '10px', borderRadius: '8px', textAlign: 'center' }}>
-                <div style={{ fontSize: '0.7rem', fontWeight: 700, color: validacionCama.excedeZ ? '#fca5a5' : 'var(--brand-cyan)', textTransform: 'uppercase' }}>
+              <div style={{ background: validacionCama.excedeZ ? 'var(--wjg-tone-danger-bg)' : 'var(--wjg-tone-cyan-bg)', border: `1px solid ${validacionCama.excedeZ ? 'var(--wjg-tone-danger-border)' : 'var(--wjg-tone-cyan-border)'}`, padding: '10px', borderRadius: '8px', textAlign: 'center' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 700, color: validacionCama.excedeZ ? 'var(--wjg-tone-danger-text)' : 'var(--wjg-tone-cyan-text)', textTransform: 'uppercase' }}>
                   Z — Altura (↕️)
                 </div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fff', margin: '4px 0' }}>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', margin: '4px 0' }}>
                   {dimensionesEscaladas.z} <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-muted)' }}>mm</span>
                 </div>
                 <div style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>
@@ -1488,11 +1502,11 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                 </div>
               </div>
 
-              <div style={{ background: validacionCama.excedeX ? 'rgba(239, 68, 68, 0.14)' : 'rgba(27, 98, 177, 0.1)', border: `1px solid ${validacionCama.excedeX ? 'rgba(239, 68, 68, 0.5)' : 'rgba(27, 98, 177, 0.3)'}`, padding: '10px', borderRadius: '8px', textAlign: 'center' }}>
-                <div style={{ fontSize: '0.7rem', fontWeight: 700, color: validacionCama.excedeX ? '#fca5a5' : 'var(--brand-blue)', textTransform: 'uppercase' }}>
+              <div style={{ background: validacionCama.excedeX ? 'var(--wjg-tone-danger-bg)' : 'rgba(27, 98, 177, 0.1)', border: `1px solid ${validacionCama.excedeX ? 'var(--wjg-tone-danger-border)' : 'rgba(27, 98, 177, 0.3)'}`, padding: '10px', borderRadius: '8px', textAlign: 'center' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 700, color: validacionCama.excedeX ? 'var(--wjg-tone-danger-text)' : 'var(--brand-blue)', textTransform: 'uppercase' }}>
                   X — Ancho (↔️)
                 </div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fff', margin: '4px 0' }}>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', margin: '4px 0' }}>
                   {dimensionesEscaladas.x} <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-muted)' }}>mm</span>
                 </div>
                 <div style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>
@@ -1500,11 +1514,11 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                 </div>
               </div>
 
-              <div style={{ background: validacionCama.excedeY ? 'rgba(239, 68, 68, 0.14)' : 'rgba(139, 92, 246, 0.08)', border: `1px solid ${validacionCama.excedeY ? 'rgba(239, 68, 68, 0.5)' : 'rgba(139, 92, 246, 0.25)'}`, padding: '10px', borderRadius: '8px', textAlign: 'center' }}>
-                <div style={{ fontSize: '0.7rem', fontWeight: 700, color: validacionCama.excedeY ? '#fca5a5' : 'var(--brand-purple)', textTransform: 'uppercase' }}>
+              <div style={{ background: validacionCama.excedeY ? 'var(--wjg-tone-danger-bg)' : 'rgba(139, 92, 246, 0.08)', border: `1px solid ${validacionCama.excedeY ? 'var(--wjg-tone-danger-border)' : 'rgba(139, 92, 246, 0.25)'}`, padding: '10px', borderRadius: '8px', textAlign: 'center' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 700, color: validacionCama.excedeY ? 'var(--wjg-tone-danger-text)' : 'var(--brand-purple)', textTransform: 'uppercase' }}>
                   Y — Fondo (↗️)
                 </div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fff', margin: '4px 0' }}>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', margin: '4px 0' }}>
                   {dimensionesEscaladas.y} <span style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--text-muted)' }}>mm</span>
                 </div>
                 <div style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>
@@ -1515,12 +1529,12 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
 
             {analysis?.wasConvertedFromMeters && (
               <div style={{
-                background: 'rgba(56, 189, 248, 0.12)',
-                border: '1px solid rgba(56, 189, 248, 0.3)',
+                background: 'var(--wjg-tone-cyan-bg)',
+                border: '1px solid var(--wjg-tone-cyan-border)',
                 borderRadius: '8px',
                 padding: '8px 12px',
                 fontSize: '0.75rem',
-                color: 'var(--brand-cyan)',
+                color: 'var(--wjg-tone-cyan-text)',
                 marginBottom: '12px',
                 display: 'flex',
                 alignItems: 'center',
@@ -1533,12 +1547,12 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
 
             {analysis?.wasLikelyInCentimeters && escalaPorcentaje === 100 && (
               <div style={{
-                background: 'rgba(234, 179, 8, 0.12)',
-                border: '1px solid rgba(234, 179, 8, 0.35)',
+                background: 'var(--wjg-tone-warning-bg)',
+                border: '1px solid var(--wjg-tone-warning-border)',
                 borderRadius: '8px',
                 padding: '10px 12px',
                 fontSize: '0.75rem',
-                color: '#fde047',
+                color: 'var(--wjg-tone-warning-text)',
                 marginBottom: '12px',
                 display: 'flex',
                 alignItems: 'center',
@@ -1552,14 +1566,15 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                     <strong>¿Modelo en centímetros?</strong> Mide {dimensionesEscaladas.z} mm ({Number((dimensionesEscaladas.z / 10).toFixed(1))} cm).
                   </span>
                 </div>
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-sm btn-cyan"
+                  variant="cyan"
+                  size="sm"
                   style={{ padding: '3px 10px', fontSize: '0.72rem', whiteSpace: 'nowrap' }}
                   onClick={() => setEscalaPorcentaje(1000)}
                 >
                   Escalar ×10 (cm → mm)
-                </button>
+                </WjgButton>
               </div>
             )}
 
@@ -1591,30 +1606,32 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
             </div>
 
             {/* Slider de porcentaje y atajos de escala */}
-            <div style={{ background: 'rgba(0,0,0,0.2)', padding: '10px', borderRadius: '8px' }}>
+            <div style={{ background: 'var(--bg-elevated)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                   Factor de Escala: <strong>{escalaPorcentaje}%</strong>
                 </span>
                 <div style={{ display: 'flex', gap: '6px' }}>
-                  <button
+                  <WjgButton
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    variant="secondary"
+                    size="sm"
                     style={{ padding: '2px 8px', fontSize: '0.7rem' }}
                     onClick={() => setEscalaPorcentaje(prev => Number((prev * 10).toFixed(1)))}
                     disabled={!analysis}
                   >
                     ×10 (cm→mm)
-                  </button>
-                  <button
+                  </WjgButton>
+                  <WjgButton
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    variant="secondary"
+                    size="sm"
                     style={{ padding: '2px 8px', fontSize: '0.7rem' }}
                     onClick={() => setEscalaPorcentaje(prev => Number(Math.max(1, prev / 10).toFixed(1)))}
                     disabled={!analysis}
                   >
                     ÷10
-                  </button>
+                  </WjgButton>
                 </div>
               </div>
               <input 
@@ -1633,29 +1650,31 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
           {/* Panel Dual de Cálculo de Material (SLA Resina + FDM Filamento) */}
           <div className="glass-card highlight" style={{ margin: 0, padding: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
-              <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Scale size={16} color="var(--brand-cyan)" />
                 <span>Estimador de Material & Costo</span>
               </div>
 
               {/* Conmutador de Tecnología */}
-              <div style={{ display: 'flex', gap: '6px', background: 'rgba(0,0,0,0.35)', padding: '4px', borderRadius: '8px' }}>
-                <button
+              <div style={{ display: 'flex', gap: '6px', background: 'var(--bg-elevated)', padding: '4px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                <WjgButton
                   type="button"
-                  className={`btn btn-sm ${tecnologiaSeleccionada === 'SLA_RESINA' ? 'btn-cyan' : 'btn-secondary'}`}
+                  variant={tecnologiaSeleccionada === 'SLA_RESINA' ? 'cyan' : 'secondary'}
+                  size="sm"
                   style={{ fontSize: '0.75rem', padding: '5px 10px', fontWeight: 700 }}
                   onClick={() => handleCambiarTecnologia('SLA_RESINA')}
                 >
                   🧪 SLA Resina
-                </button>
-                <button
+                </WjgButton>
+                <WjgButton
                   type="button"
-                  className={`btn btn-sm ${tecnologiaSeleccionada === 'FDM_FILAMENTO' ? 'btn-cyan' : 'btn-secondary'}`}
+                  variant={tecnologiaSeleccionada === 'FDM_FILAMENTO' ? 'cyan' : 'secondary'}
+                  size="sm"
                   style={{ fontSize: '0.75rem', padding: '5px 10px', fontWeight: 700 }}
                   onClick={() => handleCambiarTecnologia('FDM_FILAMENTO')}
                 >
                   🧵 FDM Filamento
-                </button>
+                </WjgButton>
               </div>
             </div>
 
@@ -1679,28 +1698,30 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                   <div>
                     <label className="form-label" style={{ fontSize: '0.72rem' }}>Estructura Interna SLA</label>
                     <div style={{ display: 'flex', gap: '4px' }}>
-                      <button 
+                      <WjgButton
                         type="button"
-                        className={`btn btn-sm ${modoAhuecado === 'solido' ? 'btn-cyan' : 'btn-secondary'}`}
+                        variant={modoAhuecado === 'solido' ? 'cyan' : 'secondary'}
+                        size="sm"
                         style={{ flex: 1, padding: '6px 4px', fontSize: '0.74rem', fontWeight: 700 }}
                         onClick={() => setModoAhuecado('solido')}
                       >
                         🧱 Sólido (100%)
-                      </button>
-                      <button 
+                      </WjgButton>
+                      <WjgButton
                         type="button"
-                        className={`btn btn-sm ${modoAhuecado === 'ahuecado' ? 'btn-cyan' : 'btn-secondary'}`}
+                        variant={modoAhuecado === 'ahuecado' ? 'cyan' : 'secondary'}
+                        size="sm"
                         style={{ flex: 1, padding: '6px 4px', fontSize: '0.74rem', fontWeight: 700 }}
                         onClick={() => setModoAhuecado('ahuecado')}
                       >
                         🏺 Ahuecado ({porcentajeAhuecado}%)
-                      </button>
+                      </WjgButton>
                     </div>
                   </div>
                 </div>
 
                 {modoAhuecado === 'ahuecado' && (
-                  <div style={{ background: 'rgba(234, 179, 8, 0.1)', border: '1px solid rgba(234, 179, 8, 0.3)', borderRadius: '8px', padding: '8px 12px', fontSize: '0.74rem', color: '#fde047', marginBottom: '12px' }}>
+                  <div style={{ background: 'var(--wjg-tone-warning-bg)', border: '1px solid var(--wjg-tone-warning-border)', borderRadius: '8px', padding: '8px 12px', fontSize: '0.74rem', color: 'var(--wjg-tone-warning-text)', marginBottom: '12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                       <span>🏺 <strong>Porcentaje de masa ahuecada:</strong> {porcentajeAhuecado}%</span>
                       <span>Ahorro: {100 - porcentajeAhuecado}%</span>
@@ -1717,10 +1738,10 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                   </div>
                 )}
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', background: 'rgba(0,0,0,0.3)', padding: '12px', borderRadius: '10px', marginBottom: '14px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', background: 'var(--bg-elevated)', padding: '12px', borderRadius: '10px', marginBottom: '14px', border: '1px solid var(--border-subtle)' }}>
                   <div>
                     <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Volumen 3D:</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff' }}>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)' }}>
                       {volumenEscaladoCm3} <span style={{ fontSize: '0.75rem', fontWeight: 500 }}>cm³</span>
                     </div>
                   </div>
@@ -1734,7 +1755,7 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
 
                   <div>
                     <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Con Soportes (+{Math.round((factorSoportes - 1) * 100)}%):</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fde047' }}>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--wjg-tone-warning-text)' }}>
                       {estimacionResina.gramosTotales} <span style={{ fontSize: '0.75rem', fontWeight: 500 }}>g</span>
                     </div>
                   </div>
@@ -1742,7 +1763,7 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                   <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Costo estimado de resina:</span>
-                  <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fff' }}>
+                  <span style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>
                     ${estimacionResina.costoAproxCOP.toLocaleString('es-CO')} COP
                   </span>
                 </div>
@@ -1775,27 +1796,29 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                   <div>
                     <label className="form-label" style={{ fontSize: '0.72rem' }}>Paredes Perimetrales (Shells)</label>
                     <div style={{ display: 'flex', gap: '4px' }}>
-                      <button
+                      <WjgButton
                         type="button"
-                        className={`btn btn-sm ${grosorParedFdmMm === 1.2 ? 'btn-cyan' : 'btn-secondary'}`}
+                        variant={grosorParedFdmMm === 1.2 ? 'cyan' : 'secondary'}
+                        size="sm"
                         style={{ flex: 1, padding: '6px 4px', fontSize: '0.72rem', fontWeight: 700 }}
                         onClick={() => setGrosorParedFdmMm(1.2)}
                       >
                         3 Perím. (1.2mm)
-                      </button>
-                      <button
+                      </WjgButton>
+                      <WjgButton
                         type="button"
-                        className={`btn btn-sm ${grosorParedFdmMm === 2.0 ? 'btn-cyan' : 'btn-secondary'}`}
+                        variant={grosorParedFdmMm === 2.0 ? 'cyan' : 'secondary'}
+                        size="sm"
                         style={{ flex: 1, padding: '6px 4px', fontSize: '0.72rem', fontWeight: 700 }}
                         onClick={() => setGrosorParedFdmMm(2.0)}
                       >
                         5 Perím. (2.0mm)
-                      </button>
+                      </WjgButton>
                     </div>
                   </div>
                 </div>
 
-                <div style={{ background: 'rgba(249, 115, 22, 0.08)', border: '1px solid rgba(249, 115, 22, 0.28)', borderRadius: '8px', padding: '8px 12px', fontSize: '0.74rem', color: '#fdba74', marginBottom: '12px' }}>
+                <div style={{ background: 'var(--wjg-tone-warning-bg)', border: '1px solid var(--wjg-tone-warning-border)', borderRadius: '8px', padding: '8px 12px', fontSize: '0.74rem', color: 'var(--wjg-tone-warning-text)', marginBottom: '12px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                     <span>🧵 <strong>Densidad de Relleno Interno (Infill FDM):</strong> {infillFdmPorcentaje}%</span>
                     <span>{infillFdmPorcentaje <= 15 ? 'Estándar Decorativo' : infillFdmPorcentaje <= 35 ? 'Funcional Fuerte' : 'Alta Resistencia'}</span>
@@ -1811,24 +1834,24 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', background: 'rgba(0,0,0,0.3)', padding: '12px', borderRadius: '10px', marginBottom: '14px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', background: 'var(--bg-elevated)', padding: '12px', borderRadius: '10px', marginBottom: '14px', border: '1px solid var(--border-subtle)' }}>
                   <div>
                     <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Volumen Total:</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff' }}>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)' }}>
                       {volumenEscaladoCm3} <span style={{ fontSize: '0.75rem', fontWeight: 500 }}>cm³</span>
                     </div>
                   </div>
 
                   <div>
                     <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Filamento Neto:</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fb923c' }}>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--wjg-tone-warning-text)' }}>
                       {estimacionFilamento.gramosNetos} <span style={{ fontSize: '0.75rem', fontWeight: 500 }}>g</span>
                     </div>
                   </div>
 
                   <div>
                     <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Con Soportes (+{Math.round((factorSoportesFdm - 1) * 100)}%):</div>
-                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fde047' }}>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--wjg-tone-warning-text)' }}>
                       {estimacionFilamento.gramosTotales} <span style={{ fontSize: '0.75rem', fontWeight: 500 }}>g</span>
                     </div>
                   </div>
@@ -1836,11 +1859,11 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                   <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Costo estimado de filamento:</span>
-                  <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fff' }}>
+                  <span style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>
                     ${estimacionFilamento.costoAproxCOP.toLocaleString('es-CO')} COP
                   </span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', fontSize: '0.8rem', color: '#fb923c' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', fontSize: '0.8rem', color: 'var(--wjg-tone-warning-text)' }}>
                   <span>⏱️ Tiempo estimado impresión FDM:</span>
                   <strong>{Math.floor(tiempoEstimadoFdmMin / 60)}h {tiempoEstimadoFdmMin % 60}m ({tiempoEstimadoFdmMin} min)</strong>
                 </div>
@@ -1848,7 +1871,7 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
             )}
 
             {analysis?.isVolumeEstimated && (
-              <div style={{ background: 'rgba(234, 179, 8, 0.12)', border: '1px solid rgba(234, 179, 8, 0.35)', borderRadius: '8px', padding: '8px 12px', fontSize: '0.74rem', color: '#fde047', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <div style={{ background: 'var(--wjg-tone-warning-bg)', border: '1px solid var(--wjg-tone-warning-border)', borderRadius: '8px', padding: '8px 12px', fontSize: '0.74rem', color: 'var(--wjg-tone-warning-text)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Info size={14} />
                 <span>Malla con caras abiertas: Volumen estimado al 65% de la caja envolvente para proteger el cálculo.</span>
               </div>
@@ -1856,7 +1879,7 @@ export const STLAnalyzer: React.FC<STLAnalyzerProps> = ({
 
             {/* Costo opcional de licencia si se adjuntó URL de Cults3D / CGTrader */}
             {urlReferenciaModelo.trim() && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '12px', padding: '8px 10px', background: 'rgba(0,0,0,0.22)', borderRadius: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '12px', padding: '8px 10px', background: 'var(--bg-elevated)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
                 <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                   🔗 Costo de compra del archivo STL (COP, opcional):
                 </span>

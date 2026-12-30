@@ -109,10 +109,10 @@ export const OwnerBadgeSelector: React.FC<OwnerBadgeSelectorProps> = ({
             left: 0,
             zIndex: 60,
             minWidth: '175px',
-            background: '#0f172a',
-            border: '1px solid rgba(56, 189, 248, 0.35)',
+            background: 'var(--bg-popover)',
+            border: '1px solid var(--border-specular)',
             borderRadius: '10px',
-            boxShadow: '0 14px 32px rgba(0, 0, 0, 0.65)',
+            boxShadow: 'var(--shadow-popover)',
             padding: '4px',
             display: 'flex',
             flexDirection: 'column',
@@ -124,7 +124,7 @@ export const OwnerBadgeSelector: React.FC<OwnerBadgeSelectorProps> = ({
             style={{
               fontSize: '0.64rem',
               fontWeight: 800,
-              color: '#94a3b8',
+              color: 'var(--text-muted)',
               textTransform: 'uppercase',
               letterSpacing: '0.04em',
               padding: '4px 8px'
@@ -150,7 +150,7 @@ export const OwnerBadgeSelector: React.FC<OwnerBadgeSelectorProps> = ({
                   borderRadius: '7px',
                   border: 'none',
                   background: isSelected ? itemMeta.bg : 'transparent',
-                  color: isSelected ? itemMeta.color : '#e2e8f0',
+                  color: isSelected ? itemMeta.color : 'var(--text-main)',
                   fontSize: '0.75rem',
                   fontWeight: isSelected ? 800 : 600,
                   cursor: 'pointer',
@@ -172,7 +172,7 @@ export const OwnerBadgeSelector: React.FC<OwnerBadgeSelectorProps> = ({
               </button>
             );
           })}
-          <div style={{ height: '1px', background: 'rgba(255,255,255,0.08)', margin: '2px 4px' }} />
+          <div style={{ height: '1px', background: 'var(--border-subtle)', margin: '2px 4px' }} />
           <button
             type="button"
             onClick={(e) => handleSelect(e, null)}
@@ -185,8 +185,8 @@ export const OwnerBadgeSelector: React.FC<OwnerBadgeSelectorProps> = ({
               padding: '6px 8px',
               borderRadius: '7px',
               border: 'none',
-              background: meta.isUnassigned ? 'rgba(245, 158, 11, 0.14)' : 'transparent',
-              color: '#fbbf24',
+              background: meta.isUnassigned ? 'var(--wjg-tone-warning-bg)' : 'transparent',
+              color: 'var(--wjg-tone-warning-text)',
               fontSize: '0.74rem',
               fontWeight: meta.isUnassigned ? 800 : 600,
               cursor: 'pointer',

@@ -59,52 +59,54 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
         <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span>Tipo / Estado de la Cotización</span>
           {tieneItemsPendientes && (
-            <span style={{ color: '#fde047', fontSize: '0.75rem', fontWeight: 600 }}>
+            <span style={{ color: 'var(--wjg-tone-warning-text)', fontSize: '0.75rem', fontWeight: 600 }}>
               ⚠️ Contiene piezas con medidas pendientes
             </span>
           )}
         </label>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))', gap: '8px' }}>
-          <button
+          <WjgButton
             type="button"
-            className={`btn btn-sm ${tipoEstado === 'Enviada' ? 'btn-primary' : 'btn-secondary'}`}
+            variant={tipoEstado === 'Enviada' ? 'primary' : 'secondary'}
+            size="sm"
             onClick={() => setTipoEstado('Enviada')}
           >
             Oficial (Enviada)
-          </button>
-          <button
+          </WjgButton>
+          <WjgButton
             type="button"
-            className={`btn btn-sm ${tipoEstado === 'Parcial' ? 'btn-cyan' : 'btn-secondary'}`}
-            style={tipoEstado === 'Parcial' ? { background: '#ca8a04', color: '#fff', borderColor: '#eab308' } : {}}
+            variant={tipoEstado === 'Parcial' ? 'warning' : 'secondary'}
+            size="sm"
             onClick={() => setTipoEstado('Parcial')}
           >
             🟡 Parcial
-          </button>
-          <button
+          </WjgButton>
+          <WjgButton
             type="button"
-            className={`btn btn-sm ${tipoEstado === 'Borrador' ? 'btn-cyan' : 'btn-secondary'}`}
+            variant={tipoEstado === 'Borrador' ? 'cyan' : 'secondary'}
+            size="sm"
             onClick={() => setTipoEstado('Borrador')}
           >
             Borrador
-          </button>
+          </WjgButton>
           {esEdicion && (
             <>
-              <button
+              <WjgButton
                 type="button"
-                className={`btn btn-sm ${tipoEstado === 'Aceptada' ? 'btn-cyan' : 'btn-secondary'}`}
-                style={tipoEstado === 'Aceptada' ? { background: '#10b981', color: '#fff', borderColor: '#10b981' } : {}}
+                variant={tipoEstado === 'Aceptada' ? 'save' : 'secondary'}
+                size="sm"
                 onClick={() => setTipoEstado('Aceptada')}
               >
                 🟢 Aceptada
-              </button>
-              <button
+              </WjgButton>
+              <WjgButton
                 type="button"
-                className={`btn btn-sm ${tipoEstado === 'Facturada' ? 'btn-cyan' : 'btn-secondary'}`}
-                style={tipoEstado === 'Facturada' ? { background: '#0ea5e9', color: '#fff', borderColor: '#38bdf8' } : {}}
+                variant={tipoEstado === 'Facturada' ? 'cyan' : 'secondary'}
+                size="sm"
                 onClick={() => setTipoEstado('Facturada')}
               >
                 🧾 Facturada
-              </button>
+              </WjgButton>
             </>
           )}
         </div>
@@ -112,7 +114,7 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
 
       {/* Apartado de Descuentos Comerciales e IVA */}
       <div style={{
-        background: 'rgba(255, 255, 255, 0.02)',
+        background: 'var(--bg-elevated)',
         border: '1px solid var(--border-subtle)',
         borderRadius: '12px',
         padding: '14px',
@@ -129,15 +131,16 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
             </label>
             <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
               {[0, 5, 10, 15, 20].map(pct => (
-                <button
+                <WjgButton
                   key={pct}
                   type="button"
-                  className={`btn btn-sm ${descuentoPorcentaje === pct ? 'btn-primary' : 'btn-secondary'}`}
+                  variant={descuentoPorcentaje === pct ? 'primary' : 'secondary'}
+                  size="sm"
                   style={{ flex: 1, padding: '4px 0', fontSize: '0.78rem' }}
                   onClick={() => setDescuentoPorcentaje(pct)}
                 >
                   {pct}%
-                </button>
+                </WjgButton>
               ))}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -164,30 +167,33 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
               </strong>
             </label>
             <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
-              <button
+              <WjgButton
                 type="button"
-                className={`btn btn-sm ${ivaPorcentaje === 0 ? 'btn-primary' : 'btn-secondary'}`}
+                variant={ivaPorcentaje === 0 ? 'primary' : 'secondary'}
+                size="sm"
                 style={{ flex: 1, padding: '4px 0', fontSize: '0.78rem' }}
                 onClick={() => setIvaPorcentaje(0)}
               >
                 0% (Sin IVA)
-              </button>
-              <button
+              </WjgButton>
+              <WjgButton
                 type="button"
-                className={`btn btn-sm ${ivaPorcentaje === 19 ? 'btn-cyan' : 'btn-secondary'}`}
+                variant={ivaPorcentaje === 19 ? 'cyan' : 'secondary'}
+                size="sm"
                 style={{ flex: 1, padding: '4px 0', fontSize: '0.78rem' }}
                 onClick={() => setIvaPorcentaje(19)}
               >
                 19% (General)
-              </button>
-              <button
+              </WjgButton>
+              <WjgButton
                 type="button"
-                className={`btn btn-sm ${ivaPorcentaje === 5 ? 'btn-cyan' : 'btn-secondary'}`}
+                variant={ivaPorcentaje === 5 ? 'cyan' : 'secondary'}
+                size="sm"
                 style={{ flex: 1, padding: '4px 0', fontSize: '0.78rem' }}
                 onClick={() => setIvaPorcentaje(5)}
               >
                 5%
-              </button>
+              </WjgButton>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <WjgNumberInput
@@ -239,8 +245,8 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
       {/* Tiempo Estimado de Fabricación y Entrega (Slider 3 a 30 días hábiles + Calendario) */}
       <div className="form-group" style={{ 
         marginBottom: '16px', 
-        background: 'rgba(255, 255, 255, 0.03)', 
-        border: '1px solid rgba(255, 255, 255, 0.08)',
+        background: 'var(--bg-elevated)', 
+        border: '1px solid var(--border-subtle)',
         borderRadius: '10px',
         padding: '14px'
       }}>
@@ -252,9 +258,9 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
           <span style={{ 
             fontSize: '0.82rem', 
             fontWeight: 800, 
-            color: 'var(--brand-cyan)', 
-            background: 'rgba(56, 189, 248, 0.12)', 
-            border: '1px solid rgba(56, 189, 248, 0.3)',
+            color: 'var(--wjg-tone-cyan-text)', 
+            background: 'var(--wjg-tone-cyan-bg)', 
+            border: '1px solid var(--wjg-tone-cyan-border)',
             padding: '2px 8px',
             borderRadius: '6px'
           }}>
@@ -266,7 +272,7 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
         <div style={{ marginBottom: '10px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
             <span>⚡ 3 días mín.</span>
-            <span style={{ fontWeight: 700, color: '#fff' }}>{diasEntrega} días hábiles</span>
+            <span style={{ fontWeight: 700, color: 'var(--text-main)' }}>{diasEntrega} días hábiles</span>
             <span>🏭 30 días máx.</span>
           </div>
           <input 
@@ -283,15 +289,16 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
         {/* Presets Rápidos */}
         <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginBottom: '12px' }}>
           {[3, 5, 8, 15, 20, 30].map((dias) => (
-            <button
+            <WjgButton
               key={dias}
               type="button"
-              className={`btn btn-sm ${diasEntrega === dias ? 'btn-primary' : 'btn-secondary'}`}
+              variant={diasEntrega === dias ? 'primary' : 'secondary'}
+              size="sm"
               style={{ flex: 1, minWidth: '45px', padding: '3px 0', fontSize: '0.75rem' }}
               onClick={() => handleCambiarDiasEntrega && handleCambiarDiasEntrega(dias)}
             >
               {dias}d
-            </button>
+            </WjgButton>
           ))}
         </div>
 
@@ -362,9 +369,9 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
                   fontWeight: 600,
                   padding: '3px 8px',
                   borderRadius: '6px',
-                  border: estaActiva ? '1px solid var(--brand-cyan)' : '1px solid rgba(255,255,255,0.1)',
-                  background: estaActiva ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255,255,255,0.04)',
-                  color: estaActiva ? '#fff' : 'var(--text-muted)',
+                  border: estaActiva ? '1px solid var(--brand-cyan)' : '1px solid var(--border-subtle)',
+                  background: estaActiva ? 'var(--wjg-tone-cyan-bg)' : 'var(--bg-elevated)',
+                  color: estaActiva ? 'var(--wjg-tone-cyan-text)' : 'var(--text-muted)',
                   cursor: 'pointer',
                   transition: 'all 0.15s ease'
                 }}
@@ -388,15 +395,15 @@ export const CotizadorTotalsSummary: React.FC<CotizadorTotalsSummaryProps> = Rea
       {/* Switch Global Modo de Cobro + Panel Rentabilidad Interna (SOLO EMPLEADOS) */}
       <div
         style={{
-          background: 'rgba(13, 19, 31, 0.85)',
-          border: '1px solid rgba(245, 158, 11, 0.35)',
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--wjg-tone-warning-border)',
           borderRadius: '12px',
           padding: '14px 16px',
           margin: '16px 0 12px 0'
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 800, color: '#fbbf24' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', fontWeight: 800, color: 'var(--wjg-tone-warning-text)' }}>
             <Lock size={13} />
             CONTROLES INTERNOS DE RENTABILIDAD (NO SE EXPORTA A CLIENTE)
           </span>

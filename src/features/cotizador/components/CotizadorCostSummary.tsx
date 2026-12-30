@@ -335,9 +335,9 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
               gap: '4px',
               fontSize: '0.66rem',
               fontWeight: 700,
-              color: '#fbbf24',
-              background: 'rgba(245, 158, 11, 0.14)',
-              border: '1px solid rgba(245, 158, 11, 0.3)',
+              color: 'var(--wjg-tone-warning-text)',
+              background: 'var(--wjg-tone-warning-bg)',
+              border: '1px solid var(--wjg-tone-warning-border)',
               padding: '2px 8px',
               borderRadius: '999px'
             }}
@@ -376,7 +376,7 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
               </div>
             </button>
           </div>
-          <div style={{ fontSize: '0.68rem', color: '#64748b', marginTop: '4px' }}>
+          <div style={{ fontSize: '0.68rem', color: 'var(--text-subtle)', marginTop: '4px' }}>
             {modoMargen === 'margen_bruto'
               ? 'Margen sobre Venta: el % seleccionado queda de utilidad sobre el precio final (máx. 90%).'
               : 'Markup sobre Costo: suma exactamente ese % encima del costo total de taller.'}
@@ -415,8 +415,8 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
                 fontSize: '0.72rem',
                 fontWeight: 700,
                 cursor: 'pointer',
-                background: tipoObjetivoPrecio === 'porcentaje' ? 'rgba(56, 189, 248, 0.22)' : 'transparent',
-                color: tipoObjetivoPrecio === 'porcentaje' ? '#38bdf8' : '#94a3b8'
+                background: tipoObjetivoPrecio === 'porcentaje' ? 'var(--wjg-tone-cyan-bg)' : 'transparent',
+                color: tipoObjetivoPrecio === 'porcentaje' ? 'var(--wjg-tone-cyan-text)' : 'var(--text-muted)'
               }}
             >
               % Rentabilidad
@@ -431,8 +431,8 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
                 fontSize: '0.72rem',
                 fontWeight: 700,
                 cursor: 'pointer',
-                background: tipoObjetivoPrecio === 'ganancia_fija' ? 'rgba(16, 185, 129, 0.22)' : 'transparent',
-                color: tipoObjetivoPrecio === 'ganancia_fija' ? '#34d399' : '#94a3b8'
+                background: tipoObjetivoPrecio === 'ganancia_fija' ? 'var(--wjg-tone-success-bg)' : 'transparent',
+                color: tipoObjetivoPrecio === 'ganancia_fija' ? 'var(--wjg-tone-success-text)' : 'var(--text-muted)'
               }}
             >
               $ Ganancia Fija
@@ -499,8 +499,8 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
         {belowMinimum && calculoEnVivo && (
           <div
             style={{
-              background: 'rgba(245, 158, 11, 0.12)',
-              border: '1px solid rgba(245, 158, 11, 0.45)',
+              background: 'var(--wjg-tone-warning-bg)',
+              border: '1px solid var(--wjg-tone-warning-border)',
               borderRadius: '10px',
               padding: '8px 10px',
               marginBottom: '12px',
@@ -508,7 +508,7 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
               alignItems: 'flex-start',
               gap: '8px',
               fontSize: '0.74rem',
-              color: '#fcd34d'
+              color: 'var(--wjg-tone-warning-text)'
             }}
           >
             <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: '1px' }} />
@@ -570,12 +570,12 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
                   borderTop: '1px solid rgba(255,255,255,0.08)'
                 }}
               >
-                <div style={{ background: 'rgba(16, 185, 129, 0.1)', borderRadius: '8px', padding: '6px 8px' }}>
+                <div style={{ background: 'var(--wjg-tone-success-bg)', border: '1px solid var(--wjg-tone-success-border)', borderRadius: '8px', padding: '6px 8px' }}>
                   <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Ganancia Neta / Lote</div>
-                  <div className="tabular-nums" style={{ fontSize: '0.88rem', fontWeight: 800, color: '#34d399' }}>
+                  <div className="tabular-nums" style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--wjg-tone-success-text)' }}>
                     +{formatCop(calculoEnVivo.utilidad_neta_unitaria)} <span style={{ fontSize: '0.7rem', fontWeight: 600 }}>({Math.round((calculoEnVivo.margen_real_venta_pct || 0) * 10) / 10}%)</span>
                   </div>
-                  <div className="tabular-nums" style={{ fontSize: '0.68rem', color: '#6ee7b7' }}>
+                  <div className="tabular-nums" style={{ fontSize: '0.68rem', color: 'var(--wjg-tone-success-text)' }}>
                     Lote: +{formatCop(calculoEnVivo.utilidad_neta_total)} COP
                   </div>
                 </div>
@@ -888,10 +888,10 @@ export const CotizadorCostSummary: React.FC<CotizadorCostSummaryProps> = ({
               style={{
                 padding: '10px 12px',
                 borderRadius: '10px',
-                background: 'rgba(245, 158, 11, 0.1)',
-                border: '1px solid rgba(245, 158, 11, 0.3)',
+                background: 'var(--wjg-tone-warning-bg)',
+                border: '1px solid var(--wjg-tone-warning-border)',
                 fontSize: '0.76rem',
-                color: '#fde68a',
+                color: 'var(--wjg-tone-warning-text)',
                 lineHeight: 1.45
               }}
             >

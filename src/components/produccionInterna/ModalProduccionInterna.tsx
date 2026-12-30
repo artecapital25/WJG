@@ -14,7 +14,7 @@ import {
   Maquina, 
   ConfiguracionTaller 
 } from '../../types';
-import { WjgNumberInput, WjgSelect } from '../ui';
+import { WjgButton, WjgNumberInput, WjgSelect } from '../ui';
 
 interface ModalProduccionInternaProps {
   isOpen: boolean;
@@ -193,9 +193,10 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
           maxHeight: '90vh',
           display: 'flex',
           flexDirection: 'column',
-          background: 'linear-gradient(145deg, #0f172a 0%, #1e293b 100%)',
-          border: '1px solid rgba(56, 189, 248, 0.3)',
-          boxShadow: '0 20px 50px rgba(0,0,0,0.7)'
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--wjg-tone-cyan-border)',
+          boxShadow: '0 20px 50px rgba(0,0,0,0.45)',
+          borderRadius: '16px'
         }}
       >
         {/* Header */}
@@ -204,34 +205,36 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
           justifyContent: 'space-between',
           alignItems: 'center',
           padding: '16px 20px',
-          borderBottom: '1px solid rgba(255,255,255,0.08)'
+          borderBottom: '1px solid var(--border-subtle)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div style={{
-              background: 'rgba(56, 189, 248, 0.15)',
+              background: 'var(--wjg-tone-cyan-bg)',
               padding: '8px',
               borderRadius: '10px',
-              border: '1px solid rgba(56, 189, 248, 0.3)'
+              border: '1px solid var(--wjg-tone-cyan-border)'
             }}>
-              <FlaskConical size={22} color="#38bdf8" />
+              <FlaskConical size={22} color="var(--brand-cyan)" />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: '#f8fafc' }}>
+              <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)' }}>
                 Producción Interna, Pruebas & Exhibición
               </h3>
-              <p style={{ margin: 0, fontSize: '0.78rem', color: '#94a3b8' }}>
+              <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                 Registro y costeo de piezas no comerciales con descuento automático de bodega.
               </p>
             </div>
           </div>
-          <button 
-            type="button" 
+          <WjgButton
+            type="button"
+            variant="secondary"
+            size="sm"
             onClick={onClose}
-            className="btn btn-secondary btn-sm"
-            style={{ borderRadius: '50%', width: '32px', height: '32px', padding: 0 }}
+            aria-label="Cerrar modal"
+            style={{ borderRadius: '50%', width: '34px', height: '34px', minHeight: '34px', padding: 0 }}
           >
             <X size={18} />
-          </button>
+          </WjgButton>
         </div>
 
         {/* Subtabs */}
@@ -239,25 +242,27 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
           display: 'flex',
           gap: '8px',
           padding: '10px 20px',
-          background: 'rgba(0,0,0,0.2)',
-          borderBottom: '1px solid rgba(255,255,255,0.05)'
+          background: 'var(--bg-elevated)',
+          borderBottom: '1px solid var(--border-subtle)'
         }}>
-          <button
+          <WjgButton
             type="button"
-            className={`btn btn-sm ${tab === 'nuevo' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{ fontWeight: 700, padding: '6px 14px' }}
+            variant={tab === 'nuevo' ? 'primary' : 'secondary'}
+            size="sm"
+            style={{ padding: '6px 14px' }}
             onClick={() => setTab('nuevo')}
           >
             ➕ Nuevo Registro
-          </button>
-          <button
+          </WjgButton>
+          <WjgButton
             type="button"
-            className={`btn btn-sm ${tab === 'historial' ? 'btn-cyan' : 'btn-secondary'}`}
-            style={{ fontWeight: 700, padding: '6px 14px' }}
+            variant={tab === 'historial' ? 'cyan' : 'secondary'}
+            size="sm"
+            style={{ padding: '6px 14px' }}
             onClick={() => setTab('historial')}
           >
             📜 Historial & Gastos ({producciones.length})
-          </button>
+          </WjgButton>
         </div>
 
         {/* Contenido Scrollable */}
@@ -279,8 +284,8 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
                         key={key}
                         onClick={() => setMotivo(key)}
                         style={{
-                          background: isSelected ? `${cfg.color}22` : 'rgba(255,255,255,0.03)',
-                          border: `1px solid ${isSelected ? cfg.color : 'rgba(255,255,255,0.1)'}`,
+                          background: isSelected ? `${cfg.color}22` : 'var(--bg-elevated)',
+                          border: `1px solid ${isSelected ? cfg.color : 'var(--border-subtle)'}`,
                           borderRadius: '8px',
                           padding: '8px',
                           textAlign: 'left',
@@ -289,14 +294,14 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
                         }}
                       >
                         <div style={{ fontSize: '1.1rem', marginBottom: '4px' }}>{cfg.icon}</div>
-                        <div style={{ fontSize: '0.8rem', fontWeight: 800, color: isSelected ? cfg.color : '#e2e8f0' }}>
+                        <div style={{ fontSize: '0.8rem', fontWeight: 800, color: isSelected ? cfg.color : 'var(--text-main)' }}>
                           {cfg.label}
                         </div>
                       </button>
                     );
                   })}
                 </div>
-                <div style={{ fontSize: '0.74rem', color: '#94a3b8', marginTop: '6px', fontStyle: 'italic' }}>
+                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '6px', fontStyle: 'italic' }}>
                   💡 {MOTIVOS_CONFIG[motivo].desc}
                 </div>
               </div>
@@ -416,8 +421,8 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
 
               {/* Checkbox Descuento Automático de Bodega */}
               <div style={{
-                background: 'rgba(56, 189, 248, 0.08)',
-                border: '1px solid rgba(56, 189, 248, 0.25)',
+                background: 'var(--wjg-tone-cyan-bg)',
+                border: '1px solid var(--wjg-tone-cyan-border)',
                 borderRadius: '8px',
                 padding: '12px',
                 marginBottom: '14px',
@@ -430,11 +435,11 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
                   id="chk-descontar-bodega"
                   checked={descontarStock}
                   onChange={e => setDescontarStock(e.target.checked)}
-                  style={{ width: '18px', height: '18px', accentColor: '#38bdf8', cursor: 'pointer' }}
+                  style={{ width: '18px', height: '18px', accentColor: 'var(--brand-cyan)', cursor: 'pointer' }}
                 />
-                <label htmlFor="chk-descontar-bodega" style={{ margin: 0, fontSize: '0.84rem', color: '#f1f5f9', cursor: 'pointer' }}>
+                <label htmlFor="chk-descontar-bodega" style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-main)', cursor: 'pointer' }}>
                   <strong>Descontar {pesoConsumidoG}g automáticamente de bodega</strong>
-                  <span style={{ display: 'block', fontSize: '0.74rem', color: '#94a3b8' }}>
+                  <span style={{ display: 'block', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                     Mantiene el inventario real y exacto sin descuadres en rollos ni botellas.
                   </span>
                 </label>
@@ -442,8 +447,8 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
 
               {/* Costo Resumen Card */}
               <div style={{
-                background: 'rgba(234, 179, 8, 0.1)',
-                border: '1px solid rgba(234, 179, 8, 0.3)',
+                background: 'var(--wjg-tone-warning-bg)',
+                border: '1px solid var(--wjg-tone-warning-border)',
                 borderRadius: '10px',
                 padding: '12px 16px',
                 marginBottom: '16px',
@@ -452,35 +457,35 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
                 alignItems: 'center'
               }}>
                 <div>
-                  <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: '#eab308', fontWeight: 700 }}>
+                  <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', color: 'var(--wjg-tone-warning-text)', fontWeight: 700 }}>
                     Costo Interno Absorbido por Taller
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: '#cbd5e1' }}>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                     Material (${costoEstimado.toLocaleString('es-CO')}) + Energía eléctrica
                   </div>
                 </div>
-                <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#facc15' }}>
+                <div style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--wjg-tone-warning-text)' }}>
                   ${costoEstimado.toLocaleString('es-CO')} COP
                 </div>
               </div>
 
               {/* Botones de acción */}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-secondary"
+                  variant="secondary"
                   onClick={onClose}
                 >
                   Cancelar
-                </button>
-                <button
+                </WjgButton>
+                <WjgButton
                   type="submit"
-                  className="btn btn-primary"
-                  style={{ fontWeight: 800, padding: '10px 20px' }}
+                  variant="save"
+                  leftIcon={<CheckCircle size={16} />}
+                  style={{ padding: '10px 20px' }}
                 >
-                  <CheckCircle size={16} />
-                  <span>Guardar y Descontar Insumos</span>
-                </button>
+                  Guardar y Descontar Insumos
+                </WjgButton>
               </div>
             </form>
           ) : (
@@ -488,36 +493,36 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
               {/* Tarjetas Métricas */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '16px' }}>
                 <div style={{
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
                   padding: '12px',
                   borderRadius: '8px',
                   textAlign: 'center'
                 }}>
-                  <div style={{ fontSize: '0.72rem', color: '#94a3b8', textTransform: 'uppercase' }}>Piezas Producidas</div>
-                  <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#38bdf8' }}>{metricas.totalPiezas}</div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Piezas Producidas</div>
+                  <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--brand-cyan)' }}>{metricas.totalPiezas}</div>
                 </div>
 
                 <div style={{
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
                   padding: '12px',
                   borderRadius: '8px',
                   textAlign: 'center'
                 }}>
-                  <div style={{ fontSize: '0.72rem', color: '#94a3b8', textTransform: 'uppercase' }}>Gramos Consumidos</div>
-                  <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#a855f7' }}>{Math.round(metricas.totalGramos)}g</div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Gramos Consumidos</div>
+                  <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--accent-purple)' }}>{Math.round(metricas.totalGramos)}g</div>
                 </div>
 
                 <div style={{
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.08)',
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
                   padding: '12px',
                   borderRadius: '8px',
                   textAlign: 'center'
                 }}>
-                  <div style={{ fontSize: '0.72rem', color: '#94a3b8', textTransform: 'uppercase' }}>Gasto Absorbido</div>
-                  <div style={{ fontSize: '1.4rem', fontWeight: 800, color: '#eab308' }}>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Gasto Absorbido</div>
+                  <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--wjg-tone-warning-text)' }}>
                     ${metricas.totalCosto.toLocaleString('es-CO')}
                   </div>
                 </div>
@@ -525,7 +530,7 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
 
               {/* Lista de Registros */}
               {producciones.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>
+                <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-subtle)' }}>
                   <FlaskConical size={36} style={{ margin: '0 auto 10px', opacity: 0.4 }} />
                   <p>Aún no hay registros de producción interna ni pruebas.</p>
                 </div>
@@ -537,8 +542,8 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
                       <div
                         key={p.id}
                         style={{
-                          background: 'rgba(255,255,255,0.02)',
-                          border: '1px solid rgba(255,255,255,0.06)',
+                          background: 'var(--bg-elevated)',
+                          border: '1px solid var(--border-subtle)',
                           borderRadius: '8px',
                           padding: '12px',
                           display: 'flex',
@@ -560,12 +565,12 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
                             }}>
                               {cfg.icon} {cfg.label}
                             </span>
-                            <span style={{ fontSize: '0.9rem', fontWeight: 800, color: '#f1f5f9' }}>
+                            <span style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--text-main)' }}>
                               {p.nombre_pieza}
                             </span>
                           </div>
 
-                          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', fontSize: '0.74rem', color: '#94a3b8' }}>
+                          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                             <span>🧵 {p.material_nombre}</span>
                             <span>⚖️ {p.peso_consumido_g}g</span>
                             <span>⏱️ {p.tiempo_minutos} min</span>
@@ -576,15 +581,17 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                           <div style={{ textAlign: 'right' }}>
-                            <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Costo Taller</div>
-                            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#eab308' }}>
+                            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Costo Taller</div>
+                            <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--wjg-tone-warning-text)' }}>
                               ${p.costo_total_estimado.toLocaleString('es-CO')}
                             </div>
                           </div>
-                          <button
+                          <WjgButton
                             type="button"
-                            className="btn btn-secondary btn-sm"
-                            style={{ padding: '6px', color: '#ef4444' }}
+                            variant="danger"
+                            size="sm"
+                            style={{ padding: '6px' }}
+                            aria-label={`Eliminar ${p.nombre_pieza}`}
                             onClick={() => {
                               if (confirm(`¿Eliminar el registro de ${p.nombre_pieza}?`)) {
                                 onEliminarProduccion(p.id);
@@ -593,7 +600,7 @@ export const ModalProduccionInterna: React.FC<ModalProduccionInternaProps> = ({
                             title="Eliminar registro"
                           >
                             <Trash2 size={14} />
-                          </button>
+                          </WjgButton>
                         </div>
                       </div>
                     );

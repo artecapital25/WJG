@@ -388,8 +388,20 @@ export const Studio3DGeneratorsView: React.FC<Studio3DGeneratorsViewProps> = ({
         cancelAnimationFrame(reqAnimRef.current);
         reqAnimRef.current = null;
       }
+      scene.traverse((obj: THREE.Object3D) => {
+        const meshObj = obj as THREE.Mesh;
+        if (meshObj.geometry) meshObj.geometry.dispose();
+        if (meshObj.material) {
+          if (Array.isArray(meshObj.material)) meshObj.material.forEach((m: THREE.Material) => m.dispose());
+          else meshObj.material.dispose();
+        }
+      });
+      meshRef.current = null;
       controls.dispose();
       renderer.dispose();
+      if (renderer.domElement.parentNode) {
+        renderer.domElement.parentNode.removeChild(renderer.domElement);
+      }
     };
   }, [requestRender]);
 
@@ -775,10 +787,12 @@ export const Studio3DGeneratorsView: React.FC<Studio3DGeneratorsViewProps> = ({
           const Icon = t.icon;
           const isActive = activeTool === t.id;
           return (
-            <button
+            <WjgButton
               key={t.id}
               type="button"
-              className={`btn btn-sm ${isActive ? 'btn-primary' : 'btn-secondary'}`}
+              variant={isActive ? 'primary' : 'secondary'}
+              size="sm"
+              leftIcon={<Icon size={16} color={isActive ? '#fff' : t.color} />}
               onClick={() => setActiveTool(t.id)}
               style={{
                 justifyContent: 'flex-start',
@@ -788,12 +802,11 @@ export const Studio3DGeneratorsView: React.FC<Studio3DGeneratorsViewProps> = ({
                 minHeight: '44px'
               }}
             >
-              <Icon size={16} color={isActive ? '#fff' : t.color} />
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.15 }}>
                 <span>{t.label}</span>
                 <span style={{ fontSize: '0.66rem', opacity: 0.78, fontWeight: 500 }}>{t.badge}</span>
               </div>
-            </button>
+            </WjgButton>
           );
         })}
       </div>
@@ -804,7 +817,7 @@ export const Studio3DGeneratorsView: React.FC<Studio3DGeneratorsViewProps> = ({
         <WjgCard style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#fff' }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)' }}>
                 {TOOL_OPTIONS.find(x => x.id === activeTool)?.label}
               </h3>
               <p style={{ margin: '2px 0 0', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
@@ -841,8 +854,8 @@ export const Studio3DGeneratorsView: React.FC<Studio3DGeneratorsViewProps> = ({
                 }}
               />
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#e2e8f0' }}>
-                  Imagen base: <strong style={{ color: '#38bdf8' }}>{isCustomImage ? uploadedFileName : 'Muestra integrada'}</strong>
+                <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                  Imagen base: <strong style={{ color: 'var(--brand-cyan)' }}>{isCustomImage ? uploadedFileName : 'Muestra integrada'}</strong>
                 </span>
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                   <WjgButton
@@ -1299,8 +1312,8 @@ export const Studio3DGeneratorsView: React.FC<Studio3DGeneratorsViewProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <WjgCard padding="14px" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 800, color: '#e2e8f0' }}>
-                <Palette size={15} color="#38bdf8" />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                <Palette size={15} color="var(--brand-cyan)" />
                 <span>Vista Previa 3D en Vivo {isGenerating ? '• Generando...' : ''}</span>
               </div>
 
@@ -1316,14 +1329,15 @@ export const Studio3DGeneratorsView: React.FC<Studio3DGeneratorsViewProps> = ({
                       height: '20px',
                       borderRadius: '50%',
                       background: c.hex,
-                      border: previewColor === c.hex ? '2px solid #fff' : '1px solid rgba(255,255,255,0.25)',
+                      border: previewColor === c.hex ? '2px solid var(--text-main)' : '1px solid var(--border-specular)',
                       cursor: 'pointer'
                     }}
                   />
                 ))}
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  variant="secondary"
+                  size="sm"
                   style={{ padding: '4px 8px', minHeight: '28px' }}
                   title="Centrar cámara 3D"
                   onClick={() => {
@@ -1337,7 +1351,7 @@ export const Studio3DGeneratorsView: React.FC<Studio3DGeneratorsViewProps> = ({
                   }}
                 >
                   <RotateCcw size={13} />
-                </button>
+                </WjgButton>
               </div>
             </div>
 
@@ -1356,8 +1370,8 @@ export const Studio3DGeneratorsView: React.FC<Studio3DGeneratorsViewProps> = ({
             />
 
             {activeTool === 'litofania' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.76rem', color: '#fde68a' }}>
-                <Lightbulb size={15} color="#fbbf24" />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.76rem', color: 'var(--wjg-tone-warning-text)' }}>
+                <Lightbulb size={15} color="var(--wjg-tone-warning-text)" />
                 <span>Tip de taller: imprime las litofanías con relleno 100% (o 99 paredes) en PLA Blanco o Marfil para mejor contraste con luz LED.</span>
               </div>
             )}
@@ -1376,7 +1390,7 @@ export const Studio3DGeneratorsView: React.FC<Studio3DGeneratorsViewProps> = ({
                 />
               </div>
               <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', paddingBottom: '8px' }}>
-                Material ref.: <strong style={{ color: '#e2e8f0' }}>{estimacionProduccion?.materialNombre || 'Estándar'}</strong>
+                Material ref.: <strong style={{ color: 'var(--text-main)' }}>{estimacionProduccion?.materialNombre || 'Estándar'}</strong>
                 {generatedResult ? ` • ${generatedResult.trianglesCount.toLocaleString('es-CO')} triángulos` : ''}
               </div>
             </div>
@@ -1391,19 +1405,19 @@ export const Studio3DGeneratorsView: React.FC<Studio3DGeneratorsViewProps> = ({
                     : '—'
                 }
                 subtitle="milímetros (mm)"
-                accentColor="#38bdf8"
+                accentColor="var(--brand-cyan)"
               />
               <WjgStatCard
                 label="Volumen / Peso"
                 value={estimacionProduccion ? `${estimacionProduccion.pesoG} g` : '—'}
                 subtitle={generatedResult ? `${generatedResult.volumeCm3} cm³` : undefined}
-                accentColor="#34d399"
+                accentColor="var(--accent-success)"
               />
               <WjgStatCard
                 label="Tiempo / Material"
                 value={estimacionProduccion ? `~${estimacionProduccion.tiempoMin} min` : '—'}
                 subtitle={estimacionProduccion ? `$${estimacionProduccion.costoCop.toLocaleString('es-CO')} COP mat.` : undefined}
-                accentColor="#fbbf24"
+                accentColor="var(--accent-warning)"
               />
             </div>
 

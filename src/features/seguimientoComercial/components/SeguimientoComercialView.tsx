@@ -138,21 +138,21 @@ export const SeguimientoComercialView: React.FC<SeguimientoComercialViewProps> =
           label="Críticos sin movimiento"
           value={resumen.criticos}
           subtitle="Cot ≥ 4d · POS ≥ 6d"
-          accentColor="#f87171"
+          accentColor="var(--wjg-tone-danger-text)"
           icon={<AlertTriangle size={16} />}
         />
         <WjgStatCard
           label="En atención"
           value={resumen.atencion}
           subtitle="Cot ≥ 2d · POS ≥ 3d"
-          accentColor="#fbbf24"
+          accentColor="var(--wjg-tone-warning-text)"
           icon={<Clock size={16} />}
         />
         <WjgStatCard
           label="Cotizaciones en riesgo"
           value={`$${resumen.valorEnRiesgoCotizaciones.toLocaleString('es-CO')}`}
           subtitle={`${resumen.cotizacionesSinMovimiento} sin movimiento`}
-          accentColor="#fb923c"
+          accentColor="var(--wjg-tone-warning-text)"
         />
       </div>
 
@@ -283,13 +283,13 @@ export const SeguimientoComercialView: React.FC<SeguimientoComercialViewProps> =
                   </div>
                   <div>
                     <div style={{ color: 'var(--text-muted)', fontSize: '0.66rem' }}>Abono</div>
-                    <strong className="tabular-nums" style={{ color: '#34d399' }}>
+                    <strong className="tabular-nums" style={{ color: 'var(--wjg-tone-success-text)' }}>
                       ${item.abono.toLocaleString('es-CO')}
                     </strong>
                   </div>
                   <div>
                     <div style={{ color: 'var(--text-muted)', fontSize: '0.66rem' }}>Saldo</div>
-                    <strong className="tabular-nums" style={{ color: item.saldoPendiente > 0 ? '#fbbf24' : 'var(--text-muted)' }}>
+                    <strong className="tabular-nums" style={{ color: item.saldoPendiente > 0 ? 'var(--wjg-tone-warning-text)' : 'var(--text-muted)' }}>
                       ${item.saldoPendiente.toLocaleString('es-CO')}
                     </strong>
                   </div>

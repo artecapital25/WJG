@@ -61,7 +61,7 @@ const MarketingHubView = React.lazy(() => import('../marketing/MarketingHubView'
 const ToolsHubView = React.lazy(() => import('../tools/ToolsHubView').then(m => ({ default: m.ToolsHubView })));
 const CalendarOperationalView = React.lazy(() => import('../calendar/CalendarOperationalView').then(m => ({ default: m.CalendarOperationalView })));
 const UsuariosManagerView = React.lazy(() => import('../admin/UsuariosManagerView').then(m => ({ default: m.UsuariosManagerView })));
-const PlantillasManagerView = React.lazy(() => import('../../features/messagingTemplates').then(m => ({ default: m.PlantillasManagerView })));
+const PlantillasManagerView = React.lazy(() => import('../../features/messagingTemplates/components/PlantillasManagerView').then(m => ({ default: m.PlantillasManagerView })));
 const ManagerialManualView = React.lazy(() => import('../../features/manual/ManagerialManualView').then(m => ({ default: m.ManagerialManualView })));
 const HomeHubView = React.lazy(() => import('../../features/homeHub').then(m => ({ default: m.HomeHubView })));
 const EnviosNacionalesView = React.lazy(() => import('../../features/envios').then(m => ({ default: m.EnviosNacionalesView })));

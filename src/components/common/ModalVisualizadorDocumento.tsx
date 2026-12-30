@@ -11,6 +11,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { toast } from '../ui/ToastProvider';
+import { WjgButton } from '../ui';
 
 export interface ModalVisualizadorDocumentoProps {
   isOpen: boolean;
@@ -95,15 +96,15 @@ export const ModalVisualizadorDocumento: React.FC<ModalVisualizadorDocumentoProp
           display: 'flex', 
           flexDirection: 'column', 
           padding: '20px',
-          background: '#0d131f',
-          border: '1px solid rgba(56, 189, 248, 0.3)',
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--wjg-tone-cyan-border)',
           borderRadius: '16px'
         }}
       >
         {/* Encabezado */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px', marginBottom: '14px' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <FileText size={20} color="var(--brand-cyan)" />
               <span>{titulo}</span>
             </h3>
@@ -113,80 +114,87 @@ export const ModalVisualizadorDocumento: React.FC<ModalVisualizadorDocumentoProp
               </div>
             )}
           </div>
-          <button 
-            type="button" 
-            className="btn btn-secondary btn-sm"
+          <WjgButton
+            type="button"
+            variant="secondary"
+            size="sm"
             onClick={onClose}
             style={{ padding: '5px 8px' }}
+            aria-label="Cerrar visualizador"
           >
             <X size={16} />
-          </button>
+          </WjgButton>
         </div>
 
         {/* Pestañas de Navegación y Selector de Formato */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', gap: '6px' }}>
-            <button
+            <WjgButton
               type="button"
-              className={`btn btn-sm ${tabActiva === 'pdf' ? 'btn-primary' : 'btn-secondary'}`}
+              variant={tabActiva === 'pdf' ? 'primary' : 'secondary'}
+              size="sm"
+              leftIcon={<FileText size={15} />}
               onClick={() => setTabActiva('pdf')}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem' }}
+              style={{ fontSize: '0.82rem' }}
             >
-              <FileText size={15} />
-              <span>Vista Previa PDF</span>
-            </button>
-            <button
+              Vista Previa PDF
+            </WjgButton>
+            <WjgButton
               type="button"
-              className={`btn btn-sm ${tabActiva === 'texto' ? 'btn-cyan' : 'btn-secondary'}`}
+              variant={tabActiva === 'texto' ? 'cyan' : 'secondary'}
+              size="sm"
+              leftIcon={<MessageSquare size={15} />}
               onClick={() => setTabActiva('texto')}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem' }}
+              style={{ fontSize: '0.82rem' }}
             >
-              <MessageSquare size={15} />
-              <span>Texto Descriptivo (WhatsApp)</span>
-            </button>
+              Texto Descriptivo (WhatsApp)
+            </WjgButton>
           </div>
 
           {/* Selector de formato POS si aplica */}
           {selectorFormatoPOS && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(255, 255, 255, 0.05)', padding: '3px 8px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-elevated)', padding: '3px 8px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
               <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Formato POS:</span>
-              <button
+              <WjgButton
                 type="button"
-                className={`btn btn-sm ${selectorFormatoPOS.formatoActual === 'ticket80mm' ? 'btn-primary' : 'btn-secondary'}`}
-                style={{ fontSize: '0.72rem', padding: '2px 8px' }}
+                variant={selectorFormatoPOS.formatoActual === 'ticket80mm' ? 'primary' : 'secondary'}
+                size="sm"
+                leftIcon={<Printer size={12} />}
+                style={{ fontSize: '0.72rem', padding: '2px 8px', minHeight: '30px' }}
                 onClick={() => selectorFormatoPOS.onChangeFormato('ticket80mm')}
               >
-                <Printer size={12} style={{ display: 'inline', marginRight: '3px' }} />
                 Ticket 80mm
-              </button>
-              <button
+              </WjgButton>
+              <WjgButton
                 type="button"
-                className={`btn btn-sm ${selectorFormatoPOS.formatoActual === 'reciboCarta' ? 'btn-primary' : 'btn-secondary'}`}
-                style={{ fontSize: '0.72rem', padding: '2px 8px' }}
+                variant={selectorFormatoPOS.formatoActual === 'reciboCarta' ? 'primary' : 'secondary'}
+                size="sm"
+                style={{ fontSize: '0.72rem', padding: '2px 8px', minHeight: '30px' }}
                 onClick={() => selectorFormatoPOS.onChangeFormato('reciboCarta')}
               >
                 Recibo Formal
-              </button>
+              </WjgButton>
             </div>
           )}
         </div>
 
         {/* Cuerpo Principal */}
-        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative', borderRadius: '10px', background: '#070a10', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+        <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative', borderRadius: '10px', background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
           {tabActiva === 'pdf' ? (
             pdfBlobUrl ? (
               <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '6px 12px', background: 'rgba(15, 23, 42, 0.9)', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '6px 12px', background: 'var(--bg-surface)', borderBottom: '1px solid var(--border-subtle)', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                   <span>Si tu navegador bloquea la vista integrada, ábrelo en una pestaña nueva o descárgalo.</span>
-                  <button
+                  <WjgButton
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<ExternalLink size={12} />}
                     onClick={handleAbrirNuevaPestana}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '0.72rem', padding: '3px 8px', flexShrink: 0 }}
+                    style={{ fontSize: '0.72rem', padding: '3px 8px', minHeight: '30px', flexShrink: 0 }}
                   >
-                    <ExternalLink size={12} />
-                    <span>Abrir en pestaña</span>
-                  </button>
+                    Abrir en pestaña
+                  </WjgButton>
                 </div>
                 <iframe
                   src={pdfBlobUrl}
@@ -205,24 +213,16 @@ export const ModalVisualizadorDocumento: React.FC<ModalVisualizadorDocumentoProp
                 <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                   Plantilla estructurada lista para enviar o adjuntar en mensajería:
                 </span>
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-sm"
-                  style={{
-                    background: copiado ? 'rgba(16, 185, 129, 0.2)' : 'rgba(56, 189, 248, 0.15)',
-                    color: copiado ? '#34d399' : 'var(--brand-cyan)',
-                    border: `1px solid ${copiado ? 'rgba(16, 185, 129, 0.4)' : 'rgba(56, 189, 248, 0.4)'}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    fontSize: '0.78rem',
-                    padding: '4px 10px'
-                  }}
+                  variant={copiado ? 'save' : 'cyan'}
+                  size="sm"
+                  leftIcon={copiado ? <Check size={14} /> : <Copy size={14} />}
+                  style={{ fontSize: '0.78rem', padding: '4px 10px' }}
                   onClick={handleCopiarTexto}
                 >
-                  {copiado ? <Check size={14} /> : <Copy size={14} />}
-                  <span>{copiado ? '¡Copiado!' : 'Copiar Texto'}</span>
-                </button>
+                  {copiado ? '¡Copiado!' : 'Copiar Texto'}
+                </WjgButton>
               </div>
 
               <textarea
@@ -231,7 +231,7 @@ export const ModalVisualizadorDocumento: React.FC<ModalVisualizadorDocumentoProp
                 style={{
                   flex: 1,
                   width: '100%',
-                  background: 'rgba(0, 0, 0, 0.45)',
+                  background: 'var(--bg-surface)',
                   border: '1px solid var(--border-subtle)',
                   borderRadius: '8px',
                   color: 'var(--text-main)',
@@ -249,60 +249,61 @@ export const ModalVisualizadorDocumento: React.FC<ModalVisualizadorDocumentoProp
 
         {/* Footer con Acciones */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginTop: '14px', paddingTop: '10px', borderTop: '1px solid var(--border-subtle)', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <WjgButton
               type="button"
-              className="btn btn-primary btn-sm"
+              variant="primary"
+              size="sm"
+              leftIcon={<Download size={15} />}
               onClick={handleDescargar}
               disabled={!pdfBlobUrl}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
             >
-              <Download size={15} />
-              <span>Descargar PDF</span>
-            </button>
+              Descargar PDF
+            </WjgButton>
 
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
+              leftIcon={<ExternalLink size={15} />}
               onClick={handleAbrirNuevaPestana}
               disabled={!pdfBlobUrl}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
             >
-              <ExternalLink size={15} />
-              <span>Abrir en pestaña</span>
-            </button>
+              Abrir en pestaña
+            </WjgButton>
 
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
+              leftIcon={copiado ? <Check size={15} color="var(--wjg-tone-success-text)" /> : <Copy size={15} />}
               onClick={handleCopiarTexto}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
             >
-              {copiado ? <Check size={15} color="#34d399" /> : <Copy size={15} />}
-              <span>{copiado ? 'Texto Copiado' : 'Copiar Texto'}</span>
-            </button>
+              {copiado ? 'Texto Copiado' : 'Copiar Texto'}
+            </WjgButton>
           </div>
 
           <div style={{ display: 'flex', gap: '8px' }}>
             {onEnviarWhatsApp && (
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-whatsapp btn-sm"
+                variant="whatsapp"
+                size="sm"
+                leftIcon={<Send size={15} />}
                 onClick={onEnviarWhatsApp}
-                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
               >
-                <Send size={15} />
-                <span>Enviar por WhatsApp</span>
-              </button>
+                Enviar por WhatsApp
+              </WjgButton>
             )}
 
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-secondary btn-sm"
+              variant="secondary"
+              size="sm"
               onClick={onClose}
             >
               Cerrar
-            </button>
+            </WjgButton>
           </div>
         </div>
       </div>

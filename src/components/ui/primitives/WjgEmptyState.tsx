@@ -29,7 +29,7 @@ export const WjgEmptyState: React.FC<WjgEmptyStateProps> = ({
       <div style={{ margin: '0 auto 12px', opacity: 0.7, display: 'inline-flex', color: 'var(--brand-cyan)' }}>
         {icon || <Inbox size={36} />}
       </div>
-      <h3 style={{ color: '#ffffff', margin: '0 0 6px 0', fontSize: '1.06rem', fontWeight: 800 }}>
+      <h3 style={{ color: 'var(--text-main)', margin: '0 0 6px 0', fontSize: '1.06rem', fontWeight: 800 }}>
         {title}
       </h3>
       {description && (

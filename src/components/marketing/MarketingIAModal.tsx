@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { ProductoStock } from '../../types';
 import { openWhatsApp } from '../../services/whatsappService';
-import { WjgNumberInput, WjgSelect } from '../ui';
+import { WjgButton, WjgNumberInput, WjgSelect } from '../ui';
 
 interface MarketingIAModalProps {
   isOpen: boolean;
@@ -119,15 +119,16 @@ export const MarketingIAModal: React.FC<MarketingIAModalProps> = ({
     >
       <div
         style={{
-          backgroundColor: '#0f172a',
+          backgroundColor: 'var(--bg-surface)',
           borderRadius: '16px',
-          border: '1px solid rgba(56, 189, 248, 0.25)',
+          border: '1px solid var(--wjg-tone-cyan-border)',
           maxWidth: '520px',
           width: '100%',
           maxHeight: '90vh',
           overflowY: 'auto',
           padding: '20px',
-          color: '#fff',
+          color: 'var(--text-main)',
+          boxShadow: 'var(--shadow-lg)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -139,17 +140,17 @@ export const MarketingIAModal: React.FC<MarketingIAModalProps> = ({
                 width: '32px',
                 height: '32px',
                 borderRadius: '8px',
-                backgroundColor: 'rgba(56, 189, 248, 0.15)',
+                backgroundColor: 'var(--wjg-tone-cyan-bg)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Sparkles size={18} color="#38bdf8" />
+              <Sparkles size={18} color="var(--brand-cyan)" />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>Marketing Hub IA</h3>
-              <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Powered by Google Gemini 1.5 Flash</span>
+              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)' }}>Marketing Hub IA</h3>
+              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Powered by Google Gemini 1.5 Flash</span>
             </div>
           </div>
           <button
@@ -158,7 +159,7 @@ export const MarketingIAModal: React.FC<MarketingIAModalProps> = ({
             style={{
               background: 'none',
               border: 'none',
-              color: '#94a3b8',
+              color: 'var(--text-muted)',
               cursor: 'pointer',
               padding: '4px',
             }}
@@ -171,7 +172,7 @@ export const MarketingIAModal: React.FC<MarketingIAModalProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '16px' }}>
           {/* Seleccionar producto del catálogo */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '4px' }}>
+            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
               Vincular Producto en Stock (Opcional):
             </label>
             <WjgSelect
@@ -192,28 +193,20 @@ export const MarketingIAModal: React.FC<MarketingIAModalProps> = ({
           {/* Nombre y Precio */}
           <div style={{ display: 'flex', gap: '8px' }}>
             <div style={{ flex: 2 }}>
-              <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '4px' }}>
+              <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
                 Nombre de la Figura:
               </label>
               <input
                 type="text"
+                className="form-input"
                 value={customNombre}
                 onChange={(e) => setCustomNombre(e.target.value)}
                 placeholder="Ej: Diorama Goku SSJ 15cm"
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  borderRadius: '8px',
-                  backgroundColor: '#1e293b',
-                  border: '1px solid #334155',
-                  color: '#fff',
-                  fontSize: '0.85rem',
-                  boxSizing: 'border-box',
-                }}
+                style={{ fontSize: '0.85rem' }}
               />
             </div>
             <div style={{ flex: 1 }}>
-              <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '4px' }}>
+              <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
                 Precio COP:
               </label>
               <WjgNumberInput
@@ -224,22 +217,14 @@ export const MarketingIAModal: React.FC<MarketingIAModalProps> = ({
                 inputMode="numeric"
                 compact
                 placeholder="Ej: 120000"
-                inputStyle={{
-                  padding: '8px 12px',
-                  borderRadius: '8px',
-                  backgroundColor: '#1e293b',
-                  border: '1px solid #334155',
-                  color: '#fff',
-                  fontSize: '0.85rem',
-                  boxSizing: 'border-box',
-                }}
+                inputStyle={{ fontSize: '0.85rem' }}
               />
             </div>
           </div>
 
           {/* Selector de Canal / Red Social */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', color: '#94a3b8', marginBottom: '4px' }}>
+            <label style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '4px' }}>
               Formato de Red Social:
             </label>
             <div style={{ display: 'flex', gap: '6px' }}>
@@ -254,9 +239,9 @@ export const MarketingIAModal: React.FC<MarketingIAModalProps> = ({
                     borderRadius: '8px',
                     fontSize: '0.75rem',
                     fontWeight: redSocial === canal ? 700 : 500,
-                    backgroundColor: redSocial === canal ? 'rgba(56, 189, 248, 0.2)' : '#1e293b',
-                    border: redSocial === canal ? '1px solid #38bdf8' : '1px solid #334155',
-                    color: redSocial === canal ? '#38bdf8' : '#94a3b8',
+                    backgroundColor: redSocial === canal ? 'var(--wjg-tone-cyan-bg)' : 'var(--bg-elevated)',
+                    border: redSocial === canal ? '1px solid var(--wjg-tone-cyan-border)' : '1px solid var(--border-subtle)',
+                    color: redSocial === canal ? 'var(--wjg-tone-cyan-text)' : 'var(--text-muted)',
                     cursor: 'pointer',
                     textTransform: 'capitalize',
                   }}
@@ -268,86 +253,54 @@ export const MarketingIAModal: React.FC<MarketingIAModalProps> = ({
           </div>
 
           {/* Botón Generar */}
-          <button
+          <WjgButton
             type="button"
+            variant="cyan"
             disabled={isLoading || !customNombre}
+            loading={isLoading}
+            leftIcon={<Sparkles size={16} />}
             onClick={handleGenerarCampana}
-            style={{
-              padding: '10px',
-              borderRadius: '8px',
-              backgroundColor: '#38bdf8',
-              color: '#000',
-              fontWeight: 800,
-              fontSize: '0.85rem',
-              border: 'none',
-              cursor: isLoading || !customNombre ? 'not-allowed' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              marginTop: '4px',
-            }}
+            style={{ width: '100%', marginTop: '4px' }}
           >
-            <Sparkles size={16} />
-            <span>{isLoading ? 'Generando con Gemini...' : 'Generar Campaña & Copy IA'}</span>
-          </button>
+            {isLoading ? 'Generando con Gemini...' : 'Generar Campaña & Copy IA'}
+          </WjgButton>
         </div>
 
         {/* Resultado Generado */}
         {resultado && (
           <div
             style={{
-              backgroundColor: '#1e293b',
+              backgroundColor: 'var(--bg-elevated)',
               borderRadius: '12px',
               padding: '14px',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              border: '1px solid var(--border-subtle)',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#38bdf8' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--brand-cyan)' }}>
                 {resultado.titulo}
               </span>
               <div style={{ display: 'flex', gap: '6px' }}>
-                <button
+                <WjgButton
                   type="button"
+                  size="sm"
+                  variant={copied ? 'save' : 'secondary'}
+                  leftIcon={copied ? <Check size={12} /> : <Copy size={12} />}
                   onClick={copyToClipboard}
                   title="Copiar texto"
-                  style={{
-                    padding: '4px 8px',
-                    borderRadius: '6px',
-                    backgroundColor: copied ? '#10b981' : '#334155',
-                    border: 'none',
-                    color: '#fff',
-                    fontSize: '0.72rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                  }}
                 >
-                  {copied ? <Check size={12} /> : <Copy size={12} />}
-                  <span>{copied ? 'Copiado' : 'Copiar'}</span>
-                </button>
-                <button
+                  {copied ? 'Copiado' : 'Copiar'}
+                </WjgButton>
+                <WjgButton
                   type="button"
+                  size="sm"
+                  variant="whatsapp"
+                  leftIcon={<MessageCircle size={12} />}
                   onClick={shareToWhatsApp}
                   title="Compartir por WhatsApp"
-                  style={{
-                    padding: '4px 8px',
-                    borderRadius: '6px',
-                    backgroundColor: '#16a34a',
-                    border: 'none',
-                    color: '#fff',
-                    fontSize: '0.72rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                  }}
                 >
-                  <MessageCircle size={12} />
-                  <span>Enviar</span>
-                </button>
+                  Enviar
+                </WjgButton>
               </div>
             </div>
 
@@ -357,11 +310,11 @@ export const MarketingIAModal: React.FC<MarketingIAModalProps> = ({
               value={resultado.copy}
               style={{
                 width: '100%',
-                backgroundColor: '#0f172a',
-                border: '1px solid #334155',
+                backgroundColor: 'var(--bg-surface)',
+                border: '1px solid var(--border-subtle)',
                 borderRadius: '8px',
                 padding: '10px',
-                color: '#cbd5e1',
+                color: 'var(--text-main)',
                 fontSize: '0.8rem',
                 lineHeight: 1.4,
                 boxSizing: 'border-box',
@@ -370,9 +323,9 @@ export const MarketingIAModal: React.FC<MarketingIAModalProps> = ({
             />
 
             {resultado.prompt_imagen_sugerido && (
-              <div style={{ marginTop: '10px', fontSize: '0.72rem', color: '#94a3b8' }}>
+              <div style={{ marginTop: '10px', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                 <strong>Prompt Visual (Imagen 3 / Nanobanana):</strong>
-                <p style={{ margin: '4px 0 0', fontStyle: 'italic', color: '#64748b' }}>
+                <p style={{ margin: '4px 0 0', fontStyle: 'italic', color: 'var(--text-subtle)' }}>
                   {resultado.prompt_imagen_sugerido}
                 </p>
               </div>

@@ -3,6 +3,7 @@ import { Lock, User, ShieldCheck, X, Eye, EyeOff, LogOut, Smartphone } from 'luc
 import { isSupabaseConfigured } from '../../services/supabaseClient';
 import { AuthSecurityService } from '../../services/authSecurityService';
 import { toast } from '../ui/ToastProvider';
+import { WjgButton } from '../ui';
 
 interface StaffLoginModalProps {
   isOpen: boolean;
@@ -90,13 +91,13 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({
     >
       <div 
         style={{
-          background: 'rgba(15, 23, 42, 0.96)',
-          border: '1px solid rgba(56, 189, 248, 0.3)',
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--wjg-tone-cyan-border)',
           borderRadius: '16px',
           width: '100%',
           maxWidth: '420px',
           padding: '24px',
-          boxShadow: '0 20px 50px rgba(0, 0, 0, 0.7)',
+          boxShadow: 'var(--shadow-lg)',
           position: 'relative'
         }}
         onClick={e => e.stopPropagation()}
@@ -109,7 +110,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({
             right: '16px',
             background: 'transparent',
             border: 'none',
-            color: '#64748b',
+            color: 'var(--text-subtle)',
             cursor: 'pointer'
           }}
         >
@@ -121,19 +122,19 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({
             width: '50px',
             height: '50px',
             borderRadius: '12px',
-            background: 'rgba(56, 189, 248, 0.1)',
-            border: '1px solid rgba(56, 189, 248, 0.3)',
+            background: 'var(--wjg-tone-cyan-bg)',
+            border: '1px solid var(--wjg-tone-cyan-border)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             margin: '0 auto 12px auto'
           }}>
-            <ShieldCheck size={26} color="#38bdf8" />
+            <ShieldCheck size={26} color="var(--brand-cyan)" />
           </div>
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0, color: '#f8fafc' }}>
+          <h3 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
             {isAuthenticated ? 'Personal Conectado' : 'Acceso de Personal'}
           </h3>
-          <p style={{ fontSize: '0.8rem', color: '#94a3b8', margin: '4px 0 0 0' }}>
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>
             {isAuthenticated 
               ? `Sesión activa como ${currentUser || 'Staff del Taller'}`
               : 'Equipo WJGEEKS 3D (Germán, Wendy, Juan)'}
@@ -143,49 +144,37 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({
         {isAuthenticated ? (
           <div>
             <div style={{
-              background: 'rgba(16, 185, 129, 0.1)',
-              border: '1px solid rgba(16, 185, 129, 0.3)',
+              background: 'var(--wjg-tone-success-bg)',
+              border: '1px solid var(--wjg-tone-success-border)',
               borderRadius: '10px',
               padding: '14px',
               marginBottom: '20px',
               fontSize: '0.85rem',
-              color: '#34d399',
+              color: 'var(--wjg-tone-success-text)',
               textAlign: 'center'
             }}>
               ✓ Permisos administrativos y de taller activos.
             </div>
 
-            <button
+            <WjgButton
               type="button"
+              variant="danger"
+              leftIcon={<LogOut size={16} />}
               onClick={handleLogoutAction}
-              style={{
-                width: '100%',
-                padding: '12px',
-                borderRadius: '8px',
-                background: 'rgba(239, 68, 68, 0.15)',
-                border: '1px solid rgba(239, 68, 68, 0.4)',
-                color: '#f87171',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px'
-              }}
+              style={{ width: '100%' }}
             >
-              <LogOut size={16} />
               Cerrar Sesión Staff
-            </button>
+            </WjgButton>
           </div>
         ) : (
           <form onSubmit={handleLogin}>
             {errorMessage && (
               <div style={{
-                background: 'rgba(239, 68, 68, 0.15)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
+                background: 'var(--wjg-tone-danger-bg)',
+                border: '1px solid var(--wjg-tone-danger-border)',
                 borderRadius: '8px',
                 padding: '10px',
-                color: '#f87171',
+                color: 'var(--wjg-tone-danger-text)',
                 fontSize: '0.8rem',
                 marginBottom: '14px'
               }}>
@@ -194,7 +183,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({
             )}
 
             <div style={{ marginBottom: '14px' }}>
-              <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#cbd5e1', display: 'block', marginBottom: '6px' }}>
+              <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
                 USUARIO O CORREO:
               </label>
               <div style={{ position: 'relative' }}>
@@ -207,12 +196,12 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({
                   onChange={e => setEmailOrUser(e.target.value)}
                   required
                 />
-                <User size={15} color="#64748b" style={{ position: 'absolute', left: '10px', top: '12px' }} />
+                <User size={15} color="var(--text-subtle)" style={{ position: 'absolute', left: '10px', top: '12px' }} />
               </div>
             </div>
 
             <div style={{ marginBottom: '20px' }}>
-              <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#cbd5e1', display: 'block', marginBottom: '6px' }}>
+              <label style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>
                 CONTRASEÑA O PIN DE TALLER:
               </label>
               <div style={{ position: 'relative' }}>
@@ -225,7 +214,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({
                   onChange={e => setPassword(e.target.value)}
                   required
                 />
-                <Lock size={15} color="#64748b" style={{ position: 'absolute', left: '10px', top: '12px' }} />
+                <Lock size={15} color="var(--text-subtle)" style={{ position: 'absolute', left: '10px', top: '12px' }} />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
@@ -235,7 +224,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({
                     top: '10px',
                     background: 'transparent',
                     border: 'none',
-                    color: '#64748b',
+                    color: 'var(--text-subtle)',
                     cursor: 'pointer'
                   }}
                 >
@@ -255,27 +244,22 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({
               />
               <label 
                 htmlFor="rememberDeviceCheck" 
-                style={{ fontSize: '0.78rem', color: '#cbd5e1', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}
+                style={{ fontSize: '0.78rem', color: 'var(--text-muted)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}
               >
                 <Smartphone size={13} color="var(--brand-cyan)" />
                 Recordar este dispositivo de confianza (30 días)
               </label>
             </div>
 
-            <button
+            <WjgButton
               type="submit"
+              variant="primary"
               disabled={loading}
-              className="btn btn-primary"
-              style={{
-                width: '100%',
-                padding: '12px',
-                fontWeight: 700,
-                fontSize: '0.9rem',
-                justifyContent: 'center'
-              }}
+              loading={loading}
+              style={{ width: '100%' }}
             >
               {loading ? 'Verificando...' : 'Iniciar Sesión Staff'}
-            </button>
+            </WjgButton>
           </form>
         )}
       </div>

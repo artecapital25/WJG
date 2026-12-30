@@ -531,28 +531,28 @@ export const CalendarOperationalView: React.FC<CalendarOperationalViewProps> = (
           value={kpis.reunionesHoy}
           subtitle="Juntas y Google Meet"
           icon={<Video size={17} />}
-          accentColor="#38bdf8"
+          accentColor="var(--brand-cyan)"
         />
         <WjgStatCard
           label="Próximos 7 Días"
           value={kpis.proximos7Dias}
           subtitle="Compromisos abiertos"
           icon={<CalendarDays size={17} />}
-          accentColor="#c084fc"
+          accentColor="var(--wjg-tone-purple-text)"
         />
         <WjgStatCard
           label="Entregas Hoy"
           value={kpis.entregasHoy}
           subtitle="Órdenes en taller"
           icon={<CheckCircle2 size={17} />}
-          accentColor="#34d399"
+          accentColor="var(--wjg-tone-success-text)"
         />
         <WjgStatCard
           label="En Google Calendar"
           value={kpis.conGoogle}
           subtitle={googleStatus?.connected ? 'Sincronizados' : 'Conecta tu cuenta'}
           icon={<Users size={17} />}
-          accentColor={googleStatus?.connected ? '#10b981' : '#fbbf24'}
+          accentColor={googleStatus?.connected ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-warning-text)'}
         />
       </div>
 

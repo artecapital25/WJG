@@ -80,14 +80,16 @@ export const ModalNuevoClienteRapido: React.FC<ModalNuevoClienteRapidoProps> = R
             <User size={18} color="var(--brand-cyan)" />
             <span>Agregar Nuevo Cliente</span>
           </h3>
-          <button 
-            type="button" 
-            className="btn btn-secondary btn-sm"
+          <WjgButton
+            type="button"
+            variant="secondary"
+            size="sm"
             onClick={onClose}
             style={{ padding: '4px 8px' }}
+            aria-label="Cerrar modal"
           >
             <X size={15} />
-          </button>
+          </WjgButton>
         </div>
 
         <form onSubmit={handleSubmit}>
@@ -139,24 +141,25 @@ export const ModalNuevoClienteRapido: React.FC<ModalNuevoClienteRapidoProps> = R
 
           {coincidencia.exactMatch && (
             <div style={{
-              background: 'rgba(16, 185, 129, 0.12)',
-              border: '1px solid rgba(16, 185, 129, 0.45)',
+              background: 'var(--wjg-tone-success-bg)',
+              border: '1px solid var(--wjg-tone-success-border)',
               borderRadius: '8px',
               padding: '10px',
               marginTop: '10px',
               fontSize: '0.78rem',
-              color: '#86efac'
+              color: 'var(--wjg-tone-success-text)'
             }}>
               <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
                 <Link2 size={14} />
                 <span>¡Cliente ya registrado en el directorio: {coincidencia.exactMatch.nombre}!</span>
               </div>
-              <div style={{ color: '#cbd5e1', fontSize: '0.72rem', marginBottom: '6px' }}>
+              <div style={{ color: 'var(--text-muted)', fontSize: '0.72rem', marginBottom: '6px' }}>
                 Coincide por {coincidencia.matchReason === 'nit_cc' ? 'Cédula/NIT' : coincidencia.matchReason === 'telefono' ? 'Teléfono' : 'Correo'}. Al guardar se actualizarán y vincularán sus datos sin crear duplicados.
               </div>
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
+                variant="secondary"
+                size="sm"
                 onClick={() => limpiarYEnviar({
                   ...coincidencia.exactMatch!,
                   nombre: nombre.trim() || coincidencia.exactMatch!.nombre,
@@ -164,10 +167,10 @@ export const ModalNuevoClienteRapido: React.FC<ModalNuevoClienteRapidoProps> = R
                   nit_cc: normalizarNitCc(nit) || coincidencia.exactMatch!.nit_cc,
                   correo: normalizarCorreo(correo) || coincidencia.exactMatch!.correo
                 })}
-                style={{ fontSize: '0.72rem', borderColor: '#34d399', color: '#34d399' }}
+                style={{ fontSize: '0.72rem', borderColor: 'var(--wjg-tone-success-border)', color: 'var(--wjg-tone-success-text)' }}
               >
                 Vincular y Actualizar Ficha Existente
-              </button>
+              </WjgButton>
             </div>
           )}
 
@@ -180,14 +183,14 @@ export const ModalNuevoClienteRapido: React.FC<ModalNuevoClienteRapidoProps> = R
               marginTop: '10px',
               fontSize: '0.76rem'
             }}>
-              <div style={{ fontWeight: 700, color: '#fbbf24', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+              <div style={{ fontWeight: 700, color: 'var(--wjg-tone-warning-text)', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
                 <AlertTriangle size={14} />
                 <span>Coincidencia por nombre en el directorio ({coincidencia.nameMatches.length}):</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {coincidencia.nameMatches.slice(0, 3).map(cand => (
-                  <div key={cand.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', background: 'rgba(0,0,0,0.3)', padding: '6px 8px', borderRadius: '6px' }}>
-                    <span style={{ color: '#e2e8f0', fontSize: '0.72rem' }}>
+                  <div key={cand.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', background: 'var(--bg-elevated)', padding: '6px 8px', borderRadius: '6px' }}>
+                    <span style={{ color: 'var(--text-main)', fontSize: '0.72rem' }}>
                       <strong>{cand.nombre}</strong> • 📱 {cand.telefono || 'Sin tel'} {cand.nit_cc ? `• 🆔 ${cand.nit_cc}` : ''}
                     </span>
                     <button

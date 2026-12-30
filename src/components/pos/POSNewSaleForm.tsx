@@ -801,30 +801,33 @@ export const POSNewSaleForm: React.FC<POSNewSaleFormProps> = ({
                 </span>
               </div>
               <div style={{ display: 'flex', gap: '6px' }}>
-                <button
+                <WjgButton
                   type="button"
-                  className={`btn btn-sm ${ivaPorcentajePOS === 0 ? 'btn-primary' : 'btn-secondary'}`}
+                  variant={ivaPorcentajePOS === 0 ? 'primary' : 'secondary'}
+                  size="sm"
                   style={{ flex: 1, padding: '4px 0', fontSize: '0.75rem' }}
                   onClick={() => setIvaPorcentajePOS(0)}
                 >
                   0% (Sin IVA)
-                </button>
-                <button
+                </WjgButton>
+                <WjgButton
                   type="button"
-                  className={`btn btn-sm ${ivaPorcentajePOS === 19 ? 'btn-cyan' : 'btn-secondary'}`}
+                  variant={ivaPorcentajePOS === 19 ? 'cyan' : 'secondary'}
+                  size="sm"
                   style={{ flex: 1, padding: '4px 0', fontSize: '0.75rem' }}
                   onClick={() => setIvaPorcentajePOS(19)}
                 >
                   19% (General)
-                </button>
-                <button
+                </WjgButton>
+                <WjgButton
                   type="button"
-                  className={`btn btn-sm ${ivaPorcentajePOS === 5 ? 'btn-cyan' : 'btn-secondary'}`}
+                  variant={ivaPorcentajePOS === 5 ? 'cyan' : 'secondary'}
+                  size="sm"
                   style={{ flex: 1, padding: '4px 0', fontSize: '0.75rem' }}
                   onClick={() => setIvaPorcentajePOS(5)}
                 >
                   5%
-                </button>
+                </WjgButton>
               </div>
             </div>
 

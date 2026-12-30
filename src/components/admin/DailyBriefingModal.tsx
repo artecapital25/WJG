@@ -289,45 +289,45 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
       <div 
         className="modal-container"
         style={{
-          background: 'linear-gradient(145deg, #0d131f 0%, #080d16 100%)',
+          background: 'var(--bg-surface)',
           borderRadius: '16px',
-          border: '1px solid rgba(0, 240, 255, 0.25)',
-          boxShadow: '0 25px 60px rgba(0, 0, 0, 0.7), 0 0 35px rgba(0, 240, 255, 0.1)',
+          border: '1px solid var(--wjg-tone-cyan-border)',
+          boxShadow: 'var(--shadow-lg)',
           width: '100%',
           maxWidth: '850px',
           maxHeight: '92vh',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
-          color: '#f8fafc'
+          color: 'var(--text-main)'
         }}
       >
         {/* Encabezado */}
         <div style={{
           padding: '20px 24px',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+          borderBottom: '1px solid var(--border-subtle)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          background: 'rgba(0, 240, 255, 0.03)'
+          background: 'var(--bg-elevated)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{
               width: '42px',
               height: '42px',
               borderRadius: '10px',
-              background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(0, 240, 255, 0.2))',
-              border: '1px solid rgba(0, 240, 255, 0.3)',
+              background: 'var(--wjg-tone-warning-bg)',
+              border: '1px solid var(--wjg-tone-cyan-border)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#38bdf8'
+              color: 'var(--brand-cyan)'
             }}>
-              <Sun size={24} color="#f59e0b" />
+              <Sun size={24} color="var(--wjg-tone-warning-text)" />
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.02em', color: '#fff' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-main)' }}>
                   Daily Briefing & Monitor de WhatsApp
                 </h3>
                 <span style={{
@@ -335,46 +335,45 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
                   fontWeight: 700,
                   padding: '2px 8px',
                   borderRadius: '9999px',
-                  background: 'rgba(16, 185, 129, 0.16)',
-                  color: '#34d399',
-                  border: '1px solid rgba(16, 185, 129, 0.35)'
+                  background: 'var(--wjg-tone-success-bg)',
+                  color: 'var(--wjg-tone-success-text)',
+                  border: '1px solid var(--wjg-tone-success-border)'
                 }}>
                   ⏰ Cron 7:00 AM Colombia (Automático)
                 </span>
               </div>
-              <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: '#94a3b8' }}>
-                Línea Oficial: <strong style={{ color: '#38bdf8' }}>+57 320 2796115</strong> | Destinatarios: Germán, Wendy & Juan
+              <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                Línea Oficial: <strong style={{ color: 'var(--brand-cyan)' }}>+57 320 2796115</strong> | Destinatarios: Germán, Wendy & Juan
               </p>
             </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <button
+            <WjgButton
               onClick={cargarDatos}
               disabled={loading}
-              className="btn btn-sm btn-secondary"
+              variant="secondary"
+              size="sm"
               title="Recargar datos en vivo"
               style={{ padding: '8px 12px' }}
             >
               <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-            </button>
+            </WjgButton>
             <button 
               onClick={onClose}
               style={{
-                background: 'rgba(255, 255, 255, 0.05)',
-                border: 'none',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-subtle)',
                 borderRadius: '8px',
                 width: '36px',
                 height: '36px',
-                color: '#94a3b8',
+                color: 'var(--text-muted)',
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 transition: 'all 0.2s'
               }}
-              onMouseEnter={(e) => { e.currentTarget.style.color = '#fff'; e.currentTarget.style.background = 'rgba(239, 68, 68, 0.2)'; }}
-              onMouseLeave={(e) => { e.currentTarget.style.color = '#94a3b8'; e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)'; }}
             >
               <X size={20} />
             </button>
@@ -413,7 +412,7 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
                   background: isOperativo ? '#10b981' : '#ef4444',
                   boxShadow: isOperativo ? '0 0 10px #10b981' : '0 0 12px #ef4444'
                 }} />
-                <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#fff' }}>
+                <span style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--text-main)' }}>
                   Estado del Motor de WhatsApp:
                 </span>
                 <span style={{
@@ -421,31 +420,25 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
                   fontWeight: 800,
                   padding: '3px 10px',
                   borderRadius: '9999px',
-                  background: isOperativo ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.2)',
-                  color: isOperativo ? '#34d399' : '#f87171',
-                  border: `1px solid ${isOperativo ? 'rgba(16, 185, 129, 0.4)' : 'rgba(239, 68, 68, 0.4)'}`
+                  background: isOperativo ? 'var(--wjg-tone-success-bg)' : 'var(--wjg-tone-danger-bg)',
+                  color: isOperativo ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-danger-text)',
+                  border: `1px solid ${isOperativo ? 'var(--wjg-tone-success-border)' : 'var(--wjg-tone-danger-border)'}`
                 }}>
                   {isOperativo ? '✅ OPERATIVO' : '🚨 ALERTA DE ENVÍOS'}
                 </span>
               </div>
 
               {/* Botón de Ping activo */}
-              <button
+              <WjgButton
                 onClick={handlePing}
                 disabled={pingLoading}
-                className="btn btn-sm btn-secondary"
-                style={{
-                  fontSize: '0.78rem',
-                  padding: '5px 12px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  border: '1px solid rgba(0, 240, 255, 0.3)'
-                }}
+                variant="secondary"
+                size="sm"
+                leftIcon={<Zap size={14} color="var(--brand-cyan)" />}
+                style={{ borderColor: 'var(--wjg-tone-cyan-border)' }}
               >
-                <Zap size={14} color="#38bdf8" />
-                <span>{pingLoading ? 'Probando Conexión...' : 'Ping Meta Graph API'}</span>
-              </button>
+                {pingLoading ? 'Probando Conexión...' : 'Ping Meta Graph API'}
+              </WjgButton>
             </div>
 
             {/* Resultado del Ping si se ejecutó */}
@@ -454,10 +447,10 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
                 marginBottom: '12px',
                 padding: '10px 14px',
                 borderRadius: '8px',
-                background: pingResult.valido ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-                border: `1px solid ${pingResult.valido ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
+                background: pingResult.valido ? 'var(--wjg-tone-success-bg)' : 'var(--wjg-tone-danger-bg)',
+                border: `1px solid ${pingResult.valido ? 'var(--wjg-tone-success-border)' : 'var(--wjg-tone-danger-border)'}`,
                 fontSize: '0.8rem',
-                color: pingResult.valido ? '#a7f3d0' : '#fca5a5'
+                color: pingResult.valido ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-danger-text)'
               }}>
                 <strong>Respuesta Ping:</strong> {pingResult.mensaje} 
                 {pingResult.quality_rating && ` | Calidad Meta: ${pingResult.quality_rating}`}
@@ -471,33 +464,33 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
               gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
               gap: '10px'
             }}>
-              <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '10px', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                <span style={{ fontSize: '0.7rem', color: '#94a3b8', display: 'block' }}>Tasa de Fallo</span>
-                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: (health?.tasa_fallo_pct || 0) > 0 ? '#ef4444' : '#10b981' }}>
+              <div style={{ background: 'var(--bg-elevated)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>Tasa de Fallo</span>
+                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: (health?.tasa_fallo_pct || 0) > 0 ? 'var(--wjg-tone-danger-text)' : 'var(--wjg-tone-success-text)' }}>
                   {health?.tasa_fallo_pct ?? 0}%
                 </span>
               </div>
-              <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '10px', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                <span style={{ fontSize: '0.7rem', color: '#94a3b8', display: 'block' }}>Enviados (24h)</span>
-                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#38bdf8' }}>
+              <div style={{ background: 'var(--bg-elevated)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>Enviados (24h)</span>
+                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--brand-cyan)' }}>
                   {health?.enviados_24h ?? 0}
                 </span>
               </div>
-              <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '10px', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                <span style={{ fontSize: '0.7rem', color: '#94a3b8', display: 'block' }}>Fallidos (24h)</span>
-                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: (health?.fallidos_24h || 0) > 0 ? '#ef4444' : '#94a3b8' }}>
+              <div style={{ background: 'var(--bg-elevated)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>Fallidos (24h)</span>
+                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: (health?.fallidos_24h || 0) > 0 ? 'var(--wjg-tone-danger-text)' : 'var(--text-muted)' }}>
                   {health?.fallidos_24h ?? 0}
                 </span>
               </div>
-              <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '10px', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                <span style={{ fontSize: '0.7rem', color: '#94a3b8', display: 'block' }}>En Cola</span>
-                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#f59e0b' }}>
+              <div style={{ background: 'var(--bg-elevated)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>En Cola</span>
+                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--wjg-tone-warning-text)' }}>
                   {health?.pendientes_cola ?? 0}
                 </span>
               </div>
-              <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '10px', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                <span style={{ fontSize: '0.7rem', color: '#94a3b8', display: 'block' }}>Estancados (&gt;15m)</span>
-                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: (health?.estancados_mas_15m || 0) > 0 ? '#ef4444' : '#10b981' }}>
+              <div style={{ background: 'var(--bg-elevated)', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>Estancados (&gt;15m)</span>
+                <span style={{ fontSize: '1.15rem', fontWeight: 800, color: (health?.estancados_mas_15m || 0) > 0 ? 'var(--wjg-tone-danger-text)' : 'var(--wjg-tone-success-text)' }}>
                   {health?.estancados_mas_15m ?? 0}
                 </span>
               </div>
@@ -520,14 +513,14 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <DollarSign size={18} color="#10b981" />
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#e2e8f0' }}>Cobros del Día</span>
+                  <DollarSign size={18} color="var(--wjg-tone-success-text)" />
+                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-main)' }}>Cobros del Día</span>
                 </div>
-                <div className="tabular-nums" style={{ fontSize: '1.3rem', fontWeight: 900, color: (briefing.finanzas_cobranzas?.total_cobros_hoy || 0) > 0 ? '#fcd34d' : '#10b981', marginBottom: '4px' }}>
+                <div className="tabular-nums" style={{ fontSize: '1.3rem', fontWeight: 900, color: (briefing.finanzas_cobranzas?.total_cobros_hoy || 0) > 0 ? 'var(--wjg-tone-warning-text)' : 'var(--wjg-tone-success-text)', marginBottom: '4px' }}>
                   ${(briefing.finanzas_cobranzas?.total_cobros_hoy || 0).toLocaleString('es-CO')} COP
                 </div>
-                <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
-                  Medio activo: <strong style={{ color: '#38bdf8' }}>Bre-B ({briefing.finanzas_cobranzas?.llave_bre_b || '0090778625'})</strong>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                  Medio activo: <strong style={{ color: 'var(--brand-cyan)' }}>Bre-B ({briefing.finanzas_cobranzas?.llave_bre_b || '0090778625'})</strong>
                 </div>
               </div>
 
@@ -540,13 +533,13 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <Clock size={18} color="#38bdf8" />
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#e2e8f0' }}>Entregas Hoy (OTs)</span>
+                  <Clock size={18} color="var(--brand-cyan)" />
+                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-main)' }}>Entregas Hoy (OTs)</span>
                 </div>
-                <div className="tabular-nums" style={{ fontSize: '1.3rem', fontWeight: 900, color: '#38bdf8', marginBottom: '4px' }}>
+                <div className="tabular-nums" style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--brand-cyan)', marginBottom: '4px' }}>
                   {briefing.taller_operaciones?.conteo_ots_entrega_hoy || 0} órdenes
                 </div>
-                <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                   En taller: {briefing.taller_operaciones?.ots_en_proceso_taller || 0} | Calidad: {briefing.taller_operaciones?.ots_control_calidad || 0}
                 </div>
               </div>
@@ -560,13 +553,13 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <Package size={18} color={(briefing.insumos_logistica?.conteo_insumos_urgentes || 0) > 0 ? '#ef4444' : '#10b981'} />
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#e2e8f0' }}>Insumos Críticos</span>
+                  <Package size={18} color={(briefing.insumos_logistica?.conteo_insumos_urgentes || 0) > 0 ? 'var(--wjg-tone-danger-text)' : 'var(--wjg-tone-success-text)'} />
+                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-main)' }}>Insumos Críticos</span>
                 </div>
-                <div className="tabular-nums" style={{ fontSize: '1.3rem', fontWeight: 900, color: (briefing.insumos_logistica?.conteo_insumos_urgentes || 0) > 0 ? '#fca5a5' : '#10b981', marginBottom: '4px' }}>
+                <div className="tabular-nums" style={{ fontSize: '1.3rem', fontWeight: 900, color: (briefing.insumos_logistica?.conteo_insumos_urgentes || 0) > 0 ? 'var(--wjg-tone-danger-text)' : 'var(--wjg-tone-success-text)', marginBottom: '4px' }}>
                   {(briefing.insumos_logistica?.conteo_insumos_urgentes || 0)} pendientes
                 </div>
-                <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                   {(briefing.insumos_logistica?.conteo_insumos_urgentes || 0) > 0 ? 'Compras urgentes requeridas' : 'Sin alertas de stock'}
                 </div>
               </div>
@@ -575,30 +568,30 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
 
           {/* 2.5 RADAR DE INACTIVIDAD >3 DÍAS Y COLA DE IMPRESIÓN */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
-            <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(56, 189, 248, 0.08)', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
-              <div style={{ fontSize: '0.7rem', color: '#38bdf8', fontWeight: 800 }}>🖨️ Cola Impresión Juan</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#fff' }}>{radarSnapshot.colaImpresion.length}</div>
+            <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'var(--wjg-tone-cyan-bg)', border: '1px solid var(--wjg-tone-cyan-border)' }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--brand-cyan)', fontWeight: 800 }}>🖨️ Cola Impresión Juan</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-main)' }}>{radarSnapshot.colaImpresion.length}</div>
             </div>
-            <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
-              <div style={{ fontSize: '0.7rem', color: '#fbbf24', fontWeight: 800 }}>🎨 Modelados Germán</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#fff' }}>{radarSnapshot.modeladoPendiente.length}</div>
+            <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'var(--wjg-tone-warning-bg)', border: '1px solid var(--wjg-tone-warning-border)' }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--wjg-tone-warning-text)', fontWeight: 800 }}>🎨 Modelados Germán</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-main)' }}>{radarSnapshot.modeladoPendiente.length}</div>
             </div>
-            <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
-              <div style={{ fontSize: '0.7rem', color: '#f87171', fontWeight: 800 }}>🔴 Cotiz./POS &gt;{STALE_DAYS_THRESHOLD}d</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#fff' }}>
+            <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'var(--wjg-tone-danger-bg)', border: '1px solid var(--wjg-tone-danger-border)' }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--wjg-tone-danger-text)', fontWeight: 800 }}>🔴 Cotiz./POS &gt;{STALE_DAYS_THRESHOLD}d</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-main)' }}>
                 {radarSnapshot.cotizacionesEstancadas.length + radarSnapshot.posEstancadas.length}
               </div>
             </div>
-            <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
-              <div style={{ fontSize: '0.7rem', color: '#f87171', fontWeight: 800 }}>🔴 OTs Detenidas &gt;{STALE_DAYS_THRESHOLD}d</div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#fff' }}>{radarSnapshot.ordenesEstancadas.length}</div>
+            <div style={{ padding: '10px 12px', borderRadius: '10px', background: 'var(--wjg-tone-danger-bg)', border: '1px solid var(--wjg-tone-danger-border)' }}>
+              <div style={{ fontSize: '0.7rem', color: 'var(--wjg-tone-danger-text)', fontWeight: 800 }}>🔴 OTs Detenidas &gt;{STALE_DAYS_THRESHOLD}d</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-main)' }}>{radarSnapshot.ordenesEstancadas.length}</div>
             </div>
           </div>
 
           {/* 3. PREVISUALIZACIÓN MULTICANAL DE LOS MENSAJES 7:00 AM */}
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
-              <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#cbd5e1' }}>
+              <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-main)' }}>
                 Previsualización por Destinatario (7:00 AM):
               </span>
               <button
@@ -606,7 +599,7 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
                 style={{
                   background: 'none',
                   border: 'none',
-                  color: copied ? '#34d399' : '#38bdf8',
+                  color: copied ? 'var(--wjg-tone-success-text)' : 'var(--brand-cyan)',
                   fontSize: '0.78rem',
                   fontWeight: 600,
                   cursor: 'pointer',
@@ -628,27 +621,28 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
                 { key: 'Wendy', label: '👤 Wendy' },
                 { key: 'Juan', label: '👤 Juan' }
               ] as Array<{ key: PreviewCanalBriefing; label: string }>).map(tab => (
-                <button
+                <WjgButton
                   key={tab.key}
                   type="button"
+                  size="sm"
+                  variant={previewCanal === tab.key ? 'cyan' : 'secondary'}
                   onClick={() => setPreviewCanal(tab.key)}
-                  className={`btn btn-sm ${previewCanal === tab.key ? 'btn-cyan' : 'btn-secondary'}`}
                   style={{ fontSize: '0.72rem', padding: '4px 10px' }}
                 >
                   {tab.label}
-                </button>
+                </WjgButton>
               ))}
             </div>
 
             <pre style={{
-              background: '#04070d',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              background: 'var(--bg-elevated)',
+              border: '1px solid var(--border-subtle)',
               borderRadius: '10px',
               padding: '16px',
               fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
               fontSize: '0.8rem',
               lineHeight: 1.5,
-              color: '#93c5fd',
+              color: 'var(--text-main)',
               whiteSpace: 'pre-wrap',
               maxHeight: '260px',
               overflowY: 'auto',
@@ -662,8 +656,8 @@ export const DailyBriefingModal: React.FC<DailyBriefingModalProps> = ({
         {/* Pie del Modal con Acciones de Despacho */}
         <div style={{
           padding: '16px 24px',
-          borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-          background: 'rgba(15, 23, 42, 0.8)',
+          borderTop: '1px solid var(--border-subtle)',
+          background: 'var(--bg-elevated)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',

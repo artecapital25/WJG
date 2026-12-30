@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { WjgBadge, WjgButton, WjgNumberInput, WjgSearchInput, WjgSelect, WjgStatCard, toast } from '../ui';
+import { WjgBadge, WjgButton, WjgLinkButton, WjgNumberInput, WjgSearchInput, WjgSelect, WjgStatCard, toast } from '../ui';
 import { Users, Plus, Trash2, Edit3, ExternalLink, ClipboardList, AlertTriangle, Crown, MessageCircle } from 'lucide-react';
 import type { Personal, Cliente, Proveedor, Cotizacion, VentaExpress, OrdenTrabajo } from '../../types';
 import { StorageService } from '../../services/storageService';
@@ -316,36 +316,38 @@ export const DirectorioCatalogoTab: React.FC<DirectorioCatalogoTabProps> = ({
             </div>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               {onNavigateToPersonal && (
-                <button
+                <WjgButton
                   type="button"
-                  className="btn btn-primary btn-sm"
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<Users size={14} />}
                   onClick={onNavigateToPersonal}
                 >
-                  <Users size={14} />
-                  <span>Gestionar Personal y Tarifas</span>
-                </button>
+                  Gestionar Personal y Tarifas
+                </WjgButton>
               )}
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
+                variant="secondary"
+                size="sm"
+                leftIcon={<Edit3 size={14} />}
                 onClick={() => handleOpenModalPersonal()}
                 title="Ajuste rápido de tarifa de un integrante existente"
               >
-                <Edit3 size={14} />
-                <span>Ajuste Rápido</span>
-              </button>
+                Ajuste Rápido
+              </WjgButton>
             </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '12px' }}>
             {sortedPersonal.map(p => (
-              <div key={p.id} style={{ background: 'rgba(0,0,0,0.25)', padding: '14px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
+              <div key={p.id} style={{ background: 'var(--bg-elevated)', padding: '14px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
                   <div>
-                    <div style={{ fontWeight: 800, fontSize: '0.98rem', color: '#fff' }}>
+                    <div style={{ fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-main)' }}>
                       {p.nombre || p.rol}
                     </div>
-                    <div style={{ fontSize: '0.73rem', color: '#38bdf8', fontWeight: 700, marginTop: '2px' }}>
+                    <div style={{ fontSize: '0.73rem', color: 'var(--brand-cyan)', fontWeight: 700, marginTop: '2px' }}>
                       {p.rol === 'ADMIN_COBRANZAS' ? '🛡️ Administrador' : p.rol}
                     </div>
                     {p.area_responsabilidad && (
@@ -355,19 +357,20 @@ export const DirectorioCatalogoTab: React.FC<DirectorioCatalogoTabProps> = ({
                     )}
                   </div>
                   <div style={{ display: 'flex', gap: '4px' }}>
-                    <button
+                    <WjgButton
                       type="button"
-                      className="btn btn-secondary btn-sm"
+                      variant="secondary"
+                      size="sm"
                       style={{ padding: '4px 8px', minHeight: 'auto' }}
                       onClick={() => handleOpenModalPersonal(p)}
                       title="Editar tarifa horaria"
                     >
                       <Edit3 size={13} />
-                    </button>
+                    </WjgButton>
                   </div>
                 </div>
 
-                <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.06)', fontSize: '0.84rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid var(--border-subtle)', fontSize: '0.84rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span>Hora: <strong>${p.costo_hora.toLocaleString('es-CO')} COP</strong></span>
                   <span style={{ color: 'var(--brand-cyan)', fontWeight: 700 }}>
                     ${p.costo_minuto.toFixed(2)}/min
@@ -416,27 +419,27 @@ export const DirectorioCatalogoTab: React.FC<DirectorioCatalogoTabProps> = ({
             <WjgStatCard
               label="Total Clientes"
               value={clientes.length}
-              accentColor="#38bdf8"
+              accentColor="var(--brand-cyan)"
               icon={<Users size={15} />}
             />
             <WjgStatCard
               label="Clientes VIP"
               value={crmClientesMeta.vipCount}
               subtitle="> 3 pedidos confirmados"
-              accentColor="#fbbf24"
+              accentColor="var(--wjg-tone-warning-text)"
               icon={<Crown size={15} />}
             />
             <WjgStatCard
               label="Recurrentes"
               value={crmClientesMeta.recurrentesCount}
               subtitle="2 a 3 pedidos"
-              accentColor="#34d399"
+              accentColor="var(--wjg-tone-success-text)"
             />
             <WjgStatCard
               label="LTV Promedio"
               value={`$${crmClientesMeta.ltvPromedio.toLocaleString('es-CO')}`}
               subtitle="Facturado por cliente"
-              accentColor="#a855f7"
+              accentColor="var(--wjg-tone-purple-text)"
             />
           </div>
 
@@ -457,7 +460,7 @@ export const DirectorioCatalogoTab: React.FC<DirectorioCatalogoTabProps> = ({
                   : null;
 
                 return (
-                  <div key={c.id} style={{ background: 'rgba(0,0,0,0.25)', padding: '12px', borderRadius: '10px', border: esVip ? '1px solid rgba(251, 191, 36, 0.35)' : '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div key={c.id} style={{ background: 'var(--bg-elevated)', padding: '12px', borderRadius: '10px', border: esVip ? '1px solid var(--wjg-tone-warning-border)' : '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6px' }}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
                         <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-main)' }}>
@@ -475,33 +478,37 @@ export const DirectorioCatalogoTab: React.FC<DirectorioCatalogoTabProps> = ({
                       </div>
                       <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
                         {waUrl && (
-                          <a
+                          <WjgLinkButton
                             href={waUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="btn btn-secondary btn-sm"
-                            style={{ padding: '3px 6px', minHeight: 'auto', color: '#34d399', borderColor: 'rgba(52,211,153,0.35)' }}
+                            variant="secondary"
+                            size="sm"
+                            style={{ padding: '3px 6px', minHeight: 'auto', color: 'var(--wjg-tone-success-text)', borderColor: 'var(--wjg-tone-success-border)' }}
                             title="Escribir por WhatsApp"
+                            aria-label="Escribir por WhatsApp"
                           >
                             <MessageCircle size={13} />
-                          </a>
+                          </WjgLinkButton>
                         )}
-                        <button 
-                          className="btn btn-secondary btn-sm" 
-                          style={{ padding: '3px 6px', minHeight: 'auto' }} 
+                        <WjgButton
+                          variant="secondary"
+                          size="sm"
+                          style={{ padding: '3px 6px', minHeight: 'auto' }}
                           onClick={() => handleOpenModalCliente(c)}
                           title="Editar cliente"
                         >
                           <Edit3 size={13} />
-                        </button>
-                        <button 
-                          className="btn btn-danger btn-sm" 
-                          style={{ padding: '3px 6px', minHeight: 'auto' }} 
+                        </WjgButton>
+                        <WjgButton
+                          variant="danger"
+                          size="sm"
+                          style={{ padding: '3px 6px', minHeight: 'auto' }}
                           onClick={() => handleDeleteCliente(c.id)}
                           title="Eliminar cliente"
                         >
                           <Trash2 size={13} />
-                        </button>
+                        </WjgButton>
                       </div>
                     </div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -513,22 +520,22 @@ export const DirectorioCatalogoTab: React.FC<DirectorioCatalogoTabProps> = ({
                       </div>
                     )}
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center', marginTop: '2px' }}>
-                      <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: '5px', background: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8', fontWeight: 700 }}>
+                      <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: '5px', background: 'var(--wjg-tone-cyan-bg)', color: 'var(--wjg-tone-cyan-text)', fontWeight: 700 }}>
                         📄 {hist.cotizaciones.length} Cot.
                       </span>
-                      <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: '5px', background: 'rgba(16, 185, 129, 0.12)', color: '#34d399', fontWeight: 700 }}>
+                      <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: '5px', background: 'var(--wjg-tone-success-bg)', color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>
                         🛍️ {hist.ventas.length} POS
                       </span>
-                      <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: '5px', background: 'rgba(168, 85, 247, 0.12)', color: '#c084fc', fontWeight: 700 }}>
+                      <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: '5px', background: 'var(--wjg-tone-purple-bg)', color: 'var(--wjg-tone-purple-text)', fontWeight: 700 }}>
                         🛠️ {hist.ordenes.length} OT
                       </span>
                       {hist.resumen.totalOperado > 0 && (
-                        <span className="tabular-nums" style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: '5px', background: 'rgba(52, 211, 153, 0.14)', color: '#34d399', fontWeight: 800 }}>
+                        <span className="tabular-nums" style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: '5px', background: 'var(--wjg-tone-success-bg)', color: 'var(--wjg-tone-success-text)', fontWeight: 800 }}>
                           LTV ${hist.resumen.totalOperado.toLocaleString('es-CO')}
                         </span>
                       )}
                       {hist.resumen.saldoPendiente > 0 && (
-                        <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: '5px', background: 'rgba(245, 158, 11, 0.15)', color: '#fbbf24', fontWeight: 800 }}>
+                        <span style={{ fontSize: '0.68rem', padding: '2px 6px', borderRadius: '5px', background: 'var(--wjg-tone-warning-bg)', color: 'var(--wjg-tone-warning-text)', fontWeight: 800 }}>
                           Debe ${hist.resumen.saldoPendiente.toLocaleString('es-CO')}
                         </span>
                       )}
@@ -559,35 +566,36 @@ export const DirectorioCatalogoTab: React.FC<DirectorioCatalogoTabProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <h3 style={{ fontSize: '1.05rem', margin: 0 }}>Directorio de Proveedores ({proveedores.length})</h3>
-              <button className="btn btn-primary btn-sm" onClick={() => handleOpenModalProveedor()}>
-                <Plus size={14} />
-                <span>Agregar Proveedor</span>
-              </button>
+              <WjgButton variant="primary" size="sm" leftIcon={<Plus size={14} />} onClick={() => handleOpenModalProveedor()}>
+                Agregar Proveedor
+              </WjgButton>
             </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '12px' }}>
             {sortedProveedores.map(p => (
-              <div key={p.id} style={{ background: 'rgba(0,0,0,0.25)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+              <div key={p.id} style={{ background: 'var(--bg-elevated)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div style={{ fontWeight: 600, fontSize: '0.92rem', color: '#fff' }}>
+                  <div style={{ fontWeight: 600, fontSize: '0.92rem', color: 'var(--text-main)' }}>
                     {p.nombre}
                   </div>
                   <div style={{ display: 'flex', gap: '4px' }}>
-                    <button 
-                      className="btn btn-secondary btn-sm" 
-                      style={{ padding: '3px 6px', minHeight: 'auto' }} 
+                    <WjgButton
+                      variant="secondary"
+                      size="sm"
+                      style={{ padding: '3px 6px', minHeight: 'auto' }}
                       onClick={() => handleOpenModalProveedor(p)}
                     >
                       <Edit3 size={13} />
-                    </button>
-                    <button 
-                      className="btn btn-danger btn-sm" 
-                      style={{ padding: '3px 6px', minHeight: 'auto' }} 
+                    </WjgButton>
+                    <WjgButton
+                      variant="danger"
+                      size="sm"
+                      style={{ padding: '3px 6px', minHeight: 'auto' }}
                       onClick={() => handleDeleteProveedor(p.id)}
                     >
                       <Trash2 size={13} />
-                    </button>
+                    </WjgButton>
                   </div>
                 </div>
 
@@ -641,8 +649,8 @@ export const DirectorioCatalogoTab: React.FC<DirectorioCatalogoTabProps> = ({
                   />
                 </div>
                 <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
-                  <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>Guardar Tarifa</button>
-                  <button type="button" className="btn btn-secondary" onClick={() => onClose()}>Cancelar</button>
+                  <WjgButton type="submit" variant="primary" style={{ flex: 1 }}>Guardar Tarifa</WjgButton>
+                  <WjgButton type="button" variant="secondary" onClick={() => onClose()}>Cancelar</WjgButton>
                 </div>
               </form>
             )}
@@ -703,7 +711,7 @@ export const DirectorioCatalogoTab: React.FC<DirectorioCatalogoTabProps> = ({
                   );
                   if (candMatch.exactMatch) {
                     return (
-                      <div style={{ background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.45)', borderRadius: '8px', padding: '8px 10px', fontSize: '0.76rem', color: '#fcd34d', marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ background: 'var(--wjg-tone-warning-bg)', border: '1px solid var(--wjg-tone-warning-border)', borderRadius: '8px', padding: '8px 10px', fontSize: '0.76rem', color: 'var(--wjg-tone-warning-text)', marginTop: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <AlertTriangle size={15} />
                         <span>Coincide con cliente existente <strong>{candMatch.exactMatch.nombre}</strong>. Al guardar se unificará sin duplicar.</span>
                       </div>
@@ -712,8 +720,8 @@ export const DirectorioCatalogoTab: React.FC<DirectorioCatalogoTabProps> = ({
                   return null;
                 })()}
                 <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
-                  <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>Guardar Cliente</button>
-                  <button type="button" className="btn btn-secondary" onClick={() => onClose()}>Cancelar</button>
+                  <WjgButton type="submit" variant="primary" style={{ flex: 1 }}>Guardar Cliente</WjgButton>
+                  <WjgButton type="button" variant="secondary" onClick={() => onClose()}>Cancelar</WjgButton>
                 </div>
               </form>
             )}
@@ -775,8 +783,8 @@ export const DirectorioCatalogoTab: React.FC<DirectorioCatalogoTabProps> = ({
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
-                  <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>Guardar Proveedor</button>
-                  <button type="button" className="btn btn-secondary" onClick={() => onClose()}>Cancelar</button>
+                  <WjgButton type="submit" variant="primary" style={{ flex: 1 }}>Guardar Proveedor</WjgButton>
+                  <WjgButton type="button" variant="secondary" onClick={() => onClose()}>Cancelar</WjgButton>
                 </div>
               </form>
             )}

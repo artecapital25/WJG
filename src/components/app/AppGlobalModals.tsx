@@ -1,8 +1,5 @@
 import React from 'react';
 import { toast } from '../ui/ToastProvider';
-import { StaffLoginModal } from '../auth/StaffLoginModal';
-import { CambiarPinModal } from '../auth/CambiarPinModal';
-import { ModalProduccionInterna } from '../produccionInterna/ModalProduccionInterna';
 import { StorageService } from '../../services/storageService';
 import { CloudSyncService } from '../../services/cloudSyncService';
 import type {
@@ -22,6 +19,9 @@ const BackupDriveModal = React.lazy(() => import('../backup/BackupDriveModal').t
 const DailyBriefingModal = React.lazy(() => import('../admin/DailyBriefingModal').then(m => ({ default: m.DailyBriefingModal })));
 const WhatsAppConnectModal = React.lazy(() => import('../whatsapp/WhatsAppConnectModal').then(m => ({ default: m.WhatsAppConnectModal })));
 const GoogleCalendarConnectModal = React.lazy(() => import('../calendar/GoogleCalendarConnectModal').then(m => ({ default: m.GoogleCalendarConnectModal })));
+const StaffLoginModal = React.lazy(() => import('../auth/StaffLoginModal').then(m => ({ default: m.StaffLoginModal })));
+const CambiarPinModal = React.lazy(() => import('../auth/CambiarPinModal').then(m => ({ default: m.CambiarPinModal })));
+const ModalProduccionInterna = React.lazy(() => import('../produccionInterna/ModalProduccionInterna').then(m => ({ default: m.ModalProduccionInterna })));
 
 interface AppGlobalModalsProps {
   showBackupModal: boolean;
@@ -116,14 +116,18 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
       </React.Suspense>
 
       {/* Modal de Autenticación de Personal Staff */}
-      <StaffLoginModal
-        isOpen={showStaffModal}
-        onClose={() => setShowStaffModal(false)}
-        onLoginSuccess={onStaffLoginSuccess}
-        onLogout={onStaffLogout}
-        isAuthenticated={isStaffAuthenticated}
-        currentUser={staffUser}
-      />
+      {showStaffModal && (
+        <React.Suspense fallback={null}>
+          <StaffLoginModal
+            isOpen={showStaffModal}
+            onClose={() => setShowStaffModal(false)}
+            onLoginSuccess={onStaffLoginSuccess}
+            onLogout={onStaffLogout}
+            isAuthenticated={isStaffAuthenticated}
+            currentUser={staffUser}
+          />
+        </React.Suspense>
+      )}
 
       {/* Modal de Daily Briefing y Monitor de WhatsApp */}
       <React.Suspense fallback={null}>
@@ -157,17 +161,21 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
       </React.Suspense>
 
       {/* Modal de Producción Interna, Pruebas & Exhibición */}
-      <ModalProduccionInterna
-        isOpen={showModalProduccionInterna}
-        onClose={() => setShowModalProduccionInterna(false)}
-        filamentos={filamentos}
-        resinas={resinas}
-        maquinas={maquinas}
-        config={config}
-        producciones={produccionesInternas}
-        onGuardarProduccion={onGuardarProduccionInterna}
-        onEliminarProduccion={onEliminarProduccionInterna}
-      />
+      {showModalProduccionInterna && (
+        <React.Suspense fallback={null}>
+          <ModalProduccionInterna
+            isOpen={showModalProduccionInterna}
+            onClose={() => setShowModalProduccionInterna(false)}
+            filamentos={filamentos}
+            resinas={resinas}
+            maquinas={maquinas}
+            config={config}
+            producciones={produccionesInternas}
+            onGuardarProduccion={onGuardarProduccionInterna}
+            onEliminarProduccion={onEliminarProduccionInterna}
+          />
+        </React.Suspense>
+      )}
 
       {/* Modal de Conexión Google Calendar & Meet */}
       <React.Suspense fallback={null}>
@@ -182,15 +190,19 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
       </React.Suspense>
 
       {/* Modal de Cambio de PIN de Operador */}
-      <CambiarPinModal
-        isOpen={showChangePinModal}
-        onClose={() => setShowChangePinModal(false)}
-        mode="internal"
-        usuarioId={currentUserId}
-        usuarioNombre={currentUserNombre}
-        onCambiarPinInterno={onCambiarPinInterno}
-        onRecuperarPin={onRecuperarPin}
-      />
+      {showChangePinModal && (
+        <React.Suspense fallback={null}>
+          <CambiarPinModal
+            isOpen={showChangePinModal}
+            onClose={() => setShowChangePinModal(false)}
+            mode="internal"
+            usuarioId={currentUserId}
+            usuarioNombre={currentUserNombre}
+            onCambiarPinInterno={onCambiarPinInterno}
+            onRecuperarPin={onRecuperarPin}
+          />
+        </React.Suspense>
+      )}
     </>
   );
 };

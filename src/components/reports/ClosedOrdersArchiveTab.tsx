@@ -166,26 +166,26 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
           label="Entregados (100%)"
           value={stats.entregadosCount}
           subtitle="Entregados + Pagados 100%"
-          accentColor="#34d399"
+          accentColor="var(--wjg-tone-success-text)"
           icon={<CheckCircle2 size={16} />}
         />
         <WjgStatCard
           label="Total Liquidado (Entregados)"
           value={`$${stats.totalCOP.toLocaleString('es-CO')}`}
           subtitle="Excluye cancelados y no aceptados"
-          accentColor="#38bdf8"
+          accentColor="var(--brand-cyan)"
         />
         <WjgStatCard
           label="Cancelados / No Aceptados"
           value={stats.canceladosCount}
           subtitle="Archivados con historial"
-          accentColor="#fbbf24"
+          accentColor="var(--wjg-tone-warning-text)"
         />
         <WjgStatCard
           label="Por Origen"
           value={`${stats.posCount} POS · ${stats.cotCount} Cot`}
           subtitle={`${filtered.length} registro(s) en vista`}
-          accentColor="#a855f7"
+          accentColor="var(--wjg-tone-purple-text)"
         />
       </div>
 
@@ -307,17 +307,17 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
                         <td style={{ maxWidth: '280px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                           <div>{item.descripcion}</div>
                           {item.otRelacionadas.length > 0 && (
-                            <div style={{ marginTop: '3px', color: '#34d399', fontWeight: 700 }}>
+                            <div style={{ marginTop: '3px', color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>
                               OT: {item.otRelacionadas.join(', ')}
                             </div>
                           )}
                           {item.motivoCancelacion && (
-                            <div style={{ marginTop: '3px', color: '#fbbf24', fontWeight: 600 }}>
+                            <div style={{ marginTop: '3px', color: 'var(--wjg-tone-warning-text)', fontWeight: 600 }}>
                               Motivo: {item.motivoCancelacion}
                             </div>
                           )}
                           {item.abonoRetenido ? (
-                            <div style={{ marginTop: '2px', color: '#38bdf8', fontWeight: 700 }}>
+                            <div style={{ marginTop: '2px', color: 'var(--brand-cyan)', fontWeight: 700 }}>
                               Abono retenido: ${item.abonoRetenido.toLocaleString('es-CO')}
                             </div>
                           ) : null}
@@ -331,7 +331,7 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
                           style={{
                             textAlign: 'right',
                             fontWeight: 900,
-                            color: isEntregado ? '#34d399' : '#94a3b8',
+                            color: isEntregado ? 'var(--wjg-tone-success-text)' : 'var(--text-subtle)',
                             textDecoration: isEntregado ? 'none' : 'line-through',
                           }}
                         >
@@ -420,7 +420,7 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
                                 style={{
                                   textAlign: 'right',
                                   fontWeight: 900,
-                                  color: isEntregado ? '#10b981' : '#94a3b8',
+                                  color: isEntregado ? 'var(--wjg-tone-success-text)' : 'var(--text-subtle)',
                                 }}
                               >
                                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', justifyContent: 'flex-end' }}>
@@ -437,12 +437,12 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
                                       {item.descripcion}
                                     </div>
                                     {item.motivoCancelacion && (
-                                      <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#fbbf24' }}>
+                                      <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--wjg-tone-warning-text)' }}>
                                         Motivo: {item.motivoCancelacion}
                                       </div>
                                     )}
                                     {item.otRelacionadas.length > 0 && (
-                                      <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#10b981' }}>
+                                      <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--wjg-tone-success-text)' }}>
                                         OT asociadas: {item.otRelacionadas.join(', ')}
                                       </div>
                                     )}
@@ -478,7 +478,7 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
                     <tfoot>
                       <tr>
                         <td colSpan={2}>{stats.entregadosCount} entregados · {stats.canceladosCount} cancelados</td>
-                        <td className="tabular-nums" style={{ textAlign: 'right', color: '#10b981' }}>
+                        <td className="tabular-nums" style={{ textAlign: 'right', color: 'var(--wjg-tone-success-text)' }}>
                           ${stats.totalCOP.toLocaleString('es-CO')}
                         </td>
                       </tr>
@@ -508,14 +508,14 @@ export const ClosedOrdersArchiveTab: React.FC<ClosedOrdersArchiveTabProps> = ({
                           <WjgBadge variant={item.origen === 'POS' ? 'cyan' : 'purple'}>{item.origen}</WjgBadge>
                           <strong>{item.numeroDoc}</strong>
                         </div>
-                        <strong className="tabular-nums" style={{ color: isEntregado ? '#10b981' : '#94a3b8' }}>
+                        <strong className="tabular-nums" style={{ color: isEntregado ? 'var(--wjg-tone-success-text)' : 'var(--text-subtle)' }}>
                           ${item.total.toLocaleString('es-CO')}
                         </strong>
                       </div>
                       <div style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-main)' }}>{item.clienteNombre}</div>
                       <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{item.descripcion}</div>
                       {item.motivoCancelacion && (
-                        <div style={{ fontSize: '0.72rem', color: '#fbbf24' }}>Motivo: {item.motivoCancelacion}</div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--wjg-tone-warning-text)' }}>Motivo: {item.motivoCancelacion}</div>
                       )}
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-subtle)' }}>
                         <span>{item.fecha} · {item.responsable}</span>

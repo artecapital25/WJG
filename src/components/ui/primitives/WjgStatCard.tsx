@@ -23,8 +23,9 @@ export const WjgStatCard: React.FC<WjgStatCardProps> = ({
 }) => {
   const hasTrend = typeof trend === 'number' && Number.isFinite(trend);
   const trendPositive = hasTrend && trend >= 0;
-  const trendColor = trendPositive ? '#34d399' : '#f87171';
-  const trendBg = trendPositive ? 'rgba(52, 211, 153, 0.14)' : 'rgba(248, 113, 113, 0.14)';
+  const trendColor = trendPositive ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-danger-text)';
+  const trendBg = trendPositive ? 'var(--wjg-tone-success-bg)' : 'var(--wjg-tone-danger-bg)';
+  const trendBorder = trendPositive ? 'var(--wjg-tone-success-border)' : 'var(--wjg-tone-danger-border)';
 
   return (
     <div
@@ -68,7 +69,7 @@ export const WjgStatCard: React.FC<WjgStatCardProps> = ({
               borderRadius: '999px',
               color: trendColor,
               background: trendBg,
-              border: `1px solid ${trendColor}40`,
+              border: `1px solid ${trendBorder}`,
               whiteSpace: 'nowrap',
             }}
             title={trendLabel}

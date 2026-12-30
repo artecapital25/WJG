@@ -397,7 +397,7 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
         onClose={handleCerrarSinGuardar}
         title={titulo}
         subtitle={subtitulo || `${referenciaDoc} • Cliente: ${clienteNombre}`}
-        icon={<CreditCard size={20} color="#38bdf8" />}
+        icon={<CreditCard size={20} color="var(--brand-cyan)" />}
         maxWidth="590px"
         footer={footerContent}
       >
@@ -405,7 +405,7 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
           {/* Resumen del Monto Total */}
           <div
             style={{
-              background: 'rgba(0, 0, 0, 0.35)',
+              background: 'var(--bg-elevated)',
               border: '1px solid var(--border-subtle)',
               borderRadius: '12px',
               padding: '12px 14px',
@@ -427,7 +427,7 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
 
             <div style={{ textAlign: 'right' }}>
               <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Documento</span>
-              <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#fff' }}>{referenciaDoc}</div>
+              <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)' }}>{referenciaDoc}</div>
             </div>
           </div>
 
@@ -735,23 +735,25 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
                           Monto que el cliente está pagando <strong>HOY</strong>:
                         </span>
                         <div style={{ display: 'flex', gap: '6px' }}>
-                          <button
+                          <WjgButton
                             type="button"
-                            className="btn btn-secondary btn-sm"
+                            variant="secondary"
+                            size="sm"
                             onClick={() => handleSelectTipo('Pagado Total')}
-                            style={{ fontSize: '0.72rem', padding: '3px 8px', color: '#6ee7b7' }}
+                            style={{ fontSize: '0.72rem', padding: '3px 8px', color: 'var(--wjg-tone-success-text)' }}
                           >
                             Pagar saldo completo (${saldoRestantePrevio.toLocaleString('es-CO')})
-                          </button>
+                          </WjgButton>
                           {saldoRestantePrevio > 10000 && (
-                            <button
+                            <WjgButton
                               type="button"
-                              className="btn btn-secondary btn-sm"
+                              variant="secondary"
+                              size="sm"
                               onClick={() => setMontoIncremental(Math.round(saldoRestantePrevio / 2))}
                               style={{ fontSize: '0.72rem', padding: '3px 8px' }}
                             >
                               50% (${Math.round(saldoRestantePrevio / 2).toLocaleString('es-CO')})
-                            </button>
+                            </WjgButton>
                           )}
                         </div>
                       </div>
@@ -839,22 +841,20 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
                       const valPct = Math.round((montoTotal * pct) / 100);
                       const isPctActive = montoAbono === valPct;
                       return (
-                        <button
+                        <WjgButton
                           key={pct}
                           type="button"
-                          className="btn btn-secondary btn-sm"
+                          variant={isPctActive ? 'warning' : 'secondary'}
+                          size="sm"
                           onClick={() => handleSetPorcentaje(pct)}
                           style={{
-                            background: isPctActive ? 'rgba(245, 158, 11, 0.25)' : undefined,
-                            borderColor: isPctActive ? '#f59e0b' : undefined,
-                            color: isPctActive ? '#fbbf24' : undefined,
                             fontWeight: pct === 50 ? 700 : 600,
                             fontSize: '0.76rem',
                           }}
                         >
                           {pct === 50 ? '⭐ ' : ''}
                           {pct}% (${valPct.toLocaleString('es-CO')})
-                        </button>
+                        </WjgButton>
                       );
                     })}
                   </div>
@@ -942,11 +942,11 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
                         type="button"
                         onClick={() => setMetodoPago(m.id)}
                         style={{
-                          background: isSelected ? m.bg : 'rgba(255, 255, 255, 0.03)',
+                          background: isSelected ? m.bg : 'var(--bg-elevated)',
                           border: `1.5px solid ${isSelected ? m.color : 'var(--border-subtle)'}`,
                           borderRadius: '8px',
                           padding: '8px 10px',
-                          color: isSelected ? '#fff' : 'var(--text-muted)',
+                          color: isSelected ? 'var(--text-main)' : 'var(--text-muted)',
                           fontWeight: isSelected ? 700 : 500,
                           fontSize: '0.8rem',
                           cursor: 'pointer',
@@ -1053,7 +1053,7 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
               style={{
                 borderRadius: '10px',
                 border: '1px solid var(--border-subtle)',
-                background: 'rgba(15, 23, 42, 0.45)',
+                background: 'var(--bg-elevated)',
                 padding: '10px 12px',
               }}
             >
@@ -1096,8 +1096,8 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
                         flexWrap: 'wrap',
                         padding: '7px 9px',
                         borderRadius: '8px',
-                        background: 'rgba(2, 6, 23, 0.55)',
-                        border: '1px solid rgba(255,255,255,0.06)',
+                        background: 'var(--bg-surface)',
+                        border: '1px solid var(--border-subtle)',
                         fontSize: '0.75rem',
                       }}
                     >
@@ -1136,8 +1136,9 @@ export const ModalRegistrarPago: React.FC<ModalRegistrarPagoProps> = ({
           {/* Resumen Final de la Transacción */}
           <div
             style={{
-              background: 'rgba(0, 0, 0, 0.45)',
+              background: 'var(--bg-elevated)',
               borderRadius: '10px',
+              border: '1px solid var(--border-subtle)',
               padding: '12px 14px',
               display: 'flex',
               justifyContent: 'space-between',

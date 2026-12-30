@@ -8,6 +8,7 @@ import {
   User, 
   Receipt
 } from 'lucide-react';
+import { WjgButton } from '../ui';
 
 export interface InfoCobroAEliminar {
   id: string;
@@ -68,12 +69,12 @@ export const ModalConfirmarEliminarCobro: React.FC<ModalConfirmarEliminarCobroPr
         role="dialog"
         aria-modal="true"
         style={{
-          background: 'linear-gradient(180deg, rgba(24, 24, 37, 0.98) 0%, rgba(15, 15, 23, 0.98) 100%)',
-          border: '1px solid rgba(239, 68, 68, 0.45)',
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--wjg-tone-danger-border)',
           borderRadius: '16px',
           width: '100%',
           maxWidth: '480px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 25px rgba(239, 68, 68, 0.2)',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
           overflow: 'hidden',
           animation: 'modalSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1)'
         }}
@@ -81,28 +82,28 @@ export const ModalConfirmarEliminarCobro: React.FC<ModalConfirmarEliminarCobroPr
         {/* Cabecera con Alerta Roja */}
         <div style={{
           padding: '18px 20px',
-          borderBottom: '1px solid rgba(239, 68, 68, 0.2)',
+          borderBottom: '1px solid var(--wjg-tone-danger-border)',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          background: 'rgba(239, 68, 68, 0.08)'
+          background: 'var(--wjg-tone-danger-bg)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div style={{
               width: '36px',
               height: '36px',
               borderRadius: '10px',
-              background: 'rgba(239, 68, 68, 0.2)',
-              border: '1px solid rgba(239, 68, 68, 0.4)',
+              background: 'var(--wjg-tone-danger-bg)',
+              border: '1px solid var(--wjg-tone-danger-border)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#f87171'
+              color: 'var(--wjg-tone-danger-text)'
             }}>
               <AlertTriangle size={20} />
             </div>
             <div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#fff' }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)' }}>
                 Eliminar Cobro Duplicado
               </h3>
               <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -115,6 +116,7 @@ export const ModalConfirmarEliminarCobro: React.FC<ModalConfirmarEliminarCobroPr
             type="button"
             onClick={onClose}
             disabled={isDeleting}
+            aria-label="Cerrar diálogo"
             style={{
               background: 'transparent',
               border: 'none',
@@ -130,21 +132,21 @@ export const ModalConfirmarEliminarCobro: React.FC<ModalConfirmarEliminarCobroPr
 
         {/* Cuerpo del Diálogo */}
         <div style={{ padding: '20px' }}>
-          <p style={{ fontSize: '0.86rem', color: '#cbd5e1', lineHeight: 1.5, margin: '0 0 16px 0' }}>
+          <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)', lineHeight: 1.5, margin: '0 0 16px 0' }}>
             ¿Estás seguro de que deseas eliminar este cobro o abono duplicado? El dinero será deducido y el saldo pendiente de la orden se recalculará automáticamente en tiempo real.
           </p>
 
           {/* Tarjeta de Detalles del Cobro */}
           <div style={{
-            background: 'rgba(0, 0, 0, 0.35)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
+            background: 'var(--bg-elevated)',
+            border: '1px solid var(--border-subtle)',
             borderRadius: '12px',
             padding: '16px',
             marginBottom: '18px'
           }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', borderBottom: '1px solid rgba(255,255,255,0.06)', paddingBottom: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '10px' }}>
               <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Monto a Revertir:</span>
-              <span style={{ fontSize: '1.35rem', fontWeight: 800, color: '#f87171', fontFamily: 'var(--font-display)' }}>
+              <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--wjg-tone-danger-text)', fontFamily: 'var(--font-display)' }}>
                 -${cobro.monto.toLocaleString('es-CO')} COP
               </span>
             </div>
@@ -154,7 +156,7 @@ export const ModalConfirmarEliminarCobro: React.FC<ModalConfirmarEliminarCobroPr
                 <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
                   <User size={13} /> Cliente:
                 </span>
-                <strong style={{ color: '#fff' }}>{cobro.clienteNombre}</strong>
+                <strong style={{ color: 'var(--text-main)' }}>{cobro.clienteNombre}</strong>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -168,7 +170,7 @@ export const ModalConfirmarEliminarCobro: React.FC<ModalConfirmarEliminarCobroPr
                 <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
                   <Hash size={13} /> Referencia:
                 </span>
-                <span style={{ color: '#fbbf24', fontWeight: 700, fontFamily: 'monospace' }}>
+                <span style={{ color: 'var(--wjg-tone-warning-text)', fontWeight: 700, fontFamily: 'monospace' }}>
                   {cobro.referencia || 'Sin referencia'}
                 </span>
               </div>
@@ -177,18 +179,18 @@ export const ModalConfirmarEliminarCobro: React.FC<ModalConfirmarEliminarCobroPr
                 <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
                   <Calendar size={13} /> Fecha del Abono:
                 </span>
-                <span style={{ color: '#cbd5e1' }}>{cobro.fecha}</span>
+                <span style={{ color: 'var(--text-main)' }}>{cobro.fecha}</span>
               </div>
             </div>
           </div>
 
           <div style={{
             padding: '10px 14px',
-            background: 'rgba(245, 158, 11, 0.1)',
-            border: '1px solid rgba(245, 158, 11, 0.25)',
+            background: 'var(--wjg-tone-warning-bg)',
+            border: '1px solid var(--wjg-tone-warning-border)',
             borderRadius: '8px',
             fontSize: '0.76rem',
-            color: '#fbbf24',
+            color: 'var(--wjg-tone-warning-text)',
             lineHeight: 1.4,
             marginBottom: '20px'
           }}>
@@ -197,35 +199,27 @@ export const ModalConfirmarEliminarCobro: React.FC<ModalConfirmarEliminarCobroPr
 
           {/* Acciones */}
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-            <button
+            <WjgButton
               type="button"
-              className="btn btn-secondary"
+              variant="secondary"
               onClick={onClose}
               disabled={isDeleting}
               style={{ padding: '8px 16px', fontSize: '0.88rem' }}
             >
               Cancelar
-            </button>
+            </WjgButton>
 
-            <button
+            <WjgButton
               id="btn-confirmar-eliminar-cobro"
               type="button"
-              className="btn btn-danger"
+              variant="danger"
+              leftIcon={<Trash2 size={16} />}
               onClick={handleConfirm}
               disabled={isDeleting}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                fontWeight: 800,
-                padding: '8px 18px',
-                fontSize: '0.88rem',
-                boxShadow: '0 4px 14px rgba(239, 68, 68, 0.4)'
-              }}
+              style={{ padding: '8px 18px', fontSize: '0.88rem' }}
             >
-              <Trash2 size={16} />
-              <span>{isDeleting ? 'Eliminando...' : 'Sí, Eliminar Duplicado'}</span>
-            </button>
+              {isDeleting ? 'Eliminando...' : 'Sí, Eliminar Duplicado'}
+            </WjgButton>
           </div>
         </div>
       </div>

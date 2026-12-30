@@ -302,7 +302,7 @@ export const PersonalView: React.FC = () => {
 
   const formatUltimaConexion = (iso?: string | null) => {
     if (!iso) {
-      return { texto: 'Sin conexiones registradas', color: '#64748b', enLinea: false };
+      return { texto: 'Sin conexiones registradas', color: 'var(--text-subtle)', enLinea: false };
     }
     try {
       const fecha = new Date(iso);
@@ -310,46 +310,46 @@ export const PersonalView: React.FC = () => {
       const diffMin = Math.round((ahora.getTime() - fecha.getTime()) / (1000 * 60));
 
       if (diffMin <= 15) {
-        return { texto: 'En línea ahora', color: '#34d399', enLinea: true };
+        return { texto: 'En línea ahora', color: 'var(--wjg-tone-success-text)', enLinea: true };
       }
       if (diffMin < 60) {
-        return { texto: `Hace ${diffMin} min`, color: '#38bdf8', enLinea: false };
+        return { texto: `Hace ${diffMin} min`, color: 'var(--brand-cyan)', enLinea: false };
       }
 
       const diffHoras = Math.round(diffMin / 60);
       if (diffHoras < 24 && fecha.getDate() === ahora.getDate()) {
         const horaStr = fecha.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: true });
-        return { texto: `Hoy ${horaStr}`, color: '#fbbf24', enLinea: false };
+        return { texto: `Hoy ${horaStr}`, color: 'var(--wjg-tone-warning-text)', enLinea: false };
       }
 
       if (diffHoras < 48) {
-        return { texto: 'Ayer', color: '#cbd5e1', enLinea: false };
+        return { texto: 'Ayer', color: 'var(--text-muted)', enLinea: false };
       }
 
       return {
         texto: fecha.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true }),
-        color: '#94a3b8',
+        color: 'var(--text-subtle)',
         enLinea: false
       };
     } catch {
-      return { texto: String(iso), color: '#94a3b8', enLinea: false };
+      return { texto: String(iso), color: 'var(--text-subtle)', enLinea: false };
     }
   };
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 16px', color: '#f8fafc', paddingBottom: '90px' }}>
+    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 16px', color: 'var(--text-main)', paddingBottom: '90px' }}>
       {/* Header Principal */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{ padding: '10px', borderRadius: '14px', background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8' }}>
+            <div style={{ padding: '10px', borderRadius: '14px', background: 'var(--wjg-tone-cyan-bg)', color: 'var(--brand-cyan)' }}>
               <Users size={24} />
             </div>
             <div>
-              <h1 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0 }}>
+              <h1 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
                 Personal del Taller & Control RBAC
               </h1>
-              <p style={{ fontSize: '0.82rem', color: '#94a3b8', margin: 0 }}>
+              <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0 }}>
                 Directorio de operadores, control de accesos a Hubs y cambio seguro de PIN
               </p>
             </div>
@@ -357,46 +357,23 @@ export const PersonalView: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-          <button
+          <WjgButton
+            variant="secondary"
+            size="sm"
+            leftIcon={<RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />}
             onClick={() => fetchUsuarios()}
-            style={{
-              padding: '9px 14px',
-              borderRadius: '12px',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
-              backgroundColor: 'rgba(30, 41, 59, 0.6)',
-              color: '#94a3b8',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontSize: '0.82rem',
-              fontWeight: 600
-            }}
           >
-            <RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} />
-            <span>Refrescar</span>
-          </button>
+            Refrescar
+          </WjgButton>
 
-          <button
+          <WjgButton
+            variant="primary"
+            size="sm"
+            leftIcon={<UserPlus size={16} />}
             onClick={handleOpenCrear}
-            style={{
-              padding: '9px 18px',
-              borderRadius: '12px',
-              border: 'none',
-              background: 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)',
-              color: '#ffffff',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '0.82rem',
-              boxShadow: '0 8px 16px -4px rgba(14, 165, 233, 0.4)'
-            }}
           >
-            <UserPlus size={16} />
-            <span>Nuevo Colaborador</span>
-          </button>
+            Nuevo Colaborador
+          </WjgButton>
         </div>
       </div>
 
@@ -405,9 +382,9 @@ export const PersonalView: React.FC = () => {
         <div style={{
           padding: '12px 16px',
           borderRadius: '12px',
-          background: 'rgba(239, 68, 68, 0.15)',
-          border: '1px solid rgba(239, 68, 68, 0.35)',
-          color: '#fca5a5',
+          background: 'var(--wjg-tone-danger-bg)',
+          border: '1px solid var(--wjg-tone-danger-border)',
+          color: 'var(--wjg-tone-danger-text)',
           fontSize: '0.85rem',
           display: 'flex',
           alignItems: 'center',
@@ -420,7 +397,7 @@ export const PersonalView: React.FC = () => {
           </div>
           <button 
             onClick={() => fetchUsuarios()}
-            style={{ background: 'none', border: 'none', color: '#fff', textDecoration: 'underline', cursor: 'pointer', fontWeight: 700 }}
+            style={{ background: 'none', border: 'none', color: 'var(--wjg-tone-danger-text)', textDecoration: 'underline', cursor: 'pointer', fontWeight: 700 }}
           >
             Reintentar
           </button>
@@ -429,25 +406,26 @@ export const PersonalView: React.FC = () => {
 
       {/* Estado de Carga */}
       {isLoading && usuarios.length === 0 ? (
-        <div className="glass-card" style={{ padding: '40px', textAlign: 'center', color: '#94a3b8' }}>
+        <div className="glass-card" style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
           <RefreshCw size={28} className="animate-spin" style={{ margin: '0 auto 12px auto', color: 'var(--brand-cyan)' }} />
           <p style={{ margin: 0, fontWeight: 600 }}>Cargando directorio de personal desde Supabase...</p>
         </div>
       ) : usuarios.length === 0 ? (
         /* Empty State */
-        <div className="glass-card" style={{ padding: '48px 24px', textAlign: 'center', color: '#94a3b8' }}>
+        <div className="glass-card" style={{ padding: '48px 24px', textAlign: 'center', color: 'var(--text-muted)' }}>
           <Users size={36} style={{ margin: '0 auto 12px auto', opacity: 0.5 }} />
-          <h3 style={{ color: '#fff', margin: '0 0 6px 0', fontSize: '1.1rem' }}>No hay colaboradores registrados</h3>
+          <h3 style={{ color: 'var(--text-main)', margin: '0 0 6px 0', fontSize: '1.1rem' }}>No hay colaboradores registrados</h3>
           <p style={{ fontSize: '0.85rem', margin: '0 auto 18px auto', maxWidth: '400px' }}>
             Asegúrate de haber ejecutado el script SQL en Supabase o registra un nuevo colaborador para comenzar.
           </p>
-          <button
+          <WjgButton
             onClick={handleOpenCrear}
-            className="btn btn-primary btn-sm"
-            style={{ fontWeight: 700 }}
+            variant="primary"
+            size="sm"
+            leftIcon={<UserPlus size={16} />}
           >
-            <UserPlus size={16} /> Dar de Alta Colaborador
-          </button>
+            Dar de Alta Colaborador
+          </WjgButton>
         </div>
       ) : (
         /* Cuadrícula de Tarjetas de Colaboradores (Mobile-First y Responsiva) */
@@ -465,8 +443,8 @@ export const PersonalView: React.FC = () => {
                 style={{
                   padding: '20px',
                   borderRadius: '16px',
-                  border: `1px solid ${u.activo ? 'rgba(255, 255, 255, 0.1)' : 'rgba(239, 68, 68, 0.3)'}`,
-                  opacity: u.activo ? 1 : 0.65,
+                  border: `1px solid ${u.activo ? 'var(--border-subtle)' : 'var(--wjg-tone-danger-border)'}`,
+                  opacity: u.activo ? 1 : 0.72,
                   position: 'relative',
                   display: 'flex',
                   flexDirection: 'column',
@@ -481,8 +459,8 @@ export const PersonalView: React.FC = () => {
                         width: '44px',
                         height: '44px',
                         borderRadius: '12px',
-                        backgroundColor: `${roleObj.badgeColor}25`,
-                        border: `1px solid ${roleObj.badgeColor}60`,
+                        backgroundColor: `${roleObj.badgeColor}20`,
+                        border: `1px solid ${roleObj.badgeColor}55`,
                         color: roleObj.badgeColor,
                         display: 'flex',
                         alignItems: 'center',
@@ -495,12 +473,12 @@ export const PersonalView: React.FC = () => {
 
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+                          <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                             {u.nombre}
                           </h3>
                         </div>
                         {u.cedula && (
-                          <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+                          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                             C.C. {u.cedula}
                           </div>
                         )}
@@ -514,9 +492,9 @@ export const PersonalView: React.FC = () => {
                       style={{
                         padding: '4px 10px',
                         borderRadius: '9999px',
-                        border: `1px solid ${u.activo ? 'rgba(16, 185, 129, 0.4)' : 'rgba(239, 68, 68, 0.4)'}`,
-                        backgroundColor: u.activo ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                        color: u.activo ? '#34d399' : '#f87171',
+                        border: `1px solid ${u.activo ? 'var(--wjg-tone-success-border)' : 'var(--wjg-tone-danger-border)'}`,
+                        backgroundColor: u.activo ? 'var(--wjg-tone-success-bg)' : 'var(--wjg-tone-danger-bg)',
+                        color: u.activo ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-danger-text)',
                         fontSize: '0.72rem',
                         fontWeight: 700,
                         cursor: 'pointer',
@@ -539,13 +517,13 @@ export const PersonalView: React.FC = () => {
                       gap: '5px',
                       padding: '3px 8px',
                       borderRadius: '6px',
-                      backgroundColor: `${roleObj.badgeColor}20`,
-                      border: `1px solid ${roleObj.badgeColor}40`,
-                      color: roleObj.badgeColor,
+                      backgroundColor: `${roleObj.badgeColor}18`,
+                      border: `1px solid ${roleObj.badgeColor}45`,
+                      color: 'var(--text-main)',
                       fontSize: '0.72rem',
                       fontWeight: 700
                     }}>
-                      <Shield size={11} />
+                      <Shield size={11} color={roleObj.badgeColor} />
                       <span>{roleObj.label}</span>
                     </span>
 
@@ -556,9 +534,9 @@ export const PersonalView: React.FC = () => {
                         gap: '5px',
                         padding: '3px 8px',
                         borderRadius: '6px',
-                        backgroundColor: 'rgba(16, 185, 129, 0.14)',
-                        border: '1px solid rgba(16, 185, 129, 0.3)',
-                        color: '#34d399',
+                        backgroundColor: 'var(--wjg-tone-success-bg)',
+                        border: '1px solid var(--wjg-tone-success-border)',
+                        color: 'var(--wjg-tone-success-text)',
                         fontSize: '0.71rem',
                         fontWeight: 700
                       }}>
@@ -570,8 +548,8 @@ export const PersonalView: React.FC = () => {
 
                   {/* Tarifa Mano de Obra Integrada para Cotizador */}
                   <div style={{
-                    background: 'rgba(16, 185, 129, 0.08)',
-                    border: '1px solid rgba(16, 185, 129, 0.25)',
+                    background: 'var(--wjg-tone-success-bg)',
+                    border: '1px solid var(--wjg-tone-success-border)',
                     borderRadius: '10px',
                     padding: '9px 12px',
                     marginBottom: '12px',
@@ -581,11 +559,11 @@ export const PersonalView: React.FC = () => {
                     gap: '8px',
                     flexWrap: 'wrap'
                   }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: '#a7f3d0', fontWeight: 700 }}>
-                      <DollarSign size={14} color="#34d399" />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>
+                      <DollarSign size={14} />
                       <span>Tarifa Hora: ${(Number(u.costo_hora) > 0 ? Number(u.costo_hora) : 10000).toLocaleString('es-CO')} COP</span>
                     </div>
-                    <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#38bdf8' }}>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--brand-cyan)' }}>
                       ${(Number(u.costo_minuto) > 0 ? Number(u.costo_minuto) : Number(((Number(u.costo_hora) || 10000) / 60).toFixed(2))).toFixed(2)}/min
                       {u.aplica_mano_obra === false ? ' (Solo Admin)' : ' • Cotizador'}
                     </span>
@@ -593,7 +571,8 @@ export const PersonalView: React.FC = () => {
 
                   {/* Datos de Contacto */}
                   <div style={{ 
-                    background: 'rgba(0, 0, 0, 0.25)', 
+                    background: 'var(--bg-elevated)', 
+                    border: '1px solid var(--border-subtle)',
                     borderRadius: '10px', 
                     padding: '10px 12px', 
                     fontSize: '0.78rem',
@@ -602,19 +581,19 @@ export const PersonalView: React.FC = () => {
                     flexDirection: 'column',
                     gap: '4px'
                   }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#cbd5e1' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)' }}>
                       <Phone size={13} color="var(--brand-cyan)" />
                       <span>{u.telefono}</span>
                       {u.telefono_notificaciones && u.telefono_notificaciones !== u.telefono && (
-                        <span style={{ color: '#94a3b8', fontSize: '0.72rem' }}>
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>
                           (Notif: +{u.telefono_notificaciones})
                         </span>
                       )}
                     </div>
 
                     {u.email && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#94a3b8' }}>
-                        <Mail size={13} color="#94a3b8" />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)' }}>
+                        <Mail size={13} color="var(--text-subtle)" />
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {u.email}
                         </span>
@@ -624,9 +603,9 @@ export const PersonalView: React.FC = () => {
 
                   {/* Espacio de Última Conexión y Dispositivo Registrado */}
                   <div style={{
-                    background: 'rgba(15, 23, 42, 0.65)',
+                    background: 'var(--bg-elevated)',
                     borderRadius: '10px',
-                    border: '1px solid rgba(255, 255, 255, 0.06)',
+                    border: '1px solid var(--border-subtle)',
                     padding: '10px 12px',
                     marginBottom: '14px',
                     display: 'flex',
@@ -635,7 +614,7 @@ export const PersonalView: React.FC = () => {
                   }}>
                     {/* Fila 1: Última Conexión */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#94a3b8', fontSize: '0.74rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '0.74rem' }}>
                         <Clock size={13} color="var(--brand-cyan)" />
                         <span>Última Conexión:</span>
                       </div>
@@ -645,8 +624,7 @@ export const PersonalView: React.FC = () => {
                             width: '7px',
                             height: '7px',
                             borderRadius: '50%',
-                            backgroundColor: '#34d399',
-                            boxShadow: '0 0 6px #34d399',
+                            backgroundColor: 'var(--wjg-tone-success-accent)',
                             display: 'inline-block'
                           }} />
                         )}
@@ -658,14 +636,14 @@ export const PersonalView: React.FC = () => {
 
                     {/* Fila 2: Dispositivo Registrado (Seguro vs Nuevo) */}
                     {dispositivoData ? (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '4px', borderTop: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#cbd5e1', fontSize: '0.74rem', maxWidth: '190px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '4px', borderTop: '1px solid var(--border-subtle)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)', fontSize: '0.74rem', maxWidth: '190px' }}>
                           {dispositivoData.ultimo_dispositivo.tipo === 'movil' ? (
-                            <Smartphone size={13} color="#38bdf8" />
+                            <Smartphone size={13} color="var(--brand-cyan)" />
                           ) : dispositivoData.ultimo_dispositivo.tipo === 'tablet' ? (
-                            <Tablet size={13} color="#a855f7" />
+                            <Tablet size={13} color="var(--wjg-tone-purple-text)" />
                           ) : (
-                            <Laptop size={13} color="#38bdf8" />
+                            <Laptop size={13} color="var(--brand-cyan)" />
                           )}
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={dispositivoData.ultimo_dispositivo.nombre}>
                             {dispositivoData.ultimo_dispositivo.nombre}
@@ -679,9 +657,9 @@ export const PersonalView: React.FC = () => {
                             gap: '4px',
                             padding: '2px 6px',
                             borderRadius: '4px',
-                            backgroundColor: 'rgba(16, 185, 129, 0.18)',
-                            color: '#34d399',
-                            border: '1px solid rgba(16, 185, 129, 0.35)',
+                            backgroundColor: 'var(--wjg-tone-success-bg)',
+                            color: 'var(--wjg-tone-success-text)',
+                            border: '1px solid var(--wjg-tone-success-border)',
                             fontSize: '0.67rem',
                             fontWeight: 800
                           }}>
@@ -694,9 +672,9 @@ export const PersonalView: React.FC = () => {
                             gap: '4px',
                             padding: '2px 6px',
                             borderRadius: '4px',
-                            backgroundColor: 'rgba(245, 158, 11, 0.18)',
-                            color: '#fbbf24',
-                            border: '1px solid rgba(245, 158, 11, 0.35)',
+                            backgroundColor: 'var(--wjg-tone-warning-bg)',
+                            color: 'var(--wjg-tone-warning-text)',
+                            border: '1px solid var(--wjg-tone-warning-border)',
                             fontSize: '0.67rem',
                             fontWeight: 800
                           }}>
@@ -705,7 +683,7 @@ export const PersonalView: React.FC = () => {
                         )}
                       </div>
                     ) : (
-                      <div style={{ fontSize: '0.7rem', color: '#64748b', fontStyle: 'italic', paddingTop: '2px' }}>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-subtle)', fontStyle: 'italic', paddingTop: '2px' }}>
                         Sin dispositivos registrados
                       </div>
                     )}
@@ -721,7 +699,7 @@ export const PersonalView: React.FC = () => {
                         style={{
                           background: 'none',
                           border: 'none',
-                          color: '#38bdf8',
+                          color: 'var(--brand-cyan)',
                           fontSize: '0.71rem',
                           cursor: 'pointer',
                           padding: '2px 0 0',
@@ -740,7 +718,7 @@ export const PersonalView: React.FC = () => {
 
                   {/* Permisos de Áreas (RBAC) */}
                   <div style={{ marginBottom: '16px' }}>
-                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', marginBottom: '6px' }}>
+                    <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '6px' }}>
                       Módulos / Hubs Autorizados:
                     </div>
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -756,16 +734,16 @@ export const PersonalView: React.FC = () => {
                               borderRadius: '6px',
                               fontSize: '0.7rem',
                               fontWeight: 700,
-                              backgroundColor: hasArea ? conf.bgColor : 'rgba(255, 255, 255, 0.03)',
-                              border: `1px solid ${hasArea ? conf.borderColor : 'rgba(255, 255, 255, 0.08)'}`,
-                              color: hasArea ? conf.color : '#64748b',
+                              backgroundColor: hasArea ? conf.bgColor : 'var(--bg-elevated)',
+                              border: `1px solid ${hasArea ? conf.borderColor : 'var(--border-subtle)'}`,
+                              color: hasArea ? 'var(--text-main)' : 'var(--text-subtle)',
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '4px',
-                              opacity: hasArea ? 1 : 0.45
+                              opacity: hasArea ? 1 : 0.55
                             }}
                           >
-                            <span>{hasArea ? '✓' : '✕'}</span>
+                            <span style={{ color: hasArea ? conf.color : 'var(--text-subtle)' }}>{hasArea ? '✓' : '✕'}</span>
                             <span>{conf.label}</span>
                           </span>
                         );
@@ -778,54 +756,58 @@ export const PersonalView: React.FC = () => {
                 <div style={{ 
                   display: 'flex', 
                   gap: '8px', 
-                  borderTop: '1px solid rgba(255, 255, 255, 0.08)', 
+                  borderTop: '1px solid var(--border-subtle)', 
                   paddingTop: '12px',
                   flexWrap: 'wrap'
                 }}>
-                  <button
+                  <WjgButton
                     type="button"
                     onClick={() => handleOpenEditar(u)}
-                    className="btn btn-secondary btn-sm"
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<Edit3 size={13} />}
                     style={{ flex: 1, fontSize: '0.75rem', padding: '6px 10px' }}
                     title="Editar datos, tarifa horaria, rol y permisos del colaborador"
                   >
-                    <Edit3 size={13} />
-                    <span>Editar</span>
-                  </button>
+                    Editar
+                  </WjgButton>
 
-                  <button
+                  <WjgButton
                     type="button"
                     onClick={() => {
                       setPinTargetUser(u);
                       setShowPinModal(true);
                     }}
-                    className="btn btn-secondary btn-sm"
-                    style={{ fontSize: '0.75rem', padding: '6px 10px', color: '#38bdf8', borderColor: 'rgba(56, 189, 248, 0.35)' }}
+                    variant="secondary"
+                    size="sm"
+                    leftIcon={<KeyRound size={13} />}
+                    style={{ fontSize: '0.75rem', padding: '6px 10px', color: 'var(--brand-cyan)', borderColor: 'var(--wjg-tone-cyan-border)' }}
                     title="Cambiar PIN o contraseña de este colaborador"
                   >
-                    <KeyRound size={13} />
-                    <span>Clave / PIN</span>
-                  </button>
+                    Clave / PIN
+                  </WjgButton>
 
-                  <button
+                  <WjgButton
                     type="button"
                     onClick={() => handleSendWhatsAppWelcome(u)}
-                    className="btn btn-whatsapp btn-sm"
+                    variant="whatsapp"
+                    size="sm"
                     style={{ padding: '6px 10px' }}
                     title="Enviar credenciales o aviso por WhatsApp"
                   >
                     <MessageSquare size={13} />
-                  </button>
+                  </WjgButton>
 
-                  <button
+                  <WjgButton
                     type="button"
                     onClick={() => handleDeleteColaborador(u)}
-                    className="btn btn-danger btn-sm"
+                    variant="danger"
+                    size="sm"
                     style={{ padding: '6px 10px' }}
                     title="Eliminar colaborador del equipo"
                   >
                     <Trash2 size={13} />
-                  </button>
+                  </WjgButton>
                 </div>
               </div>
             );
@@ -839,7 +821,7 @@ export const PersonalView: React.FC = () => {
           style={{
             position: 'fixed',
             inset: 0,
-            backgroundColor: 'rgba(2, 6, 23, 0.88)',
+            backgroundColor: 'rgba(0, 0, 0, 0.72)',
             backdropFilter: 'blur(12px)',
             zIndex: 10000,
             display: 'flex',
@@ -855,26 +837,26 @@ export const PersonalView: React.FC = () => {
               maxWidth: '540px',
               maxHeight: '92vh',
               overflowY: 'auto',
-              background: '#0f172a',
-              border: '1px solid rgba(255, 255, 255, 0.12)',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-specular)',
               borderRadius: '24px',
               padding: '28px 24px',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8)'
+              boxShadow: 'var(--shadow-lg)'
             }}
             onClick={e => e.stopPropagation()}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
               <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: '0 0 4px 0', color: '#f8fafc' }}>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: '0 0 4px 0', color: 'var(--text-main)' }}>
                   {editingUser ? `Editar Colaborador: ${editingUser.nombre}` : 'Alta de Nuevo Colaborador'}
                 </h2>
-                <p style={{ fontSize: '0.8rem', color: '#94a3b8', margin: 0 }}>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
                   Asigna rol operativo, credenciales y matriz granular de accesos
                 </p>
               </div>
               <button 
                 onClick={() => setShowModalForm(false)}
-                style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '1.2rem' }}
+                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '1.2rem' }}
               >
                 ✕
               </button>
@@ -885,16 +867,16 @@ export const PersonalView: React.FC = () => {
               <div style={{
                 padding: '10px 14px',
                 borderRadius: '12px',
-                backgroundColor: 'rgba(239, 68, 68, 0.18)',
-                border: '1px solid rgba(239, 68, 68, 0.45)',
-                color: '#fca5a5',
+                backgroundColor: 'var(--wjg-tone-danger-bg)',
+                border: '1px solid var(--wjg-tone-danger-border)',
+                color: 'var(--wjg-tone-danger-text)',
                 fontSize: '0.82rem',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
                 marginBottom: '16px'
               }}>
-                <AlertCircle size={16} color="#ef4444" />
+                <AlertCircle size={16} />
                 <span>
                   <strong>¡Atención!</strong> Este {duplicadoWarn.campo} ya se encuentra registrado con <strong>{duplicadoWarn.nombre}</strong>.
                 </span>
@@ -905,49 +887,30 @@ export const PersonalView: React.FC = () => {
               {/* Nombre y Cédula */}
               <div style={{ display: 'grid', gridTemplateColumns: '3fr 2fr', gap: '10px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#94a3b8', marginBottom: '5px' }}>
+                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>
                     NOMBRE COMPLETO:
                   </label>
                   <input 
                     type="text"
+                    className="form-input"
                     value={nombre}
                     onChange={e => setNombre(e.target.value)}
                     placeholder="ej: Andrés Martínez"
                     required
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: '10px',
-                      backgroundColor: 'rgba(30, 41, 59, 0.6)',
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      color: '#f8fafc',
-                      fontSize: '0.88rem',
-                      outline: 'none',
-                      boxSizing: 'border-box'
-                    }}
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#94a3b8', marginBottom: '5px' }}>
+                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>
                     CÉDULA (ÚNICA):
                   </label>
                   <input 
                     type="text"
+                    className="form-input"
                     value={cedula}
                     onChange={e => setCedula(e.target.value)}
                     placeholder="ej: 1098765432"
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: '10px',
-                      backgroundColor: 'rgba(30, 41, 59, 0.6)',
-                      border: duplicadoWarn?.campo === 'cedula' ? '1px solid #ef4444' : '1px solid rgba(255, 255, 255, 0.1)',
-                      color: '#f8fafc',
-                      fontSize: '0.88rem',
-                      outline: 'none',
-                      boxSizing: 'border-box'
-                    }}
+                    style={duplicadoWarn?.campo === 'cedula' ? { borderColor: 'var(--wjg-tone-danger-accent)' } : undefined}
                   />
                 </div>
               </div>
@@ -955,56 +918,38 @@ export const PersonalView: React.FC = () => {
               {/* Teléfono y Correo */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#94a3b8', marginBottom: '5px' }}>
+                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>
                     WHATSAPP PRINCIPAL:
                   </label>
                   <input 
                     type="tel"
+                    className="form-input"
                     value={telefono}
                     onChange={e => setTelefono(e.target.value)}
                     placeholder="ej: 3217273025"
                     required
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: '10px',
-                      backgroundColor: 'rgba(30, 41, 59, 0.6)',
-                      border: duplicadoWarn?.campo === 'telefono' ? '1px solid #ef4444' : '1px solid rgba(255, 255, 255, 0.1)',
-                      color: '#f8fafc',
-                      fontSize: '0.88rem',
-                      outline: 'none',
-                      boxSizing: 'border-box'
-                    }}
+                    style={duplicadoWarn?.campo === 'telefono' ? { borderColor: 'var(--wjg-tone-danger-accent)' } : undefined}
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#94a3b8', marginBottom: '5px' }}>
+                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '5px' }}>
                     CORREO ELECTRÓNICO:
                   </label>
                   <input 
                     type="email"
+                    className="form-input"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     placeholder="ej: andres@wjgeeks.com"
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: '10px',
-                      backgroundColor: 'rgba(30, 41, 59, 0.6)',
-                      border: duplicadoWarn?.campo === 'email' ? '1px solid #ef4444' : '1px solid rgba(255, 255, 255, 0.1)',
-                      color: '#f8fafc',
-                      fontSize: '0.88rem',
-                      outline: 'none',
-                      boxSizing: 'border-box'
-                    }}
+                    style={duplicadoWarn?.campo === 'email' ? { borderColor: 'var(--wjg-tone-danger-accent)' } : undefined}
                   />
                 </div>
               </div>
 
               {/* Rol Operativo */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#94a3b8', marginBottom: '6px' }}>
+                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>
                   ROL OPERATIVO:
                 </label>
                 <WjgSelect
@@ -1018,32 +963,22 @@ export const PersonalView: React.FC = () => {
               <div style={{
                 padding: '12px 14px',
                 borderRadius: '12px',
-                background: 'rgba(16, 185, 129, 0.06)',
-                border: '1px solid rgba(16, 185, 129, 0.25)',
+                background: 'var(--wjg-tone-success-bg)',
+                border: '1px solid var(--wjg-tone-success-border)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '10px'
               }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#a7f3d0', marginBottom: '5px' }}>
+                  <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: 'var(--wjg-tone-success-text)', marginBottom: '5px' }}>
                     ÁREA DE RESPONSABILIDAD EN LA EMPRESA:
                   </label>
                   <input
                     type="text"
+                    className="form-input"
                     value={areaResponsabilidad}
                     onChange={e => setAreaResponsabilidad(e.target.value)}
                     placeholder="Ej: Encargado del Taller / Pintura y Redes / Backoffice"
-                    style={{
-                      width: '100%',
-                      padding: '10px 12px',
-                      borderRadius: '10px',
-                      backgroundColor: 'rgba(15, 23, 42, 0.75)',
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      color: '#f8fafc',
-                      fontSize: '0.84rem',
-                      outline: 'none',
-                      boxSizing: 'border-box'
-                    }}
                   />
                   <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '6px' }}>
                     {AREAS_SUGERIDAS.map(sug => (
@@ -1052,12 +987,12 @@ export const PersonalView: React.FC = () => {
                         type="button"
                         onClick={() => setAreaResponsabilidad(sug)}
                         style={{
-                          background: 'rgba(255, 255, 255, 0.05)',
-                          border: '1px solid rgba(255, 255, 255, 0.12)',
+                          background: 'var(--bg-surface)',
+                          border: '1px solid var(--border-subtle)',
                           borderRadius: '6px',
                           padding: '2px 7px',
                           fontSize: '0.67rem',
-                          color: '#cbd5e1',
+                          color: 'var(--text-muted)',
                           cursor: 'pointer'
                         }}
                       >
@@ -1071,9 +1006,9 @@ export const PersonalView: React.FC = () => {
                   <div>
                     <WjgNumberInput
                       label={
-                        <span style={{ display: 'flex', justifyContent: 'space-between', width: '100%', fontSize: '0.74rem', fontWeight: 700, color: '#a7f3d0' }}>
+                        <span style={{ display: 'flex', justifyContent: 'space-between', width: '100%', fontSize: '0.74rem', fontWeight: 700, color: 'var(--wjg-tone-success-text)' }}>
                           <span>TARIFA HORA EN COTIZADOR (COP/h):</span>
-                          <span style={{ color: '#38bdf8', marginLeft: '8px' }}>${((Number(costoHora) || 0) / 60).toFixed(2)}/min</span>
+                          <span style={{ color: 'var(--brand-cyan)', marginLeft: '8px' }}>${((Number(costoHora) || 0) / 60).toFixed(2)}/min</span>
                         </span>
                       }
                       unit="COP/h"
@@ -1082,7 +1017,7 @@ export const PersonalView: React.FC = () => {
                       placeholder="10000"
                       value={costoHora}
                       onChange={setCostoHora}
-                      inputStyle={{ color: '#34d399', fontWeight: 800 }}
+                      inputStyle={{ color: 'var(--wjg-tone-success-text)', fontWeight: 800 }}
                     />
                   </div>
 
@@ -1091,18 +1026,18 @@ export const PersonalView: React.FC = () => {
                     alignItems: 'center',
                     gap: '7px',
                     fontSize: '0.76rem',
-                    color: '#cbd5e1',
+                    color: 'var(--text-main)',
                     cursor: 'pointer',
                     padding: '10px',
                     borderRadius: '10px',
-                    background: 'rgba(15, 23, 42, 0.65)',
-                    border: '1px solid rgba(255, 255, 255, 0.08)'
+                    background: 'var(--bg-surface)',
+                    border: '1px solid var(--border-subtle)'
                   }}>
                     <input
                       type="checkbox"
                       checked={aplicaManoObra}
                       onChange={e => setAplicaManoObra(e.target.checked)}
-                      style={{ accentColor: '#10b981', width: '16px', height: '16px' }}
+                      style={{ accentColor: 'var(--wjg-tone-success-accent)', width: '16px', height: '16px' }}
                     />
                     <span>Aplica en Cotizador</span>
                   </label>
@@ -1113,10 +1048,10 @@ export const PersonalView: React.FC = () => {
               <div style={{
                 padding: '12px 14px',
                 borderRadius: '12px',
-                background: 'rgba(30, 41, 59, 0.5)',
-                border: '1px solid rgba(255, 255, 255, 0.08)'
+                background: 'var(--bg-elevated)',
+                border: '1px solid var(--border-subtle)'
               }}>
-                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: '#cbd5e1', marginBottom: '8px' }}>
+                <label style={{ display: 'block', fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '8px' }}>
                   MATRIZ DE ACCESO A HUBS (RBAC):
                 </label>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
@@ -1131,8 +1066,8 @@ export const PersonalView: React.FC = () => {
                         style={{
                           padding: '10px 12px',
                           borderRadius: '10px',
-                          border: isChecked ? `1px solid ${conf.borderColor}` : '1px solid rgba(255, 255, 255, 0.08)',
-                          background: isChecked ? conf.bgColor : 'rgba(15, 23, 42, 0.6)',
+                          border: isChecked ? `1px solid ${conf.borderColor}` : '1px solid var(--border-subtle)',
+                          background: isChecked ? conf.bgColor : 'var(--bg-surface)',
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
@@ -1143,14 +1078,14 @@ export const PersonalView: React.FC = () => {
                         <input 
                           type="checkbox"
                           checked={isChecked}
-                          onChange={() => {}} // click en el contenedor
+                          onChange={() => {}}
                           style={{ accentColor: conf.color, cursor: 'pointer' }}
                         />
                         <div>
-                          <div style={{ fontWeight: 700, fontSize: '0.8rem', color: isChecked ? conf.color : '#94a3b8' }}>
+                          <div style={{ fontWeight: 700, fontSize: '0.8rem', color: isChecked ? 'var(--text-main)' : 'var(--text-muted)' }}>
                             {conf.label}
                           </div>
-                          <div style={{ fontSize: '0.68rem', color: '#64748b' }}>
+                          <div style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>
                             {conf.submodulos.slice(0, 2).join(', ')}...
                           </div>
                         </div>
@@ -1163,31 +1098,26 @@ export const PersonalView: React.FC = () => {
               {/* Clave / PIN de Acceso (Tanto para Nuevo como Edición) */}
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '5px' }}>
-                  <label style={{ fontSize: '0.74rem', fontWeight: 700, color: '#94a3b8' }}>
+                  <label style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)' }}>
                     {editingUser ? 'CAMBIAR CLAVE / PIN (OPCIONAL):' : 'CLAVE O PIN DE ACCESO:'}
                   </label>
-                  <span style={{ fontSize: '0.68rem', color: '#64748b' }}>
+                  <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>
                     PIN numérico o clave alfanumérica
                   </span>
                 </div>
                 <div style={{ position: 'relative' }}>
                   <input 
                     type={showPinForm ? 'text' : 'password'}
+                    className="form-input"
                     value={pinInicial}
                     onChange={e => setPinInicial(e.target.value)}
                     placeholder={editingUser ? 'Dejar en blanco para conservar la actual...' : 'ej: 1234 o ClaveSegura#2026'}
                     required={!editingUser}
                     style={{
-                      width: '100%',
-                      padding: '10px 40px 10px 12px',
-                      borderRadius: '10px',
-                      backgroundColor: 'rgba(30, 41, 59, 0.6)',
-                      border: '1px solid rgba(255, 255, 255, 0.1)',
-                      color: '#38bdf8',
+                      paddingRight: '40px',
+                      color: 'var(--brand-cyan)',
                       fontWeight: 700,
                       fontSize: '0.92rem',
-                      outline: 'none',
-                      boxSizing: 'border-box'
                     }}
                   />
                   <button
@@ -1200,14 +1130,14 @@ export const PersonalView: React.FC = () => {
                       transform: 'translateY(-50%)',
                       background: 'none',
                       border: 'none',
-                      color: '#64748b',
+                      color: 'var(--text-subtle)',
                       cursor: 'pointer'
                     }}
                   >
                     {showPinForm ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                 </div>
-                <span style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '4px', display: 'block' }}>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-subtle)', marginTop: '4px', display: 'block' }}>
                   💡 Cada colaborador puede usar un PIN numérico (mín. 4 dígitos) o una contraseña alfanumérica compleja según su preferencia.
                 </span>
               </div>

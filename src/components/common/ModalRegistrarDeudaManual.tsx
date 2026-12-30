@@ -9,7 +9,7 @@ import {
   Plus
 } from 'lucide-react';
 import { CuentaCobro, Cliente, EstadoPago } from '../../types';
-import { WjgNumberInput } from '../ui';
+import { WjgButton, WjgNumberInput } from '../ui';
 
 interface ModalRegistrarDeudaManualProps {
   isOpen: boolean;
@@ -134,11 +134,11 @@ export const ModalRegistrarDeudaManual: React.FC<ModalRegistrarDeudaManualProps>
           width: '100%',
           maxHeight: '92vh',
           overflowY: 'auto',
-          border: '1px solid rgba(245, 158, 11, 0.4)',
-          boxShadow: '0 12px 40px rgba(245, 158, 11, 0.2)',
+          border: '1px solid var(--wjg-tone-warning-border)',
+          boxShadow: '0 12px 40px rgba(0, 0, 0, 0.35)',
           padding: '24px',
           position: 'relative',
-          background: 'linear-gradient(180deg, #13110d 0%, #0d0c0a 100%)'
+          background: 'var(--bg-surface)'
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -186,7 +186,7 @@ export const ModalRegistrarDeudaManual: React.FC<ModalRegistrarDeudaManualProps>
 
         <form onSubmit={handleSubmit}>
           {/* DATOS DEL DEUDOR / CLIENTE */}
-          <div style={{ background: 'rgba(0,0,0,0.35)', padding: '14px', borderRadius: '10px', marginBottom: '14px', border: '1px solid var(--border-subtle)' }}>
+          <div style={{ background: 'var(--bg-elevated)', padding: '14px', borderRadius: '10px', marginBottom: '14px', border: '1px solid var(--border-subtle)' }}>
             <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--brand-cyan)', textTransform: 'uppercase', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <User size={14} />
               <span>Datos de la Persona que Debe</span>
@@ -216,11 +216,11 @@ export const ModalRegistrarDeudaManual: React.FC<ModalRegistrarDeudaManualProps>
                   top: '100%',
                   left: 0,
                   right: 0,
-                  background: '#131b26',
+                  background: 'var(--bg-popover)',
                   border: '1px solid var(--border-subtle)',
                   borderRadius: '6px',
                   zIndex: 10,
-                  boxShadow: '0 8px 20px rgba(0,0,0,0.5)',
+                  boxShadow: '0 8px 20px rgba(0,0,0,0.3)',
                   maxHeight: '150px',
                   overflowY: 'auto'
                 }}>
@@ -232,14 +232,13 @@ export const ModalRegistrarDeudaManual: React.FC<ModalRegistrarDeudaManualProps>
                         padding: '8px 12px',
                         cursor: 'pointer',
                         fontSize: '0.8rem',
-                        borderBottom: '1px solid rgba(255,255,255,0.05)',
+                        borderBottom: '1px solid var(--border-subtle)',
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center'
                       }}
-                      className="hover:bg-cyan-950"
                     >
-                      <span style={{ fontWeight: 700, color: '#fff' }}>{c.nombre}</span>
+                      <span style={{ fontWeight: 700, color: 'var(--text-main)' }}>{c.nombre}</span>
                       <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{c.telefono || 'Sin tel'}</span>
                     </div>
                   ))}
@@ -282,7 +281,7 @@ export const ModalRegistrarDeudaManual: React.FC<ModalRegistrarDeudaManualProps>
           </div>
 
           {/* MOTIVO O CONCEPTO DE LA DEUDA */}
-          <div style={{ background: 'rgba(0,0,0,0.35)', padding: '14px', borderRadius: '10px', marginBottom: '14px', border: '1px solid var(--border-subtle)' }}>
+          <div style={{ background: 'var(--bg-elevated)', padding: '14px', borderRadius: '10px', marginBottom: '14px', border: '1px solid var(--border-subtle)' }}>
             <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--brand-cyan)', textTransform: 'uppercase', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <FileText size={14} />
               <span>Concepto o Motivo del Cobro</span>
@@ -326,7 +325,7 @@ export const ModalRegistrarDeudaManual: React.FC<ModalRegistrarDeudaManualProps>
           </div>
 
           {/* MONTOS FINANCIEROS Y ABONO */}
-          <div style={{ background: 'rgba(0,0,0,0.35)', padding: '14px', borderRadius: '10px', marginBottom: '16px', border: '1px solid var(--border-subtle)' }}>
+          <div style={{ background: 'var(--bg-elevated)', padding: '14px', borderRadius: '10px', marginBottom: '16px', border: '1px solid var(--border-subtle)' }}>
             <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#fbbf24', textTransform: 'uppercase', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <DollarSign size={14} />
               <span>Valores Financieros y Abono Inicial</span>
@@ -456,36 +455,24 @@ export const ModalRegistrarDeudaManual: React.FC<ModalRegistrarDeudaManualProps>
 
           {/* Botones de Acción */}
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
-            <button
+            <WjgButton
               id="btn-cancelar-deuda-manual"
               type="button"
-              className="btn btn-secondary"
+              variant="secondary"
               onClick={onClose}
               style={{ padding: '8px 16px' }}
             >
               Cancelar
-            </button>
-            <button
+            </WjgButton>
+            <WjgButton
               id="btn-guardar-deuda-manual"
               type="submit"
-              className="btn"
-              style={{
-                background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                color: '#fff',
-                border: 'none',
-                fontWeight: 800,
-                padding: '9px 20px',
-                borderRadius: '8px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                boxShadow: '0 4px 16px rgba(245, 158, 11, 0.35)',
-                cursor: 'pointer'
-              }}
+              variant="warning"
+              leftIcon={<Plus size={16} />}
+              style={{ padding: '9px 20px' }}
             >
-              <Plus size={16} />
-              <span>Registrar Deuda en Cartera</span>
-            </button>
+              Registrar Deuda en Cartera
+            </WjgButton>
           </div>
         </form>
       </div>

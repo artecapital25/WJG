@@ -449,12 +449,12 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
           width: '100%',
           maxWidth: '680px',
           maxHeight: '92vh',
-          backgroundColor: '#0f172a',
-          border: '1px solid rgba(56, 189, 248, 0.25)',
+          backgroundColor: 'var(--bg-surface)',
+          border: '1px solid var(--wjg-tone-cyan-border)',
           borderRadius: '16px',
           display: 'flex',
           flexDirection: 'column',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 35px rgba(56, 189, 248, 0.15)',
+          boxShadow: 'var(--shadow-lg)',
           overflow: 'hidden'
         }}
         onClick={(e) => e.stopPropagation()}
@@ -462,28 +462,28 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
         {/* Header Modal */}
         <div style={{
           padding: '1.25rem 1.5rem',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+          borderBottom: '1px solid var(--border-subtle)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          background: 'linear-gradient(to right, rgba(30, 41, 59, 0.7), rgba(15, 23, 42, 0.9))'
+          background: 'var(--bg-elevated)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <div style={{
               width: '42px',
               height: '42px',
               borderRadius: '10px',
-              backgroundColor: 'rgba(34, 197, 94, 0.15)',
-              border: '1px solid rgba(34, 197, 94, 0.3)',
+              backgroundColor: 'var(--wjg-tone-success-bg)',
+              border: '1px solid var(--wjg-tone-success-border)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
             }}>
-              <Smartphone size={22} color="#4ade80" />
+              <Smartphone size={22} color="var(--wjg-tone-success-text)" />
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#f8fafc', margin: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                   Canal Oficial WhatsApp & Correo
                 </h2>
                 <span style={{
@@ -491,14 +491,14 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                   fontWeight: 700,
                   padding: '2px 8px',
                   borderRadius: '9999px',
-                  backgroundColor: 'rgba(56, 189, 248, 0.2)',
-                  color: '#38bdf8',
-                  border: '1px solid rgba(56, 189, 248, 0.3)'
+                  backgroundColor: 'var(--wjg-tone-cyan-bg)',
+                  color: 'var(--brand-cyan)',
+                  border: '1px solid var(--wjg-tone-cyan-border)'
                 }}>
                   320 2796115
                 </span>
               </div>
-              <p style={{ fontSize: '0.8rem', color: '#94a3b8', margin: '2px 0 0' }}>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '2px 0 0' }}>
                 Envíos automáticos a clientes y equipo desde la línea corporativa
               </p>
             </div>
@@ -522,7 +522,7 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
               style={{
                 background: 'transparent',
                 border: 'none',
-                color: '#94a3b8',
+                color: 'var(--text-muted)',
                 cursor: 'pointer',
                 padding: '6px',
                 borderRadius: '8px',
@@ -540,11 +540,11 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
         <div style={{
           padding: '0.75rem 1.5rem',
           backgroundColor: status.connected 
-            ? 'rgba(34, 197, 94, 0.08)' 
+            ? 'var(--wjg-tone-success-bg)' 
             : status.status === 'qr_ready'
-            ? 'rgba(56, 189, 248, 0.08)'
-            : 'rgba(239, 68, 68, 0.08)',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+            ? 'var(--wjg-tone-cyan-bg)'
+            : 'var(--wjg-tone-danger-bg)',
+          borderBottom: '1px solid var(--border-subtle)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -553,16 +553,16 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             {status.connected ? (
-              <CheckCircle2 size={16} color="#4ade80" />
+              <CheckCircle2 size={16} color="var(--wjg-tone-success-text)" />
             ) : status.status === 'qr_ready' ? (
-              <QrCode size={16} color="#38bdf8" />
+              <QrCode size={16} color="var(--brand-cyan)" />
             ) : (
-              <AlertTriangle size={16} color="#f87171" />
+              <AlertTriangle size={16} color="var(--wjg-tone-danger-text)" />
             )}
             <span style={{ 
               fontSize: '0.85rem', 
               fontWeight: 600, 
-              color: status.connected ? '#4ade80' : status.status === 'qr_ready' ? '#38bdf8' : '#f87171' 
+              color: status.connected ? 'var(--wjg-tone-success-text)' : status.status === 'qr_ready' ? 'var(--brand-cyan)' : 'var(--wjg-tone-danger-text)' 
             }}>
               {status.message}
             </span>
@@ -573,10 +573,10 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
             disabled={isLoading}
             style={{
               padding: '4px 10px',
-              backgroundColor: 'rgba(255, 255, 255, 0.06)',
-              border: '1px solid rgba(255, 255, 255, 0.12)',
+              backgroundColor: 'var(--bg-surface)',
+              border: '1px solid var(--border-subtle)',
               borderRadius: '6px',
-              color: '#cbd5e1',
+              color: 'var(--text-main)',
               fontSize: '0.75rem',
               display: 'flex',
               alignItems: 'center',
@@ -594,11 +594,11 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
           <div style={{
             padding: '0.55rem 1.5rem',
             backgroundColor: status.storageMode === 'supabase_persistent'
-              ? 'rgba(16, 185, 129, 0.08)'
-              : 'rgba(245, 158, 11, 0.08)',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
+              ? 'var(--wjg-tone-success-bg)'
+              : 'var(--wjg-tone-warning-bg)',
+            borderBottom: '1px solid var(--border-subtle)',
             fontSize: '0.74rem',
-            color: status.storageMode === 'supabase_persistent' ? '#6ee7b7' : '#fcd34d',
+            color: status.storageMode === 'supabase_persistent' ? 'var(--wjg-tone-success-text)' : 'var(--wjg-tone-warning-text)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -616,8 +616,8 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
         {/* Tab Navigation */}
         <div style={{
           display: 'flex',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-          backgroundColor: 'rgba(15, 23, 42, 0.6)'
+          borderBottom: '1px solid var(--border-subtle)',
+          backgroundColor: 'var(--bg-elevated)'
         }}>
           <button
             onClick={() => setActiveTab('qr')}
@@ -626,8 +626,8 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
               padding: '0.75rem',
               background: 'transparent',
               border: 'none',
-              borderBottom: activeTab === 'qr' ? '2px solid #22c55e' : '2px solid transparent',
-              color: activeTab === 'qr' ? '#4ade80' : '#94a3b8',
+              borderBottom: activeTab === 'qr' ? '2px solid var(--wjg-tone-success-accent)' : '2px solid transparent',
+              color: activeTab === 'qr' ? 'var(--wjg-tone-success-text)' : 'var(--text-muted)',
               fontWeight: activeTab === 'qr' ? 700 : 500,
               fontSize: '0.85rem',
               cursor: 'pointer',
@@ -647,8 +647,8 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
               padding: '0.75rem',
               background: 'transparent',
               border: 'none',
-              borderBottom: activeTab === 'test' ? '2px solid #38bdf8' : '2px solid transparent',
-              color: activeTab === 'test' ? '#38bdf8' : '#94a3b8',
+              borderBottom: activeTab === 'test' ? '2px solid var(--brand-cyan)' : '2px solid transparent',
+              color: activeTab === 'test' ? 'var(--brand-cyan)' : 'var(--text-muted)',
               fontWeight: activeTab === 'test' ? 700 : 500,
               fontSize: '0.85rem',
               cursor: 'pointer',
@@ -668,8 +668,8 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
               padding: '0.75rem',
               background: 'transparent',
               border: 'none',
-              borderBottom: activeTab === 'settings' ? '2px solid #a855f7' : '2px solid transparent',
-              color: activeTab === 'settings' ? '#c084fc' : '#94a3b8',
+              borderBottom: activeTab === 'settings' ? '2px solid var(--wjg-tone-purple-accent)' : '2px solid transparent',
+              color: activeTab === 'settings' ? 'var(--wjg-tone-purple-text)' : 'var(--text-muted)',
               fontWeight: activeTab === 'settings' ? 700 : 500,
               fontSize: '0.85rem',
               cursor: 'pointer',
@@ -692,8 +692,8 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
               {status.connected ? (
                 <div style={{
                   padding: '2rem 1.5rem',
-                  backgroundColor: 'rgba(34, 197, 94, 0.05)',
-                  border: '1px solid rgba(34, 197, 94, 0.2)',
+                  backgroundColor: 'var(--wjg-tone-success-bg)',
+                  border: '1px solid var(--wjg-tone-success-border)',
                   borderRadius: '12px',
                   width: '100%'
                 }}>
@@ -701,40 +701,30 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                     width: '64px',
                     height: '64px',
                     borderRadius: '50%',
-                    backgroundColor: 'rgba(34, 197, 94, 0.15)',
+                    backgroundColor: 'var(--bg-surface)',
+                    border: '1px solid var(--wjg-tone-success-border)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     margin: '0 auto 1rem'
                   }}>
-                    <CheckCircle2 size={36} color="#4ade80" />
+                    <CheckCircle2 size={36} color="var(--wjg-tone-success-text)" />
                   </div>
-                  <h3 style={{ color: '#f8fafc', fontSize: '1.1rem', fontWeight: 700, margin: '0 0 0.5rem' }}>
+                  <h3 style={{ color: 'var(--text-main)', fontSize: '1.1rem', fontWeight: 700, margin: '0 0 0.5rem' }}>
                     ¡WhatsApp Oficial Vinculado y Activo!
                   </h3>
-                  <p style={{ color: '#94a3b8', fontSize: '0.875rem', maxWidth: '440px', margin: '0 auto 1.25rem' }}>
-                    El sistema está listo para despachar cotizaciones, confirmaciones de abono y alertas de taller en segundo plano desde el número <strong style={{ color: '#4ade80' }}>+57 320 2796115</strong>.
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', maxWidth: '440px', margin: '0 auto 1.25rem' }}>
+                    El sistema está listo para despachar cotizaciones, confirmaciones de abono y alertas de taller en segundo plano desde el número <strong style={{ color: 'var(--wjg-tone-success-text)' }}>+57 320 2796115</strong>.
                   </p>
                   <div style={{ display: 'flex', justifyContent: 'center', gap: '0.75rem' }}>
-                    <button
+                    <WjgButton
+                      variant="whatsapp"
+                      size="sm"
+                      leftIcon={<Send size={15} />}
                       onClick={() => setActiveTab('test')}
-                      style={{
-                        padding: '0.6rem 1.2rem',
-                        backgroundColor: '#22c55e',
-                        color: '#ffffff',
-                        fontWeight: 700,
-                        fontSize: '0.85rem',
-                        borderRadius: '8px',
-                        border: 'none',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px'
-                      }}
                     >
-                      <Send size={15} />
                       Realizar Envío de Prueba
-                    </button>
+                    </WjgButton>
                   </div>
                 </div>
               ) : (
@@ -743,7 +733,8 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                     padding: '1.25rem',
                     backgroundColor: '#ffffff',
                     borderRadius: '16px',
-                    boxShadow: '0 15px 35px rgba(0, 0, 0, 0.45)',
+                    border: '1px solid var(--border-subtle)',
+                    boxShadow: 'var(--shadow-md)',
                     marginBottom: '1rem',
                     display: 'flex',
                     flexDirection: 'column',
@@ -792,10 +783,10 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                       disabled={isResetting}
                       style={{
                         padding: '6px 12px',
-                        backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                        border: '1px solid rgba(239, 68, 68, 0.3)',
+                        backgroundColor: 'var(--wjg-tone-danger-bg)',
+                        border: '1px solid var(--wjg-tone-danger-border)',
                         borderRadius: '8px',
-                        color: '#fca5a5',
+                        color: 'var(--wjg-tone-danger-text)',
                         fontSize: '0.75rem',
                         fontWeight: 600,
                         display: 'flex',
@@ -813,10 +804,10 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                       disabled={isRequestingPairing}
                       style={{
                         padding: '6px 12px',
-                        backgroundColor: 'rgba(56, 189, 248, 0.12)',
-                        border: '1px solid rgba(56, 189, 248, 0.3)',
+                        backgroundColor: 'var(--wjg-tone-cyan-bg)',
+                        border: '1px solid var(--wjg-tone-cyan-border)',
                         borderRadius: '8px',
-                        color: '#7dd3fc',
+                        color: 'var(--brand-cyan)',
                         fontSize: '0.75rem',
                         fontWeight: 600,
                         display: 'flex',
@@ -836,40 +827,40 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                       width: '100%',
                       padding: '1rem',
                       marginBottom: '1rem',
-                      backgroundColor: 'rgba(15, 23, 42, 0.9)',
-                      border: '1px solid rgba(56, 189, 248, 0.4)',
+                      backgroundColor: 'var(--bg-elevated)',
+                      border: '1px solid var(--wjg-tone-cyan-border)',
                       borderRadius: '12px',
                       textAlign: 'center'
                     }}>
-                      <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.25rem' }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>
                         Código de vinculación para {config.officialPhone}:
                       </div>
                       <div style={{
                         fontSize: '1.6rem',
                         fontWeight: 900,
                         letterSpacing: '4px',
-                        color: '#38bdf8',
+                        color: 'var(--brand-cyan)',
                         fontFamily: 'monospace'
                       }}>
                         {pairingCode}
                       </div>
-                      <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.4rem' }}>
+                      <div style={{ fontSize: '0.7rem', color: 'var(--text-subtle)', marginTop: '0.4rem' }}>
                         En WhatsApp ve a <em>Dispositivos vinculados &gt; Vincular con número de teléfono</em> e introduce este código.
                       </div>
                     </div>
                   )}
 
                   <div style={{
-                    backgroundColor: 'rgba(30, 41, 59, 0.6)',
-                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                    backgroundColor: 'var(--bg-elevated)',
+                    border: '1px solid var(--border-subtle)',
                     borderRadius: '10px',
                     padding: '1rem',
                     textAlign: 'left',
                     width: '100%',
                     fontSize: '0.85rem',
-                    color: '#cbd5e1'
+                    color: 'var(--text-muted)'
                   }}>
-                    <strong style={{ color: '#38bdf8', display: 'block', marginBottom: '0.4rem' }}>
+                    <strong style={{ color: 'var(--brand-cyan)', display: 'block', marginBottom: '0.4rem' }}>
                       📱 Pasos para vincular el celular oficial:
                     </strong>
                     <ol style={{ margin: 0, paddingLeft: '1.2rem', lineHeight: '1.6' }}>
@@ -889,19 +880,19 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               {/* WhatsApp Test Section */}
               <div style={{
-                backgroundColor: 'rgba(30, 41, 59, 0.5)',
-                border: '1px solid rgba(34, 197, 94, 0.2)',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--wjg-tone-success-border)',
                 borderRadius: '12px',
                 padding: '1.25rem'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                  <Smartphone size={18} color="#4ade80" />
-                  <h4 style={{ margin: 0, color: '#f8fafc', fontSize: '0.95rem', fontWeight: 700 }}>
+                  <Smartphone size={18} color="var(--wjg-tone-success-text)" />
+                  <h4 style={{ margin: 0, color: 'var(--text-main)', fontSize: '0.95rem', fontWeight: 700 }}>
                     1. Envío de WhatsApp en Vivo (+57 320 2796115)
                   </h4>
                 </div>
 
-                <p style={{ fontSize: '0.8rem', color: '#94a3b8', margin: '0 0 1rem' }}>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0 0 1rem' }}>
                   Envía un mensaje de prueba con un solo clic a los miembros del equipo interno o a un número personalizado.
                 </p>
 
@@ -914,18 +905,18 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                       disabled={isSendingWa}
                       style={{
                         padding: '0.5rem 0.75rem',
-                        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        backgroundColor: 'var(--bg-surface)',
+                        border: '1px solid var(--border-subtle)',
                         borderRadius: '8px',
-                        color: '#f8fafc',
+                        color: 'var(--text-main)',
                         fontSize: '0.8rem',
                         textAlign: 'left',
                         cursor: 'pointer'
                       }}
                     >
-                      <strong style={{ display: 'block', color: '#38bdf8' }}>{member.nombreCorto}</strong>
-                      <span style={{ fontSize: '0.73rem', color: '#94a3b8', display: 'block' }}>+{member.telefonoE164 || member.telefono}</span>
-                      <span style={{ fontSize: '0.68rem', color: '#64748b' }}>{member.correo}</span>
+                      <strong style={{ display: 'block', color: 'var(--brand-cyan)' }}>{member.nombreCorto}</strong>
+                      <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)', display: 'block' }}>+{member.telefonoE164 || member.telefono}</span>
+                      <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>{member.correo}</span>
                     </button>
                   ))}
                 </div>
@@ -933,14 +924,14 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                 <div style={{
                   padding: '0.75rem',
                   borderRadius: '10px',
-                  backgroundColor: 'rgba(15, 23, 42, 0.65)',
-                  border: '1px solid rgba(34, 197, 94, 0.25)',
+                  backgroundColor: 'var(--bg-surface)',
+                  border: '1px solid var(--wjg-tone-success-border)',
                   marginBottom: '1rem',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '0.55rem'
                 }}>
-                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#4ade80' }}>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--wjg-tone-success-text)' }}>
                     Probar envío a Grupo de WhatsApp:
                   </div>
                   <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -979,18 +970,11 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   <input
                     type="text"
+                    className="form-input"
                     value={testPhone}
                     onChange={(e) => setTestPhone(e.target.value)}
                     placeholder="Número personalizado (ej: 3503443140)"
-                    style={{
-                      flex: 1,
-                      padding: '0.5rem 0.75rem',
-                      backgroundColor: 'rgba(15, 23, 42, 0.8)',
-                      border: '1px solid rgba(255, 255, 255, 0.15)',
-                      borderRadius: '8px',
-                      color: '#f8fafc',
-                      fontSize: '0.85rem'
-                    }}
+                    style={{ flex: 1, fontSize: '0.85rem' }}
                   />
                   <button
                     onClick={() => handleSendTestWhatsApp()}
@@ -1017,38 +1001,30 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
 
               {/* Email Test Section */}
               <div style={{
-                backgroundColor: 'rgba(30, 41, 59, 0.5)',
-                border: '1px solid rgba(56, 189, 248, 0.2)',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--wjg-tone-cyan-border)',
                 borderRadius: '12px',
                 padding: '1.25rem'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                  <Mail size={18} color="#38bdf8" />
-                  <h4 style={{ margin: 0, color: '#f8fafc', fontSize: '0.95rem', fontWeight: 700 }}>
+                  <Mail size={18} color="var(--brand-cyan)" />
+                  <h4 style={{ margin: 0, color: 'var(--text-main)', fontSize: '0.95rem', fontWeight: 700 }}>
                     2. Envío de Correo Transaccional (wjgeeks3d@gmail.com)
                   </h4>
                 </div>
 
-                <p style={{ fontSize: '0.8rem', color: '#94a3b8', margin: '0 0 1rem' }}>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0 0 1rem' }}>
                   Prueba el envío con diseño HTML cyberpunk ejecutado desde el Google Apps Script oficial de la empresa.
                 </p>
 
                 <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <input
                     type="email"
+                    className="form-input"
                     value={testEmail}
                     onChange={(e) => setTestEmail(e.target.value)}
                     placeholder="Correo de destino"
-                    style={{
-                      flex: 1,
-                      minWidth: '200px',
-                      padding: '0.5rem 0.75rem',
-                      backgroundColor: 'rgba(15, 23, 42, 0.8)',
-                      border: '1px solid rgba(255, 255, 255, 0.15)',
-                      borderRadius: '8px',
-                      color: '#f8fafc',
-                      fontSize: '0.85rem'
-                    }}
+                    style={{ flex: 1, minWidth: '200px', fontSize: '0.85rem' }}
                   />
                   <button
                     type="button"
@@ -1078,9 +1054,9 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                     marginTop: '0.75rem',
                     padding: '0.75rem',
                     borderRadius: '8px',
-                    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-                    border: '1px solid rgba(245, 158, 11, 0.35)',
-                    color: '#fde68a',
+                    backgroundColor: 'var(--wjg-tone-warning-bg)',
+                    border: '1px solid var(--wjg-tone-warning-border)',
+                    color: 'var(--wjg-tone-warning-text)',
                     fontSize: '0.76rem',
                     lineHeight: 1.45
                   }}>
@@ -1095,7 +1071,7 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
           {activeTab === 'settings' && (
             <form onSubmit={handleSaveConfig} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
                   Proveedor de Envío de WhatsApp:
                 </label>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
@@ -1105,15 +1081,15 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                     style={{
                       padding: '0.75rem',
                       borderRadius: '8px',
-                      border: `1px solid ${config.provider === 'qr_gateway' ? '#22c55e' : 'rgba(255, 255, 255, 0.1)'}`,
-                      backgroundColor: config.provider === 'qr_gateway' ? 'rgba(34, 197, 94, 0.1)' : 'rgba(15, 23, 42, 0.6)',
-                      color: config.provider === 'qr_gateway' ? '#4ade80' : '#94a3b8',
+                      border: `1px solid ${config.provider === 'qr_gateway' ? 'var(--wjg-tone-success-accent)' : 'var(--border-subtle)'}`,
+                      backgroundColor: config.provider === 'qr_gateway' ? 'var(--wjg-tone-success-bg)' : 'var(--bg-elevated)',
+                      color: config.provider === 'qr_gateway' ? 'var(--wjg-tone-success-text)' : 'var(--text-muted)',
                       cursor: 'pointer',
                       textAlign: 'left'
                     }}
                   >
                     <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>Opción A: Gateway QR</div>
-                    <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Celular físico activo (+57 320 2796115)</div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Celular físico activo (+57 320 2796115)</div>
                   </button>
 
                   <button
@@ -1122,15 +1098,15 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                     style={{
                       padding: '0.75rem',
                       borderRadius: '8px',
-                      border: `1px solid ${config.provider === 'meta_cloud_api' ? '#38bdf8' : 'rgba(255, 255, 255, 0.1)'}`,
-                      backgroundColor: config.provider === 'meta_cloud_api' ? 'rgba(56, 189, 248, 0.1)' : 'rgba(15, 23, 42, 0.6)',
-                      color: config.provider === 'meta_cloud_api' ? '#38bdf8' : '#94a3b8',
+                      border: `1px solid ${config.provider === 'meta_cloud_api' ? 'var(--brand-cyan)' : 'var(--border-subtle)'}`,
+                      backgroundColor: config.provider === 'meta_cloud_api' ? 'var(--wjg-tone-cyan-bg)' : 'var(--bg-elevated)',
+                      color: config.provider === 'meta_cloud_api' ? 'var(--brand-cyan)' : 'var(--text-muted)',
                       cursor: 'pointer',
                       textAlign: 'left'
                     }}
                   >
                     <div style={{ fontWeight: 700, fontSize: '0.85rem' }}>Opción B: Meta Cloud API</div>
-                    <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>API oficial de Meta (Futuro)</div>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>API oficial de Meta (Futuro)</div>
                   </button>
                 </div>
               </div>
@@ -1138,54 +1114,47 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
               {config.provider === 'qr_gateway' ? (
                 <>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
                       URL del Gateway (Servidor Local o Túnel Seguro Cloudflare/Pinggy):
                     </label>
                     <input
                       type="text"
+                      className="form-input"
                       value={config.gatewayUrl}
                       onChange={(e) => setConfig({ ...config, gatewayUrl: e.target.value })}
                       placeholder={typeof window !== 'undefined' && window.location?.protocol === 'https:' ? 'https://tu-subdominio.trycloudflare.com' : 'http://localhost:3001'}
-                      style={{
-                        width: '100%',
-                        padding: '0.6rem 0.75rem',
-                        backgroundColor: 'rgba(15, 23, 42, 0.8)',
-                        border: '1px solid rgba(255, 255, 255, 0.15)',
-                        borderRadius: '8px',
-                        color: '#f8fafc',
-                        fontSize: '0.85rem'
-                      }}
+                      style={{ fontSize: '0.85rem' }}
                     />
 
                     {/* Guía de Túnel Gratuito Cloudflare / Pinggy */}
                     <div style={{
                       marginTop: '0.5rem',
                       padding: '0.75rem',
-                      backgroundColor: 'rgba(15, 23, 42, 0.6)',
-                      border: '1px solid rgba(56, 189, 248, 0.25)',
+                      backgroundColor: 'var(--bg-elevated)',
+                      border: '1px solid var(--wjg-tone-cyan-border)',
                       borderRadius: '8px',
                       fontSize: '0.75rem',
-                      color: '#94a3b8'
+                      color: 'var(--text-muted)'
                     }}>
-                      <div style={{ fontWeight: 700, color: '#38bdf8', marginBottom: '0.25rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <div style={{ fontWeight: 700, color: 'var(--brand-cyan)', marginBottom: '0.25rem', display: 'flex', alignItems: 'center', gap: '4px' }}>
                         🌐 Opciones de Conexión Gratuitas:
                       </div>
                       <div style={{ marginBottom: '0.35rem' }}>
                         • <strong>Cloudflare Quick Tunnel (Gratis & Estable):</strong> Ejecuta en PC o Termux:
-                        <code style={{ display: 'block', backgroundColor: '#020617', padding: '3px 6px', borderRadius: '4px', color: '#f59e0b', margin: '3px 0' }}>
+                        <code style={{ display: 'block', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', padding: '3px 6px', borderRadius: '4px', color: 'var(--wjg-tone-warning-text)', margin: '3px 0' }}>
                           cloudflared tunnel --url http://127.0.0.1:3001
                         </code>
-                        Copia la URL <span style={{ color: '#38bdf8' }}>https://xxx.trycloudflare.com</span> y pégala arriba.
+                        Copia la URL <span style={{ color: 'var(--brand-cyan)' }}>https://xxx.trycloudflare.com</span> y pégala arriba.
                       </div>
                       <div>
                         • <strong>Pinggy SSH (Instantáneo sin descargas):</strong> Ejecuta en cualquier consola con SSH:
-                        <code style={{ display: 'block', backgroundColor: '#020617', padding: '3px 6px', borderRadius: '4px', color: '#34d399', margin: '3px 0' }}>
+                        <code style={{ display: 'block', backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', padding: '3px 6px', borderRadius: '4px', color: 'var(--wjg-tone-success-text)', margin: '3px 0' }}>
                           ssh -p 443 -R0:localhost:3001 a.pinggy.io
                         </code>
-                        Copia la URL <span style={{ color: '#34d399' }}>https://xxx.free.pinggy.link</span> y pégala arriba.
+                        Copia la URL <span style={{ color: 'var(--wjg-tone-success-text)' }}>https://xxx.free.pinggy.link</span> y pégala arriba.
                       </div>
                       {typeof window !== 'undefined' && window.location?.protocol === 'https:' && !config.gatewayUrl?.startsWith('https://') && (
-                        <div style={{ marginTop: '0.4rem', color: '#fbbf24', fontSize: '0.72rem', backgroundColor: 'rgba(245, 158, 11, 0.1)', padding: '4px 8px', borderRadius: '4px' }}>
+                        <div style={{ marginTop: '0.4rem', color: 'var(--wjg-tone-warning-text)', fontSize: '0.72rem', backgroundColor: 'var(--wjg-tone-warning-bg)', padding: '4px 8px', borderRadius: '4px' }}>
                           ⚠️ <em>Estás en Vercel (HTTPS): Sin un túnel https://, el sistema utilizará el envío asistido por WhatsApp Web de forma transparente.</em>
                         </div>
                       )}
@@ -1193,69 +1162,48 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
                       API Key (Opcional si tu Gateway tiene autenticación):
                     </label>
                     <input
                       type="password"
+                      className="form-input"
                       autoComplete="off"
                       value={config.apiKey || ''}
                       onChange={(e) => setConfig({ ...config, apiKey: e.target.value })}
                       placeholder="Dejar en blanco para servidor local estándar"
-                      style={{
-                        width: '100%',
-                        padding: '0.6rem 0.75rem',
-                        backgroundColor: 'rgba(15, 23, 42, 0.8)',
-                        border: '1px solid rgba(255, 255, 255, 0.15)',
-                        borderRadius: '8px',
-                        color: '#f8fafc',
-                        fontSize: '0.85rem'
-                      }}
+                      style={{ fontSize: '0.85rem' }}
                     />
                   </div>
                 </>
               ) : (
                 <>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
                       Meta Phone Number ID:
                     </label>
                     <input
                       type="text"
+                      className="form-input"
                       value={config.metaPhoneNumberId || ''}
                       onChange={(e) => setConfig({ ...config, metaPhoneNumberId: e.target.value })}
                       placeholder="Ej: 104523948572910"
-                      style={{
-                        width: '100%',
-                        padding: '0.6rem 0.75rem',
-                        backgroundColor: 'rgba(15, 23, 42, 0.8)',
-                        border: '1px solid rgba(255, 255, 255, 0.15)',
-                        borderRadius: '8px',
-                        color: '#f8fafc',
-                        fontSize: '0.85rem'
-                      }}
+                      style={{ fontSize: '0.85rem' }}
                     />
                   </div>
 
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: '#cbd5e1', marginBottom: '0.35rem' }}>
+                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
                       Meta Cloud Access Token (Bearer):
                     </label>
                     <input
                       type="password"
+                      className="form-input"
                       autoComplete="off"
                       value={config.metaCloudToken || ''}
                       onChange={(e) => setConfig({ ...config, metaCloudToken: e.target.value })}
                       placeholder="EAAGm..."
-                      style={{
-                        width: '100%',
-                        padding: '0.6rem 0.75rem',
-                        backgroundColor: 'rgba(15, 23, 42, 0.8)',
-                        border: '1px solid rgba(255, 255, 255, 0.15)',
-                        borderRadius: '8px',
-                        color: '#f8fafc',
-                        fontSize: '0.85rem'
-                      }}
+                      style={{ fontSize: '0.85rem' }}
                     />
                   </div>
                 </>
@@ -1267,9 +1215,9 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                   id="autoSendCheck"
                   checked={config.autoSendEnabled}
                   onChange={(e) => setConfig({ ...config, autoSendEnabled: e.target.checked })}
-                  style={{ width: '18px', height: '18px', accentColor: '#22c55e', cursor: 'pointer' }}
+                  style={{ width: '18px', height: '18px', accentColor: 'var(--wjg-tone-success-accent)', cursor: 'pointer' }}
                 />
-                <label htmlFor="autoSendCheck" style={{ fontSize: '0.85rem', color: '#cbd5e1', cursor: 'pointer' }}>
+                <label htmlFor="autoSendCheck" style={{ fontSize: '0.85rem', color: 'var(--text-main)', cursor: 'pointer' }}>
                   Habilitar despacho 100% automático en segundo plano
                 </label>
               </div>
@@ -1278,18 +1226,18 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
               <div style={{
                 padding: '0.9rem',
                 borderRadius: '10px',
-                backgroundColor: 'rgba(15, 23, 42, 0.7)',
-                border: '1px solid rgba(56, 189, 248, 0.25)',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--wjg-tone-cyan-border)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '0.75rem'
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <div>
-                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#38bdf8' }}>
+                    <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--brand-cyan)' }}>
                       Grupos y Canales de Difusión WhatsApp (Sincronizados en la Nube)
                     </div>
-                    <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                       Configura los 5 canales base o crea grupos ilimitados internos y de difusión para clientes.
                     </div>
                   </div>
@@ -1346,27 +1294,27 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                   style={{
                     padding: '0.65rem 0.75rem',
                     borderRadius: '8px',
-                    backgroundColor: 'rgba(56, 189, 248, 0.08)',
-                    border: '1px solid rgba(56, 189, 248, 0.25)',
+                    backgroundColor: 'var(--wjg-tone-cyan-bg)',
+                    border: '1px solid var(--wjg-tone-cyan-border)',
                     fontSize: '0.73rem',
-                    color: '#cbd5e1',
+                    color: 'var(--text-muted)',
                     lineHeight: 1.45
                   }}
                 >
-                  <strong style={{ color: '#38bdf8' }}>🔎 Grupo Revisión Cotizaciones y POS:</strong> este canal recibe las cotizaciones y recibos POS con foto desde el botón <strong>"Revisar (Grupo)"</strong> antes de aprobarlos para el cliente. Haz clic en <strong>Cargar Grupos</strong> para vincular el grupo desde WhatsApp.
+                  <strong style={{ color: 'var(--brand-cyan)' }}>🔎 Grupo Revisión Cotizaciones y POS:</strong> este canal recibe las cotizaciones y recibos POS con foto desde el botón <strong>"Revisar (Grupo)"</strong> antes de aprobarlos para el cliente. Haz clic en <strong>Cargar Grupos</strong> para vincular el grupo desde WhatsApp.
                 </div>
 
                 {showBroadcastGuide && (
                   <div style={{
                     padding: '0.75rem',
                     borderRadius: '8px',
-                    backgroundColor: 'rgba(16, 185, 129, 0.08)',
-                    border: '1px solid rgba(16, 185, 129, 0.25)',
+                    backgroundColor: 'var(--wjg-tone-success-bg)',
+                    border: '1px solid var(--wjg-tone-success-border)',
                     fontSize: '0.74rem',
-                    color: '#cbd5e1',
+                    color: 'var(--text-muted)',
                     lineHeight: 1.5
                   }}>
-                    <strong style={{ color: '#34d399', display: 'block', marginBottom: '4px' }}>
+                    <strong style={{ color: 'var(--wjg-tone-success-text)', display: 'block', marginBottom: '4px' }}>
                       📘 Guía Rápida: Grupos Internos vs. Canales de Difusión para Clientes
                     </strong>
                     <div>
@@ -1382,13 +1330,13 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                   <div style={{
                     padding: '0.85rem',
                     borderRadius: '10px',
-                    backgroundColor: 'rgba(56, 189, 248, 0.08)',
-                    border: '1px solid rgba(56, 189, 248, 0.3)',
+                    backgroundColor: 'var(--wjg-tone-cyan-bg)',
+                    border: '1px solid var(--wjg-tone-cyan-border)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '0.6rem'
                   }}>
-                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#7dd3fc' }}>
+                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--brand-cyan)' }}>
                       {editingChannelKey ? '✏️ Editar Canal / Grupo Personalizado' : '➕ Agregar Nuevo Grupo / Canal'}
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '8px' }}>
@@ -1468,10 +1416,10 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                       style={{
                         padding: '0.65rem 0.75rem',
                         borderRadius: '8px',
-                        backgroundColor: 'rgba(2, 6, 23, 0.55)',
+                        backgroundColor: 'var(--bg-surface)',
                         border: canal.audiencia === 'clientes'
-                          ? '1px solid rgba(245, 158, 11, 0.32)'
-                          : '1px solid rgba(255, 255, 255, 0.08)',
+                          ? '1px solid var(--wjg-tone-warning-border)'
+                          : '1px solid var(--border-subtle)',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '0.4rem'
@@ -1479,7 +1427,7 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#e2e8f0' }}>{canal.label}</span>
+                          <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-main)' }}>{canal.label}</span>
                           {canal.audiencia === 'clientes' && (
                             <WjgBadge variant="warning">
                               <Megaphone size={10} /> Difusión Clientes
@@ -1506,9 +1454,9 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                                 }}
                                 title="Editar canal personalizado"
                                 style={{
-                                  background: 'rgba(56, 189, 248, 0.12)',
-                                  border: '1px solid rgba(56, 189, 248, 0.3)',
-                                  color: '#7dd3fc',
+                                  background: 'var(--wjg-tone-cyan-bg)',
+                                  border: '1px solid var(--wjg-tone-cyan-border)',
+                                  color: 'var(--brand-cyan)',
                                   borderRadius: '6px',
                                   padding: '3px 6px',
                                   cursor: 'pointer'
@@ -1521,9 +1469,9 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
                                 onClick={() => setChannelToDelete({ id: String(canal.id), label: canal.label })}
                                 title="Eliminar canal personalizado"
                                 style={{
-                                  background: 'rgba(239, 68, 68, 0.12)',
-                                  border: '1px solid rgba(239, 68, 68, 0.3)',
-                                  color: '#fca5a5',
+                                  background: 'var(--wjg-tone-danger-bg)',
+                                  border: '1px solid var(--wjg-tone-danger-border)',
+                                  color: 'var(--wjg-tone-danger-text)',
                                   borderRadius: '6px',
                                   padding: '3px 6px',
                                   cursor: 'pointer'
@@ -1630,12 +1578,12 @@ export const WhatsAppConnectModal: React.FC<WhatsAppConnectModalProps> = ({
               />
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
-                <button
+                <WjgButton
                   type="submit"
-                  className="btn wjg-btn-save"
+                  variant="save"
                 >
                   Guardar Cambios
-                </button>
+                </WjgButton>
               </div>
             </form>
           )}

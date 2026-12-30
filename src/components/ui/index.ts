@@ -2,6 +2,7 @@
  * Design System Oficial WJGEEKS 3D PRO — Fuente Única de Primitives UI
  */
 export { WjgButton, type WjgButtonProps, type WjgButtonVariant, type WjgButtonSize } from './primitives/WjgButton';
+export { WjgLinkButton, type WjgLinkButtonProps } from './primitives/WjgLinkButton';
 export { WjgSearchInput, type WjgSearchInputProps } from './primitives/WjgSearchInput';
 export { WjgNumberInput, type WjgNumberInputProps } from './primitives/WjgNumberInput';
 export { WjgTextInput, WjgTextArea, type WjgTextInputProps, type WjgTextAreaProps } from './primitives/WjgTextInput';

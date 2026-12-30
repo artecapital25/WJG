@@ -716,6 +716,7 @@ ${itemsText}
                           variant="secondary"
                           size="sm"
                           leftIcon={<Camera size={12} />}
+                          aria-label={`Subir foto de ${prod.nombre}`}
                           style={{ fontSize: '0.68rem', padding: '3px 8px', marginTop: '6px' }}
                           onClick={() => handleOpenModal(prod)}
                         >

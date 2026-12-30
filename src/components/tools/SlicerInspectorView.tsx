@@ -262,9 +262,9 @@ export const SlicerInspectorView: React.FC<SlicerInspectorViewProps> = ({
                 gap: '8px',
                 padding: '10px 12px',
                 borderRadius: '10px',
-                background: 'rgba(245, 158, 11, 0.12)',
-                border: '1px solid rgba(245, 158, 11, 0.35)',
-                color: '#fde68a',
+                background: 'var(--wjg-tone-warning-bg)',
+                border: '1px solid var(--wjg-tone-warning-border)',
+                color: 'var(--wjg-tone-warning-text)',
                 fontSize: '0.8rem',
                 marginBottom: '14px'
               }}
@@ -279,7 +279,7 @@ export const SlicerInspectorView: React.FC<SlicerInspectorViewProps> = ({
             {parsed.thumbnailDataUrl && (
               <div
                 style={{
-                  background: 'rgba(7, 10, 16, 0.85)',
+                  background: 'var(--bg-elevated)',
                   border: '1px solid var(--border-subtle)',
                   borderRadius: '12px',
                   padding: '10px',
@@ -294,7 +294,7 @@ export const SlicerInspectorView: React.FC<SlicerInspectorViewProps> = ({
                   alt={parsed.nombreSugerido}
                   style={{ width: '100%', maxHeight: '200px', objectFit: 'contain', borderRadius: '8px' }}
                 />
-                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', color: '#cbd5e1', cursor: 'pointer' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', color: 'var(--text-main)', cursor: 'pointer' }}>
                   <input
                     type="checkbox"
                     checked={useThumbnail}

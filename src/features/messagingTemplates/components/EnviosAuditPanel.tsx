@@ -164,7 +164,7 @@ export const EnviosAuditPanel: React.FC = () => {
                 >
                   <div style={{ minWidth: 0, flex: '1 1 260px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <strong style={{ color: '#ffffff', fontSize: '0.9rem' }}>
+                      <strong style={{ color: 'var(--text-main)', fontSize: '0.9rem' }}>
                         {item.destinatario_nombre}
                       </strong>
                       <WjgBadge
@@ -231,9 +231,9 @@ export const EnviosAuditPanel: React.FC = () => {
                       marginTop: '8px',
                       padding: '8px 10px',
                       borderRadius: '8px',
-                      background: 'rgba(239, 68, 68, 0.12)',
-                      border: '1px solid rgba(239, 68, 68, 0.3)',
-                      color: '#fca5a5',
+                      background: 'var(--wjg-tone-danger-bg)',
+                      border: '1px solid var(--wjg-tone-danger-border)',
+                      color: 'var(--wjg-tone-danger-text)',
                       fontSize: '0.75rem',
                     }}
                   >
@@ -248,9 +248,9 @@ export const EnviosAuditPanel: React.FC = () => {
                       marginBottom: 0,
                       padding: '10px 12px',
                       borderRadius: '10px',
-                      background: 'rgba(0, 0, 0, 0.35)',
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
-                      color: '#e2e8f0',
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-subtle)',
+                      color: 'var(--text-main)',
                       fontSize: '0.76rem',
                       whiteSpace: 'pre-wrap',
                       wordBreak: 'break-word',

@@ -16,7 +16,7 @@ export const WjgSwitch: React.FC<WjgSwitchProps> = ({
   label,
   description,
   disabled = false,
-  accentColor = '#38bdf8',
+  accentColor = 'var(--brand-cyan)',
   style,
 }) => {
   return (
@@ -28,15 +28,15 @@ export const WjgSwitch: React.FC<WjgSwitchProps> = ({
         gap: '12px',
         padding: '10px 12px',
         borderRadius: '10px',
-        background: checked ? 'rgba(56, 189, 248, 0.08)' : 'rgba(15, 23, 42, 0.55)',
-        border: `1px solid ${checked ? 'rgba(56, 189, 248, 0.35)' : 'var(--border-subtle)'}`,
+        background: checked ? 'var(--wjg-tone-cyan-bg)' : 'var(--bg-elevated)',
+        border: `1px solid ${checked ? 'var(--wjg-tone-cyan-border)' : 'var(--border-subtle)'}`,
         cursor: disabled ? 'not-allowed' : 'pointer',
         opacity: disabled ? 0.55 : 1,
         ...style,
       }}
     >
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#f8fafc' }}>{label}</div>
+        <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-main)' }}>{label}</div>
         {description && (
           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
             {description}
@@ -54,7 +54,7 @@ export const WjgSwitch: React.FC<WjgSwitchProps> = ({
           width: '42px',
           height: '24px',
           borderRadius: '9999px',
-          background: checked ? accentColor : 'rgba(255, 255, 255, 0.14)',
+          background: checked ? accentColor : 'var(--border-specular)',
           position: 'relative',
           transition: 'background 0.18s ease',
           flexShrink: 0,
@@ -70,7 +70,7 @@ export const WjgSwitch: React.FC<WjgSwitchProps> = ({
             borderRadius: '50%',
             background: '#ffffff',
             transition: 'left 0.18s ease',
-            boxShadow: '0 2px 6px rgba(0,0,0,0.4)',
+            boxShadow: '0 2px 6px rgba(0,0,0,0.28)',
           }}
         />
       </span>

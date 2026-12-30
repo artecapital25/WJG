@@ -79,9 +79,9 @@ export function resolveOwnerMeta(raw?: string | null): OwnerVisualMeta {
       label: 'Sin asignar (Histórico)',
       shortLabel: UNASSIGNED_OWNER_LABEL,
       isUnassigned: true,
-      color: '#fbbf24',
-      bg: 'rgba(245, 158, 11, 0.12)',
-      border: 'rgba(245, 158, 11, 0.35)',
+      color: 'var(--wjg-tone-warning-text)',
+      bg: 'var(--wjg-tone-warning-bg)',
+      border: 'var(--wjg-tone-warning-border)',
     };
   }
 
@@ -93,9 +93,9 @@ export function resolveOwnerMeta(raw?: string | null): OwnerVisualMeta {
       label: 'Germán',
       shortLabel: 'Germán',
       isUnassigned: false,
-      color: '#38bdf8',
-      bg: 'rgba(56, 189, 248, 0.14)',
-      border: 'rgba(56, 189, 248, 0.4)',
+      color: 'var(--wjg-tone-cyan-text)',
+      bg: 'var(--wjg-tone-cyan-bg)',
+      border: 'var(--wjg-tone-cyan-border)',
     };
   }
   if (key === 'wendy') {
@@ -105,9 +105,9 @@ export function resolveOwnerMeta(raw?: string | null): OwnerVisualMeta {
       label: 'Wendy',
       shortLabel: 'Wendy',
       isUnassigned: false,
-      color: '#f472b6',
-      bg: 'rgba(244, 114, 182, 0.14)',
-      border: 'rgba(244, 114, 182, 0.4)',
+      color: 'var(--wjg-tone-purple-text)',
+      bg: 'var(--wjg-tone-purple-bg)',
+      border: 'var(--wjg-tone-purple-border)',
     };
   }
   if (key === 'juan') {
@@ -117,9 +117,9 @@ export function resolveOwnerMeta(raw?: string | null): OwnerVisualMeta {
       label: 'Juan',
       shortLabel: 'Juan',
       isUnassigned: false,
-      color: '#34d399',
-      bg: 'rgba(52, 211, 153, 0.14)',
-      border: 'rgba(52, 211, 153, 0.4)',
+      color: 'var(--wjg-tone-success-text)',
+      bg: 'var(--wjg-tone-success-bg)',
+      border: 'var(--wjg-tone-success-border)',
     };
   }
 
@@ -129,9 +129,9 @@ export function resolveOwnerMeta(raw?: string | null): OwnerVisualMeta {
     label: canonical,
     shortLabel: canonical.split(' ')[0] || canonical,
     isUnassigned: false,
-    color: '#c084fc',
-    bg: 'rgba(192, 132, 252, 0.14)',
-    border: 'rgba(192, 132, 252, 0.4)',
+    color: 'var(--wjg-tone-info-text)',
+    bg: 'var(--wjg-tone-info-bg)',
+    border: 'var(--wjg-tone-info-border)',
   };
 }
 

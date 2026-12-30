@@ -212,20 +212,20 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
 
   // Modo interno (personal autenticado): busca sobre las órdenes en memoria
   const cleanTerm = searchTerm.trim().toLowerCase();
-  const matchedOT = isIsolatedMode
+  const matchedOT = isIsolatedMode || !cleanTerm
     ? undefined
     : ordenes.find(o =>
-        (o.tracking_token && o.tracking_token.toLowerCase() === cleanTerm) ||
-        o.numero_ot.toLowerCase() === cleanTerm ||
-        o.cotizacion_numero.toLowerCase() === cleanTerm ||
-        (cleanTerm.length >= 4 && o.cliente_nombre.toLowerCase().includes(cleanTerm))
+        (o.tracking_token || '').toLowerCase() === cleanTerm ||
+        (o.numero_ot || '').toLowerCase() === cleanTerm ||
+        (o.cotizacion_numero || '').toLowerCase() === cleanTerm ||
+        (cleanTerm.length >= 4 && (o.cliente_nombre || '').toLowerCase().includes(cleanTerm))
       );
 
-  const matchedCot = isIsolatedMode
+  const matchedCot = isIsolatedMode || (!cleanTerm && !matchedOT)
     ? undefined
     : cotizaciones.find(c =>
-        (c.tracking_token && c.tracking_token.toLowerCase() === cleanTerm) ||
-        c.numero_cot.toLowerCase() === cleanTerm ||
+        (Boolean(cleanTerm) && (c.tracking_token || '').toLowerCase() === cleanTerm) ||
+        (Boolean(cleanTerm) && (c.numero_cot || '').toLowerCase() === cleanTerm) ||
         (matchedOT && c.id === matchedOT.cotizacion_id)
       );
 
@@ -301,10 +301,10 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
       <div style={{ 
         textAlign: 'center', 
         padding: '24px 16px',
-        background: 'linear-gradient(180deg, rgba(27, 98, 177, 0.2) 0%, rgba(11, 15, 23, 0) 100%)',
+        background: 'linear-gradient(180deg, var(--wjg-tone-cyan-bg) 0%, transparent 100%)',
         borderRadius: '16px',
         marginBottom: '20px',
-        border: '1px solid rgba(56, 189, 248, 0.2)'
+        border: '1px solid var(--wjg-tone-cyan-border)'
       }}>
         {isIsolatedMode && (
           <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
@@ -314,7 +314,7 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
               style={{ width: '40px', height: '40px' }} 
             />
             <div style={{ textAlign: 'left' }}>
-              <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#fff', letterSpacing: '0.5px' }}>
+              <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', letterSpacing: '0.5px' }}>
                 WJGEEKS <span style={{ color: 'var(--brand-cyan)' }}>3D</span>
               </div>
               <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
@@ -324,7 +324,7 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
           </div>
         )}
 
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '4px 12px', background: 'rgba(56, 189, 248, 0.12)', borderRadius: '20px', border: '1px solid rgba(56, 189, 248, 0.3)', marginBottom: '12px' }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '4px 12px', background: 'var(--wjg-tone-cyan-bg)', borderRadius: '20px', border: '1px solid var(--wjg-tone-cyan-border)', marginBottom: '12px' }}>
           <Sparkles size={14} color="var(--brand-cyan)" />
           <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--brand-cyan)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             Portal Seguro de Seguimiento de Piezas
@@ -355,7 +355,7 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
           {!isIsolatedMode && matchedOT && (
             <WjgButton
               variant="secondary"
-              leftIcon={copiedLink ? <Check size={16} color="#34d399" /> : <Copy size={16} />}
+              leftIcon={copiedLink ? <Check size={16} color="var(--wjg-tone-success-text)" /> : <Copy size={16} />}
               onClick={handleCopyShareLink}
               title="Copiar link directo para compartir con el cliente por WhatsApp"
               style={{ whiteSpace: 'nowrap' }}
@@ -370,7 +370,7 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
       {isIsolatedMode && publicLoading ? (
         <div style={{ background: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-subtle)', padding: '32px 24px', textAlign: 'center' }}>
           <div style={{ width: '48px', height: '48px', borderRadius: '50%', border: '3px solid rgba(56,189,248,0.2)', borderTopColor: 'var(--brand-cyan)', margin: '0 auto 14px auto', animation: 'spin 0.9s linear infinite' }} />
-          <div style={{ fontSize: '1rem', fontWeight: 700, color: '#f8fafc', marginBottom: '6px' }}>
+          <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '6px' }}>
             Consultando estado de tu pedido...
           </div>
           <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
@@ -378,16 +378,16 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
           </div>
         </div>
       ) : hasResult ? (
-        <div style={{ background: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-subtle)', padding: '24px', boxShadow: '0 10px 30px rgba(0,0,0,0.5)' }}>
+        <div style={{ background: 'var(--bg-card)', borderRadius: '16px', border: '1px solid var(--border-subtle)', padding: '24px', boxShadow: 'var(--shadow-md)' }}>
           {/* Header de la Orden */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '16px', marginBottom: '20px' }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <h3 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0, color: '#fff' }}>
+                <h3 style={{ fontSize: '1.4rem', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
                   {displayNumeroOT}
                 </h3>
                 {displayCotNumero && (
-                  <span style={{ fontSize: '0.8rem', background: 'rgba(56, 189, 248, 0.15)', color: 'var(--brand-cyan)', padding: '2px 8px', borderRadius: '6px', fontWeight: 600 }}>
+                  <span style={{ fontSize: '0.8rem', background: 'var(--wjg-tone-cyan-bg)', color: 'var(--brand-cyan)', padding: '2px 8px', borderRadius: '6px', fontWeight: 600 }}>
                     Cotización Ref: {displayCotNumero}
                   </span>
                 )}
@@ -405,9 +405,9 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
                 gap: '8px', 
                 padding: '8px 16px', 
                 borderRadius: '9999px',
-                background: displayPorcentaje === 100 ? 'rgba(16, 185, 129, 0.2)' : 'rgba(27, 98, 177, 0.25)',
-                border: displayPorcentaje === 100 ? '1px solid #10b981' : '1px solid var(--brand-cyan)',
-                color: displayPorcentaje === 100 ? '#34d399' : '#38bdf8',
+                background: displayPorcentaje === 100 ? 'var(--wjg-tone-success-bg)' : 'var(--wjg-tone-cyan-bg)',
+                border: displayPorcentaje === 100 ? '1px solid var(--wjg-tone-success-border)' : '1px solid var(--wjg-tone-cyan-border)',
+                color: displayPorcentaje === 100 ? 'var(--wjg-tone-success-text)' : 'var(--brand-cyan)',
                 fontWeight: 800,
                 fontSize: '0.95rem'
               }}>
@@ -421,9 +421,9 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
                   gap: '4px', 
                   padding: '6px 12px', 
                   borderRadius: '9999px',
-                  background: 'rgba(16, 185, 129, 0.15)',
-                  border: '1px solid rgba(16, 185, 129, 0.4)',
-                  color: '#34d399',
+                  background: 'var(--wjg-tone-success-bg)',
+                  border: '1px solid var(--wjg-tone-success-border)',
+                  color: 'var(--wjg-tone-success-text)',
                   fontWeight: 700,
                   fontSize: '0.82rem'
                 }}>
@@ -438,11 +438,11 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
           <div style={{ marginBottom: '28px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '8px' }}>
               <span>Avance de Manufactura:</span>
-              <span style={{ fontWeight: 800, color: displayPorcentaje === 100 ? '#34d399' : 'var(--brand-cyan)' }}>
+              <span style={{ fontWeight: 800, color: displayPorcentaje === 100 ? 'var(--wjg-tone-success-text)' : 'var(--brand-cyan)' }}>
                 {displayPorcentaje}%
               </span>
             </div>
-            <div style={{ width: '100%', height: '8px', background: 'rgba(255, 255, 255, 0.08)', borderRadius: '9999px', overflow: 'hidden' }}>
+            <div style={{ width: '100%', height: '8px', background: 'var(--bg-elevated)', borderRadius: '9999px', overflow: 'hidden' }}>
               <div style={{ 
                 width: `${displayPorcentaje}%`, 
                 height: '100%', 
@@ -475,9 +475,9 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
                     gap: '14px',
                     padding: '12px 14px',
                     borderRadius: '10px',
-                    background: isCurrent ? 'rgba(56, 189, 248, 0.08)' : 'rgba(255,255,255,0.02)',
-                    border: isCurrent ? '1px solid rgba(56, 189, 248, 0.35)' : '1px solid transparent',
-                    opacity: isFuture ? 0.45 : 1
+                    background: isCurrent ? 'var(--wjg-tone-cyan-bg)' : 'var(--bg-elevated)',
+                    border: isCurrent ? '1px solid var(--wjg-tone-cyan-border)' : '1px solid transparent',
+                    opacity: isFuture ? 0.55 : 1
                   }}
                 >
                   <div style={{
@@ -488,8 +488,9 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
                     alignItems: 'center',
                     justifyContent: 'center',
                     flexShrink: 0,
-                    background: isPast ? '#10b981' : isCurrent ? 'var(--brand-blue)' : 'rgba(255,255,255,0.08)',
-                    color: '#fff',
+                    background: isPast ? '#10b981' : isCurrent ? 'var(--brand-blue)' : 'var(--bg-surface)',
+                    color: isPast || isCurrent ? '#fff' : 'var(--text-muted)',
+                    border: isPast || isCurrent ? 'none' : '1px solid var(--border-subtle)',
                     marginTop: '2px'
                   }}>
                     {isPast ? <CheckCircle2 size={16} /> : <IconComponent size={16} />}
@@ -497,11 +498,11 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
 
                   <div style={{ flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontWeight: isCurrent ? 800 : 600, fontSize: '0.9rem', color: isCurrent ? 'var(--brand-cyan)' : isPast ? '#e2e8f0' : 'var(--text-muted)' }}>
+                      <span style={{ fontWeight: isCurrent ? 800 : 600, fontSize: '0.9rem', color: isCurrent ? 'var(--brand-cyan)' : isPast ? 'var(--text-main)' : 'var(--text-muted)' }}>
                         {etapa.label}
                       </span>
                       {isCurrent && (
-                        <span style={{ fontSize: '0.68rem', padding: '1px 6px', borderRadius: '4px', background: 'var(--brand-cyan)', color: '#000', fontWeight: 800 }}>
+                        <span style={{ fontSize: '0.68rem', padding: '1px 6px', borderRadius: '4px', background: 'var(--brand-cyan)', color: '#ffffff', fontWeight: 800 }}>
                           ACTUAL
                         </span>
                       )}
@@ -517,7 +518,7 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
 
           {/* Información Adicional y Contacto */}
           <div style={{ 
-            background: 'rgba(0, 0, 0, 0.3)', 
+            background: 'var(--bg-elevated)', 
             padding: '16px', 
             borderRadius: '12px',
             border: '1px solid var(--border-subtle)',
@@ -536,14 +537,13 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
               </div>
             </div>
 
-            <button
-              className="btn btn-whatsapp"
+            <WjgButton
+              variant="whatsapp"
+              leftIcon={<Send size={15} />}
               onClick={handleWhatsAppContact}
-              style={{ fontWeight: 700 }}
             >
-              <Send size={15} />
-              <span>Contactar al Taller por WhatsApp</span>
-            </button>
+              Contactar al Taller por WhatsApp
+            </WjgButton>
           </div>
 
           {/* Galería de Avance Real en Taller */}
@@ -551,7 +551,7 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
             <div style={{ marginTop: '20px', paddingTop: '18px', borderTop: '1px solid var(--border-subtle)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
                 <Camera size={16} color="var(--brand-cyan)" />
-                <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 700, color: '#f8fafc' }}>
+                <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 700, color: 'var(--text-main)' }}>
                   Evidencia Fotográfica del Taller ({displayFotos.length})
                 </h4>
               </div>
@@ -562,8 +562,8 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
                     type="button"
                     onClick={() => setLightboxFoto(foto)}
                     style={{
-                      background: 'rgba(15, 23, 42, 0.7)',
-                      border: '1px solid rgba(56, 189, 248, 0.25)',
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--wjg-tone-cyan-border)',
                       borderRadius: '10px',
                       overflow: 'hidden',
                       padding: 0,
@@ -577,11 +577,11 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
                       style={{ width: '100%', height: '120px', objectFit: 'cover', display: 'block' }}
                     />
                     <div style={{ padding: '8px' }}>
-                      <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#38bdf8' }}>
+                      <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--brand-cyan)' }}>
                         {foto.fase || 'Avance en Taller'}
                       </div>
                       {foto.nota && (
-                        <div style={{ fontSize: '0.72rem', color: '#cbd5e1', marginTop: '2px', lineHeight: 1.35 }}>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px', lineHeight: 1.35 }}>
                           {foto.nota}
                         </div>
                       )}
@@ -594,9 +594,9 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
         </div>
       ) : (
         /* Estado vacío / Guía de búsqueda */
-        <div style={{ textAlign: 'center', padding: '40px 20px', background: 'rgba(255, 255, 255, 0.02)', borderRadius: '16px', border: '1px dashed var(--border-subtle)' }}>
-          <Clock size={40} style={{ color: 'var(--brand-cyan)', opacity: 0.6, marginBottom: '12px' }} />
-          <h4 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 6px 0' }}>
+        <div style={{ textAlign: 'center', padding: '40px 20px', background: 'var(--bg-surface)', borderRadius: '16px', border: '1px dashed var(--border-specular)' }}>
+          <Clock size={40} style={{ color: 'var(--brand-cyan)', opacity: 0.7, marginBottom: '12px' }} />
+          <h4 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', margin: '0 0 6px 0' }}>
             {publicError
               ? 'No pudimos consultar el enlace'
               : searchTerm
@@ -616,15 +616,16 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
               </span>
               <div style={{ display: 'flex', gap: '6px', justifyContent: 'center', flexWrap: 'wrap' }}>
                 {ordenes.slice(0, 5).map(o => (
-                  <button 
+                  <WjgButton
                     key={o.id}
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    variant="secondary"
+                    size="sm"
                     style={{ fontSize: '0.75rem', padding: '4px 8px' }}
                     onClick={() => setSearchTerm(o.numero_ot)}
                   >
                     {o.numero_ot} ({o.item_nombre})
-                  </button>
+                  </WjgButton>
                 ))}
               </div>
             </div>
@@ -647,37 +648,40 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
             🔒 <strong>Enlace confidencial:</strong> Este portal muestra exclusivamente el progreso técnico de tu pieza sin exponer datos de otros clientes ni costos internos.
           </p>
         )}
-        <p style={{ margin: '0 0 6px 0', color: '#cbd5e1', fontWeight: 600 }}>
+        <p style={{ margin: '0 0 6px 0', color: 'var(--text-main)', fontWeight: 600 }}>
           {formatIdentidadLegalLine(legalEmpresa)}
         </p>
         <p style={{ margin: '0 0 12px 0' }}>
           WhatsApp Soporte: +57 {legalEmpresa.telefono_contacto.replace(/\D/g, '')} • Correo Habeas Data: {legalEmpresa.correo_habeas_data} • Instagram: {legalEmpresa.instagram}
         </p>
         <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <button
+          <WjgButton
             type="button"
-            className="btn btn-secondary btn-sm"
+            variant="secondary"
+            size="sm"
             style={{ fontSize: '0.74rem', padding: '5px 10px' }}
             onClick={() => setLegalModalTab('privacidad')}
           >
             Aviso de Privacidad (Ley 1581)
-          </button>
-          <button
+          </WjgButton>
+          <WjgButton
             type="button"
-            className="btn btn-secondary btn-sm"
+            variant="secondary"
+            size="sm"
             style={{ fontSize: '0.74rem', padding: '5px 10px' }}
             onClick={() => setLegalModalTab('terminos')}
           >
             Términos y Garantías (Ley 1480)
-          </button>
-          <button
+          </WjgButton>
+          <WjgButton
             type="button"
-            className="btn btn-secondary btn-sm"
+            variant="secondary"
+            size="sm"
             style={{ fontSize: '0.74rem', padding: '5px 10px' }}
             onClick={() => setLegalModalTab('cookies')}
           >
             Cookies y Almacenamiento Local
-          </button>
+          </WjgButton>
         </div>
       </div>
 
@@ -689,7 +693,7 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(2, 6, 23, 0.9)',
+            background: 'rgba(0, 0, 0, 0.85)',
             backdropFilter: 'blur(8px)',
             zIndex: 10300,
             display: 'flex',
@@ -703,32 +707,33 @@ export const CustomerTrackingView: React.FC<CustomerTrackingViewProps> = ({
             style={{
               maxWidth: '720px',
               width: '100%',
-              background: '#0d131f',
+              background: 'var(--bg-surface)',
               borderRadius: '14px',
-              border: '1px solid rgba(56, 189, 248, 0.35)',
+              border: '1px solid var(--wjg-tone-cyan-border)',
               padding: '14px'
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <span style={{ fontWeight: 700, color: '#38bdf8', fontSize: '0.9rem' }}>
+              <span style={{ fontWeight: 700, color: 'var(--brand-cyan)', fontSize: '0.9rem' }}>
                 {lightboxFoto.fase || 'Avance en Taller'}
               </span>
-              <button
+              <WjgButton
                 type="button"
-                className="btn btn-secondary btn-sm"
+                variant="secondary"
+                size="sm"
                 onClick={() => setLightboxFoto(null)}
                 aria-label="Cerrar foto"
               >
                 <X size={16} />
-              </button>
+              </WjgButton>
             </div>
             <img
               src={lightboxFoto.url}
               alt={lightboxFoto.nota || 'Evidencia de taller'}
-              style={{ width: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: '10px', background: '#070a10' }}
+              style={{ width: '100%', maxHeight: '70vh', objectFit: 'contain', borderRadius: '10px', background: 'var(--bg-elevated)' }}
             />
             {lightboxFoto.nota && (
-              <p style={{ margin: '10px 0 0 0', fontSize: '0.84rem', color: '#e2e8f0' }}>
+              <p style={{ margin: '10px 0 0 0', fontSize: '0.84rem', color: 'var(--text-main)' }}>
                 {lightboxFoto.nota}
               </p>
             )}

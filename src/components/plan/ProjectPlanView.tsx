@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { WjgButton, WjgConfirmModal, WjgProgressBar, WjgSelect, getAlertSurfaceClassName, toast } from '../ui';
+import { WjgButton, WjgConfirmModal, WjgLinkButton, WjgProgressBar, WjgSelect, getAlertSurfaceClassName, toast } from '../ui';
 import { 
   CheckCircle2, 
   Clock, 
@@ -427,55 +427,50 @@ export const ProjectPlanView: React.FC = () => {
 
       {/* Selector de Pestañas Principales en Cuadrícula Simétrica */}
       <div className="subtabs-grid-mobile" style={{ marginBottom: '22px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
-        <button
+        <WjgButton
           type="button"
-          className={`btn ${activeTab === 'roadmap' ? 'btn-primary' : 'btn-secondary'}`}
+          variant={activeTab === 'roadmap' ? 'primary' : 'secondary'}
+          leftIcon={<Rocket size={16} />}
           onClick={() => setActiveTab('roadmap')}
-          style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}
         >
-          <Rocket size={16} />
-          <span>🗺️ Hoja de Ruta & Fases</span>
-        </button>
+          🗺️ Hoja de Ruta & Fases
+        </WjgButton>
 
-        <button
+        <WjgButton
           type="button"
-          className={`btn ${activeTab === 'diagnostico' ? 'btn-primary' : 'btn-secondary'}`}
+          variant={activeTab === 'diagnostico' ? 'primary' : 'secondary'}
+          leftIcon={<Activity size={16} />}
           onClick={() => setActiveTab('diagnostico')}
-          style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}
         >
-          <Activity size={16} />
-          <span>🔍 ¿Dónde Estamos & Qué Falta?</span>
-        </button>
+          🔍 ¿Dónde Estamos & Qué Falta?
+        </WjgButton>
 
-        <button
+        <WjgButton
           type="button"
-          className={`btn ${activeTab === 'optimizaciones' ? 'btn-primary' : 'btn-secondary'}`}
+          variant={activeTab === 'optimizaciones' ? 'primary' : 'secondary'}
+          leftIcon={<Zap size={16} />}
           onClick={() => setActiveTab('optimizaciones')}
-          style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}
         >
-          <Zap size={16} />
-          <span>⚡ Manual de Optimizaciones 3D</span>
-        </button>
+          ⚡ Manual de Optimizaciones 3D
+        </WjgButton>
 
-        <button
+        <WjgButton
           type="button"
-          className={`btn ${activeTab === 'proximos' ? 'btn-primary' : 'btn-secondary'}`}
+          variant={activeTab === 'proximos' ? 'primary' : 'secondary'}
+          leftIcon={<Sparkles size={16} />}
           onClick={() => setActiveTab('proximos')}
-          style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}
         >
-          <Sparkles size={16} />
-          <span>🚀 Próximos Módulos Estratégicos</span>
-        </button>
+          🚀 Próximos Módulos Estratégicos
+        </WjgButton>
 
-        <button
+        <WjgButton
           type="button"
-          className={`btn ${activeTab === 'backlog' ? 'btn-primary' : 'btn-secondary'}`}
+          variant={activeTab === 'backlog' ? 'primary' : 'secondary'}
+          leftIcon={<ClipboardList size={16} />}
           onClick={() => setActiveTab('backlog')}
-          style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}
         >
-          <ClipboardList size={16} />
-          <span>📝 Bitácora & Futuras Validaciones ({pendientesBacklogCount})</span>
-        </button>
+          📝 Bitácora & Futuras Validaciones ({pendientesBacklogCount})
+        </WjgButton>
       </div>
 
       {/* ==============================================================
@@ -485,17 +480,18 @@ export const ProjectPlanView: React.FC = () => {
         <div>
           {/* Tarjeta de Posición Actual (Checkpoint) */}
           <div className="glass-card highlight" style={{ 
-            background: 'linear-gradient(135deg, rgba(27, 98, 177, 0.25), rgba(15, 23, 42, 0.95))', 
-            borderColor: 'rgba(56, 189, 248, 0.5)',
+            background: 'linear-gradient(135deg, var(--wjg-tone-cyan-bg), var(--bg-surface))', 
+            borderColor: 'var(--wjg-tone-cyan-border)',
             padding: '22px',
             marginBottom: '22px'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' }}>
                   <span style={{ 
-                    background: '#22c55e', 
-                    color: '#000', 
+                    background: 'var(--wjg-tone-success-bg)', 
+                    color: 'var(--wjg-tone-success-text)',
+                    border: '1px solid var(--wjg-tone-success-border)',
                     fontWeight: 800, 
                     fontSize: '0.74rem', 
                     padding: '3px 9px', 
@@ -514,49 +510,49 @@ export const ProjectPlanView: React.FC = () => {
                 </p>
               </div>
 
-              <a 
-                href="https://github.com/artecapital25/WJG" 
-                target="_blank" 
+              <WjgLinkButton
+                href="https://github.com/artecapital25/WJG"
+                target="_blank"
                 rel="noopener noreferrer"
-                className="btn btn-secondary btn-sm"
-                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                variant="secondary"
+                size="sm"
+                rightIcon={<ExternalLink size={14} />}
               >
-                <span>Ver Repo en GitHub</span>
-                <ExternalLink size={14} />
-              </a>
+                Ver Repo en GitHub
+              </WjgLinkButton>
             </div>
 
             {/* Resumen de Capacidad Actual */}
             <div style={{ 
               marginTop: '18px', 
               padding: '14px', 
-              background: 'rgba(0, 0, 0, 0.4)', 
+              background: 'var(--bg-elevated)', 
               borderRadius: '12px',
-              border: '1px solid rgba(255, 255, 255, 0.08)'
+              border: '1px solid var(--border-subtle)'
             }}>
               <div style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--brand-cyan)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <CheckCircle2 size={16} color="#34d399" />
+                <CheckCircle2 size={16} color="var(--wjg-tone-success-text)" />
                 LOGROS CONSOLIDADOS DEL SISTEMA:
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '10px' }}>
-                <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px 12px', borderRadius: '8px', borderLeft: '3px solid #34d399' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#fff' }}>⚡ Base de Datos Supabase</div>
+                <div style={{ background: 'var(--bg-elevated)', padding: '10px 12px', borderRadius: '8px', borderLeft: '3px solid var(--wjg-tone-success-accent)' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--text-main)' }}>⚡ Base de Datos Supabase</div>
                   <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>11 tablas relacionales con RLS y sincronización bidireccional en vivo.</div>
                 </div>
 
-                <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px 12px', borderRadius: '8px', borderLeft: '3px solid #38bdf8' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#fff' }}>📸 POS Express & Deudores</div>
+                <div style={{ background: 'var(--bg-elevated)', padding: '10px 12px', borderRadius: '8px', borderLeft: '3px solid var(--wjg-tone-cyan-accent)' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--text-main)' }}>📸 POS Express & Deudores</div>
                   <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Ventas rápidas con foto WebP, alertas inteligentes de morosidad y cobro WhatsApp.</div>
                 </div>
 
-                <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px 12px', borderRadius: '8px', borderLeft: '3px solid #c084fc' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#fff' }}>👥 Taller & Equipo WJG</div>
+                <div style={{ background: 'var(--bg-elevated)', padding: '10px 12px', borderRadius: '8px', borderLeft: '3px solid var(--wjg-tone-purple-accent)' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--text-main)' }}>👥 Taller & Equipo WJG</div>
                   <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Gestión por integrante (Germán, Wendy, Juan), rutinas periódicas y S.O.S Insumos.</div>
                 </div>
 
-                <div style={{ background: 'rgba(255,255,255,0.03)', padding: '10px 12px', borderRadius: '8px', borderLeft: '3px solid #f472b6' }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.84rem', color: '#fff' }}>🛡️ Escudo & Meta Hub</div>
+                <div style={{ background: 'var(--bg-elevated)', padding: '10px 12px', borderRadius: '8px', borderLeft: '3px solid #db2777' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--text-main)' }}>🛡️ Escudo & Meta Hub</div>
                   <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Portal cliente privado sin costos internos y catálogo CSV para Instagram Shopping.</div>
                 </div>
               </div>
@@ -569,9 +565,9 @@ export const ProjectPlanView: React.FC = () => {
               const isExpanded = faseExpandida === fase.id;
 
               const badgeStyles = {
-                completada: { bg: 'rgba(34, 197, 94, 0.15)', border: 'rgba(34, 197, 94, 0.4)', text: '#4ade80', label: '✅ Completada', tone: 'success-soft' as const },
-                en_curso: { bg: 'rgba(234, 179, 8, 0.15)', border: 'rgba(234, 179, 8, 0.4)', text: '#fde047', label: '📍 En Curso', tone: 'warning' as const },
-                proxima: { bg: 'rgba(56, 189, 248, 0.15)', border: 'rgba(56, 189, 248, 0.4)', text: '#38bdf8', label: '🚀 Próximo Nivel', tone: 'info' as const }
+                completada: { bg: 'var(--wjg-tone-success-bg)', border: 'var(--wjg-tone-success-border)', text: 'var(--wjg-tone-success-text)', label: '✅ Completada', tone: 'success-soft' as const },
+                en_curso: { bg: 'var(--wjg-tone-warning-bg)', border: 'var(--wjg-tone-warning-border)', text: 'var(--wjg-tone-warning-text)', label: '📍 En Curso', tone: 'warning' as const },
+                proxima: { bg: 'var(--wjg-tone-info-bg)', border: 'var(--wjg-tone-info-border)', text: 'var(--wjg-tone-info-text)', label: '🚀 Próximo Nivel', tone: 'info' as const }
               }[fase.estado];
 
               return (
@@ -698,7 +694,7 @@ export const ProjectPlanView: React.FC = () => {
       {activeTab === 'diagnostico' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           <div className="glass-card" style={{ padding: '20px' }}>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#fff', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Activity size={20} color="var(--brand-cyan)" />
               Matriz Operativa de Diagnóstico: Dónde Estamos vs. Qué Nos Falta
             </h3>
@@ -709,7 +705,7 @@ export const ProjectPlanView: React.FC = () => {
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem', textAlign: 'left' }}>
                 <thead>
-                  <tr style={{ borderBottom: '1px solid var(--border-subtle)', background: 'rgba(0,0,0,0.3)' }}>
+                  <tr style={{ borderBottom: '1px solid var(--border-subtle)', background: 'var(--bg-elevated)' }}>
                     <th style={{ padding: '12px', color: 'var(--text-muted)', fontWeight: 700 }}>Módulo / Área</th>
                     <th style={{ padding: '12px', color: 'var(--text-muted)', fontWeight: 700 }}>Estado Actual</th>
                     <th style={{ padding: '12px', color: 'var(--text-muted)', fontWeight: 700 }}>Validación en Vivo</th>
@@ -717,67 +713,67 @@ export const ProjectPlanView: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <td style={{ padding: '12px', fontWeight: 700, color: '#fff' }}>📐 Calculador 3D & Slicer</td>
-                    <td style={{ padding: '12px' }}><span style={{ color: '#34d399', fontWeight: 700 }}>100% Operativo</span></td>
+                  <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                    <td style={{ padding: '12px', fontWeight: 700, color: 'var(--text-main)' }}>📐 Calculador 3D & Slicer</td>
+                    <td style={{ padding: '12px' }}><span style={{ color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>100% Operativo</span></td>
                     <td style={{ padding: '12px', color: 'var(--text-muted)' }}>Tarifario oficial ($10k/cm), cálculo de merma 40%, horas de máquina e insumos.</td>
-                    <td style={{ padding: '12px', color: '#38bdf8' }}>Laminador web ligero para importar STL y auto-orientar soportes.</td>
+                    <td style={{ padding: '12px', color: 'var(--brand-cyan)' }}>Laminador web ligero para importar STL y auto-orientar soportes.</td>
                   </tr>
 
-                  <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <td style={{ padding: '12px', fontWeight: 700, color: '#fff' }}>📸 POS Express</td>
-                    <td style={{ padding: '12px' }}><span style={{ color: '#34d399', fontWeight: 700 }}>100% Operativo</span></td>
+                  <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                    <td style={{ padding: '12px', fontWeight: 700, color: 'var(--text-main)' }}>📸 POS Express</td>
+                    <td style={{ padding: '12px' }}><span style={{ color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>100% Operativo</span></td>
                     <td style={{ padding: '12px', color: 'var(--text-muted)' }}>Registro con foto WebP ultra-rápida, abonos, fecha de cobro y guardado instantáneo.</td>
-                    <td style={{ padding: '12px', color: '#38bdf8' }}>Generador de código QR impreso para pegar en la base o caja de la figura.</td>
+                    <td style={{ padding: '12px', color: 'var(--brand-cyan)' }}>Generador de código QR impreso para pegar en la base o caja de la figura.</td>
                   </tr>
 
-                  <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <td style={{ padding: '12px', fontWeight: 700, color: '#fff' }}>👥 Base de Deudores</td>
-                    <td style={{ padding: '12px' }}><span style={{ color: '#34d399', fontWeight: 700 }}>100% Operativo</span></td>
+                  <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                    <td style={{ padding: '12px', fontWeight: 700, color: 'var(--text-main)' }}>👥 Base de Deudores</td>
+                    <td style={{ padding: '12px' }}><span style={{ color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>100% Operativo</span></td>
                     <td style={{ padding: '12px', color: 'var(--text-muted)' }}>Cruce total de cartera (POS + Cotizaciones), cálculo de saldos y WhatsApp directo.</td>
-                    <td style={{ padding: '12px', color: '#38bdf8' }}>Link de pago en línea (Wompi/PSE) que marque como pagado al recibir la transferencia.</td>
+                    <td style={{ padding: '12px', color: 'var(--brand-cyan)' }}>Link de pago en línea (Wompi/PSE) que marque como pagado al recibir la transferencia.</td>
                   </tr>
 
-                  <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <td style={{ padding: '12px', fontWeight: 700, color: '#fff' }}>🏭 Taller Kanban & OTs</td>
-                    <td style={{ padding: '12px' }}><span style={{ color: '#34d399', fontWeight: 700 }}>100% Operativo</span></td>
+                  <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                    <td style={{ padding: '12px', fontWeight: 700, color: 'var(--text-main)' }}>🏭 Taller Kanban & OTs</td>
+                    <td style={{ padding: '12px' }}><span style={{ color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>100% Operativo</span></td>
                     <td style={{ padding: '12px', color: 'var(--text-muted)' }}>6 estados de producción, creación de Proyectos Rápidos y envío de STL a Juan.</td>
-                    <td style={{ padding: '12px', color: '#38bdf8' }}>Asignación de impresoras específicas con cronómetro de término de impresión.</td>
+                    <td style={{ padding: '12px', color: 'var(--brand-cyan)' }}>Asignación de impresoras específicas con cronómetro de término de impresión.</td>
                   </tr>
 
-                  <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <td style={{ padding: '12px', fontWeight: 700, color: '#fff' }}>👤 Equipo & S.O.S Insumos</td>
-                    <td style={{ padding: '12px' }}><span style={{ color: '#34d399', fontWeight: 700 }}>100% Operativo</span></td>
+                  <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                    <td style={{ padding: '12px', fontWeight: 700, color: 'var(--text-main)' }}>👤 Equipo & S.O.S Insumos</td>
+                    <td style={{ padding: '12px' }}><span style={{ color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>100% Operativo</span></td>
                     <td style={{ padding: '12px', color: 'var(--text-muted)' }}>Pestañas asignadas (Germán, Wendy, Juan), rutinas y solicitud de compra con link.</td>
-                    <td style={{ padding: '12px', color: '#38bdf8' }}>Notificaciones push nativas al móvil cuando se asigna una tarea urgente.</td>
+                    <td style={{ padding: '12px', color: 'var(--brand-cyan)' }}>Notificaciones push nativas al móvil cuando se asigna una tarea urgente.</td>
                   </tr>
 
-                  <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <td style={{ padding: '12px', fontWeight: 700, color: '#fff' }}>📣 Marketing Hub Meta</td>
-                    <td style={{ padding: '12px' }}><span style={{ color: '#34d399', fontWeight: 700 }}>100% Operativo</span></td>
+                  <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                    <td style={{ padding: '12px', fontWeight: 700, color: 'var(--text-main)' }}>📣 Marketing Hub Meta</td>
+                    <td style={{ padding: '12px' }}><span style={{ color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>100% Operativo</span></td>
                     <td style={{ padding: '12px', color: 'var(--text-muted)' }}>Exportador CSV para Instagram Shopping / Facebook Catalog y generador de copys.</td>
-                    <td style={{ padding: '12px', color: '#38bdf8' }}>Publicación automática en Instagram Reels/Stories mediante Meta Graph API.</td>
+                    <td style={{ padding: '12px', color: 'var(--brand-cyan)' }}>Publicación automática en Instagram Reels/Stories mediante Meta Graph API.</td>
                   </tr>
 
-                  <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <td style={{ padding: '12px', fontWeight: 700, color: '#fff' }}>🛡️ Escudo de Privacidad</td>
-                    <td style={{ padding: '12px' }}><span style={{ color: '#34d399', fontWeight: 700 }}>100% Operativo</span></td>
+                  <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                    <td style={{ padding: '12px', fontWeight: 700, color: 'var(--text-main)' }}>🛡️ Escudo de Privacidad</td>
+                    <td style={{ padding: '12px' }}><span style={{ color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>100% Operativo</span></td>
                     <td style={{ padding: '12px', color: 'var(--text-muted)' }}>Portal de seguimiento para el cliente (/portal=cliente) sin costos ni barra admin.</td>
-                    <td style={{ padding: '12px', color: '#38bdf8' }}>Galería de fotos de control de calidad para que el cliente apruebe antes del despacho.</td>
+                    <td style={{ padding: '12px', color: 'var(--brand-cyan)' }}>Galería de fotos de control de calidad para que el cliente apruebe antes del despacho.</td>
                   </tr>
 
-                  <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <td style={{ padding: '12px', fontWeight: 700, color: '#fff' }}>📱 Experiencia Móvil</td>
-                    <td style={{ padding: '12px' }}><span style={{ color: '#34d399', fontWeight: 700 }}>100% Operativo</span></td>
+                  <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                    <td style={{ padding: '12px', fontWeight: 700, color: 'var(--text-main)' }}>📱 Experiencia Móvil</td>
+                    <td style={{ padding: '12px' }}><span style={{ color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>100% Operativo</span></td>
                     <td style={{ padding: '12px', color: 'var(--text-muted)' }}>Header limpio con solo 2 botones táctiles sin texto, flujo 100% vertical y cuadrícula.</td>
-                    <td style={{ padding: '12px', color: '#38bdf8' }}>Empaquetado PWA a Google Play Store con Trusted Web Activity (TWA).</td>
+                    <td style={{ padding: '12px', color: 'var(--brand-cyan)' }}>Empaquetado PWA a Google Play Store con Trusted Web Activity (TWA).</td>
                   </tr>
 
                   <tr>
-                    <td style={{ padding: '12px', fontWeight: 700, color: '#fff' }}>☁️ Supabase Cloud</td>
-                    <td style={{ padding: '12px' }}><span style={{ color: '#34d399', fontWeight: 700 }}>100% Operativo</span></td>
+                    <td style={{ padding: '12px', fontWeight: 700, color: 'var(--text-main)' }}>☁️ Supabase Cloud</td>
+                    <td style={{ padding: '12px' }}><span style={{ color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>100% Operativo</span></td>
                     <td style={{ padding: '12px', color: 'var(--text-muted)' }}>PostgreSQL con RLS, sincronización bidireccional y persistencia Offline-First.</td>
-                    <td style={{ padding: '12px', color: '#38bdf8' }}>Automatización de backups diarios en un bucket S3 / Supabase Storage.</td>
+                    <td style={{ padding: '12px', color: 'var(--brand-cyan)' }}>Automatización de backups diarios en un bucket S3 / Supabase Storage.</td>
                   </tr>
                 </tbody>
               </table>
@@ -795,13 +791,13 @@ export const ProjectPlanView: React.FC = () => {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {/* Banner introductorio */}
           <div className="glass-card highlight" style={{ 
-            background: 'linear-gradient(135deg, rgba(234, 179, 8, 0.15), rgba(15, 23, 42, 0.95))', 
-            borderColor: 'rgba(234, 179, 8, 0.4)',
+            background: 'var(--wjg-tone-warning-bg)', 
+            borderColor: 'var(--wjg-tone-warning-border)',
             padding: '20px'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
-              <Flame size={22} color="#fbbf24" />
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+              <Flame size={22} color="var(--wjg-tone-warning-accent)" />
+              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                 Guía de Buenas Prácticas & Optimizaciones para WJGEEKS 3D PRO
               </h3>
             </div>
@@ -815,125 +811,125 @@ export const ProjectPlanView: React.FC = () => {
             <div className="glass-card" style={{ margin: 0, padding: '20px', borderLeft: '4px solid var(--brand-cyan)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
                 <Cpu size={20} color="var(--brand-cyan)" />
-                <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+                <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                   1. Taller & Manufactura Lean (Cero Merma)
                 </h4>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Agrupación por Altura Z (Nesting Inteligente):</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Agrupación por Altura Z (Nesting Inteligente):</strong>
                   El tiempo en resina depende 100% de la altura Z. Si imprimes una figura de 12cm sola, el plato sobrante es costo desaprovechado. Agrupa siempre 3 a 5 figuras de la misma altura en la misma tanda.
                 </div>
 
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Sistema de Lavado IPA en 2 Etapas:</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Sistema de Lavado IPA en 2 Etapas:</strong>
                   Usa un "Tanque 1" con alcohol reutilizado para remover el 85% de la resina suelta y un "Tanque 2" con IPA puro 99.8% para el acabado final. El alcohol limpio durará hasta 4 veces más.
                 </div>
 
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Calentamiento Previo de Resina (24°C - 28°C):</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Calentamiento Previo de Resina (24°C - 28°C):</strong>
                   En temporadas frías, la resina espesa provoca fallos de succión y delaminación. Agitar bien y calentar el recipiente con faja térmica reduce los fallos de soporte en un 90%.
                 </div>
 
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Filtrado Obligatorio tras Cada Fallo:</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Filtrado Obligatorio tras Cada Fallo:</strong>
                   Si una impresión falla o se despega, es obligatorio colar la resina de la cuba con filtro de 190 micras. Un fragmento sólido flotando romperá la pantalla LCD en la siguiente bajada de la plataforma.
                 </div>
               </div>
             </div>
 
             {/* PILAR 2: FINANZAS & FLUJO DE CAJA */}
-            <div className="glass-card" style={{ margin: 0, padding: '20px', borderLeft: '4px solid #4ade80' }}>
+            <div className="glass-card" style={{ margin: 0, padding: '20px', borderLeft: '4px solid var(--wjg-tone-success-accent)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-                <DollarSign size={20} color="#4ade80" />
-                <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+                <DollarSign size={20} color="var(--wjg-tone-success-text)" />
+                <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                   2. Finanzas, Anticipos & Flujo de Caja
                 </h4>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Regla de Oro del 50% de Anticipo:</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Regla de Oro del 50% de Anticipo:</strong>
                   Bajo ninguna circunstancia se enciende una impresora 3D sin el 50% del dinero transferido. La resina y el tiempo de máquina son costos irreversibles.
                 </div>
 
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Cruce Matutino de Cartera:</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Cruce Matutino de Cartera:</strong>
                   Dedicar 5 minutos cada mañana en el módulo <em>Central de Deudores</em> para revisar fechas prometidas de pago cumplidas y pulsar el botón verde de WhatsApp.
                 </div>
 
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Política de Almacenamiento & Abandono (30 días):</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Política de Almacenamiento & Abandono (30 días):</strong>
                   Incluir en la nota de entrega: las figuras terminadas no reclamadas tras 30 días de notificación entrarán a subasta o catálogo de entrega inmediata para recuperar costos.
                 </div>
 
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Separación de Cuentas (Costo vs. Margen):</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Separación de Cuentas (Costo vs. Margen):</strong>
                   El 40% del dinero que entra de cada figura pertenece a insumos, luz, FEP y depreciación de máquinas. Solo el excedente es utilidad líquida repartible.
                 </div>
               </div>
             </div>
 
             {/* PILAR 3: COMERCIAL & MARKETING DIGITAL */}
-            <div className="glass-card" style={{ margin: 0, padding: '20px', borderLeft: '4px solid #f472b6' }}>
+            <div className="glass-card" style={{ margin: 0, padding: '20px', borderLeft: '4px solid #db2777' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-                <Share2 size={20} color="#f472b6" />
-                <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+                <Share2 size={20} color="#db2777" />
+                <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                   3. Comercial, Redes & Fidelización
                 </h4>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Sincronizar el Catálogo Meta en Instagram:</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Sincronizar el Catálogo Meta en Instagram:</strong>
                   Cargar semanalmente el archivo CSV descargado de <em>Marketing Hub</em> a Meta Commerce Manager. Permite etiquetar figuras coleccionables con su precio directo en Instagram Reels y fotos.
                 </div>
 
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Uso del Escudo de Privacidad de Seguimiento:</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Uso del Escudo de Privacidad de Seguimiento:</strong>
                   Al compartir el link de la orden de trabajo (`/?portal=cliente&ot=OT-XXXX`), el cliente se siente en una multinacional de tecnología viendo el progreso en vivo, sin ver costos ni márgenes del taller.
                 </div>
 
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Fotos de Calidad para Catálogo:</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Fotos de Calidad para Catálogo:</strong>
                   Tomar siempre la foto de la figura en el módulo POS Express antes de entregarla. Eso nutre automáticamente el catálogo de stock y los copys de marketing.
                 </div>
 
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Respuesta Inmediata con Tarifario Oficial:</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Respuesta Inmediata con Tarifario Oficial:</strong>
                   Al cliente no le gusta esperar a que abran un programa para saber cuánto cuesta. Para figuras estándar, responder de inmediato con la tabla de 5cm ($50k) a 12cm ($120k).
                 </div>
               </div>
             </div>
 
             {/* PILAR 4: TECNOLOGÍA & MANTENIMIENTO */}
-            <div className="glass-card" style={{ margin: 0, padding: '20px', borderLeft: '4px solid #c084fc' }}>
+            <div className="glass-card" style={{ margin: 0, padding: '20px', borderLeft: '4px solid var(--wjg-tone-purple-accent)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-                <ShieldCheck size={20} color="#c084fc" />
-                <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+                <ShieldCheck size={20} color="var(--wjg-tone-purple-text)" />
+                <h4 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                   4. Tecnología, Seguridad & Mantenimiento
                 </h4>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Respaldo JSON Semanal:</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Respaldo JSON Semanal:</strong>
                   Aunque Supabase guarda todo en PostgreSQL, descargar un backup físico en JSON mediante el botón "Respaldo" asegura una copia de contingencia total en disco duro.
                 </div>
 
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Control Preventivo de Películas FEP/NFEP:</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Control Preventivo de Películas FEP/NFEP:</strong>
                   Monitorear la tensión y marcas en la lámina. Un film perforado por un soporte afilado daña irremediablemente la pantalla monocromática UV ($300k - $600k COP de daño).
                 </div>
 
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Modo PWA en Celular:</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Modo PWA en Celular:</strong>
                   Instalar la aplicación en la pantalla de inicio del celular de Germán, Wendy y Juan para operarla como una app nativa con apertura en 1 toque.
                 </div>
 
                 <div>
-                  <strong style={{ color: '#fff', display: 'block' }}>• Registro Inmediato en S.O.S Insumos:</strong>
+                  <strong style={{ color: 'var(--text-main)', display: 'block' }}>• Registro Inmediato en S.O.S Insumos:</strong>
                   No esperar a que se acabe el alcohol o la resina. Apenas una botella llegue al 20%, pulsar el botón <em>🚨 S.O.S Insumos</em> para que compras lo despache a tiempo.
                 </div>
               </div>
@@ -948,7 +944,7 @@ export const ProjectPlanView: React.FC = () => {
       {activeTab === 'proximos' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
           <div className="glass-card" style={{ padding: '20px' }}>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#fff', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Sparkles size={20} color="var(--brand-cyan)" />
               Módulos Sugeridos para la Fase 9: Escalamiento Industrial
             </h3>
@@ -958,65 +954,65 @@ export const ProjectPlanView: React.FC = () => {
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
               {/* Módulo 1: Pagos Automáticos */}
-              <div className="glass-card" style={{ margin: 0, padding: '16px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
+              <div className="glass-card" style={{ margin: 0, padding: '16px', border: '1px solid var(--wjg-tone-cyan-border)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                   <CreditCard size={18} color="var(--brand-cyan)" />
-                  <h4 style={{ fontSize: '1rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+                  <h4 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                     1. Pasarela de Pagos PSE / Wompi / Bold
                   </h4>
                 </div>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.4, margin: '0 0 10px 0' }}>
                   Generar un botón de pago con link seguro al enviar la cotización por WhatsApp o en el portal de cliente. Al pagar el cliente, el pedido pasa automáticamente a "Abono Pagado" sin verificar manualmente la cuenta bancaria.
                 </p>
-                <span style={{ fontSize: '0.72rem', background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
+                <span style={{ fontSize: '0.72rem', background: 'var(--wjg-tone-cyan-bg)', color: 'var(--wjg-tone-cyan-text)', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
                   Impacto: Cero fricción en cobros
                 </span>
               </div>
 
               {/* Módulo 2: Despachos y Guías de Envío */}
-              <div className="glass-card" style={{ margin: 0, padding: '16px', border: '1px solid rgba(74, 222, 128, 0.3)' }}>
+              <div className="glass-card" style={{ margin: 0, padding: '16px', border: '1px solid var(--wjg-tone-success-border)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <Truck size={18} color="#4ade80" />
-                  <h4 style={{ fontSize: '1rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+                  <Truck size={18} color="var(--wjg-tone-success-text)" />
+                  <h4 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                     2. Módulo de Envíos & Guías Nacionales
                   </h4>
                 </div>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.4, margin: '0 0 10px 0' }}>
                   Registro de empresa de transporte (Interrapidísimo, Envía, Servientrega), número de guía, estado del paquete (En tránsito, Entregado) e impresión directa del rótulo con aviso de "Frágil / Figura Coleccionable".
                 </p>
-                <span style={{ fontSize: '0.72rem', background: 'rgba(74, 222, 128, 0.15)', color: '#4ade80', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
+                <span style={{ fontSize: '0.72rem', background: 'var(--wjg-tone-success-bg)', color: 'var(--wjg-tone-success-text)', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
                   Impacto: Cero reclamos por extravío
                 </span>
               </div>
 
               {/* Módulo 3: Contador de Horas FEP & LCD */}
-              <div className="glass-card" style={{ margin: 0, padding: '16px', border: '1px solid rgba(192, 132, 252, 0.3)' }}>
+              <div className="glass-card" style={{ margin: 0, padding: '16px', border: '1px solid var(--wjg-tone-purple-border)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <Clock size={18} color="#c084fc" />
-                  <h4 style={{ fontSize: '1rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+                  <Clock size={18} color="var(--wjg-tone-purple-text)" />
+                  <h4 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                     3. Horómetro de Máquinas & Desgaste FEP
                   </h4>
                 </div>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.4, margin: '0 0 10px 0' }}>
                   Acumula automáticamente las horas de luz UV de cada orden de trabajo sobre las impresoras Photon Mono. Muestra una barra de vida útil y envía alerta a Juan cuando falten 50 horas para cambiar el film FEP.
                 </p>
-                <span style={{ fontSize: '0.72rem', background: 'rgba(192, 132, 252, 0.15)', color: '#c084fc', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
+                <span style={{ fontSize: '0.72rem', background: 'var(--wjg-tone-purple-bg)', color: 'var(--wjg-tone-purple-text)', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
                   Impacto: Previene roturas de pantalla
                 </span>
               </div>
 
               {/* Módulo 4: Trazabilidad de Botellas y Lotes */}
-              <div className="glass-card" style={{ margin: 0, padding: '16px', border: '1px solid rgba(244, 114, 182, 0.3)' }}>
+              <div className="glass-card" style={{ margin: 0, padding: '16px', border: '1px solid rgba(219, 39, 119, 0.35)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-                  <Package size={18} color="#f472b6" />
-                  <h4 style={{ fontSize: '1rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+                  <Package size={18} color="#db2777" />
+                  <h4 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                     4. Lotes de Resina & Parámetros Slicer
                   </h4>
                 </div>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.4, margin: '0 0 10px 0' }}>
                   Vincular la marca de resina exacta y el tiempo de exposición por capa (ej: 2.3 seg en Anycubic Grey) a cada figura. Si una pieza sale perfecta, sus parámetros quedan guardados para reimpresiones futuras idénticas.
                 </p>
-                <span style={{ fontSize: '0.72rem', background: 'rgba(244, 114, 182, 0.15)', color: '#f472b6', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
+                <span style={{ fontSize: '0.72rem', background: 'rgba(219, 39, 119, 0.12)', color: '#be185d', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>
                   Impacto: Calidad 100% estandarizada
                 </span>
               </div>
@@ -1033,7 +1029,7 @@ export const ProjectPlanView: React.FC = () => {
           <div className="glass-card" style={{ padding: '20px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
               <div>
-                <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff', margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', margin: '0 0 4px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <ClipboardList size={20} color="var(--brand-cyan)" />
                   Bitácora de Mejoras, Pendientes & Futuras Validaciones
                 </h3>
@@ -1046,22 +1042,22 @@ export const ProjectPlanView: React.FC = () => {
                 fontWeight: 700,
                 padding: '4px 10px',
                 borderRadius: '9999px',
-                background: 'rgba(245, 158, 11, 0.15)',
-                border: '1px solid rgba(245, 158, 11, 0.4)',
-                color: '#fbbf24'
+                background: 'var(--wjg-tone-warning-bg)',
+                border: '1px solid var(--wjg-tone-warning-border)',
+                color: 'var(--wjg-tone-warning-text)'
               }}>
                 {pendientesBacklogCount} pendiente(s) / en validación
               </span>
             </div>
 
             {/* Formulario para agregar / editar ítem */}
-            <form onSubmit={handleGuardarBacklogItem} style={{ background: 'rgba(0,0,0,0.28)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '14px', marginBottom: '16px' }}>
+            <form onSubmit={handleGuardarBacklogItem} style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '14px', marginBottom: '16px' }}>
               <div style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--brand-cyan)', marginBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span>{editandoId ? '✏️ Editando Nota de Bitácora' : '➕ Agregar Nuevo Pendiente / Mejora / Validación'}</span>
                 {editandoId && (
-                  <button type="button" onClick={handleCancelarEdicionBacklog} className="btn btn-secondary btn-sm" style={{ padding: '2px 8px', fontSize: '0.72rem' }}>
-                    <X size={12} /> Cancelar edición
-                  </button>
+                  <WjgButton type="button" variant="secondary" size="sm" leftIcon={<X size={12} />} onClick={handleCancelarEdicionBacklog} style={{ padding: '2px 8px', fontSize: '0.72rem' }}>
+                    Cancelar edición
+                  </WjgButton>
                 )}
               </div>
 
@@ -1158,10 +1154,9 @@ export const ProjectPlanView: React.FC = () => {
                 />
               </div>
 
-              <button type="submit" className="btn btn-primary btn-sm" style={{ fontWeight: 800 }}>
-                {editandoId ? <Save size={14} /> : <Plus size={14} />}
-                <span>{editandoId ? 'Actualizar Nota en Bitácora' : 'Guardar Nota en Bitácora'}</span>
-              </button>
+              <WjgButton type="submit" variant="primary" size="sm" leftIcon={editandoId ? <Save size={14} /> : <Plus size={14} />} style={{ fontWeight: 800 }}>
+                {editandoId ? 'Actualizar Nota en Bitácora' : 'Guardar Nota en Bitácora'}
+              </WjgButton>
             </form>
 
             {/* Filtros por estado */}
@@ -1172,14 +1167,15 @@ export const ProjectPlanView: React.FC = () => {
                 { id: 'pendiente', label: `⏳ Pendientes (${backlogItems.filter(i => i.estado === 'pendiente').length})` },
                 { id: 'implementado', label: `✅ Implementados (${backlogItems.filter(i => i.estado === 'implementado').length})` }
               ] as const).map(f => (
-                <button
+                <WjgButton
                   key={f.id}
                   type="button"
-                  className={`btn btn-sm ${filtroBacklogEstado === f.id ? 'btn-cyan' : 'btn-secondary'}`}
+                  variant={filtroBacklogEstado === f.id ? 'cyan' : 'secondary'}
+                  size="sm"
                   onClick={() => setFiltroBacklogEstado(f.id)}
                 >
                   {f.label}
-                </button>
+                </WjgButton>
               ))}
             </div>
 
@@ -1217,10 +1213,10 @@ export const ProjectPlanView: React.FC = () => {
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' }}>
                         <div style={{ flex: 1, minWidth: '220px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '4px' }}>
-                            <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '2px 7px', borderRadius: '6px', background: 'rgba(56, 189, 248, 0.14)', color: '#38bdf8' }}>
+                            <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '2px 7px', borderRadius: '6px', background: 'var(--wjg-tone-cyan-bg)', color: 'var(--wjg-tone-cyan-text)' }}>
                               {item.modulo}
                             </span>
-                            <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: item.prioridad === 'alta' ? 'rgba(239, 68, 68, 0.16)' : item.prioridad === 'media' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(148, 163, 184, 0.15)', color: item.prioridad === 'alta' ? '#fca5a5' : item.prioridad === 'media' ? '#fcd34d' : '#cbd5e1' }}>
+                            <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '2px 7px', borderRadius: '6px', background: item.prioridad === 'alta' ? 'var(--wjg-tone-danger-bg)' : item.prioridad === 'media' ? 'var(--wjg-tone-warning-bg)' : 'var(--wjg-tone-neutral-bg)', color: item.prioridad === 'alta' ? 'var(--wjg-tone-danger-text)' : item.prioridad === 'media' ? 'var(--wjg-tone-warning-text)' : 'var(--wjg-tone-neutral-text)' }}>
                               Prioridad {item.prioridad.toUpperCase()}
                             </span>
                             <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>

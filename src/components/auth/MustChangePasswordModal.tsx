@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Eye, EyeOff, ShieldAlert } from 'lucide-react';
 import { WhatsAppOtpService, PasswordStrengthResult } from '../../services/whatsappOtpService';
 import { toast } from '../ui/ToastProvider';
+import { WjgButton } from '../ui';
 
 interface MustChangePasswordModalProps {
   isOpen: boolean;
@@ -65,7 +66,7 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(2, 6, 23, 0.92)',
+        backgroundColor: 'rgba(2, 6, 23, 0.78)',
         backdropFilter: 'blur(16px)',
         zIndex: 10001,
         display: 'flex',
@@ -78,11 +79,11 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
         style={{
           width: '100%',
           maxWidth: '460px',
-          background: '#0f172a',
-          border: '1px solid rgba(234, 179, 8, 0.3)',
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--wjg-tone-warning-border)',
           borderRadius: '24px',
           padding: '36px 30px',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8)',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.45)',
           position: 'relative'
         }}
       >
@@ -102,10 +103,10 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
           >
             <ShieldAlert size={30} color="#0f172a" />
           </div>
-          <h2 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#f8fafc', margin: '0 0 6px 0' }}>
+          <h2 style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--text-main)', margin: '0 0 6px 0' }}>
             Cambio Obligatorio de Contraseña
           </h2>
-          <p style={{ fontSize: '0.82rem', color: '#94a3b8', margin: 0 }}>
+          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0 }}>
             Por políticas de seguridad en tu primer inicio de sesión o restablecimiento, debes definir una contraseña personal definitiva.
           </p>
         </div>
@@ -115,9 +116,9 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
             style={{
               padding: '10px 14px',
               borderRadius: '12px',
-              backgroundColor: 'rgba(239, 68, 68, 0.12)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              color: '#fca5a5',
+              backgroundColor: 'var(--wjg-tone-danger-bg)',
+              border: '1px solid var(--wjg-tone-danger-border)',
+              color: 'var(--wjg-tone-danger-text)',
               fontSize: '0.82rem',
               marginBottom: '16px'
             }}
@@ -128,7 +129,7 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8', marginBottom: '6px', textTransform: 'uppercase' }}>
+            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase' }}>
               Contraseña Actual o Provisional
             </label>
             <input 
@@ -141,9 +142,9 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
                 width: '100%',
                 padding: '12px 14px',
                 borderRadius: '12px',
-                backgroundColor: 'rgba(30, 41, 59, 0.6)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                color: '#f8fafc',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-main)',
                 fontSize: '0.9rem',
                 outline: 'none',
                 boxSizing: 'border-box'
@@ -153,10 +154,10 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
 
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>
+              <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                 Nueva Clave o PIN Personal
               </label>
-              <span style={{ fontSize: '0.68rem', color: '#64748b' }}>
+              <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>
                 PIN numérico o clave alfanumérica
               </span>
             </div>
@@ -170,9 +171,9 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
                   width: '100%',
                   padding: '12px 42px 12px 14px',
                   borderRadius: '12px',
-                  backgroundColor: 'rgba(30, 41, 59, 0.6)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  color: '#f8fafc',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-main)',
                   fontSize: '0.9rem',
                   outline: 'none',
                   boxSizing: 'border-box'
@@ -188,7 +189,7 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
                   transform: 'translateY(-50%)',
                   background: 'none',
                   border: 'none',
-                  color: '#64748b',
+                  color: 'var(--text-subtle)',
                   cursor: 'pointer'
                 }}
               >
@@ -210,7 +211,7 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
                         style={{
                           height: '100%',
                           borderRadius: '2px',
-                          backgroundColor: i < strength.score ? strength.color : 'rgba(255,255,255,0.1)'
+                          backgroundColor: i < strength.score ? strength.color : 'var(--border-subtle)'
                         }}
                       />
                     ))}
@@ -221,7 +222,7 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: '#94a3b8', marginBottom: '6px', textTransform: 'uppercase' }}>
+            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase' }}>
               Confirmar Nueva Clave o PIN
             </label>
             <input 
@@ -233,9 +234,9 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
                 width: '100%',
                 padding: '12px 14px',
                 borderRadius: '12px',
-                backgroundColor: 'rgba(30, 41, 59, 0.6)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                color: '#f8fafc',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border-subtle)',
+                color: 'var(--text-main)',
                 fontSize: '0.9rem',
                 outline: 'none',
                 boxSizing: 'border-box'
@@ -243,28 +244,15 @@ export const MustChangePasswordModal: React.FC<MustChangePasswordModalProps> = (
             />
           </div>
 
-          <button
+          <WjgButton
             type="submit"
+            variant="primary"
+            fullWidth
             disabled={loading || !strength.isValid || newPassword !== confirmPassword || !currentPassword}
-            style={{
-              marginTop: '8px',
-              padding: '14px',
-              borderRadius: '12px',
-              border: 'none',
-              background: 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)',
-              color: '#ffffff',
-              fontWeight: 600,
-              fontSize: '0.92rem',
-              cursor: loading ? 'not-allowed' : 'pointer',
-              opacity: (loading || !strength.isValid || newPassword !== confirmPassword || !currentPassword) ? 0.6 : 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px'
-            }}
+            style={{ marginTop: '8px', minHeight: '44px' }}
           >
-            {loading ? <span>Actualizando...</span> : <span>Confirmar y Entrar al Sistema</span>}
-          </button>
+            {loading ? 'Actualizando...' : 'Confirmar y Entrar al Sistema'}
+          </WjgButton>
         </form>
       </div>
     </div>

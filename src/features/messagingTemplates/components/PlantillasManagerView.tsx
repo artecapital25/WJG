@@ -222,28 +222,28 @@ Te compartimos información sobre tu pedido *{{numero_doc}}* (*{{item_nombre}}*)
           value={stats.total}
           subtitle="Sincronizadas en Supabase"
           icon={<FileText size={18} />}
-          accentColor="#38bdf8"
+          accentColor="var(--brand-cyan)"
         />
         <WjgStatCard
           label="Para Clientes"
           value={stats.clientesCount}
           subtitle="Cotizaciones, POS, Entregas, Cobros"
           icon={<Users size={18} />}
-          accentColor="#10b981"
+          accentColor="var(--wjg-tone-success-text)"
         />
         <WjgStatCard
           label="Equipo Interno"
           value={stats.equipoCount}
           subtitle="Pases OT, Tareas, S.O.S, Agenda"
           icon={<Sparkles size={18} />}
-          accentColor="#8b5cf6"
+          accentColor="var(--wjg-tone-purple-text)"
         />
         <WjgStatCard
           label="Personalizadas"
           value={stats.customCount}
           subtitle="Creadas por Germán, Juan o Wendy"
           icon={<Edit3 size={18} />}
-          accentColor="#f59e0b"
+          accentColor="var(--wjg-tone-warning-text)"
         />
       </div>
 
@@ -358,7 +358,7 @@ Te compartimos información sobre tu pedido *{{numero_doc}}* (*{{item_nombre}}*)
                               margin: 0,
                               fontSize: '0.98rem',
                               fontWeight: 800,
-                              color: '#ffffff',
+                              color: 'var(--text-main)',
                               fontFamily: 'var(--font-display)',
                             }}
                           >
@@ -408,31 +408,31 @@ Te compartimos información sobre tu pedido *{{numero_doc}}* (*{{item_nombre}}*)
                         style={{
                           padding: '10px 12px',
                           borderRadius: '10px',
-                          background: 'rgba(7, 10, 16, 0.6)',
-                          border: '1px solid rgba(255, 255, 255, 0.06)',
+                          background: 'var(--bg-elevated)',
+                          border: '1px solid var(--border-subtle)',
                           display: 'flex',
                           flexDirection: 'column',
                           gap: '6px',
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', color: '#86efac', fontWeight: 700 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', color: 'var(--wjg-tone-success-text)', fontWeight: 700 }}>
                           <MessageCircle size={13} />
                           <span>WhatsApp:</span>
-                          <span style={{ color: '#cbd5e1', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <span style={{ color: 'var(--text-muted)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {p.whatsapp_body.split('\n').filter(Boolean)[0] || ''}
                           </span>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', color: '#7dd3fc', fontWeight: 700 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', color: 'var(--brand-cyan)', fontWeight: 700 }}>
                           <Mail size={13} />
                           <span>Correo:</span>
-                          <span style={{ color: '#cbd5e1', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <span style={{ color: 'var(--text-muted)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {p.email_subject}
                           </span>
                         </div>
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', paddingTop: '6px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', paddingTop: '6px', borderTop: '1px solid var(--border-subtle)' }}>
                       <span style={{ fontSize: '0.7rem', color: 'var(--text-subtle)' }}>
                         {p.updated_by
                           ? `Editada por ${p.updated_by}${p.updated_at ? ` (${p.updated_at.slice(0, 10)})` : ''}`

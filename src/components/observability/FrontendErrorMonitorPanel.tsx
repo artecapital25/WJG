@@ -207,7 +207,7 @@ export const FrontendErrorMonitorPanel: React.FC = () => {
               <span style={{ color: 'var(--text-muted)' }}>· {healthLogs.length} registro(s) reciente(s)</span>
             </div>
             {latestHealth.error_message && (
-              <div style={{ fontSize: '0.74rem', color: '#f87171', fontFamily: 'monospace' }}>
+              <div style={{ fontSize: '0.74rem', color: 'var(--wjg-tone-danger-text)', fontFamily: 'monospace' }}>
                 {latestHealth.error_message}
               </div>
             )}
