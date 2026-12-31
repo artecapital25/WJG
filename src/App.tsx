@@ -30,6 +30,7 @@ const ProjectPlanView = React.lazy(() => import('./components/plan/ProjectPlanVi
 const STLAnalyzer = React.lazy(() => import('./components/stl/STLAnalyzer').then(m => ({ default: m.STLAnalyzer })));
 const ProductosStockView = React.lazy(() => import('./components/stock/ProductosStockView').then(m => ({ default: m.ProductosStockView })));
 const CustomerTrackingView = React.lazy(() => import('./components/tracking/CustomerTrackingView').then(m => ({ default: m.CustomerTrackingView })));
+const WhatsAppPublicCatalogPortal = React.lazy(() => import('./features/whatsappCommerce/components/WhatsAppPublicCatalogPortal').then(m => ({ default: m.WhatsAppPublicCatalogPortal })));
 const FinancialReportView = React.lazy(() => import('./components/reports/FinancialReportView').then(m => ({ default: m.FinancialReportView })));
 import type { FinanceSubTab } from './components/reports/FinancialReportView';
 const AnalyticsHubView = React.lazy(() => import('./features/dashboard/components/AnalyticsHubView').then(m => ({ default: m.AnalyticsHubView })));
@@ -167,7 +168,7 @@ export const App: React.FC = () => {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get('tab') as TabType;
       const validTabs: TabType[] = [
-        'inicio', 'cotizador', 'pos', 'radar_comercial', 'envios', 'workflow', 'cotizaciones', 'cuentas', 'catalogos', 'materiales', 'directorio',
+        'inicio', 'cotizador', 'pos', 'radar_comercial', 'whatsapp_comercial', 'envios', 'workflow', 'cotizaciones', 'cuentas', 'catalogos', 'materiales', 'directorio',
         'plan', 'stl', 'stock', 'seguimiento', 'finanzas', 'analitica', 'tareas', 'marketing', 'herramientas', 'calendario', 'usuarios', 'plantillas', 'manual'
       ];
       if (tabParam && validTabs.includes(tabParam)) {
@@ -182,7 +183,7 @@ export const App: React.FC = () => {
 
   const [activeHub, setActiveHub] = useState<HubType>(() => {
     if (activeTab === 'inicio') return 'inicio';
-    if (['cotizador', 'cotizaciones', 'pos', 'radar_comercial', 'envios'].includes(activeTab)) return 'ventas';
+    if (['cotizador', 'cotizaciones', 'pos', 'radar_comercial', 'whatsapp_comercial', 'envios'].includes(activeTab)) return 'ventas';
     if (['workflow', 'stock', 'materiales', 'calendario', 'seguimiento'].includes(activeTab)) return 'taller';
     if (['cuentas', 'finanzas', 'analitica', 'plan'].includes(activeTab)) return 'finanzas';
     if (['herramientas', 'stl'].includes(activeTab)) return 'herramientas';
@@ -1104,6 +1105,25 @@ export const App: React.FC = () => {
   const pendingOTs = ordenes.filter(
     o => o.estado !== 'Listo para Entrega' && !isOrdenTrabajoClosed(o, cotizaciones, ventasExpress)
   ).length;
+
+  // Portal público aislado de Catálogo / Cotizador Rápido WhatsApp (`?portal=catalogo-wa` o `?portal=cotizar-wa`)
+  const isWaCatalogPortal =
+    typeof window !== 'undefined' &&
+    ['catalogo-wa', 'cotizar-wa'].includes(new URLSearchParams(window.location.search).get('portal') || '');
+
+  if (isWaCatalogPortal) {
+    return (
+      <div className="app-container" style={{ minHeight: '100vh', background: 'var(--bg-main)' }}>
+        <main className="main-content" style={{ padding: '20px 14px 48px', maxWidth: '960px', margin: '0 auto' }}>
+          <ErrorBoundary fallbackTitle="Error al cargar el catálogo rápido" moduleName="whatsapp_public_portal" userRole="public">
+            <React.Suspense fallback={<TabLoadingSkeleton />}>
+              <WhatsAppPublicCatalogPortal />
+            </React.Suspense>
+          </ErrorBoundary>
+        </main>
+      </div>
+    );
+  }
 
   // Si estamos en Modo Portal de Cliente Aislado, NO mostrar barra de navegación ni exponer datos internos
   if (isClientPortalMode) {

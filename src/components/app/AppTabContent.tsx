@@ -66,6 +66,7 @@ const ManagerialManualView = React.lazy(() => import('../../features/manual/Mana
 const HomeHubView = React.lazy(() => import('../../features/homeHub').then(m => ({ default: m.HomeHubView })));
 const EnviosNacionalesView = React.lazy(() => import('../../features/envios').then(m => ({ default: m.EnviosNacionalesView })));
 const SeguimientoComercialView = React.lazy(() => import('../../features/seguimientoComercial').then(m => ({ default: m.SeguimientoComercialView })));
+const WhatsAppCommerceView = React.lazy(() => import('../../features/whatsappCommerce').then(m => ({ default: m.WhatsAppCommerceView })));
 
 export interface AppTabContentProps {
   activeTab: TabType;
@@ -830,6 +831,21 @@ export const AppTabContent: React.FC<AppTabContentProps> = (props) => {
                   usuarios={usuariosTaller}
                   onEditarCotizacion={handleEditarCotizacion}
                   onRegistrarContactoHoy={handleRegistrarContactoComercial}
+                  onNavigateTab={setActiveTab}
+                />
+              )}
+
+              {activeTab === 'whatsapp_comercial' && (
+                <WhatsAppCommerceView
+                  productosStock={productosStock}
+                  tarifasTamanos={tarifasTamanos}
+                  tarifarioCategorias={tarifarioCategorias}
+                  ordenes={ordenes}
+                  clientes={clientes}
+                  tallerConfig={config}
+                  activeOperator={activeOperator}
+                  onAgregarPieza={handleAgregarPieza}
+                  onGuardarVentaExpress={handleGuardarVentaExpress}
                   onNavigateTab={setActiveTab}
                 />
               )}

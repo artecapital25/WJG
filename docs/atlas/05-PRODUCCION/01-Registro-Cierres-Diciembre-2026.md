@@ -11,9 +11,10 @@ tags:
 # Registro de Cierres y Auditoría — Diciembre 2026
 
 > [!success] Resumen ejecutivo (2026-12-30)
-> Se completó la auditoría en vivo de Supabase y la ejecución de las 4 olas de saneamiento, arquitectura, operación y observabilidad.
+> Se completó la auditoría en vivo de Supabase, la ejecución de las 4 olas de saneamiento/arquitectura/operación/observabilidad y el cierre **100% de las Olas 0–5 del Design System Carbon Graphite Craft**.
 > - **Pruebas automatizadas:** `66/66` archivos aprobados (**341/341 tests** en verde).
-> - **Compilación:** `tsc --noEmit` con **0 errores** y `vite build` limpio (`3,123` módulos).
+> - **Compilación y bundle:** `tsc --noEmit` con **0 errores** y `vite build` limpio (`index-*.js`: `824.23 kB` → **`318.02 kB`**, **`-61.4%`**, `0` advertencias > 600 kB, `0` ciclos).
+> - **QA Visual Playwright:** **24/24 pestañas** (`1440×900`, `390×844`) + móvil extremo **`360×780`** Claro/Oscuro (`0` errores consola, `0` overflow, `0` botones sin etiqueta, `0` imágenes sin `alt`).
 > - **Security Advisors (Supabase):** **0 lints de nivel `ERROR`**.
 > - **Incidentes nuevos:** **0 incidentes operativos abiertos**; se aplicó un hardening preventivo revocando permisos `EXECUTE` anónimos/públicos en `ping_whatsapp_gateway_health()` y `fn_sincronizar_abono_ot()`.
 
@@ -49,14 +50,17 @@ tags:
 
 | Indicador | Antes (2026-12-23) | Después (2026-12-30) |
 | :--- | :--- | :--- |
-| `src/App.tsx` | 7,029 líneas | 1,423 líneas (+ 12 módulos) |
+| `src/App.tsx` | 7,029 líneas | 1,315 líneas (+ 12 módulos) |
 | `src/services/cloudSyncService.ts` | 5,622 líneas | 25 líneas fachada (+ 8 módulos) |
 | `src/components/catalogos/CatalogosManager.tsx` | 4,091 líneas | 537 líneas (+ 8 módulos) |
 | `src/components/pos/POSExpressView.tsx` | 2,635 líneas | 584 líneas (+ 4 módulos) |
-| Archivos en `src/` | 288 | 346 |
+| Archivos en `src/` | 288 | 347 |
 | Migraciones SQL en repo | 20 | 25 |
 | Edge Functions `ACTIVE` (Supabase) | 6 (3 obsoletas en repo) | 6 (0 obsoletas en repo) |
 | Suites / Pruebas Vitest | — | 66 suites / 341 tests verdes |
+| Bundle principal (`index-*.js`) | 824.23 kB (warning > 600 kB) | **318.02 kB (-61.4%, 0 warnings)** |
+| Deuda UI (`.btn` / `<select>` / `<input number>`) | Dispersa en 23 pestañas | **0 en toda la app (`WjgButton` + `WjgLinkButton` + Design System)** |
+| Cobertura QA Playwright (Claro + Oscuro) | — | **24/24 pestañas (1440px, 390px) + 360×780 móvil extremo (0 errores)** |
 | Security Advisors `ERROR` | 1 (`vista_balance_taller`) | 0 |
 
 ## 5. Migraciones SQL aplicadas en este ciclo (29–30 dic 2026)
@@ -67,7 +71,15 @@ tags:
 4. `20261230_whatsapp_gateway_health_monitor.sql` — `public.whatsapp_gateway_health_logs` + `ping_whatsapp_gateway_health()` + cron `*/10 * * * *`.
 5. `20261230_revoke_anon_rpc_security_definer.sql` — revocación de `EXECUTE` para `PUBLIC, anon, authenticated` en `ping_whatsapp_gateway_health()` y `fn_sincronizar_abono_ot()`.
 
-## 6. Ítems diferidos intencionalmente
+## 6. Cierre Olas 0–5 UI/UX Carbon Graphite Craft, Optimización de Bundle y QA Playwright
+
+- **Centralización UI al 100% (`src/components/ui/`):** migración completa en las 24 pestañas con **`0` `<button className="btn">`, `0` `<a className="btn">`, `0` `<select>` nativos y `0` `<input type="number">` crudos** (excluyendo `src/components/ui` y `__tests__`). Incorporación de `WjgLinkButton` (`src/components/ui/primitives/WjgLinkButton.tsx`) reutilizando `WJG_BUTTON_VARIANT_CLASSES` / `WJG_BUTTON_SIZE_CLASSES` de `WjgButton.tsx` en los 9 enlaces de acción restantes (`DirectorioCatalogoTab`, `ProjectPlanView`, `STLAnalyzer`, `FinancialReportView`, `TeamTasksView`, `ToolsHubView`, `LegalDocumentsModal`).
+- **Endurecimiento Tema Claro WCAG AA/AAA:** migración de hexadecimales fijos a variables `--wjg-tone-*` / `--bg-*` / `--text-*` en `src/index.css`, `HeaderMinimal.tsx` (`.header-status-pill`), `WjgEmptyState.tsx`, `WjgSwitch.tsx`, `WjgStatCard.tsx`, `alertSystem.ts`, `processRadarHelper.ts`, `salesOwnership.ts`, `OwnerBadgeSelector.tsx` y `Studio3DGeneratorsView.tsx` (6 hexadecimales invisibles en Claro).
+- **Optimización de bundle (`vite.config.ts`):** limpieza de imports muertos en `App.tsx`, `React.lazy` para `PlantillasManagerView`, `StaffLoginModal`, `CambiarPinModal` y `ModalProduccionInterna`, y 4 `manualChunks` hoja sin ciclos (`vendor-qrcode`, `app-static-data`, `app-data-sync`, `app-ui-kit`). El entry chunk bajó de `824.23 kB` → **`318.02 kB`** (`-61.4%`, `0` advertencias > 600 kB).
+- **Estabilidad WebGL y defensiva:** limpieza completa de escena WebGL (geometrías, materiales, texturas y remoción de canvas) en `Studio3DGeneratorsView.tsx` (equiparada a `STLAnalyzer.tsx`), fix defensivo `.toLowerCase()` en `CustomerTrackingView.tsx` ante búsquedas vacías o campos `undefined`, y `aria-label` descriptivos en botones `Subir Foto` de `ProductosStockView.tsx`.
+- **Verificación Playwright (`?qa_preview=1`):** 24/24 pestañas a `1440×900` Claro, vistas clave a `390×844` Claro y barrido móvil extremo **`360×780`** Claro + Oscuro + Menú Operador (`0` errores consola, `0` overflow horizontal, `0` `ErrorBoundary`, `0` imágenes sin `alt`, `0` botones sin etiqueta).
+
+## 7. Ítems diferidos intencionalmente
 
 - **Configuración legal manual:** completar `nit_cc` (cédula de Juan) y `direccion_notificaciones` desde la interfaz (`sitio_web` no aplica por ahora).
 - **Supabase Auth (*Leaked Password Protection*):** diferido mientras el proyecto continúe en plan **Free**.

@@ -6,6 +6,7 @@ import {
   ParametrosPiezaInput
 } from '../calculationEngine';
 import { ConfiguracionTaller, Filamento, Insumo, Maquina, Personal, Resina } from '../../types';
+import { extractExtraMachineProcesses } from '../machineProcessesHelper';
 
 const mockConfig: ConfiguracionTaller = {
   tarifa_kwh: 834,
@@ -335,5 +336,193 @@ describe('calculationEngine - Motor Cotizador 2.0', () => {
     expect(resCustom.costo_armado_unitario).toBe(2000);
     expect(resCustom.operador_diseno_id).toBe('u-juan');
     expect(resCustom.operador_armado_id).toBe('u-german');
+  });
+
+  it('no duplica procesos base ni multiplica costos tras 4 ciclos de edición/recálculo en FDM y SLA', () => {
+    const mockCurado: Maquina = {
+      id: 'maq-uv',
+      nombre: 'Wash & Cure 3',
+      tipo: 'Curado UV',
+      consumo_kwh: 0.05,
+      costo_minuto: 10,
+      estado: 'Disponible'
+    };
+    const mockCompresor: Maquina = {
+      id: 'maq-comp',
+      nombre: 'Compresor Aerógrafo',
+      tipo: 'Aerografía',
+      consumo_kwh: 0.12,
+      costo_minuto: 12,
+      estado: 'Disponible'
+    };
+    const mockExtra: Maquina = {
+      id: 'maq-extra',
+      nombre: 'Impresora Auxiliar',
+      tipo: 'Impresora 3D FDM',
+      consumo_kwh: 0.1,
+      costo_minuto: 15,
+      estado: 'Disponible'
+    };
+
+    const maquinasMap = new Map<string, Maquina>([
+      [mockMaquinaFDM.id, mockMaquinaFDM],
+      [mockMaquinaSLA.id, mockMaquinaSLA],
+      [mockCurado.id, mockCurado],
+      [mockCompresor.id, mockCompresor],
+      [mockExtra.id, mockExtra]
+    ]);
+
+    // 1. Ciclo FDM con compresor + proceso extra legítimo "Base FDM"
+    const baseInputFDM: ParametrosPiezaInput = {
+      nombre_item: 'Figura FDM Edición Repetida',
+      cantidad: 1,
+      alto_mm: 120,
+      ancho_mm: 80,
+      profundidad_mm: 80,
+      tecnologia: 'FDM_FILAMENTO',
+      resina: mockResina,
+      filamentoSeleccionado: mockFilamento,
+      pesoFilamentoG: 90,
+      tiempoFDMMin: 240,
+      impresora: mockMaquinaFDM,
+      requiereCompresorPintura: true,
+      maquinaPintura: mockCompresor,
+      tiempoCompresorMin: 40,
+      tiempoDesarrolloMin: 15,
+      tiempoArmadoMin: 15,
+      tiempoPinturaMin: 40,
+      vaPintadoManual: true,
+      accesorios: [],
+      pinturas: [],
+      empaques: [],
+      costoModeloComprado: 0,
+      margenGanancia: 0.4,
+      aplicaDescuentoVolumen: false,
+      maquinasAdicionales: [
+        { maquina: mockExtra, proceso: 'Base FDM', tiempo_min: 30, mostrar_en_cliente: true }
+      ]
+    };
+
+    const initialFDM = calcularCotizacionIntegral(baseInputFDM, mockPersonal, mockConfig);
+    expect(initialFDM.maquinas_involucradas?.map(m => m.proceso)).toEqual([
+      'Impresión 3D FDM',
+      'Pintura y Aerografía',
+      'Base FDM'
+    ]);
+
+    let currentFDM = initialFDM;
+    for (let i = 0; i < 4; i++) {
+      const extras = extractExtraMachineProcesses(currentFDM.maquinas_involucradas).map(m => ({
+        maquina: maquinasMap.get(m.maquina_id) || mockExtra,
+        proceso: m.proceso,
+        tiempo_min: m.tiempo_min,
+        mostrar_en_cliente: m.mostrar_en_cliente
+      }));
+      currentFDM = calcularCotizacionIntegral(
+        { ...baseInputFDM, maquinasAdicionales: extras },
+        mockPersonal,
+        mockConfig
+      );
+      expect(currentFDM.maquinas_involucradas?.length).toBe(initialFDM.maquinas_involucradas?.length);
+      expect(currentFDM.maquinas_involucradas?.map(m => m.proceso)).toEqual([
+        'Impresión 3D FDM',
+        'Pintura y Aerografía',
+        'Base FDM'
+      ]);
+      expect(currentFDM.costo_energia).toBe(initialFDM.costo_energia);
+      expect(currentFDM.costo_repuestos_maquina).toBe(initialFDM.costo_repuestos_maquina);
+      expect(currentFDM.precio_total).toBe(initialFDM.precio_total);
+    }
+
+    // 2. Ciclo SLA con curado, compresor + proceso extra legítimo "Base FDM"
+    const baseInputSLA: ParametrosPiezaInput = {
+      nombre_item: 'Figura SLA Edición Repetida',
+      cantidad: 1,
+      alto_mm: 140,
+      ancho_mm: 70,
+      profundidad_mm: 70,
+      tecnologia: 'SLA_RESINA',
+      resina: mockResina,
+      impresora: mockMaquinaSLA,
+      modoCalculoResina: 'manual',
+      pesoResinaManualG: 110,
+      tiempoImpresionModo: 'manual',
+      tiempoImpresionManualMin: 180,
+      requiereCurado: true,
+      estacionCurado: mockCurado,
+      tiempoCuradoMin: 12,
+      tiempoCuradoPersonalizado: true,
+      requiereCompresorPintura: true,
+      maquinaPintura: mockCompresor,
+      tiempoCompresorMin: 50,
+      tiempoDesarrolloMin: 20,
+      tiempoArmadoMin: 15,
+      tiempoPinturaMin: 50,
+      vaPintadoManual: true,
+      accesorios: [],
+      pinturas: [],
+      empaques: [],
+      costoModeloComprado: 0,
+      margenGanancia: 0.4,
+      aplicaDescuentoVolumen: false,
+      maquinasAdicionales: [
+        { maquina: mockExtra, proceso: 'Base FDM', tiempo_min: 35, mostrar_en_cliente: true }
+      ]
+    };
+
+    const initialSLA = calcularCotizacionIntegral(baseInputSLA, mockPersonal, mockConfig);
+    expect(initialSLA.maquinas_involucradas?.map(m => m.proceso)).toEqual([
+      'Impresión 3D',
+      'Lavado y Curado UV',
+      'Pintura y Aerografía',
+      'Base FDM'
+    ]);
+
+    let currentSLA = initialSLA;
+    for (let i = 0; i < 4; i++) {
+      const extras = extractExtraMachineProcesses(currentSLA.maquinas_involucradas).map(m => ({
+        maquina: maquinasMap.get(m.maquina_id) || mockExtra,
+        proceso: m.proceso,
+        tiempo_min: m.tiempo_min,
+        mostrar_en_cliente: m.mostrar_en_cliente
+      }));
+      currentSLA = calcularCotizacionIntegral(
+        { ...baseInputSLA, maquinasAdicionales: extras },
+        mockPersonal,
+        mockConfig
+      );
+      expect(currentSLA.maquinas_involucradas?.length).toBe(initialSLA.maquinas_involucradas?.length);
+      expect(currentSLA.maquinas_involucradas?.map(m => m.proceso)).toEqual([
+        'Impresión 3D',
+        'Lavado y Curado UV',
+        'Pintura y Aerografía',
+        'Base FDM'
+      ]);
+      expect(currentSLA.costo_energia).toBe(initialSLA.costo_energia);
+      expect(currentSLA.costo_repuestos_maquina).toBe(initialSLA.costo_repuestos_maquina);
+      expect(currentSLA.precio_total).toBe(initialSLA.precio_total);
+    }
+
+    // 3. Defensa del motor: pasar procesos base en maquinasAdicionales debe ignorarse
+    const poisonedFDM = calcularCotizacionIntegral(
+      {
+        ...baseInputFDM,
+        maquinasAdicionales: [
+          { maquina: mockMaquinaFDM, proceso: 'Impresión 3D FDM', tiempo_min: 240, mostrar_en_cliente: false },
+          { maquina: mockCompresor, proceso: 'Pintura y Aerografía', tiempo_min: 40, mostrar_en_cliente: false },
+          { maquina: mockExtra, proceso: 'Base FDM', tiempo_min: 30, mostrar_en_cliente: true }
+        ]
+      },
+      mockPersonal,
+      mockConfig
+    );
+    expect(poisonedFDM.maquinas_involucradas?.map(m => m.proceso)).toEqual([
+      'Impresión 3D FDM',
+      'Pintura y Aerografía',
+      'Base FDM'
+    ]);
+    expect(poisonedFDM.costo_energia).toBe(initialFDM.costo_energia);
+    expect(poisonedFDM.costo_repuestos_maquina).toBe(initialFDM.costo_repuestos_maquina);
+    expect(poisonedFDM.precio_total).toBe(initialFDM.precio_total);
   });
 });

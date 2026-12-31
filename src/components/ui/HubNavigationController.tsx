@@ -14,6 +14,7 @@ const HUB_SUBTABS: Record<HubType, SubTabConfig[]> = {
     { id: 'cotizaciones', label: 'Cotizaciones' },
     { id: 'pos', label: 'POS Express' },
     { id: 'radar_comercial', label: '🎯 Seguimiento Comercial' },
+    { id: 'whatsapp_comercial', label: '💬 WhatsApp Comercial' },
     { id: 'envios', label: '📦 Envíos Nacionales' },
   ],
   taller: [

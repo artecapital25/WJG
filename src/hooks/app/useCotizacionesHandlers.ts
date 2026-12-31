@@ -6,6 +6,10 @@ import { requestScrollToPageTop } from '../../utils/scrollHelper';
 import { calcularCotizacionIntegral, recalcularPiezaPorModoMargen, ParametrosPiezaInput } from '../../services/calculationEngine';
 import { calcularDescuentoVolumenSugerido, calcularTotalesCotizacion } from '../../features/cotizador/utils/pricingCalculator';
 import { isEstadoPagoFiado } from '../../services/operationalRulesService';
+import {
+  extractExtraMachineProcesses,
+  sanitizeMaquinasInvolucradas
+} from '../../services/machineProcessesHelper';
 import { DEFAULT_WORKSHOP_OPERATOR, normalizeOwnerName, resolveOwnerId } from '../../utils/salesOwnership';
 import type { UsuarioTaller } from '../../types/usuarios.types';
 import type { TabType, Resina, Filamento, Insumo, Maquina, Personal, Cliente, ConfiguracionTaller, PiezaCotizada, Cotizacion, OrdenTrabajo, CuentaCobro, EstadoPago, EstadoRevisionDocumento, ProductoStock, VentaExpress, ModoMargen, CancelacionCotizacionOptions } from '../../types';
@@ -231,8 +235,7 @@ export function useCotizacionesHandlers({
           enlacesCompra: it.enlaces_compra,
           imagen_url: it.imagen_url,
           datosPendientes: it.datos_pendientes,
-          maquinasAdicionales: (it.maquinas_involucradas || [])
-            .filter(m => m.proceso !== 'Impresión 3D' && m.proceso !== 'Impresión 3D FDM' && m.proceso !== 'Lavado y Curado UV' && !m.proceso.toLowerCase().includes('compresor'))
+          maquinasAdicionales: extractExtraMachineProcesses(it.maquinas_involucradas)
             .map(m => {
               const maqActual = (nextMaquinas || []).find(maq => maq.id === m.maquina_id || maq.nombre.toLowerCase() === m.maquina_nombre.toLowerCase()) || {
                 id: m.maquina_id, nombre: m.maquina_nombre, tipo: m.tipo, consumo_kwh: 0.1, costo_minuto: m.costo_minuto
@@ -455,8 +458,13 @@ export function useCotizacionesHandlers({
   const handleEditarCotizacion = (cot: Cotizacion) => {
     StorageService.clearDraftPieces();
     StorageService.clearDraftBuilderMeta();
+    const itemsSaneados = (cot.items || []).map(item =>
+      item.maquinas_involucradas
+        ? { ...item, maquinas_involucradas: sanitizeMaquinasInvolucradas(item.maquinas_involucradas) }
+        : item
+    );
     setEditingCotizacion(cot);
-    setDraftPieces([...cot.items]);
+    setDraftPieces(itemsSaneados);
     setPieceToEditInCalculator(null);
     setStlAppliedData(null);
     setActiveTab('cotizador');

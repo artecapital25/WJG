@@ -2,10 +2,12 @@
 titulo: "Módulo Core App y Navegación"
 tipo_nota: modulo
 capa: frontend
-riesgo: alto
+riesgo: medio
 estado: activo
 archivos_clave:
   - "src/App.tsx"
+  - "src/features/homeHub/components/HomeHubView.tsx"
+  - "vite.config.ts"
   - "src/components/ui/HubNavigationController.tsx"
   - "src/components/ui/ErrorBoundary.tsx"
   - "src/hooks/useAuthorization.ts"
@@ -30,12 +32,13 @@ tags:
 # Módulo Core App y Navegación
 
 ## Responsabilidad
-Concentra el enrutamiento por pestañas de la SPA (incluyendo las nuevas pestañas en **Ventas**: `radar_comercial` y `envios`), permisos RBAC (`useAuthorization.ts`, `useUsuariosTaller.ts`), tema claro/oscuro, primitivas UI (`src/components/ui`), gestión de alertas descartadas (`alertResolutionService.ts`) y monitoreo global de errores (`errorMonitoringService.ts`).
+Concentra el enrutamiento por **24 pestañas** de la SPA (`inicio` + 23 pestañas operativas, incluyendo en **Ventas**: `radar_comercial` y `envios`), permisos RBAC (`useAuthorization.ts`, `useUsuariosTaller.ts`), tema claro/oscuro, primitivas UI (`src/components/ui`), gestión de alertas descartadas (`alertResolutionService.ts`), monitoreo global de errores (`errorMonitoringService.ts`) y fragmentación de bundle en `vite.config.ts`.
 
 ## Archivos clave
-- `src/App.tsx` — **1,423 líneas** *(Resuelto `ATEC-001` — Olas 4A+4B: bajó desde 7,029L con 10 hooks/helpers en `src/hooks/app/` + `AppTabContent.tsx` y `AppGlobalModals.tsx`)*.
+- `src/App.tsx` — **1,315 líneas** *(Resuelto `ATEC-001` — Olas 4A+4B + limpieza Ola 5: bajó desde 7,029L con 10 hooks/helpers en `src/hooks/app/` + `AppTabContent.tsx` y `AppGlobalModals.tsx` con carga diferida `React.lazy` para `PlantillasManagerView`, `StaffLoginModal`, `CambiarPinModal` y `ModalProduccionInterna`)*.
+- `vite.config.ts` — 4 `manualChunks` hoja sin ciclos (`vendor-qrcode`, `app-static-data`, `app-data-sync`, `app-ui-kit`) que redujeron el entry chunk `index-*.js` de `824.23 kB` → **`318.02 kB`** (`-61.4%`, `0` advertencias > 600 kB).
 - *(Resuelto en `ATEC-002`)* `scripts/seeds/initialCotizaciones.ts` — **6,130 líneas** (movido desde `src/data/` fuera del bundle de producción).
-- `src/components/ui/HubNavigationController.tsx`, `HeaderMinimal.tsx`, `BottomNavBar.tsx`, `ErrorBoundary.tsx`.
+- `src/features/homeHub/components/HomeHubView.tsx`, `src/components/ui/HubNavigationController.tsx`, `HeaderMinimal.tsx` (`.header-status-pill` dual-tema WCAG vía `--wjg-tone-*`), `BottomNavBar.tsx`, `ErrorBoundary.tsx`.
 - `src/components/alerts/ModuleAlertBar.tsx` + `src/services/alertResolutionService.ts`.
 - `src/hooks/useAuthorization.ts`, `src/hooks/useUsuariosTaller.ts`.
 - Nuevas rutas en **Ventas**: `src/features/seguimientoComercial/` (`radar_comercial`) y `src/features/envios/` (`envios`).

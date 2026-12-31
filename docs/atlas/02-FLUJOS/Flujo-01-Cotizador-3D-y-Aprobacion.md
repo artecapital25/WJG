@@ -3,10 +3,10 @@ titulo: "Flujo 01 — Cotizador 3D y Aprobación"
 tipo_nota: flujo
 rol: ventas-taller
 salud: saludable
-friccion: media
+friccion: baja
 rutas_principales:
   - "Tab Cotizador (App.tsx)"
-actualizado: 2026-12-28
+actualizado: 2026-12-30
 tags:
   - atlas/flujo
 ---
@@ -14,7 +14,7 @@ tags:
 # Flujo 01 — Cotizador 3D y Aprobación
 
 ## Resumen
-Permite analizar archivos STL / G-code, calcular costos paramétricos de impresión 3D (resina SLA y filamento FDM, mano de obra, acabados y margen), generar cotización PDF y, al aprobarla, crear la Orden de Trabajo (`ordenes_trabajo`) y su cuenta de cobro inicial (`cuentas_cobro`).
+Permite analizar archivos STL / G-code, calcular costos paramétricos de impresión 3D (resina SLA y filamento FDM, mano de obra, acabados y margen), generar cotización PDF y, al aprobarla, crear la Orden de Trabajo (`ordenes_trabajo`) y su cuenta de cobro inicial (`cuentas_cobro`). Toda la interfaz (`src/features/cotizador/*` y `STLAnalyzer.tsx`) opera al 100% sobre primitivas centralizadas (`WjgButton`, `WjgLinkButton`, `WjgSelect`, `WjgNumberInput`) y enlaza con el **Seguimiento Comercial Unificado** (`radar_comercial`).
 
 ## Diagrama de recorrido
 

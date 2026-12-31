@@ -6,7 +6,7 @@ salud: saludable
 friccion: baja
 rutas_principales:
   - "Tab Taller (src/features/workshop/)"
-actualizado: 2026-12-29
+actualizado: 2026-12-30
 tags:
   - atlas/flujo
 ---
@@ -41,3 +41,8 @@ flowchart TD
 
 ## Riesgos y hallazgos vinculados
 - [[AGES-001-Sin-Monitoreo-Errores-Frontend-Tipo-Sentry]] — *(Resuelto 2026-12-29)* Monitoreo frontend centralizado sin PII en `public.frontend_error_logs` conectado a `ErrorBoundary`, errores globales y cola `outbox`.
+- [[ERR-002-Descuentos-Inventario-POS-Desactivados-En-Validacion]] — *(Resuelto 2026-12-30)* Descuento de material activo desde fase `Imprimiendo` y conservación si una OT se cancela estando en producción.
+
+## Mejoras operativas recientes (dic-2026)
+- **Horómetro automático FEP / LCD / boquillas:** acumulación de horas al salir de impresión (`src/services/printerHorometerService.ts`) con alertas preventivas ≥80% / ≥95% en Maquinaria.
+- **Portal cliente (`CustomerTrackingView.tsx`):** migrado a tema dual Carbon Graphite Craft con fix defensivo `.toLowerCase()` ante búsquedas vacías o campos `undefined` (detectado por Playwright).

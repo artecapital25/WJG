@@ -25,6 +25,7 @@ import {
 import { processAndOptimizeImage } from '../../../services/imageService';
 import { parseSlicerFile, SlicerParsedResult } from '../../../services/slicerParserService';
 import { detect3DPlatform, formatExternalUrl } from '../../../services/platformUtils';
+import { extractExtraMachineProcesses, isBaseMachineProcess } from '../../../services/machineProcessesHelper';
 import { toast } from '../../../components/ui/ToastProvider';
 import {
   TarifaSelectionPayload,
@@ -553,8 +554,7 @@ export function useCotizadorForm(props: CotizadorFormProps) {
       }
 
       if (piezaEnEdicion.maquinas_involucradas) {
-        const extras: ItemMaquinaExtraForm[] = piezaEnEdicion.maquinas_involucradas
-          .filter(m => m.proceso !== 'Impresión 3D' && m.proceso !== 'Lavado y Curado UV' && m.proceso !== 'Pintura y Aerografía')
+        const extras: ItemMaquinaExtraForm[] = extractExtraMachineProcesses(piezaEnEdicion.maquinas_involucradas)
           .map((m, idx) => ({
             tempId: `extra-${Date.now()}-${idx}`,
             maquinaId: m.maquina_id,
@@ -1187,6 +1187,7 @@ export function useCotizadorForm(props: CotizadorFormProps) {
       .map(item => {
         const maq = maquinas.find(m => m.id === item.maquinaId);
         const procesoLimpio = item.proceso.trim();
+        if (isBaseMachineProcess(procesoLimpio)) return null;
         const esVisibleCliente = Boolean(item.mostrarEnCliente) && 
           procesoLimpio !== '' && 
           !procesoLimpio.toLowerCase().includes('proceso adicional') &&

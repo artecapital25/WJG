@@ -14,7 +14,7 @@ tags:
 # Flujo 06 — Página Inicial (Hub de Cajas Bento)
 
 ## Resumen
-Punto de entrada por defecto al abrir o iniciar sesión en **WJGEEKS 3D PRO** (sin afectar deep-links `?tab=`, `?ot=`, `?cot=`, `?portal=cliente` ni `?draft_review=`). Presenta un bloque superior de **6 Accesos Rápidos**, **4 micro-métricas vivas clicables**, buscador de apartados, filtro sticky por área y los **5 Hubs completos** (`Ventas`, `Taller`, `Finanzas`, `Gestión`, `Herramientas`) con acceso en 1 toque a las **23 pestañas operativas** (incluyendo **Seguimiento Comercial** `radar_comercial` y **Envíos Nacionales** `envios`).
+Punto de entrada por defecto al abrir o iniciar sesión en **WJGEEKS 3D PRO** (sin afectar deep-links `?tab=`, `?ot=`, `?cot=`, `?portal=cliente` ni `?draft_review=`). Presenta un bloque superior de **6 Accesos Rápidos**, **4 micro-métricas vivas clicables**, buscador de apartados, filtro sticky por área y los **5 Hubs completos** (`Ventas`, `Taller`, `Finanzas`, `Gestión`, `Herramientas`) con acceso en 1 toque a las **23 pestañas operativas** (**24 pestañas totales** contando `inicio`, incluyendo **Seguimiento Comercial** `radar_comercial` y **Envíos Nacionales** `envios`). Cobertura verificada al 100% con `@playwright/mcp` en `1440×900`, `390×844` y móvil extremo `360×780` (Claro + Oscuro, `0` errores consola, `0` overflow).
 
 ## Diagrama de recorrido
 

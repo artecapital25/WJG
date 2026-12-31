@@ -18,6 +18,7 @@ import {
 } from '../features/legal/legalContent';
 import { generateCotizacionWhatsAppUrl, generateCuentaCobroWhatsAppUrl } from './whatsappService';
 import { resolveOperatorDisplayName } from './cotizadorInternalShareService';
+import { getVisibleClientExtraProcesses } from './machineProcessesHelper';
 
 let cachedLogoDataUrl: string | null = null;
 
@@ -211,17 +212,7 @@ export function crearDocPDFCotizacion(
       specText += `\n• Herrajes: ${item.lista_accesorios.map(a => `${a.nombre} (x${a.cantidad})`).join(', ')}`;
     }
     // Procesos especiales especificados con claridad para el cliente (nunca 'Proceso Adicional' ni 'Proceso Extra')
-    const procesosVisibles = (item.maquinas_involucradas || [])
-      .filter(m => 
-        Boolean(m.mostrar_en_cliente) && 
-        m.proceso && 
-        m.proceso.trim() !== '' &&
-        !m.proceso.toLowerCase().includes('proceso adicional') &&
-        !m.proceso.toLowerCase().includes('proceso extra') &&
-        m.proceso.trim().toLowerCase() !== 'impresión 3d' &&
-        m.proceso.trim().toLowerCase() !== 'lavado y curado uv'
-      )
-      .map(m => m.proceso.trim());
+    const procesosVisibles = getVisibleClientExtraProcesses(item.maquinas_involucradas);
 
     if (procesosVisibles.length > 0) {
       specText += `\n• ${procesosVisibles.join(' • ')}`;

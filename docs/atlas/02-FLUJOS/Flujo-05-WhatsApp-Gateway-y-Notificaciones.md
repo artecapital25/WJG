@@ -3,12 +3,12 @@ titulo: "Flujo 05 — WhatsApp Gateway y Notificaciones"
 tipo_nota: flujo
 rol: sistema-comercial
 salud: atencion
-friccion: alta
+friccion: media
 rutas_principales:
   - "https://wjg.onrender.com/health"
   - "supabase/functions/daily-briefing-dispatch"
   - "supabase/functions/whatsapp-proxy"
-actualizado: 2026-12-29
+actualizado: 2026-12-30
 tags:
   - atlas/flujo
 ---
@@ -16,7 +16,7 @@ tags:
 # Flujo 05 — WhatsApp Gateway y Notificaciones
 
 ## Resumen
-Orquesta las notificaciones comerciales y operativas (plantillas con variables `{{...}}`, OTP, alertas diarias 7:00 AM, envíos por WhatsApp y correo). Las credenciales de sesión de Baileys se persisten en `whatsapp_baileys_sessions` en Supabase y el servidor Node corre en Render (`render.yaml`).
+Orquesta las notificaciones comerciales y operativas (plantillas con variables `{{...}}`, OTP, alertas diarias 7:00 AM, envíos por WhatsApp y correo). Las credenciales de sesión de Baileys se persisten en `whatsapp_baileys_sessions` en Supabase y el servidor Node corre en Render (`render.yaml`, mitigado con keepalive externo `pg_cron` cada 10 min en `whatsapp_gateway_health_logs`). El estado en vivo se muestra con `.header-status-pill` dual-tema WCAG en `HeaderMinimal.tsx` y se gestiona desde `FrontendErrorMonitorPanel.tsx` (`Probar /health ahora` y limpieza de historial).
 
 ## Diagrama de recorrido
 
@@ -26,9 +26,11 @@ flowchart TD
     B --> C{"Canal"}
     C -->|"WhatsApp"| D["whatsappGatewayService.ts / Edge Function whatsapp-proxy"]
     D --> E["Render: scripts/whatsapp_gateway_server.cjs (Baileys)"]
+    K["pg_cron keepalive (*/10 min)"] -->|"GET /health"| E
+    K -->|"log 14d"| L["whatsapp_gateway_health_logs + FrontendErrorMonitorPanel"]
     E --> F["Sesión persistida en whatsapp_baileys_sessions (Supabase)"]
     C -->|"Email"| G["Edge Function send-transactional-email"]
-    E -->|"Hiberna (plan free)"| H["⚠️ Cold start / desconexión temporal -> fallback wa.me"]
+    E -->|"Cold start ocasional"| H["Fallback wa.me + alerta HeaderMinimal (.header-status-pill)"]
 ```
 
 ## Paso a paso y mapeo técnico

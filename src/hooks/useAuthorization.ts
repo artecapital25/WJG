@@ -15,6 +15,7 @@ const TAB_TO_AREA: Record<Exclude<TabType, 'inicio'>, HubAreaPermission> = {
   cotizaciones: 'ventas',
   pos: 'ventas',
   radar_comercial: 'ventas',
+  whatsapp_comercial: 'ventas',
   envios: 'ventas',
   workflow: 'taller',
   stock: 'taller',

@@ -7,7 +7,7 @@ friccion: media
 rutas_principales:
   - "Tab Cuentas de Cobro"
   - "Tab Reportes / BI"
-actualizado: 2026-12-23
+actualizado: 2026-12-30
 tags:
   - atlas/flujo
 ---
@@ -15,7 +15,7 @@ tags:
 # Flujo 04 — Finanzas, Cartera y Abonos
 
 ## Resumen
-Centraliza el seguimiento de cuentas de cobro, abonos y saldos (`Nequi`, `Bre-B`, `Efectivo`), conciliación de ingresos vs egresos, analítica BI interactiva con `Recharts` y comprobantes de pago.
+Centraliza el seguimiento de cuentas de cobro, abonos y saldos (`Nequi`, `Bre-B`, `Efectivo`), conciliación de ingresos vs egresos, analítica BI interactiva con `Recharts` (`isAnimationActive={false}` para render instantáneo en dashboard) y comprobantes de pago. Migrado al tema dual Carbon Graphite Craft WCAG AA/AAA con enlaces unificados mediante `WjgLinkButton` (Olas 3 y 5).
 
 ## Diagrama de recorrido
 
@@ -39,5 +39,6 @@ flowchart TD
 | 4 | Recibos PDF | `src/services/pdfService.ts` | `jsPDF` | — |
 
 ## Riesgos y hallazgos vinculados
-- [[AUX-001-Cobro-Sin-Pasarela-Automatica-Ni-Guias-Envio]] — Conciliación manual por falta de pasarela Wompi/Bold/PSE.
-- [[AGES-002-Backlog-Operativo-y-Seguridad-Supabase]] — Existen 2 abonos duplicados históricos pendientes de depuración.
+- [[AUX-001-Cobro-Sin-Pasarela-Automatica-Ni-Guias-Envio]] — *(En progreso)* Envíos Nacionales + rótulo PDF A6 y Seguimiento Comercial ya activos; pasarela automática Wompi/Bold/PSE diferida.
+- [[AGES-002-Backlog-Operativo-y-Seguridad-Supabase]] — *(En progreso)* Verificados `0` abonos duplicados, depurados `5` clientes huérfanos y `vista_balance_taller` corregida a `security_invoker = true`; pendientes datos legales manuales y *Leaked Password Protection* en plan Pro.
+- [[AGES-003-Facturacion-Electronica-DIAN]] — *(Detectado)* Integración futura con proveedor tecnológico autorizado ante la DIAN.

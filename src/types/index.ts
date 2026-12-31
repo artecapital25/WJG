@@ -3,6 +3,7 @@ export type TabType =
   | 'cotizador' 
   | 'pos' 
   | 'radar_comercial'
+  | 'whatsapp_comercial'
   | 'envios'
   | 'workflow' 
   | 'cotizaciones' 

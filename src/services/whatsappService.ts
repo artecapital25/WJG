@@ -2,6 +2,7 @@ import { Cotizacion, CuentaCobro, ConfiguracionTaller } from '../types';
 import { LEYENDA_IVA_CERO } from '../features/cotizador/utils/pricingCalculator';
 import { WhatsAppGatewayService } from './whatsappGatewayService';
 import { WhatsAppNotificationService } from './whatsappNotificationService';
+import { getVisibleClientExtraProcesses } from './machineProcessesHelper';
 import { toast } from '../components/ui/ToastProvider';
 import {
   buildContextFromCotizacion,
@@ -58,17 +59,7 @@ export function generateCotizacionWhatsAppText(
           ? (item.lista_empaques && item.lista_empaques.length > 0 ? `📦 Empaque: ${item.lista_empaques.map(e => e.nombre).join(', ')}` : '📦 Empaque: Sí')
           : '📦 Empaque: Sin empaque especial';
 
-      const procesosVisibles = (item.maquinas_involucradas || [])
-        .filter(m => 
-          Boolean(m.mostrar_en_cliente) && 
-          m.proceso && 
-          m.proceso.trim() !== '' &&
-          !m.proceso.toLowerCase().includes('proceso adicional') &&
-          !m.proceso.toLowerCase().includes('proceso extra') &&
-          m.proceso.trim().toLowerCase() !== 'impresión 3d' &&
-          m.proceso.trim().toLowerCase() !== 'lavado y curado uv'
-        )
-        .map(m => m.proceso.trim());
+      const procesosVisibles = getVisibleClientExtraProcesses(item.maquinas_involucradas);
       const txtProcesos = procesosVisibles.length > 0 ? `\n  ⚙️ _${procesosVisibles.join(' • ')}_` : '';
 
       return `• *${item.nombre_item}${tagTec}* (Cant: ${item.cantidad}) - $${item.precio_total.toLocaleString('es-CO')} COP\n  ${descMedidas}\n  _(${txtPintura} • ${txtEmpaque})_${txtProcesos}`;

@@ -24,6 +24,11 @@ import { generarPDFCotizacion, compartirPDFWhatsApp, obtenerBlobURLCotizacion } 
 import { generateCotizacionWhatsAppText } from '../../../services/whatsappService';
 import { processAndOptimizeImage } from '../../../services/imageService';
 import { detect3DPlatform, formatExternalUrl } from '../../../services/platformUtils';
+import {
+  extractBaseMachineProcessesDeduplicated,
+  extractExtraMachineProcesses,
+  isBaseMachineProcess
+} from '../../../services/machineProcessesHelper';
 import { toast } from '../../../components/ui/ToastProvider';
 import { StorageService } from '../../../services/storageService';
 import { coincideBusquedaCliente, normalizarNitCc, normalizarCorreo } from '../../../utils/customerClassification';
@@ -378,13 +383,7 @@ export function useCotizadorBuilder({
     setEditDescripcionTecnica(item.descripcion_tecnica || '');
     setEditEnlacesCompra(item.enlaces_compra ? item.enlaces_compra.map(e => ({ ...e })) : []);
 
-    const extras = (item.maquinas_involucradas || [])
-      .filter(m =>
-        m.proceso !== 'Impresión 3D' &&
-        m.proceso !== 'Impresión 3D FDM' &&
-        m.proceso !== 'Lavado y Curado UV' &&
-        m.proceso !== 'Pintura y Aerografía'
-      )
+    const extras = extractExtraMachineProcesses(item.maquinas_involucradas)
       .map(m => ({ ...m }));
     setEditMaquinasAdicionales(extras);
   };
@@ -464,30 +463,26 @@ export function useCotizadorBuilder({
     const nuevoUnit = Math.max(0, editPrecioUnitario);
     const nuevoTot = Math.ceil((nuevoUnit * nuevaCant) / 100) * 100;
 
-    const baseProcesos = (piezaEditando.maquinas_involucradas || [])
-      .filter(m =>
-        m.proceso === 'Impresión 3D' ||
-        m.proceso === 'Impresión 3D FDM' ||
-        m.proceso === 'Lavado y Curado UV' ||
-        m.proceso === 'Pintura y Aerografía'
-      );
+    const baseProcesos = extractBaseMachineProcessesDeduplicated(piezaEditando.maquinas_involucradas);
 
     const nuevosProcesos: MaquinaInvolucrada[] = [
       ...baseProcesos,
-      ...editMaquinasAdicionales.map(m => {
-        const procLimpio = m.proceso.trim();
-        const esVisible = Boolean(m.mostrar_en_cliente) && 
-          procLimpio !== '' && 
-          !procLimpio.toLowerCase().includes('proceso adicional') &&
-          !procLimpio.toLowerCase().includes('proceso extra');
+      ...editMaquinasAdicionales
+        .filter(m => !isBaseMachineProcess(m.proceso))
+        .map(m => {
+          const procLimpio = m.proceso.trim();
+          const esVisible = Boolean(m.mostrar_en_cliente) && 
+            procLimpio !== '' && 
+            !procLimpio.toLowerCase().includes('proceso adicional') &&
+            !procLimpio.toLowerCase().includes('proceso extra');
 
-        return {
-          ...m,
-          proceso: procLimpio || m.maquina_nombre,
-          tiempo_min: Number(m.tiempo_min) || 0,
-          mostrar_en_cliente: esVisible
-        };
-      })
+          return {
+            ...m,
+            proceso: procLimpio || m.maquina_nombre,
+            tiempo_min: Number(m.tiempo_min) || 0,
+            mostrar_en_cliente: esVisible
+          };
+        })
     ];
 
     const updatedPiece: PiezaCotizada = {
@@ -789,8 +784,7 @@ export function useCotizadorBuilder({
         enlacesCompra: it.enlaces_compra,
         imagen_url: it.imagen_url,
         datosPendientes: it.datos_pendientes,
-        maquinasAdicionales: (it.maquinas_involucradas || [])
-          .filter(m => m.proceso !== 'Impresión 3D' && m.proceso !== 'Impresión 3D FDM' && m.proceso !== 'Lavado y Curado UV' && !m.proceso.toLowerCase().includes('compresor'))
+        maquinasAdicionales: extractExtraMachineProcesses(it.maquinas_involucradas)
           .map(m => {
             const maqActual = (maquinas || []).find(maq => maq.id === m.maquina_id || maq.nombre.toLowerCase() === m.maquina_nombre.toLowerCase()) || {
               id: m.maquina_id, nombre: m.maquina_nombre, tipo: m.tipo, consumo_kwh: 0.1, costo_minuto: m.costo_minuto

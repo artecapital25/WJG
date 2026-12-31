@@ -2,7 +2,7 @@
 titulo: "Módulo POS, Stock y Catálogos"
 tipo_nota: modulo
 capa: frontend
-riesgo: alto
+riesgo: medio
 estado: activo
 archivos_clave:
   - "src/components/catalogos/CatalogosManager.tsx"
@@ -31,6 +31,7 @@ Administra vitrina física, catálogos de materiales (resinas, filamentos, insum
 - `src/services/inventoryDeductionHelper.ts` + `src/hooks/app/revertirMaterialesDeOTs.ts`: reglas unificadas de descuento al entregar en POS (1 y multi-ítem) y conservación/descuento de material cuando una OT cancelada ya estaba en producción (`ERR-002` resuelto).
 - `src/services/printerHorometerService.ts`: evaluación de desgaste (≥80 % `warning`, ≥95 % `danger`), acumulación automática al salir de impresión y reinicio por componente (`AGES-002`).
 - `src/services/posService.ts`, `inventoryReplenishmentService.ts`, `metaCatalogService.ts`.
+- Centralización UI (Olas 2/4/5): vistas de POS, Catálogos y Stock migradas al 100% a `WjgButton`, `WjgLinkButton`, `WjgSelect` y `WjgNumberInput`, más corrección A11y (`aria-label` descriptivo en botones `Subir Foto` de `ProductosStockView.tsx`).
 
 ## Hallazgos asociados
 - [[ATEC-001-Mega-Monolitos-App-CloudSync-y-Catalogos]] — *(Resuelto 2026-12-29)*

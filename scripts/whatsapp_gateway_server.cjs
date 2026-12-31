@@ -566,6 +566,45 @@ async function startWhatsAppSocket(forceReset = false) {
         console.log(`[WA-BAILEYS] WHATSAPP OFICIAL CONECTADO (${sessionState.phone}) [${STORAGE_MODE}]`);
       }
     });
+
+    // Puente entrante estrictamente opt-in hacia el módulo WhatsApp Comercial.
+    // Desactivado por defecto para no alterar las notificaciones salientes actuales en Render.
+    const inboundWebhookUrl = (process.env.WA_COMMERCE_INBOUND_WEBHOOK_URL || '').trim();
+    if (inboundWebhookUrl) {
+      sock.ev.on('messages.upsert', async (event) => {
+        try {
+          if (event?.type !== 'notify' || !Array.isArray(event?.messages)) return;
+          for (const msg of event.messages) {
+            if (!msg?.message || msg?.key?.fromMe) continue;
+            const remoteJid = String(msg.key.remoteJid || '');
+            if (!remoteJid || remoteJid.endsWith('@g.us') || remoteJid === 'status@broadcast') continue;
+            const phone = remoteJid.split('@')[0];
+            const text =
+              msg.message.conversation ||
+              msg.message.extendedTextMessage?.text ||
+              msg.message.imageMessage?.caption ||
+              '';
+            await fetch(inboundWebhookUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...(WA_GATEWAY_SECRET ? { 'X-WJG-Gateway-Key': WA_GATEWAY_SECRET } : {})
+              },
+              body: JSON.stringify({
+                source: 'baileys_gateway',
+                external_message_id: msg.key.id,
+                phone: `+${phone.replace(/\D/g, '')}`,
+                customer_name: msg.pushName || 'Cliente WhatsApp',
+                text,
+                has_image: Boolean(msg.message.imageMessage)
+              })
+            }).catch(() => {});
+          }
+        } catch (err) {
+          console.error('[WA-BAILEYS] Error reenviando mensaje entrante opt-in:', err.message);
+        }
+      });
+    }
   } catch (err) {
     console.error('[WA-BAILEYS] Error al iniciar socket:', err.message);
     isReconnecting = false;

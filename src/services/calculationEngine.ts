@@ -14,6 +14,10 @@ import {
   NivelComplejidad,
   DesgloseApartado
 } from '../types';
+import {
+  getVisibleClientExtraProcesses,
+  isBaseMachineProcess
+} from './machineProcessesHelper';
 
 export const MULTIPLICADOR_COMPLEJIDAD: Record<NivelComplejidad, number> = {
   simple: 1.0,
@@ -534,6 +538,7 @@ export function calcularPieza3D(
   const maquinasAdicionalesList: MaquinaInvolucrada[] = [];
   if (input.maquinasAdicionales && input.maquinasAdicionales.length > 0) {
     for (const item of input.maquinasAdicionales) {
+      if (isBaseMachineProcess(item.proceso)) continue;
       if (item.maquina && item.tiempo_min > 0) {
         const adicTarifas = resolverTarifasMaquina(item.maquina, config.tarifa_kwh);
         const costo_maq_energia = item.tiempo_min * adicTarifas.costoMinutoEnergia;
@@ -803,18 +808,10 @@ export function calcularPieza3D(
     ? `Empaque: Con empaque (${lista_empaques.map(e => e.nombre).join(', ')})`
     : tiene_empaque ? 'Empaque: Con empaque' : 'Empaque: Sin empaque especial';
 
-  const procesosCliente = maquinas_involucradas.filter(m =>
-    Boolean(m.mostrar_en_cliente) &&
-    m.proceso &&
-    m.proceso.trim() !== '' &&
-    !m.proceso.toLowerCase().includes('proceso adicional') &&
-    !m.proceso.toLowerCase().includes('proceso extra') &&
-    m.proceso.trim().toLowerCase() !== 'impresión 3d' &&
-    m.proceso.trim().toLowerCase() !== 'lavado y curado uv'
-  );
+  const procesosCliente = getVisibleClientExtraProcesses(maquinas_involucradas);
 
   const descMaquinas = procesosCliente.length > 0
-    ? `\nServicios Especiales: ${procesosCliente.map(m => m.proceso.trim()).join(' • ')}`
+    ? `\nServicios Especiales: ${procesosCliente.join(' • ')}`
     : '';
 
   const descripcion_tecnica = `${descMedidas} • ${descResina}\n${descPintura} • ${descEmpaque}${descMaquinas}\nTiempo de entrega: ${tiempo_entrega}${esParcial ? '\n[Cotización preliminar sujeta a corte en software]' : ''}`;
@@ -989,6 +986,7 @@ export function calcularPiezaFDM(
 
   if (input.maquinasAdicionales && input.maquinasAdicionales.length > 0) {
     for (const item of input.maquinasAdicionales) {
+      if (isBaseMachineProcess(item.proceso)) continue;
       if (item.maquina && item.tiempo_min > 0) {
         const adicTarifas = resolverTarifasMaquina(item.maquina, tarifaKwh);
         const eAdic = item.tiempo_min * adicTarifas.costoMinutoEnergia;

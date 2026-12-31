@@ -11,6 +11,7 @@ import {
 import { VentaExpress } from '../../../types/pos';
 import { LEYENDA_IVA_CERO } from '../../cotizador/utils/pricingCalculator';
 import { buildResumenEntregaTexto, normalizeVentaItems } from '../../../utils/posItemsHelper';
+import { getVisibleClientExtraProcesses } from '../../../services/machineProcessesHelper';
 import { DEFAULT_MESSAGE_TEMPLATES } from '../data/defaultTemplates';
 import {
   PlantillaMensaje,
@@ -332,18 +333,7 @@ export function buildContextFromCotizacion(
             : '📦 Empaque: Sí'
           : '📦 Empaque: Sin empaque especial';
 
-      const procesosVisibles = (item.maquinas_involucradas || [])
-        .filter(
-          m =>
-            Boolean(m.mostrar_en_cliente) &&
-            m.proceso &&
-            m.proceso.trim() !== '' &&
-            !m.proceso.toLowerCase().includes('proceso adicional') &&
-            !m.proceso.toLowerCase().includes('proceso extra') &&
-            m.proceso.trim().toLowerCase() !== 'impresión 3d' &&
-            m.proceso.trim().toLowerCase() !== 'lavado y curado uv'
-        )
-        .map(m => m.proceso.trim());
+      const procesosVisibles = getVisibleClientExtraProcesses(item.maquinas_involucradas);
       const txtProcesos = procesosVisibles.length > 0 ? `\n  ⚙️ _${procesosVisibles.join(' • ')}_` : '';
 
       return `• *${item.nombre_item}${tagTec}* (Cant: ${item.cantidad}) - ${formatCop(item.precio_total)}\n  ${descMedidas}\n  _(${txtPintura} • ${txtEmpaque})_${txtProcesos}`;

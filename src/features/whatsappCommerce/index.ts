@@ -1,0 +1,10 @@
+export { WhatsAppCommerceView, type WhatsAppCommerceViewProps } from './components/WhatsAppCommerceView';
+export { WhatsAppPublicCatalogPortal } from './components/WhatsAppPublicCatalogPortal';
+export * from './types/waCommerce.types';
+export * from './data/defaultConfig';
+export * from './engine/preliminaryQuoteEngine';
+export * from './engine/catalogEngine';
+export * from './engine/conversationEngine';
+export * from './engine/followupScheduler';
+export * from './engine/aiAssistantService';
+export * from './adapters/channelAdapters';

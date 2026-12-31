@@ -1,11 +1,21 @@
 ---
 titulo: "Módulo 06 — Design System Centralizado (Carbon Graphite Craft)"
-tipo_nota: arquitectura
+tipo_nota: modulo
 capa: frontend-ui
-salud: saludable
+riesgo: bajo
+estado: activo
+archivos_clave:
+  - "DESIGN.md"
+  - "src/index.css"
+  - "src/components/ui/index.ts"
+  - "src/components/ui/primitives/WjgButton.tsx"
+  - "src/components/ui/primitives/WjgLinkButton.tsx"
+  - "src/components/ui/alertSystem.ts"
+  - "src/dev/qaPreviewFixtures.ts"
+lineas_aprox: 7580
 actualizado: 2026-12-30
 tags:
-  - atlas/arquitectura
+  - atlas/modulo
 ---
 
 # Módulo 06 — Design System Centralizado (Carbon Graphite Craft)
@@ -16,6 +26,8 @@ Centralización dual-tema (Tema Oscuro `#0a0b0e/#121419/#1a1d24` + Tema Claro `#
 ## Archivos Centralizados
 - `src/index.css` — tokens de color, elevación, motion, `.wjg-modal-*`, `.wjg-action-menu-*`, `.wjg-hub-subtab`, `.wjg-select-popover`, `.wjg-alert-surface` dual-tema, `.ot-badge`, `.btn-cyan`, `.status-*`, `.header-status-pill`, `.wjg-progress-bar-track` y endurecimiento Tema Claro WCAG AA/AAA (`--brand-cyan: #0369a1`, `--text-main: #0f172a`, `--text-muted: #334155`, `--text-subtle: #475569`).
 - `src/components/ui/alertSystem.ts`, `src/utils/processRadarHelper.ts`, `src/utils/salesOwnership.ts`, `src/components/common/OwnerBadgeSelector.tsx` — migrados de hexadecimales pastel a variables dual-tema `--wjg-tone-*` y `--bg-popover`.
+- `src/components/ui/primitives/WjgButton.tsx` — variantes y tamaños centralizados (`WJG_BUTTON_VARIANT_CLASSES` / `WJG_BUTTON_SIZE_CLASSES`) usados en toda la app (`0` `<button className="btn">` restantes).
+- `src/components/ui/primitives/WjgLinkButton.tsx` — primitiva para enlaces `<a>`/`mailto:`/`wa.me` con estética unificada de botón (`0` `<a className="btn">` restantes).
 - `src/components/ui/primitives/WjgEmptyState.tsx` — título `#ffffff` → `var(--text-main)` (soluciona títulos invisibles en Tema Claro en las 23 pestañas).
 - `src/components/ui/primitives/WjgSwitch.tsx` — fondo/texto/borde migrados de oscuro fijo a `var(--bg-elevated)` / `var(--wjg-tone-cyan-bg)` / `var(--text-main)`.
 - `src/components/ui/primitives/WjgStatCard.tsx` — tendencias (`trendColor/Bg/Border`) migradas a `--wjg-tone-success/danger-*`.
